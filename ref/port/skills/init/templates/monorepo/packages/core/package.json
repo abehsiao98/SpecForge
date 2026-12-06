@@ -1,0 +1,11 @@
+{
+  "name": "@{{PROJECT_NAME}}/core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./types": "./types.ts",
+    "./assert": "./assert.ts",
+    "./result": "./result.ts",
+    "./problem-details": "./problem-details.ts"
+  }
+}

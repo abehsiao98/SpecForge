@@ -1,0 +1,10 @@
+{
+  "extends": "@{{PROJECT_NAME}}/tsconfig/base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "outDir": "dist",
+    "rootDir": "."
+  },
+  "include": ["src/**/*.ts", "e2e/**/*.ts", "*.config.ts"]
+}

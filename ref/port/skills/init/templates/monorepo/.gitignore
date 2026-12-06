@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+.next/
+.storybook-static/
+out/
+
+# .NET
+bin/
+obj/
+
+# Prisma
+prisma/generated/
+
+# Generated code (re-generate with pnpm generate)
+src/generated/
+lib/api/
+Generated/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test reports
+e2e/reports/
+TestResults/
+coverage/

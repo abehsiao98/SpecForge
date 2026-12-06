@@ -1,0 +1,10 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlserver"
+  url      = env("DATABASE_URL")
+}
+
+// Models are added by /implement (/bdd green) from specs/truth/data/ (DBML, owned by /data-plan).

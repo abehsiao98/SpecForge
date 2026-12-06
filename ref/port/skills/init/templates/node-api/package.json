@@ -1,0 +1,45 @@
+{
+  "name": "{{PROJECT_PACKAGE_NAME}}",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test:bdd": "cucumber-js --config cucumber.config.ts",
+    "generate": "openapi-ts",
+    "db:push": "prisma db push",
+    "lint": "eslint . && biome check .",
+    "format": "biome format --write ."
+  },
+  "dependencies": {
+    "@hono/node-server": "{{HONO_NODE_SERVER_VERSION}}",
+    "@hono/zod-validator": "{{HONO_ZOD_VALIDATOR_VERSION}}",
+    "@{{PROJECT_NAME}}/core": "workspace:*",
+    "@node-rs/argon2": "{{ARGON2_VERSION}}",
+    "@prisma/client": "{{PRISMA_VERSION}}",
+    "hono": "{{HONO_VERSION}}",
+    "jose": "{{JOSE_VERSION}}",
+    "uuid": "{{UUID_VERSION}}",
+    "pino": "{{PINO_VERSION}}",
+    "zod": "{{ZOD_VERSION}}"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "{{BIOME_VERSION}}",
+    "@cucumber/cucumber": "{{CUCUMBER_VERSION}}",
+    "@hey-api/openapi-ts": "{{OPENAPI_TS_VERSION}}",
+    "@{{PROJECT_NAME}}/eslint-config": "workspace:*",
+    "@{{PROJECT_NAME}}/tsconfig": "workspace:*",
+    "@testcontainers/mssqlserver": "{{TESTCONTAINERS_VERSION}}",
+    "@types/node": "{{TYPES_NODE_VERSION}}",
+    "eslint": "{{ESLINT_VERSION}}",
+    "eslint-plugin-boundaries": "{{ESLINT_BOUNDARIES_VERSION}}",
+    "prisma": "{{PRISMA_VERSION}}",
+    "testcontainers": "{{TESTCONTAINERS_VERSION}}",
+    "tsx": "{{TSX_VERSION}}",
+    "typescript": "{{TYPESCRIPT_VERSION}}"
+  }
+}

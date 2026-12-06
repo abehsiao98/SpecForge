@@ -1,0 +1,12 @@
+# 根檔只掛 info、tags 與 $ref（/api-plan 拆檔規則）。路徑與 schema 由 /api-plan 依 plan 增修。
+# 錯誤回應一律引用 ProblemDetails（.claude/constitution/skills/api-plan/openapi.md）。
+openapi: 3.0.3
+info:
+  title: "{{PROJECT_TITLE}} API"
+  version: 0.1.0
+  description: "{{PROJECT_TITLE}} 系統目前唯一的 API 契約。"
+paths: {}
+components:
+  schemas:
+    ProblemDetails:
+      $ref: ./components/schemas/shared.yaml#/ProblemDetails
