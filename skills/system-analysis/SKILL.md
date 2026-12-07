@@ -33,4 +33,5 @@ user-invocable: false
 
 1. READ 需要判斷 planner 對應時，讀取 `rules/analysis-rules.md` 的「委派」。
 2. DELEGATE 依 Wave 順序將 API 介面交給 `specforge:api-plan`、資料介面交給 `specforge:data-plan`、UI 介面交給 `specforge:ui-plan`；每次 handoff 都必須包含 plan package path、truth root、truth-delta path、介面名稱與分析重點。
+   - `specs/plans/NNN-*/ui/` 已存在時不重跑 `specforge:ui-plan`。
 3. WRITE 向使用者回報 `plan.md`、系統介面數量、Wave 數量、委派到哪些 planner，以及是否可進入 `specforge:dsl-refine` 或 `specforge:tasks`。
