@@ -14,7 +14,7 @@ user-invocable: false
 
 1. READ 讀取呼叫者 handoff、當前 plan package 路徑、truth root、truth owner 名稱、已檢查或已修改的 truth 規格清單，以及既有 `truth-delta.md` 內容。
 2. READ 讀取 `rules/truth-change-classification-and-granularity.md`，確認 owner section、動作分類、語意單元粒度與 NOOP 記錄規則。
-3. READ 若 `truth-delta.md` 尚不存在，讀取 `templates/truth-delta.md` 與 `templates/truth-delta.example.md`，確認初始化骨架與完成樣貌。
+3. READ 若 `truth-delta.md` 尚不存在，讀取 `templates/truth-delta.md`，確認初始化骨架。
 4. WRITE 若 `truth-delta.md` 尚不存在，於當前 plan package 建立該檔案，並填入 plan package、truth root 與四個 truth owner section。
 
 ## Phase 2 -- 收斂本輪 truth 變更紀錄

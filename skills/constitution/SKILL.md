@@ -22,7 +22,7 @@ user-invocable: false
 ## Phase 2 -- 收斂高影響缺口並訪談使用者
 
 1. THINK 先從需求中判斷是否存在會改變規則落點、適用 skill、適用 artifact、規則強度或是否需要新檔的高影響缺口。
-2. READ 若需要判斷哪些缺口必須先問，讀取 `rules/high-impact-gaps-and-minimal-interview.md`，再依其要求收斂本輪 1 至 3 題。
+2. THINK 依 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/clarify-and-gaps.md` 收斂本輪 1 至 3 題；已明示規則主題、目標 skill 與 artifact 者不重問，問題須能直接導回「改哪幾個檔、每檔新增什麼規則」。
 3. DELEGATE 若仍有高影響缺口，以 Skill tool 呼叫 `specforge:clarify`，指定提問面向為規則落點、適用 artifact、硬性程度與是否增量修改；未收斂前停止，不自行假設答案。
 
 ## Phase 3 -- 撰寫最小憲法增量
@@ -40,5 +40,4 @@ user-invocable: false
 ## Additional Resources
 
 - 規則落點判準：`rules/target-file-and-rule-placement.md`
-- 最小訪談判準：`rules/high-impact-gaps-and-minimal-interview.md`
 - 最小增量判準：`rules/minimal-increment-and-necessary-override.md`

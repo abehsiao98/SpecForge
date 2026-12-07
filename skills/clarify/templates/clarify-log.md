@@ -8,36 +8,19 @@
 
 ## Round {{ROUND_NUMBER}} Answers
 
-### 問題 {{QUESTION_1_NUMBER}}
+<!-- 每題重複下列區塊；後續輪次沿用同一結構續寫。 -->
 
-- `總結之提問`：{{QUESTION_1_SUMMARY_QUESTION}}
-- 使用者選擇：{{QUESTION_1_USER_SELECTION}}
-- 使用者補充：{{QUESTION_1_USER_NOTES}}
-- 本題收斂結果：{{QUESTION_1_DECISION}}
+### 問題 {{QUESTION_NUMBER}}
 
-### 問題 {{QUESTION_2_NUMBER}}
-
-- `總結之提問`：{{QUESTION_2_SUMMARY_QUESTION}}
-- 使用者選擇：{{QUESTION_2_USER_SELECTION}}
-- 使用者補充：{{QUESTION_2_USER_NOTES}}
-- 本題收斂結果：{{QUESTION_2_DECISION}}
-
-### 問題 {{QUESTION_3_NUMBER}}
-
-- `總結之提問`：{{QUESTION_3_SUMMARY_QUESTION}}
-- 使用者選擇：{{QUESTION_3_USER_SELECTION}}
-- 使用者補充：{{QUESTION_3_USER_NOTES}}
-- 本題收斂結果：{{QUESTION_3_DECISION}}
+- `總結之提問`：{{SUMMARY_QUESTION}}
+- 使用者選擇：{{USER_SELECTION}}
+- 使用者補充：{{USER_NOTES}}
+- 本題收斂結果：{{DECISION}}
 
 ## Confirmed Decisions
 
-- {{CONFIRMED_DECISION_1}}
-- {{CONFIRMED_DECISION_2}}
-- {{CONFIRMED_DECISION_3}}
+- {{CONFIRMED_DECISION}}
 
 ## Remaining Open Items
 
-- {{OPEN_ITEM_1}}
-- {{OPEN_ITEM_2}}
-
-<!-- 若本輪不足 3 題，刪除多餘區塊；若後續還有新輪次，沿用同一結構續寫。 -->
+- {{OPEN_ITEM}}

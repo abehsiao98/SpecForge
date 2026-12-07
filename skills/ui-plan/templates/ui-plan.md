@@ -34,26 +34,8 @@
 - 成功流轉：`{{SCREEN_2_SUCCESS_TRANSITIONS}}`
 - 失敗回饋：`{{SCREEN_2_ERROR_FEEDBACK}}`
 
-### 3. `{{SCREEN_3_NAME}}`
-
-- 對應雛形檔案：`{{SCREEN_3_FILE}}`
-- 主要目的：`{{SCREEN_3_GOAL}}`
-- 進入條件：`{{SCREEN_3_ENTRY_CONDITION}}`
-- 主要操作：`{{SCREEN_3_PRIMARY_ACTIONS}}`
-- 成功流轉：`{{SCREEN_3_SUCCESS_TRANSITIONS}}`
-- 失敗回饋：`{{SCREEN_3_ERROR_FEEDBACK}}`
-
-### 4. `{{SCREEN_4_NAME}}`
-
-- 對應雛形檔案：`{{SCREEN_4_FILE}}`
-- 主要目的：`{{SCREEN_4_GOAL}}`
-- 進入條件：`{{SCREEN_4_ENTRY_CONDITION}}`
-- 主要操作：`{{SCREEN_4_PRIMARY_ACTIONS}}`
-- 成功流轉：`{{SCREEN_4_SUCCESS_TRANSITIONS}}`
-- 失敗回饋：`{{SCREEN_4_ERROR_FEEDBACK}}`
-
 <!--
-  依實際畫面數量增減區塊。
+  依實際畫面數量增減區塊（重複「### N.」區塊）。
   每個畫面都應對回真實產品流程，並先在這份 plan 中定義清楚，後續再落地成對應 HTML 雛形。
 -->
 

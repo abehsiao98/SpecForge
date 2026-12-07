@@ -13,7 +13,7 @@ user-invocable: false
 ## Phase 1 -- 對齊 plan、truth-delta 與 UI 範圍
 
 1. READ 讀取使用者需求、呼叫者 handoff、plan package 的 `spec.md`、`research.md`、`plan.md`、`truth-delta.md`、既有 `ui/**`，以及與 UI 有關的 `specs/truth/contracts/**`、`specs/truth/features/**`。
-2. READ 讀取 `templates/ui-plan.md`、`templates/ui-plan.example.md`、`templates/prototype-entry.html`、`templates/prototype-entry.example.html`、`templates/prototype-screen.html`、`templates/prototype-screen.example.html`、`rules/high-fidelity-page-split-and-flow-coverage.md` 與 `rules/static-prototype-vs-implementation-boundary.md`，確認 plan-side UI artifact 與靜態雛形的完成樣貌。
+2. READ 讀取 `templates/ui-plan.md`、`templates/prototype-entry.html`、`templates/prototype-screen.html` 與 `rules/prototype-rules.md`，確認 plan-side UI artifact 與靜態雛形的完成樣貌。
 3. DELEGATE 若缺口會改變使用者可見流程、畫面責任、互動入口、錯誤狀態或與 truth 的對齊方式，以 Skill tool 呼叫 `specforge:clarify`；未收斂前停止。
 
 ## Phase 2 -- 產出 UI plan 與靜態雛形
