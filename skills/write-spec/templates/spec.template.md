@@ -16,9 +16,8 @@
   仍能形成可展示、可驗證、可交付的最小可行增量。
 
   每個故事底下都應直接收納：
-  1. 驗收情境（Acceptance Criteria）
-  2. 專屬功能需求（FR）
-  3. 專屬非功能需求（NFR，若有）
+  1. 專屬功能需求（FR）
+  2. 專屬非功能需求（NFR，若有）
 
   若輸入含舉例說明（畫面、表單、系統回覆、對照表）或「要證明的事」，
   寫入此故事中它真正說明的位置；不要壓成一句摘要，也不要複製到
@@ -35,11 +34,6 @@
 **為何為此優先級**: {{USER_STORY_1_PRIORITY_RATIONALE}}
 
 **獨立驗證方式**: {{USER_STORY_1_TEST_APPROACH}}
-
-**驗收情境**:
-
-1. **Given** {{USER_STORY_1_SCENARIO_1_GIVEN}}，**When** {{USER_STORY_1_SCENARIO_1_WHEN}}，**Then** {{USER_STORY_1_SCENARIO_1_THEN}}
-2. **Given** {{USER_STORY_1_SCENARIO_2_GIVEN}}，**When** {{USER_STORY_1_SCENARIO_2_WHEN}}，**Then** {{USER_STORY_1_SCENARIO_2_THEN}}
 
 **功能需求（FR）**:
 
@@ -65,10 +59,6 @@
 
 **獨立驗證方式**: {{USER_STORY_2_TEST_APPROACH}}
 
-**驗收情境**:
-
-1. **Given** {{USER_STORY_2_SCENARIO_1_GIVEN}}，**When** {{USER_STORY_2_SCENARIO_1_WHEN}}，**Then** {{USER_STORY_2_SCENARIO_1_THEN}}
-
 **功能需求（FR）**:
 
 - **FR-004**: 系統 MUST {{USER_STORY_2_FR_004}}
@@ -88,10 +78,6 @@
 
 **獨立驗證方式**: {{USER_STORY_3_TEST_APPROACH}}
 
-**驗收情境**:
-
-1. **Given** {{USER_STORY_3_SCENARIO_1_GIVEN}}，**When** {{USER_STORY_3_SCENARIO_1_WHEN}}，**Then** {{USER_STORY_3_SCENARIO_1_THEN}}
-
 **功能需求（FR）**:
 
 - **FR-006**: 系統 MUST {{USER_STORY_3_FR_006}}
@@ -104,7 +90,7 @@
 
 <!--
   如有需要可新增更多使用者故事，並延續相同骨架：
-  標題、敘述、優先級原因、獨立驗證方式、驗收情境、故事專屬 FR、故事專屬 NFR。
+  標題、敘述、優先級原因、獨立驗證方式、故事專屬 FR、故事專屬 NFR。
 -->
 
 ### 邊界情況

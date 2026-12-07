@@ -1,47 +1,12 @@
-# Rule 1 - 每次 specify 都必須建立新的 plan package
+# Rule 1 - `new` 模式每次都建立新的 plan package
 
 - Level: `MUST`
-- `specforge:write-spec` 每次執行都必須在 `specs/plans/` 下建立新的 `NNN-<slug>` plan package。
-- `NNN` 使用現有 plan package 最大編號加一，不得回頭覆寫既有 package。
-- 即使本次需求是修改或刪除既有行為，也建立新的 plan package，讓舊 plan 保持歷史。
+- `new` 模式在 `specs/plans/` 下建立新的 `NNN-<slug>`，`NNN` 為現有最大編號加一，不得覆寫既有 package。
+- 即使需求是修改或刪除既有行為也建立新 package，讓舊 plan 保持歷史。例：修改配對規則 → `specs/plans/004-change-match-rule/`，而不是回頭改 `001-online-pvp-1a2b/`。
+- 只有 `revise` 模式可改寫既有 plan，範圍見 `rules/revise-mode-writeback-and-cleanup.md`。
 
-## Good Example
-
-- 這個例子是好的，因為修改既有配對規則仍建立新迭代。
-
-```text
-specs/plans/004-change-match-rule/spec.md
-```
-
-## Bad Example
-
-- 這個例子是壞的，因為回頭改舊 plan package。
-
-```text
-specs/plans/001-online-pvp-1a2b/spec.md
-```
-
-# Rule 2 - specify 只可寫 plan artifacts
+# Rule 2 - `write-spec` 只寫 plan artifacts
 
 - Level: `MUST`
-- `specforge:write-spec` 只能寫入 `spec.md`、`checklists/requirements.md` 與初始化 `truth-delta.md`。
-- `specforge:write-spec` 不得新增、修改或刪除 `specs/truth/**`。
-- 涉及既有 truth 的需求可在 spec 中描述預期新增、修改或刪除意圖，但實際 truth 變更交給 truth owner skill。
-
-## Good Example
-
-- 這個例子是好的，因為輸出全在 plan package 內。
-
-```text
-specs/plans/004-room-game-chat/spec.md
-specs/plans/004-room-game-chat/checklists/requirements.md
-specs/plans/004-room-game-chat/truth-delta.md
-```
-
-## Bad Example
-
-- 這個例子是壞的，因為 specify 直接改 truth。
-
-```text
-specs/truth/contracts/openapi.yaml
-```
+- 只能寫入 `spec.md`、`checklists/requirements.md`，以及 `new` 模式初始化的 `truth-delta.md`。
+- 不得新增、修改或刪除 `specs/truth/**`。涉及既有 truth 的需求，在 spec 中描述預期的新增／修改／刪除意圖，實際 truth 變更交給 truth owner skill。

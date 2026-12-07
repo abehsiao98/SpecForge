@@ -1,41 +1,44 @@
 ---
 name: write-spec
-description: 將自然語言功能需求轉成新的 plan package。每次執行都建立下一個 `specs/plans/NNN-<slug>/`，產出 `spec.md`、`checklists/requirements.md` 與初始化 `truth-delta.md`；不得改寫舊 plan package，也不得寫入 `specs/truth/**`。
+description: 將自然語言功能需求整理成 plan package 的 `spec.md` 與 `checklists/requirements.md`。`new` 模式建立下一個 `specs/plans/NNN-<slug>/` 並初始化 `truth-delta.md`；`revise` 模式依新答案改寫既有最新 plan 的 spec 與 checklist。不得寫入 `specs/truth/**`。
 user-invocable: false
 ---
 
-# Specify
+# Write Spec
 
-`specify` 是每次迭代的 plan 起點。它只描述「這次要改什麼」，不直接修改系統 truth。即使本次需求是修改或刪除既有行為，也建立新的 plan package，讓舊 plan 保持歷史，讓 `specs/truth/**` 代表目前系統真相。
+`write-spec` 是每次迭代的 plan 起點。它只描述「這次要改什麼」，不直接修改系統 truth。即使需求是修改或刪除既有行為，`new` 模式也建立新的 plan package，讓舊 plan 保持歷史，`specs/truth/**` 代表目前系統真相。
+
+呼叫者指定模式：`new`（預設）或 `revise`。
 
 # SOP
 
-## Phase 1 -- 建立新的 plan package
+## Phase 1 -- 讀取脈絡
 
-1. READ 讀取使用者需求、呼叫者要求、目前 `specs/plans/` 下既有編號與 `specs/truth/**` 的高層現況，確認本次功能主題、範圍、語言要求與明示限制。
-2. READ 讀取 `templates/spec.template.md`、`templates/spec.example.md`、`templates/requirements-checklist.md` 與 `templates/requirements-checklist.example.md`，確認 spec 與 checklist 的固定結構。
-3. READ 讀取 `rules/plan-folder-naming-and-output-location.md`，確認下一個 `NNN-<slug>` plan package 命名方式與輸出定位。
-4. READ 讀取 `.claude/constitution/CONSTITUTION.md`、`.claude/constitution/shared.md`、`.claude/constitution/skills/specify/spec.md` 與 `.claude/constitution/skills/specify/requirements-checklist.md`，並將其中規則視為高於本地 artifact 規範的約束。
-5. WRITE 建立 `specs/plans/NNN-<slug>/` 與 `checklists/`，並初始化 `truth-delta.md` 骨架；本 phase 不建立或修改 `specs/truth/**`。
+1. READ 使用者需求、呼叫者要求、`specs/plans/` 既有編號、`specs/truth/**` 的高層現況，以及 `specs/truth/techstack.md`。
+2. READ `rules/techstack-conflict-check.md`，需求與 techstack 不一致時依該規則處理。
+3. READ `templates/spec.template.md`、`templates/spec.example.md`、`templates/requirements-checklist.md`、`templates/requirements-checklist.example.md`。
+4. READ `.claude/constitution/CONSTITUTION.md`、`.claude/constitution/shared.md`、`.claude/constitution/skills/write-spec/spec.md` 與 `.claude/constitution/skills/write-spec/requirements-checklist.md`，視為高於本地 artifact 規範的約束。
+5. 依模式分支：
+   - `new`：READ `rules/plan-folder-naming-and-output-location.md`；WRITE 建立 `specs/plans/NNN-<slug>/`、`checklists/` 與 `truth-delta.md` 骨架。
+   - `revise`：READ `rules/revise-mode-writeback-and-cleanup.md`，定位目標 plan；不建立新目錄、不動 `truth-delta.md`。
 
-## Phase 2 -- 收斂需求缺口與 clarify 策略
+## Phase 2 -- 收斂缺口
 
-1. THINK 從需求與現有 truth 整理主要使用者目標、核心流程、顯性限制、品質期望、可能的 ADD / MODIFY / DELETE 意圖與可辨識範圍邊界。
-2. READ 若需要判斷哪些缺口必須升級為 clarify，讀取 `rules/clarify-threshold-and-question-budget.md`。
-3. DELEGATE 若缺口會改變使用者故事切分、需求歸戶、主要流程、正式驗收標準，或會高影響修改/刪除既有 truth 行為，以 Skill tool 呼叫 `specforge:clarify` 先訪談使用者；未收斂前停止，不自行假設答案。
+1. THINK 整理主要使用者目標、核心流程、顯性限制、品質期望、可能的 ADD / MODIFY / DELETE 意圖與範圍邊界。
+2. DELEGATE 高影響缺口與 techstack 衝突，以 Skill tool 呼叫 `specforge:clarify`；何時問、問幾題、不腦補，依 `skills/_shared/clarify-and-gaps.md`。本 skill 的高影響缺口：會改變故事切分、需求歸戶、主要流程、角色權限、範圍邊界、成功標準，或高影響修改／刪除既有 truth 行為。未收斂前停止。
 
-## Phase 3 -- 重建 spec 語意骨架
+## Phase 3 -- 建立或修訂 spec 語意骨架
 
-1. READ 需要切分故事或需求歸戶時，讀取 `rules/user-story-split-and-priority.md` 與 `rules/fr-nfr-ownership-stories-and-global.md`。
-2. THINK 依已載入規則收斂可獨立驗證的 User Stories、Priority、驗收情境、故事專屬 FR / NFR、全域需求、邊界情況、關鍵實體、成功標準與假設。
-3. THINK 把輸入裡的舉例說明、證明點、狀態與公式寫入對應項目：舉例不得壓成一句摘要，同一則舉例只掛在它真正說明的項目，每個故事要證明的事必須能從故事、舉例與驗收對上；輸入若有狀態或數量公式，必須讓審查找得到且與對應需求一致。輸入沒有的就省略，不要求特定區塊名稱。
-4. THINK 對涉及既有 truth 的需求，明確標示它預期是新增、修改或刪除現有系統行為，但不在本 skill 寫入 truth。
+1. READ 切分故事或需求歸戶時，讀取 `rules/user-story-split-and-priority.md` 與 `rules/fr-nfr-ownership-stories-and-global.md`。
+2. THINK 收斂可獨立驗證的 User Stories、Priority、故事專屬 FR / NFR、全域需求、邊界情況、關鍵實體、成功標準與假設。spec 不寫 Given / When / Then 情境；驗收 Gherkin 由 `specforge:spec-by-example` 負責。
+3. THINK 把輸入裡的舉例、證明點、狀態與公式寫入它真正說明的項目：舉例不壓成一句摘要，不複製到不需要它的 FR；輸入有狀態或數量公式，審查要找得到且與需求一致；輸入沒有的就省略。
+4. THINK 涉及既有 truth 的需求，標明預期是新增、修改或刪除，但不在本 skill 寫 truth。
 
-## Phase 4 -- 產出 plan artifacts 並自檢
+## Phase 4 -- 產出並自檢
 
-1. WRITE 將 spec 寫入 `specs/plans/NNN-<slug>/spec.md`，將 checklist 寫入 `specs/plans/NNN-<slug>/checklists/requirements.md`。
-2. READ 讀取 `rules/spec-completeness-and-consistency-check.md`，檢查使用者故事、FR / NFR、驗收情境、邊界情況、成功標準、假設、剩餘 clarify 缺口，以及 checklist「舉例、證明點與狀態公式」四條是否一致；若不符合，立即修正。
+1. WRITE `new`：寫入 `specs/plans/NNN-<slug>/spec.md` 與 `checklists/requirements.md`。`revise`：依修訂規則回寫目標 `spec.md` 與 checklist，並清除被新答案推翻的舊敘述。
+2. READ `rules/spec-completeness-and-consistency-check.md`，逐項自檢，不符立即修正。
 
-## Phase 5 -- 交付後續 handoff
+## Phase 5 -- Handoff
 
-1. WRITE 向使用者回報 plan package、spec、checklist、truth-delta 路徑、本次是否進入 `specforge:clarify`、仍保留的 `NEEDS CLARIFICATION` 或假設，以及此 plan 是否可進入 `specforge:spec-by-example` 或 `specforge:technical-research`。
+1. WRITE 向使用者回報 plan package 路徑、本次是否進入 `specforge:clarify`、仍保留的 `NEEDS CLARIFICATION` 或假設，以及是否可進入 `specforge:spec-by-example` 或 `specforge:technical-research`。`new` 另報 truth-delta 路徑；`revise` 另報**被改動的 section 清單**（供 orchestrator 做差異摘要）與實際回寫的檔案。
