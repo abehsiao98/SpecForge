@@ -11,10 +11,10 @@
 
 **Tech Stack:** Claude Code plugin 格式、Markdown skill、TypeScript（Node 24，`node --test`）、.NET 10 + Reqnroll + Testcontainers.PostgreSql、Next.js + playwright-bdd、Context7 MCP。
 
-**Spec:** `docs/重構計畫.md`（已核准；§4–§9 為本計畫依據；§10 的未決事項都不擋本計畫）。
+**Spec:** `docs/重構計畫.md`（已核准；§4–§9 為本計畫依據；§10 的未決事項都不擋本計畫）＋ `docs/skill-slim-design.md`（已核准 2026-12-07，列出每支 skill 的用處與瘦身原則；本計畫 Task 2A 及受影響 Task 依它執行）。
 
 **起點（git tag `aixbdd-baseline`）：**
-- `skills/`：已決定保留的 15 支 aixbdd skill。**內容與 aixbdd 原版逐字相同**，只有中文檔名與目錄名已改成英文（檔內引用已同步）；`specify` 尚未改名。本計畫在原地修改它們；比對起點用 `git diff -M aixbdd-baseline -- skills/`。
+- `skills/`：已決定保留的 15 支 aixbdd skill。目前內容與 aixbdd 原版逐字相同，只有中文檔名與目錄名已改成英文（檔內引用已同步）；`specify` 尚未改名。本計畫在原地修改它們：Task 2 先做機械改寫（此階段 `git diff -M aixbdd-baseline -- skills/` 應只見機械差異），Task 2A 再依 `docs/skill-slim-design.md` 瘦身（瘦身後差異會很大，改以 `check-skills.ts` 與 Task 10 sandbox 實跑驗證，不再用 baseline 逐字比對）。
 - `ref/port/`：第一次移植試作，包含：
   - `skills/gherkin-and-dsl/scripts/`：TS 稽核腳本。
   - `skills/init/templates/`：init 骨架。
@@ -32,7 +32,9 @@
   - skill 自己目錄內的 `rules/`、`templates/` 相對路徑**不改**。
 - **內部呼叫一律寫成**「以 Skill tool 呼叫 `specforge:<name>`」。aixbdd 原文的「呼叫 `/<name>`」在移植時統一改寫。
 - **改名：** aixbdd 的 `specify` → `write-spec`，讓出 `specify` 給 orchestrator。
-- **只做計畫要求的修改**（見各 task），其餘 aixbdd 內容逐字保留。
+- **瘦身取代「逐字保留」：** 依 `docs/skill-slim-design.md`，每支 skill 只留用處與做法，砍範例填充、重複與死引用；SOP 與操作規則（做法）保留。
+- **共用政策單一來源：** 通用 clarify/gap 政策只寫一份（放 `clarify` 或 `skills/_shared/clarify-and-gaps.md`），其餘 skill 引用，不各自重寫。
+- **repo 位置：** plugin 現位於 `D:\SpecForge`（當初計畫寫 `C:\specforge`，已移動）。本文件中的絕對路徑 `C:\specforge\...` 一律指 repo root，等同 `D:\SpecForge\...`；新步驟改用相對 repo root 的路徑。
 - **技術：** PostgreSQL、UUID v7（原生產生、不做 byte shuffling）、ProblemDetails（RFC 9457）、Testcontainers、不含登入。
 - **tech-spec 只寫骨架與慣例**，不寫版本差異與語法地雷（交給 Context7）。例外是計畫 §7 明列的已知地雷：Reqnroll 的 `<ReqnrollFeatureFiles>`、聚焦執行的方式。
 - **這一版不含 mobile、Node 後端**（計畫 §9 步驟 3）。`ref/port/` 裡的 `node-api` 骨架與 tech-spec 不取用。
@@ -46,6 +48,9 @@
 3. **smoke test 跑出 0 個 scenario 卻回報成功**：Reqnroll 或 playwright-bdd 都有這種坑。Task 9 斷言 scenario 數 ≥ 1。
 4. **修訂模式誤判**：已完成的一輪被當成未完成而被改寫 → 破壞歷史。Task 5 寫明判斷依據，Task 10 用兩種狀態各試一次。
 5. **Testcontainers 在 Windows 上 Docker 沒開** → smoke 失敗但訊息難懂。Task 9 的 init 流程先檢查 `docker ps`，失敗時給明確提示。
+6. **瘦身砍掉 skill 的操作規則**：例如 implement 的「紅燈先行／測試先對齊」被當填充刪掉 → 產品碼可能繞過測試就綠，砸掉品質保證。Task 2A 的原則是「做法（SOP 與操作規則）保留」；Task 10 在 sandbox 實跑一輪確認行為。
+7. **共用檔引用斷掉**：skill 引用共用的 clarify 政策但路徑錯或檔不存在 → skill 靜默略過。`check-skills.ts` 驗證被引用的檔都存在。
+8. **過度瘦身誤刪 MVP 仍需要的規則**：例如把 technical-research 三題必問整段刪掉，但需求與 `techstack.md` 衝突時仍需重問 → 衝突沒被擋。保留「init 已答、衝突才重問」的最小路徑，不是整段刪除。
 
 ---
 
@@ -85,19 +90,35 @@
   - 引用了不存在的 `specforge:<name>`。
   - frontmatter 的 `name` 與目錄名不一致。
   - `skills/` 下出現非 ASCII 的檔名或目錄名。
+  - `skills/` 下以 `_` 開頭的目錄（`_shared/`…）不被當成缺 `SKILL.md` 的 skill，不報錯。
+  - 引用了不存在的 `_shared/<file>.md`（例：skill 寫 `_shared/clarify-and-gaps.md` 但該檔不存在）。
   - 合法的 skill 樹 → 0 個錯誤。
 - [ ] **Step 2：** 跑 `node --test scripts/`，預期 FAIL（腳本還不存在）。
 - [ ] **Step 3：實作** `check-skills.ts`。
   - 對外 skill 白名單 = `specify`、`build`、`init`。
-  - 掃描 `skills/*/SKILL.md` 的 frontmatter 與全文，照 Step 1 的條件回報錯誤。
+  - 掃描 `skills/*/SKILL.md` 的 frontmatter 與全文，照 Step 1 的條件回報錯誤；略過 `skills/` 下 `_` 開頭的目錄。
+  - 收集全文中被引用的 `_shared/<file>.md`、`specforge:<name>`，逐一驗證目標存在。
 - [ ] **Step 4：** 跑 `node --test scripts/`，預期 PASS。
-- [ ] **Step 5：原地改寫 15 支 skill**（先 `git mv skills/specify skills/write-spec`），只做下面幾種改寫：
+- [ ] **Step 5：原地改寫 15 支 skill**（先 `git mv skills/specify skills/write-spec`），本 Task **只做機械式改寫**（內容瘦身留給 Task 2A／4），只做下面幾種改寫：
   - frontmatter 改為 `user-invocable: false`；`write-spec` 的 `name:` 改為 `write-spec`。
   - `.agents/constitution/` → `.claude/constitution/`。
   - 「呼叫 `/X`」→「以 Skill tool 呼叫 `specforge:X`」，`/specify` 對應 `specforge:write-spec`。
   - 刪除對 `/skill-engineering` 的引用。
 - [ ] **Step 6：** 跑 `node scripts/check-skills.ts`，預期 0 錯誤。再跑 `git diff -M aixbdd-baseline -- skills/`，確認差異只落在 Step 5 列出的改寫。
 - [ ] **Step 7：** Commit：`feat: port aixbdd internal skills (frontmatter/path/call rewrites only)`。
+
+### Task 2A: 依用處瘦身 skill
+
+依 `docs/skill-slim-design.md`：每支 skill 改寫成只有**用處**（§3 清單）與**做法**（SOP 與操作規則），砍掉成對 Good/Bad 範例填充、跨檔與跨 skill 重複、死引用（`/plan-with-class-diagram`、`/skill-engineering`）。操作規則（implement 紅綠紀律、dsl-refine 單一 Act、gherkin-and-dsl 每 step 唯一 DSL 等）屬於「做法」，保留。
+
+**Files:**
+- Modify（瘦身）: `skills/**`（15 支；`data-plan` 已精實不動；`write-spec`、`spec-by-example` 併入 Task 4）
+- 通用 clarify/提問政策只寫一份（放 `clarify` 或 `skills/_shared/clarify-and-gaps.md`），其餘 skill 改引用
+
+- [ ] **Step 1：** 通用 clarify/提問政策收斂成一份，其餘 skill 改引用、刪各自重複。
+- [ ] **Step 2：** 逐支 skill 砍成對範例填充、合併拆過細的 rule、刪死引用、範本/範例砍到 one-shot；保留每支 skill 的 SOP 與操作規則。
+- [ ] **Step 3：** 驗證：`node scripts/check-skills.ts` 0 錯誤（結構、引用都在）。
+- [ ] **Step 4：** Commit：`refactor: slim internal skills to purpose + SOP`。
 
 ### Task 3: DSL 稽核腳本（TS）
 
@@ -140,7 +161,7 @@
   - `new`：建立 `specs/plans/NNN-<slug>/`。
   - `revise`：改寫指定的 plan package，並回報被改動的 section 清單，供 orchestrator 做差異摘要。
 
-- [ ] **Step 1：拿掉驗收情境。** 從 spec 範本、範例、兩份 rule、checklist 移除「驗收情境」與 Given/When/Then 要求。自檢規則改成：每個故事要有故事敘述、Priority、優先級原因、獨立驗證方式、規則或 FR。
+- [ ] **Step 1：瘦身 + 拿掉驗收情境。** `write-spec` 與 `spec-by-example` 在本 Task 一併依 `docs/skill-slim-design.md` 瘦身（與下列行為修改同一輪做完，避免同檔雙改；clarify 政策改引用共用來源）。拿掉驗收情境：從 spec 範本、範例、兩份 rule、checklist 移除「驗收情境」與 Given/When/Then 要求。自檢規則改成：每個故事要有故事敘述、Priority、優先級原因、獨立驗證方式、規則或 FR。
 - [ ] **Step 2：衝突檢查 rule（MUST）。** 需求若指定了儲存方式、執行環境、框架或部署形態，且與 `specs/truth/techstack.md` 不一致，必須以 Skill tool 呼叫 `specforge:clarify` 問使用者，不得照單全收。
   - Good Example：需求寫「存 LocalStorage」，techstack 有 PostgreSQL 後端 → 問。
   - Bad Example：直接寫成 NFR「不依賴後端」。
@@ -206,11 +227,13 @@
   2. 呼叫 `write-spec` revise 與 `spec-by-example` 更新。
   3. 給差異、等使用者確認。
   4. 依 truth-delta 從受影響的步驟續跑。
-- [ ] **Step 5：** `system-analysis` 的委派清單加一行：「`specs/plans/NNN-*/ui/` 已存在時不重跑 ui-plan」。
+- [ ] **Step 5：** `system-analysis` 的委派清單加一行：「`specs/plans/NNN-*/ui/` 已存在時不重跑 ui-plan」（此時 `system-analysis` 已於 Task 2A 瘦身，在瘦身後的檔上加）。
 - [ ] **Step 6：** 驗證：`node scripts/check-skills.ts` 0 錯誤。
 - [ ] **Step 7：** Commit：`feat: /build orchestrator with resume and tiered stop rules`。
 
 ### Task 7: `bdd` / `implement` 讀規範與 refactor 補強
+
+> 此時 `bdd`、`implement` 已於 Task 2A 瘦身。本 Task 的新增內容不得把它們的操作規則改散或改成繞過測試。
 
 **Files:**
 - Modify: `skills/implement/SKILL.md`、`skills/implement/rules/tech-reference-loading-and-minimal-context.md`
