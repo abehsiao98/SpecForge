@@ -42,7 +42,7 @@ user-invocable: false
 ## Phase 4 -- 收斂 DSL 詞彙表
 
 1. READ 讀取 [STANDARDS.md](STANDARDS.md) 中的「DSL 必備欄位」、「後端實作語意」與「前端實作語意」。
-2. READ 若需要建立、移動 DSL row，或判斷句型應由模組或介面根承接，按需讀取 `rules/interface-module-and-dsl-ownership.md`，確認完整契約與唯一歸屬判準。
+2. READ 若需要建立、移動 DSL row，或判斷句型應由模組或介面根承接，讀取 [STANDARDS.md](STANDARDS.md) §2.1「功能模組與 DSL 歸屬」，確認完整契約與唯一歸屬判準。
 3. THINK 對每個 Gherkin 句型判斷既有 row、DataTable 欄位、預設參數與實作語意是否足夠，並依已載入判準決定唯一權威位置。
 4. WRITE 在唯一權威 DSL 檔建立或更新 row，確保句型、參數、DataTable 欄位、預設值與實作語意可直接支援 step definition。
 

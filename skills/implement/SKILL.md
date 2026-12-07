@@ -36,8 +36,8 @@ user-invocable: false
 
 ## Phase 3 -- 收斂本輪任務集（不能跳步驟）
 
-1. READ 讀取 `rules/no-skipping-steps.md` 與 `rules/parallel-execution-and-file-conflicts.md`，確認本輪任務集邊界。
-2. READ 若 `tasks.md` 當前 phase 含 `Parallel Hint`，讀取 `rules/parallel-hint-subagents-and-merge.md`。
+1. READ 讀取 `rules/no-skipping-steps.md`，確認本輪任務集邊界。
+2. READ 若 `tasks.md` 當前 phase 含 `[P]` 或 `Parallel Hint`，讀取 `rules/parallel-hint-subagents-and-merge.md`。
 3. THINK 收斂本輪任務集：有 `Parallel Hint` 則為 Hint 列出的 `[P]` 批次；否則恰好 1 個已解鎖 task。
 4. THINK 收斂執行模式：Setup 與 Foundational 直接實作並停在該則「只做／不做」；Phase 3 的 ALIGN / REMOVE / RED 走 subagent 測試層；review 走 review 迴圈；`[BDD-GREEN]` / `[BDD-REFACTOR]` 委派 `specforge:bdd`；`[CODE-REMOVE]`、`[REGRESSION]` 直接實作或直接驗證。
 
