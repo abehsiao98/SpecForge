@@ -1,16 +1,16 @@
 # Rule 1 - 每個 truth owner 必須各自維護一張表
 
 - Level: `MUST`
-- `truth-delta.md` 必須為每個 truth owner 保留獨立 section：`/technical-research`、`/api-plan`、`/data-plan`、`/dsl-refine`。
+- `truth-delta.md` 必須為每個 truth owner 保留獨立 section：`specforge:technical-research`、`specforge:api-plan`、`specforge:data-plan`、`specforge:dsl-refine`。
 - 每個 section 只記錄該 owner 負責的 truth 規格，不得把 API、data、techstack、interface feature 的變更混在同一張表。
 - 每張表固定使用 `動作`、`Truth 規格`、`改動摘要`、`原因` 四欄。
 
 ## Good Example
 
-- 這個例子是好的，因為 API 變更只出現在 `/api-plan` section。
+- 這個例子是好的，因為 API 變更只出現在 `specforge:api-plan` section。
 
 ```md
-## /api-plan
+## specforge:api-plan
 
 | 動作 | Truth 規格 | 改動摘要 | 原因 |
 | --- | --- | --- | --- |
@@ -93,8 +93,8 @@
 # Rule 4 - 高影響 MODIFY 或 DELETE 必須已有 clarify 依據
 
 - Level: `MUST`
-- 若變更會移除 API、改變既有 request/response 語意、刪除資料欄位、改寫既有 feature 行為或削弱 DSL 驗證契約，truth owner 必須先完成 `/clarify` 或在 handoff 中提供明確使用者決策。
-- `/truth-delta` 不替 truth owner 做產品決策；若缺少確認依據，應停止寫入並要求回到 owner skill 的 clarify gate。
+- 若變更會移除 API、改變既有 request/response 語意、刪除資料欄位、改寫既有 feature 行為或削弱 DSL 驗證契約，truth owner 必須先完成 `specforge:clarify` 或在 handoff 中提供明確使用者決策。
+- `specforge:truth-delta` 不替 truth owner 做產品決策；若缺少確認依據，應停止寫入並要求回到 owner skill 的 clarify gate。
 - 低風險新增、補充描述或不改外部語意的細節整理，可直接記錄。
 
 ## Good Example

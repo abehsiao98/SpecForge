@@ -46,7 +46,7 @@
 
 ## Bad Example
 
-- 這個例子是壞的，因為 API response 其實只會由 `/api-plan` 的 contract artifact 使用。
+- 這個例子是壞的，因為 API response 其實只會由 `specforge:api-plan` 的 contract artifact 使用。
 
 ````md
 ## Rule 2 - 成功與失敗回應必須分流表達

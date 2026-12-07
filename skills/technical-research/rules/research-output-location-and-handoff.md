@@ -1,7 +1,7 @@
 # Rule 1 - research 留在 plan package
 
 - Level: `MUST`
-- `/technical-research` 的 decision-driven 研究過程必須輸出到 `specs/plans/NNN-<slug>/research.md`。
+- `specforge:technical-research` 的 decision-driven 研究過程必須輸出到 `specs/plans/NNN-<slug>/research.md`。
 - `research.md` 描述本次迭代如何做技術決策，可包含替代方案、採納理由與殘餘風險。
 
 ## Good Example
@@ -23,9 +23,9 @@ specs/truth/research.md
 # Rule 2 - techstack 是 truth artifact
 
 - Level: `MUST`
-- `/technical-research` 必須把系統目前採用的技術堆疊輸出或更新到 `specs/truth/techstack.md`。
+- `specforge:technical-research` 必須把系統目前採用的技術堆疊輸出或更新到 `specs/truth/techstack.md`。
 - `specs/truth/techstack.md` 必須是完整現況，不得只描述本次增量，也不得寫「其餘以 001/002 為準」。
-- 完成後必須委派 `/truth-delta` 記錄 `/technical-research` 的 ADD / MODIFY / DELETE / NOOP。
+- 完成後必須委派 `specforge:truth-delta` 記錄 `specforge:technical-research` 的 ADD / MODIFY / DELETE / NOOP。
 
 ## Good Example
 

@@ -1,9 +1,9 @@
-# Rule 1 - 只有高影響缺口才應升級到 `/clarify`
+# Rule 1 - 只有高影響缺口才應升級到 `specforge:clarify`
 
 - Level: `MUST`
-- 只有當缺口會改變使用者故事切分、需求歸戶、主要流程、角色權限、範圍邊界、正式驗收標準或成功標準時，才應升級到 `/clarify`。
-- 若某項未定細節只影響局部 wording、次要互動、單一數值門檻或可安全延後的體驗選項，不應直接升級到 `/clarify`。
-- 不可把所有模糊處都丟給 `/clarify`，讓上游 skill 失去先行收斂需求的責任。
+- 只有當缺口會改變使用者故事切分、需求歸戶、主要流程、角色權限、範圍邊界、正式驗收標準或成功標準時，才應升級到 `specforge:clarify`。
+- 若某項未定細節只影響局部 wording、次要互動、單一數值門檻或可安全延後的體驗選項，不應直接升級到 `specforge:clarify`。
+- 不可把所有模糊處都丟給 `specforge:clarify`，讓上游 skill 失去先行收斂需求的責任。
 
 ## Good Example
 
@@ -17,7 +17,7 @@
 - 斷線時是暫停、判負還是等待重連
 
 決策：
-- 升級到 `/clarify`
+- 升級到 `specforge:clarify`
 ````
 
 ## Bad Example
@@ -32,15 +32,15 @@
 - 房間卡片主色偏藍還是偏綠
 
 決策：
-- 全部升級到 `/clarify`
+- 全部升級到 `specforge:clarify`
 ````
 
 # Rule 2 - 本輪 clarify 只收斂最高影響的 1 至 3 題
 
 - Level: `MUST`
-- `specify` 在委派 `/clarify` 前，必須先自行排序缺口，只把本輪最高影響的 1 至 3 題交給 `/clarify`。
+- `specify` 在委派 `specforge:clarify` 前，必須先自行排序缺口，只把本輪最高影響的 1 至 3 題交給 `specforge:clarify`。
 - 若高影響缺口超過 3 題，應保留最關鍵的 1 至 3 題先問，其餘留待後續輪次或在 spec 中揭露剩餘風險。
-- 不可把未整理的一長串疑問原樣丟給 `/clarify`。
+- 不可把未整理的一長串疑問原樣丟給 `specforge:clarify`。
 
 ## Good Example
 
@@ -54,7 +54,7 @@
 4. 錯誤提示文案
 
 委派：
-- 本輪只把前 3 題交給 `/clarify`
+- 本輪只把前 3 題交給 `specforge:clarify`
 ````
 
 ## Bad Example
@@ -63,7 +63,7 @@
 
 ````md
 委派：
-- 把 8 題大小不一的疑問全部交給 `/clarify`
+- 把 8 題大小不一的疑問全部交給 `specforge:clarify`
 ````
 
 # Rule 3 - 低風險未定細節應保留在 spec 中，而不是為問而問
@@ -90,13 +90,13 @@
 - 載入提示是骨架屏還是進度條
 
 決策：
-- 暫停 spec，立刻進 `/clarify`
+- 暫停 spec，立刻進 `specforge:clarify`
 ````
 
 # Rule 4 - 委派 clarify 時必須遵守下游 skill 的 session 預算
 
 - Level: `SHOULD`
-- `specify` 在委派 `/clarify` 時，應明示本輪只處理已排序的高影響題目，避免暗示下游 skill 無限制延伸提問。
+- `specify` 在委派 `specforge:clarify` 時，應明示本輪只處理已排序的高影響題目，避免暗示下游 skill 無限制延伸提問。
 - 若先前輪次已使用部分 clarify 題數，應在本輪委派時保留剩餘預算，不可假設下游 skill 仍能無上限追問。
 - 若剩餘風險已可接受，應優先讓 spec 繼續，而不是耗盡 clarify 額度追求完美資訊。
 
@@ -105,7 +105,7 @@
 - 這個例子是好的，因為它把本輪範圍與剩餘預算意識一起交代清楚。
 
 ````md
-呼叫 `/clarify`：
+以 Skill tool 呼叫 `specforge:clarify`：
 - 本輪只處理故事切分邊界與成功標準兩題
 - 其餘低風險細節保留在 spec 中
 ````
@@ -115,6 +115,6 @@
 - 這個例子是壞的，因為它把 clarify 視為無限制問卷，沒有預算意識。
 
 ````md
-呼叫 `/clarify`：
+以 Skill tool 呼叫 `specforge:clarify`：
 - 只要還有任何模糊處，就一直問到完全沒有問題為止
 ````

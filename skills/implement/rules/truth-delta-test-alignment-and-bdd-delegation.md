@@ -1,7 +1,7 @@
 # Rule 1 - 執行前必須判斷 truth delta action
 
 - Level: `MUST`
-- `/implement` 開始任務前必須從 `truth-delta.md` 與 `tasks.md` 判斷當前 task 對應 `ADD`、`MODIFY`、`DELETE` 或 `NOOP`。
+- `specforge:implement` 開始任務前必須從 `truth-delta.md` 與 `tasks.md` 判斷當前 task 對應 `ADD`、`MODIFY`、`DELETE` 或 `NOOP`。
 - 若 task 未明確連到 truth-delta row，但屬於受 truth 變更影響的 phase，必須依 phase 的 `Shared Must Read` 與 `Boundary` 推回 action。
 - 本輪 Feature 用到、尚無 stepdef、因而不在 truth-delta 的 `[BDD-RED]`，action 視為 `ADD`。
 - 若 action 無法判定且會影響測試或產品行為，應停止並回報 `tasks.md` 需要補明確參照。
@@ -12,7 +12,7 @@
 
 ```md
 T008 [BDD-ALIGN]
-truth-delta: /dsl-refine MODIFY `When: "{玩家}" 送出訊息 "{內容}"`
+truth-delta: specforge:dsl-refine MODIFY `When: "{玩家}" 送出訊息 "{內容}"`
 action: MODIFY
 ```
 
@@ -73,21 +73,21 @@ Phase 4C REGRESSION: 跑 Test Scope
 刪掉 API 欄位，但保留舊 feature file 與 step definition。
 ```
 
-# Rule 4 - 只有 Green / Refactor 才委派 `/bdd`，並帶 Test Scope
+# Rule 4 - 只有 Green / Refactor 才委派 `specforge:bdd`，並帶 Test Scope
 
 - Level: `MUST`
-- `/implement` 只在 `[BDD-GREEN]` 或 `[BDD-REFACTOR]` 呼叫 `/bdd`。
+- `specforge:implement` 只在 `[BDD-GREEN]` 或 `[BDD-REFACTOR]` 以 Skill tool 呼叫 `specforge:bdd`。
 - 呼叫時必須明確提供 `Test Scope`、truth delta action、affected truth rows、同模組 `dsl.md`、該 feature 實際使用的介面根共用 DSL rows 與 requested step。
 - 若該 feature 沒有使用介面根共用 DSL row，必須明示「無」。
-- `/implement` 只傳遞 `tasks.md` 已綁定的精確 DSL 參照，不重新判斷句型應屬模組或共用。
-- Phase 3 的 `[BDD-ALIGN]`、`[BDD-REMOVE]`、`[BDD-RED]` 不委派 `/bdd`。
+- `specforge:implement` 只傳遞 `tasks.md` 已綁定的精確 DSL 參照，不重新判斷句型應屬模組或共用。
+- Phase 3 的 `[BDD-ALIGN]`、`[BDD-REMOVE]`、`[BDD-RED]` 不委派 `specforge:bdd`。
 
 ## Good Example
 
 - 這個例子是好的，因為 Green 帶了 Test Scope。
 
 ```md
-呼叫 /bdd
+以 Skill tool 呼叫 specforge:bdd
 - requested step: green
 - Test Scope: `specs/truth/features/backend/房間聊天/單人等待與空白訊息拒絕.feature`
 - action: ADD
@@ -97,8 +97,8 @@ Phase 4C REGRESSION: 跑 Test Scope
 
 ## Bad Example
 
-- 這個例子是壞的，因為它把 Phase 3 ALIGN 當成 `/bdd` 的單一 feature red。
+- 這個例子是壞的，因為它把 Phase 3 ALIGN 當成 `specforge:bdd` 的單一 feature red。
 
 ```md
-呼叫 /bdd，requested step=red，請處理離開後清空 feature。
+以 Skill tool 呼叫 specforge:bdd，requested step=red，請處理離開後清空 feature。
 ```

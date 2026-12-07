@@ -26,12 +26,12 @@ agent 決定本輪一次做完 T008–T016，最後再一起打勾。
 # Rule 2 - 下列行為一律視為跳步驟，嚴格禁止
 
 - Level: `MUST`
-- 執行 `/implement` 時，下列行為一律視為跳步驟，必須立即停止並改回逐步執行：
+- 執行 `specforge:implement` 時，下列行為一律視為跳步驟，必須立即停止並改回逐步執行：
   1. **跳過前置**：略過仍未完成或仍被 `Dependencies`／phase 阻塞的 task，直接做後面的 task。
   2. **合併序列步驟**：把多個未標 `[P]`、也沒有 `Parallel Hint` 的已解鎖 task 併成同一輪實作或同一批回寫。
   3. **Phase 3 寫產品碼**：在 ALIGN / REMOVE / RED / review 寫入產品行為。
   4. **review 沒過就 Green**：Phase 3 review 仍有 issues，或尚未回寫，就開始 Feature Green。
-  5. **跨 BDD 步驟**：把 `[BDD-GREEN]` 與 `[BDD-REFACTOR]` 混在同一輪完成；或讓 `/bdd` 在當前 task 以外繼續吞掉其他 step / 後續 Feature phase。
+  5. **跨 BDD 步驟**：把 `[BDD-GREEN]` 與 `[BDD-REFACTOR]` 混在同一輪完成；或讓 `specforge:bdd` 在當前 task 以外繼續吞掉其他 step / 後續 Feature phase。
   6. **預做後續交付**：執行當前任務集時，順手寫入後續 task 才該交付的測試、實作、重構或整合內容。
   7. **未完成閘門就續跑**：當前任務集尚未完成對應驗證，或尚未回寫 `[X]`，就開始下一個任務集。
   8. **提前／批次打勾**：尚未驗證完成就改 `[X]`，或一次把多個尚未各自驗證完成的 task 一起打勾。
@@ -55,22 +55,22 @@ agent 回寫後才重算 T016 [BDD-GREEN]，不在 Phase 3 寫送訊 API。
 反正 RED 很簡單，順便把 Green 實作一起做完。
 ```
 
-# Rule 3 - Feature 的 `[BDD-GREEN]` / `[BDD-REFACTOR]` 必須單步委派 `/bdd`
+# Rule 3 - Feature 的 `[BDD-GREEN]` / `[BDD-REFACTOR]` 必須單步委派 `specforge:bdd`
 
 - Level: `MUST`
-- 若當前 task title 含 `[BDD-GREEN]` 或 `[BDD-REFACTOR]`，本輪只能委派 `/bdd` 執行對應那一個 `requested step`，並把該 phase 的 `Test Scope` 當範疇。
-- 禁止讓 `/bdd` 在同一輪內連續執行 Green 與 Refactor，或推進其他 Feature phase。
+- 若當前 task title 含 `[BDD-GREEN]` 或 `[BDD-REFACTOR]`，本輪只能委派 `specforge:bdd` 執行對應那一個 `requested step`，並把該 phase 的 `Test Scope` 當範疇。
+- 禁止讓 `specforge:bdd` 在同一輪內連續執行 Green 與 Refactor，或推進其他 Feature phase。
 - `[BDD-GREEN]` 只做讓 `Test Scope` 轉綠的最小實作。
 - `[BDD-REFACTOR]` 只在綠燈下做 behavior-preserving cleanup。
-- Phase 3 的 `[BDD-ALIGN]`、`[BDD-REMOVE]`、`[BDD-RED]` 不走本規則，不委派 `/bdd`。
+- Phase 3 的 `[BDD-ALIGN]`、`[BDD-REMOVE]`、`[BDD-RED]` 不走本規則，不委派 `specforge:bdd`。
 
 ## Good Example
 
-- 這個例子是好的，因為 `/bdd` 被鎖在當前 Green 與 `Test Scope`。
+- 這個例子是好的，因為 `specforge:bdd` 被鎖在當前 Green 與 `Test Scope`。
 
 ```md
 當前 task：`T016 [BDD-GREEN]`
-委派 `/bdd`：requested step=`green`，Test Scope=`單人等待與空白訊息拒絕.feature`。
+委派 `specforge:bdd`：requested step=`green`，Test Scope=`單人等待與空白訊息拒絕.feature`。
 本輪結束於綠燈與 `T016` 回寫。
 ```
 
@@ -80,7 +80,7 @@ agent 回寫後才重算 T016 [BDD-GREEN]，不在 Phase 3 寫送訊 API。
 
 ```md
 當前 task 是 `[BDD-GREEN]`。
-agent 讓 `/bdd` 順手把 Phase 3 的 RED 與後續 REFACTOR 一次跑完。
+agent 讓 `specforge:bdd` 順手把 Phase 3 的 RED 與後續 REFACTOR 一次跑完。
 ```
 
 # Rule 4 - 當前任務集邊界外的交付物一律不得預做

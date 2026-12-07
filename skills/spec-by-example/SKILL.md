@@ -1,7 +1,7 @@
 ---
 name: spec-by-example
 description: 承接新的 plan package 中的 `spec.md`，把需求收斂成 plan-side `features/acceptance/*.feature`。此 skill 只寫入 `specs/plans/NNN-*/features/acceptance/**`，不修改 `specs/truth/**`，也不更新 `truth-delta.md`。
-disable-model-invocation: true
+user-invocable: false
 ---
 
 # Spec By Example
@@ -21,7 +21,7 @@ disable-model-invocation: true
 1. READ 讀取 `rules/acceptance-gherkin-phrasing-and-structure.md`、`templates/acceptance.feature`、`templates/acceptance.example.feature`、`templates/ecommerce-example/features/acceptance/order-placement-and-payment-timeout.feature`、`templates/ecommerce-example/features/acceptance/inventory-reservation-and-oversell.feature`、`templates/ecommerce-example/features/acceptance/discount-stacking-and-exclusion.feature`、`templates/ecommerce-example/features/acceptance/threshold-gift-and-conditional-cancel.feature` 與 `templates/ecommerce-example/features/acceptance/shipping-zones-and-free-shipping.feature`，確認 acceptance Gherkin 的顆粒度、句型、Rule / Example 邊界與完成樣貌。
 2. THINK 依 `spec.md` 的 User Stories、Acceptance Criteria、邊界情況與全域需求，收斂少量但關鍵的 Journey 型驗收流程。
 3. READ 若需求存在會改變 Journey、規則歸屬、驗收結果或切檔的高影響缺口，讀取 `rules/gap-marking-and-clarify-escalation.md`。
-4. DELEGATE 若仍有高影響缺口，呼叫 `/clarify`；未收斂前停止，不自行假設答案。
+4. DELEGATE 若仍有高影響缺口，以 Skill tool 呼叫 `specforge:clarify`；未收斂前停止，不自行假設答案。
 
 ## Phase 3 -- 產出 acceptance Gherkin
 
@@ -31,4 +31,4 @@ disable-model-invocation: true
 
 ## Phase 4 -- 交付後續 handoff
 
-1. WRITE 向使用者回報寫入的 acceptance feature files、已澄清決策、剩餘 `# [need clarification]`，以及是否可進入 `/system-analysis` 或 `/dsl-refine`。
+1. WRITE 向使用者回報寫入的 acceptance feature files、已澄清決策、剩餘 `# [need clarification]`，以及是否可進入 `specforge:system-analysis` 或 `specforge:dsl-refine`。

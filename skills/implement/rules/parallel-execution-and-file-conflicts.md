@@ -1,7 +1,7 @@
 # Rule 1 - `[P]` 是可平行許可；Parallel Hint 則是必須一次派出的批次
 
 - Level: `MUST`
-- 在 `/implement` One-Shot 一輪恰好 1 個 task 的前提下，任務帶有 `[P]` 且沒有 `Parallel Hint` 時，只表示它在理論上可與其他 `[P]` task 平行，不表示必須綁成同一輪。
+- 在 `specforge:implement` One-Shot 一輪恰好 1 個 task 的前提下，任務帶有 `[P]` 且沒有 `Parallel Hint` 時，只表示它在理論上可與其他 `[P]` task 平行，不表示必須綁成同一輪。
 - 若當前 phase 有 `Parallel Hint`，必須依 `rules/parallel-hint-subagents-and-merge.md` 一次派出 Hint 列出的 `[P]` 批次。
 - 未標 `[P]` 的序列 task 不得併批。Feature phase 預設序列。
 

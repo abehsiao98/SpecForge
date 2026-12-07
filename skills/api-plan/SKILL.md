@@ -1,7 +1,7 @@
 ---
 name: api-plan
-description: Truth owner skill。根據 plan package、system-analysis handoff 與現有 API truth，更新 `specs/truth/contracts/**`，支援 ADD / MODIFY / DELETE / NOOP API 語意單元，並委派 `/truth-delta` 記錄本輪 API truth 改動。
-disable-model-invocation: true
+description: Truth owner skill。根據 plan package、system-analysis handoff 與現有 API truth，更新 `specs/truth/contracts/**`，支援 ADD / MODIFY / DELETE / NOOP API 語意單元，並委派 `specforge:truth-delta` 記錄本輪 API truth 改動。
+user-invocable: false
 ---
 
 # API Plan
@@ -13,12 +13,12 @@ disable-model-invocation: true
 ## Phase 1 -- 對齊 API truth 與 plan handoff
 
 1. READ 讀取使用者需求、呼叫者 handoff、plan package 的 `spec.md`、`research.md`、`plan.md`、`truth-delta.md`、`specs/truth/techstack.md`、既有 `specs/truth/contracts/**` 與指定後端 / API 介面名稱。
-2. READ 讀取 `.agents/constitution/CONSTITUTION.md`、`.agents/constitution/shared.md` 與 `.agents/constitution/skills/api-plan/openapi.md`。
+2. READ 讀取 `.claude/constitution/CONSTITUTION.md`、`.claude/constitution/shared.md` 與 `.claude/constitution/skills/api-plan/openapi.md`。
 
 ## Phase 2 -- 盤點 API ADD / MODIFY / DELETE
 
 1. THINK 依需求、handoff、現有 OpenAPI 與 truth-delta，整理本輪要新增、修改、刪除或保持不變的 operation、schema、field、response、error code 與狀態轉移語意。
-2. DELEGATE 若高影響 MODIFY / DELETE 會改變既有對外契約、請求/回應形狀、錯誤模型或狀態轉移，且尚未有明確使用者決策，呼叫 `/clarify`；未收斂前停止。
+2. DELEGATE 若高影響 MODIFY / DELETE 會改變既有對外契約、請求/回應形狀、錯誤模型或狀態轉移，且尚未有明確使用者決策，以 Skill tool 呼叫 `specforge:clarify`；未收斂前停止。
 
 ## Phase 3 -- 更新 API truth
 
@@ -30,5 +30,5 @@ disable-model-invocation: true
 
 ## Phase 4 -- 更新 truth-delta 並交付
 
-1. DELEGATE 呼叫 `/truth-delta`，傳入 plan package、truth root、owner `/api-plan` 與本輪 API truth 改動列。
-2. WRITE 向使用者回報更新的 API truth 路徑、主要操作與 schema 變更、是否進入 `/clarify`、truth-delta 更新結果，以及是否可交給後續實作或 `/tasks`。
+1. DELEGATE 以 Skill tool 呼叫 `specforge:truth-delta`，傳入 plan package、truth root、owner `specforge:api-plan` 與本輪 API truth 改動列。
+2. WRITE 向使用者回報更新的 API truth 路徑、主要操作與 schema 變更、是否進入 `specforge:clarify`、truth-delta 更新結果，以及是否可交給後續實作或 `specforge:tasks`。

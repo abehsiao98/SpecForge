@@ -1,7 +1,7 @@
 # Rule 1 - 開始實作前必須先盤點專案現有測試入口與 BDD 落點
 
 - Level: `MUST`
-- 在 `/bdd` 進入 `red`、`green` 或 `refactor` 前，必須先確認專案現有的 `feature` 目錄、step definitions、support files、hooks、fixtures、產品碼落點與測試啟動方式。
+- 在 `specforge:bdd` 進入 `red`、`green` 或 `refactor` 前，必須先確認專案現有的 `feature` 目錄、step definitions、support files、hooks、fixtures、產品碼落點與測試啟動方式。
 - 若專案已有既定目錄結構、命名規約或 runner，應優先沿用，不可無故另起一套平行結構。
 - 盤點的目的，是讓本輪 scope 落到既有測試與產品碼真實入口，而不是從規格層猜測檔案應該放哪裡。
 
@@ -66,7 +66,7 @@ rerun 策略：
 - Level: `SHOULD`
 - 若專案已有 API fixture、factory、seed helper、測試資料 builder、repository helper 或測試專用 service，應優先用這些入口建立 Given 狀態，而不是預設走完整 UI。
 - 只有當 `feature file` 與 `dsl.md` 明確要求以 UI 層驗收 Given，或既有技術入口不足以表達需求時，才考慮在 Given 使用較慢的端到端流程。
-- 此判斷會直接影響 `/bdd` 在範疇內 sequentially 推進多個 slices 時的速度與穩定度。
+- 此判斷會直接影響 `specforge:bdd` 在範疇內 sequentially 推進多個 slices 時的速度與穩定度。
 
 ## Good Example
 
