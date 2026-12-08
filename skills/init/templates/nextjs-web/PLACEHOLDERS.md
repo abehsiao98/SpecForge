@@ -7,7 +7,7 @@
 
 | Placeholder | 說明 | 範例 |
 |:---|:---|:---|
-| `{{PROJECT_NAME}}` | 專案名稱（kebab-case），workspace 套件 scope（`@{{PROJECT_NAME}}/core`）由此衍生 | `my-shop` |
+| `{{PROJECT_NAME}}` | 專案名稱（kebab-case），workspace 套件 scope（`@{{PROJECT_NAME}}/shared`）由此衍生 | `my-shop` |
 | `{{PROJECT_TITLE}}` | 頁面標題 | `My Shop` |
 | `{{PROJECT_DESCRIPTION}}` | meta description | `My Shop Platform` |
 

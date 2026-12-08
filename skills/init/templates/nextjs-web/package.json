@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@hey-api/client-next": "{{CLIENT_NEXT_VERSION}}",
-    "@{{PROJECT_NAME}}/core": "workspace:*",
+    "@{{PROJECT_NAME}}/shared": "workspace:*",
     "next": "{{NEXT_VERSION}}",
     "react": "{{REACT_VERSION}}",
     "react-dom": "{{REACT_VERSION}}",
