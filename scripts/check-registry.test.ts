@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { validateRegistry } from "./check-registry.ts";
 
 type Fm = Record<string, string | string[]>;
@@ -102,4 +103,9 @@ test("missing profile.md is reported", () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("real registry (skills/init/templates/stacks) is valid", () => {
+  const stacks = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "init", "templates", "stacks");
+  assert.deepEqual(validateRegistry(stacks), []);
 });

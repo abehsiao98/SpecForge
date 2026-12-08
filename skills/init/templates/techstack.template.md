@@ -1,7 +1,6 @@
 # Phase 0 技術堆疊總結：{{PROJECT_TITLE}}
 
 > 本檔是 `specs/truth/techstack.md` 的初始內容，由 `/specforge:init` 寫入；之後只由 `technical-research` 依需求增修。
-> 技術棧固定為 .NET + Next.js + PostgreSQL，不做堆疊選擇題。
 
 ## 三個基礎問題的答案（init 已回答，下游 skill 不再逐題必問）
 
@@ -67,14 +66,14 @@
 | 契約 codegen（web） | `@hey-api/openapi-ts`（精確版號） | 由 `specs/truth/contracts/openapi.yaml` 生成 TS client |
 | 契約 codegen（後端） | `NSwag` | 由 `specs/truth/contracts/openapi.yaml` 生成 .NET DTO |
 
-## 本次（Phase 1）範圍外
+## 範圍外
 
 ### 非目標（不做）
 - 驗證／授權（登入、token、密碼雜湊、路由保護）
 - Desktop app
 - PWA（Service Worker、離線快取）
 
-### 已設計，Phase 2 引入
+### 已設計，之後引入
 - 行動端 `apps/mobile`（Expo / React Native）
 - 雙 BFF 分層：Next.js／Expo 的 API routes 作薄 BFF，核心業務與 DB 收斂於 `services/core`
 - 核心換實作：`services/core` 可為 .NET Minimal API 或 Node Hono（init 目前固定 .NET；換實作時由契約＋Gherkin/DSL 重生，不做遷移）
