@@ -7,11 +7,11 @@
 
 | 問題 | 答案 |
 | --- | --- |
-| 各端 BDD techstack | 後端 `api`：**Reqnroll**（xUnit + WebApplicationFactory）；web：**playwright-bdd** |
+| 各端 BDD techstack | 核心 `core`：**Reqnroll**（xUnit + WebApplicationFactory）；web：**playwright-bdd** |
 | 測試策略 | **E2E**（各端都是，未經使用者改判前不變） |
-| 系統有哪些端 | **`api`**（`apps/api`）+ **`web`**（`apps/web`） |
+| 系統有哪些端 | **`core`**（`services/core`）+ **`web`**（`apps/web`） |
 
-驗收 feature 的歸屬：`specs/truth/features/backend/` 由後端 Reqnroll 執行，`specs/truth/features/frontend/` 由 web playwright-bdd 執行。
+驗收 feature 的歸屬：`specs/truth/features/core/` 由後端 Reqnroll 執行，`specs/truth/features/web/` 由 web playwright-bdd 執行。
 
 ## 技術堆疊總覽
 
@@ -26,7 +26,7 @@
 | API client | `@hey-api/openapi-ts` + `@hey-api/client-next` | 由 `specs/truth/contracts/openapi.yaml` 生成型別安全 client |
 | 呼叫後端 | `serverFetch` / `clientFetch`（`lib/`） | 禁止原生 `fetch()`；base URL 只來自 `NEXT_PUBLIC_API_BASE_URL` |
 
-### 後端（`apps/api`）
+### 後端（`services/core`）
 
 | 類別 | 採用技術 | 用途 |
 | --- | --- | --- |
@@ -50,8 +50,8 @@
 
 | 類別 | 採用技術 | 用途 |
 | --- | --- | --- |
-| 後端 BDD techstack | `Reqnroll` + `xUnit` + `WebApplicationFactory` + `Testcontainers.PostgreSql` | 後端 E2E：跑 `specs/truth/features/backend/` Gherkin，in-process 打 API 並驗 DB 權威狀態 |
-| 前端 BDD techstack | `playwright-bdd`（`Playwright` + Gherkin） | web E2E：`bddgen` 由 `specs/truth/features/frontend/` Gherkin 產生測試後以 `playwright test` 執行，操作畫面並對到後端權威狀態 |
+| 後端 BDD techstack | `Reqnroll` + `xUnit` + `WebApplicationFactory` + `Testcontainers.PostgreSql` | 後端 E2E：跑 `specs/truth/features/core/` Gherkin，in-process 打 API 並驗 DB 權威狀態 |
+| 前端 BDD techstack | `playwright-bdd`（`Playwright` + Gherkin） | web E2E：`bddgen` 由 `specs/truth/features/web/` Gherkin 產生測試後以 `playwright test` 執行，操作畫面並對到後端權威狀態 |
 | 架構守門（後端） | `ArchUnitNET` | VSA 切片隔離 |
 | 架構守門（web） | `eslint-plugin-boundaries` | 切片與層級隔離 |
 | Lint / Format（後端） | Roslyn analyzers + `StyleCop.Analyzers` + `CSharpier` | 程式碼規則與排版 |
@@ -62,16 +62,19 @@
 | 類別 | 採用技術 | 用途 |
 | --- | --- | --- |
 | Monorepo | `pnpm` workspace（可選 `just`） | 套件管理與任務入口 |
-| 共用套件 | `packages/core` | Result、ProblemDetails、assert 等跨 app 型別與工具 |
+| 共用套件 | `packages/shared` | Result、assert、ValueOf 等跨 app 的非契約型別與工具 |
 | TypeScript | `TypeScript 5` strict | 共用 `packages/tsconfig` 嚴格設定 |
 | 契約 codegen（web） | `@hey-api/openapi-ts`（精確版號） | 由 `specs/truth/contracts/openapi.yaml` 生成 TS client |
 | 契約 codegen（後端） | `NSwag` | 由 `specs/truth/contracts/openapi.yaml` 生成 .NET DTO |
 
-## 本次開發不引入的技術
+## 本次（Phase 1）範圍外
 
+### 非目標（不做）
 - 驗證／授權（登入、token、密碼雜湊、路由保護）
 - Desktop app
 - PWA（Service Worker、離線快取）
-- 多服務與服務間通訊：目前只有單一後端服務
+
+### 已設計，Phase 2 引入
 - 行動端 `apps/mobile`（Expo / React Native）
-- 後端換語言：後端固定為 .NET；真要換時從 Gherkin + DSL 重生，不做遷移
+- 雙 BFF 分層：Next.js／Expo 的 API routes 作薄 BFF，核心業務與 DB 收斂於 `services/core`
+- 核心換實作：`services/core` 可為 .NET Minimal API 或 Node Hono（init 目前固定 .NET；換實作時由契約＋Gherkin/DSL 重生，不做遷移）

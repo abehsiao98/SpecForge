@@ -18,9 +18,9 @@ test package:
 test-all:
     pnpm -r test:bdd
 
-# Run BDD tests of the .NET backend
-test-dotnet:
-    dotnet test apps/api
+# Run BDD tests of the .NET core
+test-core:
+    dotnet test services/core
 
 # === Codegen ===
 

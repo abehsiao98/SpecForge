@@ -1,6 +1,6 @@
 # 後端技術規格：.NET 10
 
-> 本文件是 `apps/backend/dotnet-api` 的技術細節與資料夾結構。
+> 本文件是 `services/core` 的技術細節與資料夾結構。
 > 本專案無驗證／授權（no auth）；資料庫為 PostgreSQL。
 > 語法以 Context7 查到的最新文件為準。
 
@@ -32,7 +32,7 @@ template 用 placeholder，`/init` scaffold 時取最新穩定版填入。NuGet 
 ## 資料夾結構
 
 ```text
-apps/backend/dotnet-api/
+services/core/
 ├── Features/
 │   └── [FeatureName]/
 │       └── [Action]/

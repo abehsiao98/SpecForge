@@ -1,6 +1,6 @@
 # 前端技術規格：Next.js
 
-> 本文件是 `apps/frontend/nextjs-web` 的技術細節與資料夾結構。
+> 本文件是 `apps/web` 的技術細節與資料夾結構。
 > 本專案無驗證／授權（no auth）。
 > 語法以 Context7 查到的最新文件為準。
 
@@ -33,7 +33,7 @@ template 用 `${PLACEHOLDER}`，`/init` scaffold 時以 `npm view <pkg>@<major> 
 ## 資料夾結構
 
 ```text
-apps/frontend/nextjs-web/
+apps/web/
 ├── app/
 │   ├── layout.tsx
 │   └── page.tsx

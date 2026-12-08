@@ -1,6 +1,6 @@
 # C# 程式碼約束
 
-> 適用：`apps/backend/dotnet-api`
+> 適用：`services/core`
 
 ---
 

@@ -8,7 +8,7 @@
 |:---|:---|:---|:---|
 | **Node.js** | 24.0.0 | [fnm](https://github.com/Schniz/fnm)：`fnm install 24` 或 [官網下載](https://nodejs.org/) | web 工具鏈 |
 | **pnpm** | 9.0.0 | `corepack enable pnpm` 或 `npm i -g pnpm` | Workspace 管理 |
-| **.NET SDK** | 10.0 | [官網下載](https://dotnet.microsoft.com/download/dotnet/10.0) | `apps/api` 後端 |
+| **.NET SDK** | 10.0 | [官網下載](https://dotnet.microsoft.com/download/dotnet/10.0) | `services/core` 後端 |
 | **Docker** | 最新穩定版 | [官網下載](https://www.docker.com/products/docker-desktop/) | Testcontainers（後端 BDD 啟動 PostgreSQL） |
 | **Git** | 2.x | 通常已預裝；Windows：[Git for Windows](https://git-scm.com/download/win) | 版控 |
 

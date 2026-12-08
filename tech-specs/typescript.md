@@ -1,6 +1,6 @@
 # TypeScript 程式碼約束
 
-> 適用：`apps/frontend/nextjs-web`、`packages/*`
+> 適用：`apps/web`、`packages/*`
 > 語法以 Context7 查到的最新文件為準。
 
 ---
