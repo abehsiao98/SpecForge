@@ -398,7 +398,7 @@ const HELP = `${USAGE}
 options:
   -h, --help            show this help message and exit
   --root <features-root>
-                        介面 features 根目錄，例如 specs/truth/features/backend
+                        介面 features 根目錄，例如 specs/truth/features/core
 `
 
 const usageError = (message: string): CliOutcome => {

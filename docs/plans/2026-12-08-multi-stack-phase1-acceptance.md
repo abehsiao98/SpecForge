@@ -13,7 +13,9 @@
    - `services/core/`（.NET core）
    - `apps/web/`（Next.js）
    - `packages/shared/`
-   - `specs/truth/features/core/` 與 `specs/truth/features/web/`（init 時為空殼）
+   - `specs/truth/`，內含 `contracts/`（空殼）與 `techstack.md`
+
+   注意：init **不會**建立 `specs/truth/features/core/` 與 `specs/truth/features/web/`；這兩個正規 feature 目錄在第一次 `/build` 時才會產生（由 dsl-refine 寫入第一個 feature）。下方 smoke 的 scenario 來自模板自帶的 smoke feature（`services/core/Tests/Smoke/Health.feature`、`apps/web/e2e/smoke/smoke.feature`），與 `specs/truth/features` 無關。
 
 ## 兩項 smoke（都必須通過）
 
