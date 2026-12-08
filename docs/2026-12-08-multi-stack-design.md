@@ -126,8 +126,8 @@ specs/truth/     contracts/openapi.yaml（核心權威契約）、features/...�
 ## builder-check 解析與定案（reviewer 讀過，以下多為設計者的 call）
 
 **分期**
-- **Phase 1（本輪）= 泛化 + 併入既有兩 stack，不加新 stack**：monorepo 殼泛化成可組合的 apps/services/packages、端名 canonical 化成 core/web/mobile、既有 .NET+Next 併入 registry。不加 Hono/Expo、不插 BFF。
-- **Phase 2+（擴充，之後依指示）= onboarding 新 stack**（Expo、Hono）。Hono 的 BDD 工具、Expo 的驗收工具（Maestro/Detox…）、mobile emulator 能否在環境內跑 → 留到該步決定/驗證。
+- **Phase 1（已完成）= 命名／佈局正規化**：端名 canonical 化成 `core`/`web`（`mobile` 預留）、feature 目錄泛化為 `features/<end>/`、佈局搬成 `services/core` + `apps/web` + `packages/shared`。純機械式 rename／restructure；**不**建 registry、**不**加新 stack、**不**插 BFF。
+- **Phase 2+（擴充，之後依指示）**：registry ＋ 選 stack 機制、monorepo 殼泛化成可組合片段、onboarding 新 stack（Expo、Hono）、dual-BFF、`packages/contracts`。registry 設計見 `docs/2026-12-08-phase2-stack-registry-design.md`。Hono 的 BDD 工具、Expo 的驗收工具（Maestro/Detox…）、mobile emulator 能否在環境內跑 → 留到該步決定/驗證。
 
 **定案（對應 reviewer 八問）**
 1. **BFF 可選、非強制**。只有 web 的專案可直連 core（＝現有模板，不變）；BFF 在「多客戶端 / 需客戶端專屬調整」時才加。→ Phase 1 純結構泛化，**不插入 BFF**。

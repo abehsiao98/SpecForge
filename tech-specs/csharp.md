@@ -116,7 +116,7 @@ string GetStatusLabel(OrderStatus status) => status switch
 - File-scoped namespace + 一檔一型別：
 
 ```csharp
-namespace DotnetApi.Features.Items.CreateItem;
+namespace {{PROJECT_NAMESPACE}}.Features.Items.CreateItem;
 
 public sealed class CreateItemEndpoint : IEndpointModule { ... }
 ```

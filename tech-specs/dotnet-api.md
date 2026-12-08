@@ -136,7 +136,7 @@ Reqnroll 必須用 `<ReqnrollFeatureFiles>` 引入 feature file：
       "disposeHttpClient": false,
       "useBaseUrl": false,
       "generateBaseUrlProperty": false,
-      "namespace": "DotnetApi.Generated",
+      "namespace": "{{PROJECT_NAMESPACE}}.Generated",
       "output": "Generated/Contracts.g.cs"
     }
   }

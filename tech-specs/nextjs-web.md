@@ -16,7 +16,6 @@
 | Validation | **Zod**——Route Handler request body 驗證；型別以 `z.infer` 推導 |
 | Client-Side Fetching | **TanStack Query**——僅 Client Component（Server Component 用 @hey-api/client-next） |
 | API Client | **@hey-api/openapi-ts + @hey-api/client-next**——plugin `'@hey-api/client-next'`（獨立套件）；精確版號 |
-| PWA | **Serwist**——精確版號 |
 | Linter / Formatter | **Biome + ESLint**——Biome 排版、ESLint 架構糾察 |
 | Architecture Guard | **eslint-plugin-boundaries** |
 | E2E / BDD Testing | **playwright-bdd**（Playwright + Gherkin feature） |
@@ -155,6 +154,5 @@ const url = process.env['NEXT_PUBLIC_API_BASE_URL']
 | 項目 | 風險說明與緩解措施 |
 | :--- | :--- |
 | **`exactOptionalPropertyTypes` vs @hey-api/client-next** | 生成的 client 碼 optional property 未加 `\| undefined`，與此 tsconfig 選項衝突。**解法**：tsconfig exclude `lib/api/`。 |
-| **PWA Cache Strategy** | Serwist 必須將 App Router 的 RSC Payload（`_next/data`）排除快取，否則使用者會看到過期的 Server Component 內容 |
 | **@hey-api/openapi-ts 版本鎖定** | pre-v1，每個 minor 可能含 breaking changes；`package.json` 必須精確版號 |
 | **E2E API Host 分離** | `NEXT_PUBLIC_API_BASE_URL` 必須與 Next.js dev server host 不同 port |

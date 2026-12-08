@@ -13,6 +13,8 @@
 
 **Spec:** `docs/重構計畫.md`（已核准；§4–§9 為本計畫依據；§10 的未決事項都不擋本計畫）＋ `docs/skill-slim-design.md`（已核准 2026-12-07，列出每支 skill 的用處與瘦身原則；本計畫 Task 2A 及受影響 Task 依它執行）。
 
+> **註（2026-12-08）：** 本計畫為當時記錄。佈局命名已由 multi-stack Phase 1 正規化（`apps/api`→`services/core`、`packages/core`→`packages/shared`、端 `api`→`core`、`features/backend|frontend`→`features/core|web`）。文內舊路徑未回改，實際以 `skills/` 現況與 `docs/2026-12-08-multi-stack-phase1.md` 為準。
+
 **起點（git tag `aixbdd-baseline`）：**
 - `skills/`：已決定保留的 15 支 aixbdd skill。目前內容與 aixbdd 原版逐字相同，只有中文檔名與目錄名已改成英文（檔內引用已同步）；`specify` 尚未改名。本計畫在原地修改它們：Task 2 先做機械改寫（此階段 `git diff -M aixbdd-baseline -- skills/` 應只見機械差異），Task 2A 再依 `docs/skill-slim-design.md` 瘦身（瘦身後差異會很大，改以 `check-skills.ts` 與 Task 10 sandbox 實跑驗證，不再用 baseline 逐字比對）。
 - `ref/port/`：第一次移植試作，包含：

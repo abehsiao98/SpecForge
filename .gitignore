@@ -2,3 +2,8 @@
 node_modules/
 *.tsbuildinfo
 dist/
+
+# 參考素材 / scratch — 不屬於 plugin（見 CLAUDE.md）。
+# 註：ref/port 與 ref/clarify-over-specs-rules 早已 committed，仍受追蹤；
+# 此規則只擋未追蹤的新 scratch（如 ref/Abe、ref/aixbdd）被誤加。
+/ref/
