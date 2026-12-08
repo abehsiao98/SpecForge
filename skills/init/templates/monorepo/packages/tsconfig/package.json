@@ -1,0 +1,5 @@
+{
+  "name": "@{{PROJECT_NAME}}/tsconfig",
+  "private": true,
+  "files": ["base.json"]
+}

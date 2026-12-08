@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+.next/
+out/
+
+# .NET
+bin/
+obj/
+
+# Generated code (re-generate with pnpm generate)
+lib/api/
+Generated/
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# IDE
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test reports
+.features-gen/
+playwright-report/
+test-results/
+TestResults/
+coverage/

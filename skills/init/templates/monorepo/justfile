@@ -1,0 +1,48 @@
+# === {{PROJECT_TITLE}} Task Runner ===
+# Usage: just <recipe> [args...]
+# List all recipes: just --list
+#
+# 規劃與實作流程由 Claude Code skills 驅動（/specify、/build），見 specs/truth/techstack.md。
+# 這裡只放建置、測試與檢查指令。
+
+set dotenv-load
+set windows-shell := ["powershell.exe", "-NoProfile", "-Command"]
+
+# === Test ===
+
+# Run BDD tests for one workspace package (e.g. just test web)
+test package:
+    pnpm --filter {{package}} test:bdd
+
+# Run BDD tests across all pnpm workspace packages
+test-all:
+    pnpm -r test:bdd
+
+# Run BDD tests of the .NET backend
+test-dotnet:
+    dotnet test apps/api
+
+# === Codegen ===
+
+# Regenerate clients / schemas from specs/truth/contracts/openapi.yaml
+generate:
+    pnpm -r generate
+
+# === Build & Lint ===
+
+build package:
+    pnpm --filter {{package}} build
+
+build-all:
+    pnpm -r build
+
+lint:
+    pnpm -r lint
+
+# === Dev ===
+
+dev package:
+    pnpm --filter {{package}} dev
+
+install:
+    pnpm install

@@ -1,0 +1,36 @@
+# nextjs-web Placeholder Variables
+
+> `/specforge:init` Step 3 讀取此檔，逐一解析所有 placeholder。
+> web package 名稱固定為 `web`（`pnpm --filter web ...`），不另設 placeholder。
+
+## 使用者輸入（由專案名稱衍生）
+
+| Placeholder | 說明 | 範例 |
+|:---|:---|:---|
+| `{{PROJECT_NAME}}` | 專案名稱（kebab-case），workspace 套件 scope（`@{{PROJECT_NAME}}/core`）由此衍生 | `my-shop` |
+| `{{PROJECT_TITLE}}` | 頁面標題 | `My Shop` |
+| `{{PROJECT_DESCRIPTION}}` | meta description | `My Shop Platform` |
+
+## 版本解析（`npm view <pkg>@<major> version`）
+
+| Placeholder | 指令 |
+|:---|:---|
+| `{{NEXT_VERSION}}` | `npm view next@16 version` |
+| `{{REACT_VERSION}}` | `npm view react@19 version` |
+| `{{TYPES_REACT_VERSION}}` | `npm view @types/react@19 version` |
+| `{{CLIENT_NEXT_VERSION}}` | `npm view @hey-api/client-next version` |
+| `{{PLAYWRIGHT_VERSION}}` | `npm view @playwright/test@1 version` |
+| `{{PLAYWRIGHT_BDD_VERSION}}` | `npm view playwright-bdd version`（確認其 peer `@playwright/test` 範圍涵蓋上一列版本） |
+| `{{ZUSTAND_VERSION}}` | `npm view zustand@5 version` |
+| `{{ZOD_VERSION}}` | `npm view zod@4 version` |
+| `{{SERVER_ONLY_VERSION}}` | `npm view server-only version` |
+| `{{OPENAPI_TS_VERSION}}` | `npm view @hey-api/openapi-ts version` |
+| `{{BIOME_VERSION}}` | `npm view @biomejs/biome@1 version` |
+| `{{TSX_VERSION}}` | `npm view tsx@4 version` |
+| `{{TYPESCRIPT_VERSION}}` | `npm view typescript@5 version` |
+| `{{ESLINT_VERSION}}` | `npm view eslint@9 version` |
+| `{{ESLINT_BOUNDARIES_VERSION}}` | `npm view eslint-plugin-boundaries@6 version` |
+| `{{TYPES_NODE_VERSION}}` | `npm view @types/node@24 version` |
+| `{{TYPESCRIPT_ESLINT_VERSION}}` | `npm view typescript-eslint@8 version`（供 `packages/eslint-config` 使用） |
+
+> 版本一律寫成精確版號（不加 `^`、`~`）。`@hey-api/openapi-ts` 為 pre-v1，尤其不可浮動。

@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <RootNamespace>{{PROJECT_NAMESPACE}}</RootNamespace>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <InterceptorsNamespaces>$(InterceptorsNamespaces);Microsoft.AspNetCore.Http.Validation.Generated</InterceptorsNamespaces>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="{{ASPNET_VERSION}}" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="{{NPGSQL_EF_VERSION}}" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="{{EF_CORE_VERSION}}" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="{{TEST_SDK_VERSION}}" />
+    <PackageReference Include="ArchUnitNET.xUnit" Version="{{ARCHUNIT_VERSION}}" />
+    <PackageReference Include="Reqnroll" Version="{{REQNROLL_VERSION}}" />
+    <PackageReference Include="Reqnroll.Tools.MsBuild.Generation" Version="{{REQNROLL_VERSION}}" />
+    <PackageReference Include="Reqnroll.xUnit" Version="{{REQNROLL_VERSION}}" />
+    <PackageReference Include="Testcontainers.PostgreSql" Version="{{TESTCONTAINERS_DOTNET_VERSION}}" />
+    <PackageReference Include="xunit" Version="{{XUNIT_VERSION}}" />
+    <PackageReference Include="StyleCop.Analyzers" Version="{{STYLECOP_VERSION}}">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="xunit.runner.visualstudio" Version="{{XUNIT_RUNNER_VERSION}}">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!-- Truth features stay in specs/truth; link them in. Reqnroll only generates tests for the
+       ReqnrollFeatureFiles item (SpecFlowFeature is silently ignored: builds, but 0 tests).
+       Tests/Smoke/*.feature inside the project is picked up by default globbing. -->
+  <ItemGroup>
+    <ReqnrollFeatureFiles Include="../../specs/truth/features/backend/**/*.feature"
+                          Link="Tests/Features/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>
