@@ -145,5 +145,6 @@ specs/truth/     contracts/openapi.yaml（核心權威契約）、features/...�
 ## 下一步（流程）
 
 1. ✅ 使用者已核可架構 + 關鍵決定；✅ builder-check 完成、上述定案已回填。
-2. → `superpowers:writing-plans` 寫 **Phase 1** 實作計畫（泛化 + 併入既有兩 stack）→ subagent-driven-development 實作。
+2. ✅ **Phase 1：實作完成（命名／佈局正規化；gates 綠），live init smoke 待使用者手動驗收**（見 `docs/plans/2026-12-08-multi-stack-phase1-acceptance.md`）。
+   - Phase 1 範圍僅限命名／佈局正規化；registry／選擇／onboarding 與新 stack（Expo mobile、Hono core、dual-BFF、`packages/contracts`）屬 Phase 2。
 3. Phase 2+ onboarding 新 stack，依使用者稍後指示。
