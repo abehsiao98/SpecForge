@@ -17,7 +17,7 @@ user-invocable: false
 1. READ 使用者需求、呼叫者要求、`specs/plans/` 既有編號、`specs/truth/**` 的高層現況，以及 `specs/truth/techstack.md`。
 2. READ `rules/techstack-conflict-check.md`，需求與 techstack 不一致時依該規則處理。
 3. READ `templates/spec.template.md`、`templates/spec.example.md`、`templates/requirements-checklist.md`、`templates/requirements-checklist.example.md`。
-4. READ `.claude/constitution/CONSTITUTION.md`、`.claude/constitution/shared.md`、`.claude/constitution/skills/write-spec/spec.md` 與 `.claude/constitution/skills/write-spec/requirements-checklist.md`，視為高於本地 artifact 規範的約束。
+4. 存在才讀：READ `.claude/constitution/CONSTITUTION.md`、`.claude/constitution/shared.md`、`.claude/constitution/skills/write-spec/spec.md` 與 `.claude/constitution/skills/write-spec/requirements-checklist.md`，視為高於本地 artifact 規範的約束。
 5. 依模式分支：
    - `new`：READ `rules/plan-folder-naming-and-output-location.md`；WRITE 建立 `specs/plans/NNN-<slug>/`、`checklists/` 與 `truth-delta.md` 骨架。
    - `revise`：READ `rules/revise-mode-writeback-and-cleanup.md`，定位目標 plan；不建立新目錄、不動 `truth-delta.md`。
@@ -25,7 +25,7 @@ user-invocable: false
 ## Phase 2 -- 收斂缺口
 
 1. THINK 整理主要使用者目標、核心流程、顯性限制、品質期望、可能的 ADD / MODIFY / DELETE 意圖與範圍邊界。
-2. DELEGATE 高影響缺口與 techstack 衝突，以 Skill tool 呼叫 `specforge:clarify`；何時問、問幾題、不腦補，依 `skills/_shared/clarify-and-gaps.md`。本 skill 的高影響缺口：會改變故事切分、需求歸戶、主要流程、角色權限、範圍邊界、成功標準，或高影響修改／刪除既有 truth 行為。未收斂前停止。
+2. DELEGATE 高影響缺口與 techstack 衝突，以 Skill tool 呼叫 `specforge:clarify`（techstack 衝突的提問為 `MUST`，須問到有答案才繼續，不受 `_shared` 的題數預算與延後規則限制）；何時問、問幾題、不腦補，依 `skills/_shared/clarify-and-gaps.md`。本 skill 的高影響缺口：會改變故事切分、需求歸戶、主要流程、角色權限、範圍邊界、成功標準，或高影響修改／刪除既有 truth 行為。未收斂前停止。
 
 ## Phase 3 -- 建立或修訂 spec 語意骨架
 

@@ -20,9 +20,9 @@
 | 類別 | 採用技術 | 用途 |
 | --- | --- | --- |
 | Web 框架 | `Next.js 16`（App Router） | 需要 SEO 的 webapp |
-| UI | `Tailwind CSS 4` + `shadcn/ui` | 樣式與元件 |
+| UI | `Tailwind CSS 4` + `shadcn/ui` | 樣式與元件；由 `/build` 按功能安裝 |
 | Client 狀態 | `Zustand 5` | client 端 UI 狀態 |
-| 伺服器資料 | `TanStack Query 5` | Client Component 的資料抓取與快取 |
+| 伺服器資料 | `TanStack Query 5` | Client Component 的資料抓取與快取；由 `/build` 按功能安裝 |
 | API client | `@hey-api/openapi-ts` + `@hey-api/client-next` | 由 `specs/truth/contracts/openapi.yaml` 生成型別安全 client |
 | 呼叫後端 | `serverFetch` / `clientFetch`（`lib/`） | 禁止原生 `fetch()`；base URL 只來自 `NEXT_PUBLIC_API_BASE_URL` |
 

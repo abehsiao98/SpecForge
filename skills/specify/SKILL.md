@@ -21,9 +21,9 @@ user-invocable: true
 
 ## Step 2 -- 依序執行
 
-1. 以 Skill tool 呼叫 `specforge:write-spec`，帶入模式（`revise` 時指定目標 plan package）；它自行處理 clarify 與 techstack 衝突檢查。`revise` 時記下它回報的「被改動的 section 清單」。
-2. 呼叫 `specforge:spec-by-example`，產出或更新驗收 `features/acceptance/*.feature`。
-3. 需求涉及畫面時才呼叫 `specforge:ui-plan`；沒有畫面就跳過。
+1. 以 Skill tool 呼叫 `specforge:write-spec`，帶入模式（`revise` 時指定目標 plan package）；它自行處理 clarify 與 techstack 衝突檢查。`revise` 時記下它回報的「被改動的 section 清單」。後續 `spec-by-example` 與 `ui-plan` 都帶入同一個目標 plan package。
+2. 呼叫 `specforge:spec-by-example`，產出或更新驗收 `features/acceptance/*.feature`。`revise` 時對驗收 feature 檔做 diff，記錄被改動的 Rule／Example。
+3. 需求涉及畫面（UI 涉及：有頁面、表單、互動流程或使用者可見的狀態）時才呼叫 `specforge:ui-plan`；沒有畫面就跳過。
 4. 回頭檢查 spec、驗收 Gherkin、雛形三者一致；不一致就回到對應 skill 修正，修完再檢查。
 
 ## Step 3 -- 審查訊息
@@ -33,6 +33,6 @@ user-invocable: true
 - 摘要，不超過 10 行：做什麼、不做什麼、會被拒絕的情況。
 - 驗收 feature 檔路徑，以及每個 Rule 的標題。
 - 雛形路徑（有跑 `ui-plan` 時）。
-- `revise` 模式另列「改了哪些 Rule、Example」。
+- `revise` 模式另列「改了哪些 Rule、Example」（來源：write-spec 的 section 清單，加上驗收 feature 檔的 diff）。
 
 摘要只給使用者看，不寫入任何檔案。

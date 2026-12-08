@@ -13,6 +13,7 @@
 | Framework | **Next.js (App Router)** |
 | UI / Styling | **TailwindCSS + Shadcn UI** |
 | State Management | **Zustand** |
+| Validation | **Zod**——Route Handler request body 驗證；型別以 `z.infer` 推導 |
 | Client-Side Fetching | **TanStack Query**——僅 Client Component（Server Component 用 @hey-api/client-next） |
 | API Client | **@hey-api/openapi-ts + @hey-api/client-next**——plugin `'@hey-api/client-next'`（獨立套件）；精確版號 |
 | PWA | **Serwist**——精確版號 |

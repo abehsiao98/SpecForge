@@ -11,7 +11,11 @@ const run = (fixture: string) => {
   const r = spawnSync(process.execPath, [script, '--root', join(here, 'fixtures', fixture)], {
     encoding: 'utf8',
   })
-  return { code: r.status, out: r.stdout }
+  if (r.error || r.status === null) {
+    throw new Error(`audit spawn failed: ${r.error?.message ?? `signal ${r.signal}`}
+stderr: ${r.stderr}`)
+  }
+  return { code: r.status, out: r.stdout, err: r.stderr }
 }
 
 test('dirty fixture: exit 1 with 7 errors and 2 warnings', () => {
@@ -19,6 +23,7 @@ test('dirty fixture: exit 1 with 7 errors and 2 warnings', () => {
   assert.equal(code, 1)
   assert.match(out, /Errors \(7\)/)
   assert.match(out, /Warnings \(2\)/)
+  assert.ok(out.includes('介面根 DSL row `回應狀態碼為 201` 只被模組「orders」使用'))
   assert.ok(out.includes('介面根禁止直接放置 feature：root.feature'))
   assert.ok(out.includes('feature 必須恰位於一層功能模組：'))
   assert.ok(out.includes('含 feature 的模組缺少 dsl.md：ghost/dsl.md'))
@@ -32,7 +37,12 @@ test('dirty fixture: exit 1 with 7 errors and 2 warnings', () => {
 
 test('escaped pipe phrase matches (no error for it)', () => {
   const { out } = run('backend')
-  assert.ok(!out.includes('輸入 a|b'))
+  // the audit really ran (non-vacuous), and its unmatched-step check is live
+  assert.ok(out.includes('結果：FAILED'))
+  assert.ok(out.includes('找不到 DSL row：`我看到不存在的頁面`'))
+  // the escaped-pipe step `輸入 a|b` (dsl row `輸入 a\|b`) matched: no not-found / ambiguity error mentions it
+  assert.ok(!out.includes('輸入 a|b'), out)
+  assert.ok(!out.includes('a\|b'), out)
 })
 
 test('clean fixture: exit 0 and PASSED', () => {

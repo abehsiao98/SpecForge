@@ -32,9 +32,6 @@ Feature: order-placement-and-payment-timeout
       Then 系統建立一筆待付款訂單給 "Alice"
       And 訂單摘要如下：
         | 項目     | 值               |
-        | 商品小計 | 2500             |
-        | 折扣     | 100              |
-        | 贈品     | 機能洗衣袋 1 個 |
         | 運費     | 80               |
         | 應付總額 | 2480             |
       And 商品 "防潑水外套 / 黑色 M" 的可賣庫存剩餘 4

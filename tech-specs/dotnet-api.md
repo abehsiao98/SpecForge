@@ -156,7 +156,7 @@ ConnectionString = _container.GetConnectionString();
 
 **`AppFactory.cs`**：`ConfigureAppConfiguration` 注入 `ConnectionStrings:DefaultConnection`（in-memory collection），確保 Program.cs 的 lambda factory 能讀到 test container 的 connection string。
 
-**`ScenarioHooks.cs`**：`[BeforeScenario]` 透過 factory 取得 `AppDbContext`，執行 `EnsureCreatedAsync()`，並清空各資料表（PostgreSQL 用 `TRUNCATE ... RESTART IDENTITY CASCADE`；測試 hooks 豁免 Raw SQL 禁令）。
+**`ScenarioHooks.cs`**：`[BeforeScenario]` 透過 factory 取得 `AppDbContext`，執行 `EnsureCreatedAsync()`，並清空各資料表（PostgreSQL 用 `TRUNCATE ... RESTART IDENTITY CASCADE`；PascalCase 的資料表名稱必須加雙引號，例如 `TRUNCATE "TableName" RESTART IDENTITY CASCADE`；測試 hooks 豁免 Raw SQL 禁令）。
 
 ---
 

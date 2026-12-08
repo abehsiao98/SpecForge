@@ -26,7 +26,7 @@ user-invocable: true
 1. `docker ps`：必須成功（後端 BDD 用 Testcontainers 啟動 PostgreSQL）。失敗 → 提示啟動 Docker。
 2. `dotnet --version`：主版號 >= 10。
 3. `node --version`：主版號 >= 24。
-4. `pnpm --version`：必須成功。失敗 → 提示 `corepack enable pnpm` 或 `npm i -g pnpm`；**不要自行安裝 pnpm 或其他全域工具**。
+4. `pnpm --version`：必須成功且主版號 >= 9（版本下限 9.0.0，同 `PREREQUISITES.md`）。失敗 → 提示 `corepack enable pnpm` 或 `npm i -g pnpm`；**不要自行安裝 pnpm 或其他全域工具**。
 
 另確認目前目錄尚無 `apps/`、`packages/` 與 `specs/truth/techstack.md`；已存在就停止並告知使用者，不覆寫任何既有檔案。
 
@@ -46,7 +46,7 @@ user-invocable: true
 
 ## Step 3 -- 複製骨架、替換 placeholder
 
-1. 依上表目的地複製（含 `.gitignore`、`.editorconfig`、`.claude/` 等隱藏檔，要用能複製隱藏檔的方式，例如 `cp -a <src>/. <dst>/`）：`monorepo` → 根目錄；`dotnet-api` → `apps/api/`；`nextjs-web` → `apps/web/`；`techstack.md` → `specs/truth/techstack.md`。
+1. 依上表目的地複製（含 `.gitignore`、`.editorconfig`、`.claude/` 等隱藏檔，要用能複製隱藏檔的方式，例如 `cp -a <src>/. <dst>/`；Windows PowerShell 用 `Copy-Item -Path <src>\* -Destination <dst> -Recurse -Force`，隱藏檔需另確認已一併複製，如 `Get-ChildItem -Force <src> | Copy-Item -Destination <dst> -Recurse -Force`）：`monorepo` → 根目錄；`dotnet-api` → `apps/api/`；`nextjs-web` → `apps/web/`；`techstack.md` → `specs/truth/techstack.md`。
 2. READ `apps/api/PLACEHOLDERS.md` 與 `apps/web/PLACEHOLDERS.md`，逐一解析所有 placeholder：
    - 使用者輸入類：用 Step 2 的值。
    - NuGet 版本：`dotnet package search <package> --exact-match --format json`，取最新穩定版（非 prerelease）。

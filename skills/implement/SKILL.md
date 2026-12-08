@@ -45,7 +45,7 @@ user-invocable: false
 
 1. READ 讀取 `rules/tech-reference-loading-and-minimal-context.md`，確認 `Read`、phase-level `Shared Must Read`、`Extra Read`、truth-delta rows 與相鄰 task / artifact 的載入邊界。
 2. READ 依當前任務集的精確參照載入必要 plan artifacts、truth feature、同模組 DSL、實際列出的介面根共用 DSL rows 與既有自動化測試落點；不得掃描或預讀其他模組 DSL。
-3. READ 寫 code 前依 `rules/tech-reference-loading-and-minimal-context.md` 第 5 條的順序讀規範：`specs/truth/techstack.md` → 本 task 碰到端的 `${CLAUDE_PLUGIN_ROOT}/tech-specs/*.md` → `.claude/constitution/`（存在時才讀，優先於 tech-spec）。
+3. READ 寫 code 前依 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/tech-reference-reading-order.md` 讀規範（techstack → 本 task 碰到端的 tech-spec → 存在時的憲法，憲法優先於 tech-spec；細節見 `rules/tech-reference-loading-and-minimal-context.md` 第 5 條）。
    若本輪修改受憲法治理的 artifact 或與 truth specs 發生衝突，讀取 `.claude/constitution/CONSTITUTION.md`、`.claude/constitution/shared.md` 與對應憲法檔。
 4. READ 讀取 `rules/autonomous-decisions-and-blockers.md`，確認規格缺口、局部矛盾或環境阻礙時的決策優先序。
 5. DELEGATE 若本輪是 `Parallel Hint` 批次，為每個 `[P]` task 派出獨立 subagent，prompt 指向該 plan `tasks.md` 的對應任務；全部回來後執行 review 迴圈。

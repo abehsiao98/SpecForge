@@ -284,5 +284,5 @@ export const createItemService =
 
 | 路徑 | 例外 |
 | :--- | :--- |
-| `lib/api/**`（nextjs-web） | 同上 |
+| `lib/api/**`（nextjs-web） | `@hey-api/openapi-ts` 生成碼，排除於 tsconfig type-check（見 nextjs-web.md `exactOptionalPropertyTypes` 一節），不手改 |
 | `page.tsx` / `layout.tsx` / `route.ts` | 允許 `export default` |
