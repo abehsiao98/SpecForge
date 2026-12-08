@@ -1,0 +1,13 @@
+# OpenAPI lint config for the product contract (specs/truth/contracts/openapi.yaml).
+# Used by the definition-of-done gate and the PostToolUse contract-lint hook:
+#   npx @redocly/cli lint specs/truth/contracts/openapi.yaml   (run from project root)
+#
+# Extends Redocly's recommended ruleset, with two project-specific adjustments:
+# - no-empty-servers: the contract is a codegen source; the API base URL is set in
+#   the fetch layer (apps/web lib/*-fetch), not declared in the spec.
+# - info-license: internal product API; no license field required.
+extends:
+  - recommended
+rules:
+  no-empty-servers: off
+  info-license: off
