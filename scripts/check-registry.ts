@@ -27,7 +27,8 @@ function parseFrontmatter(text: string): Record<string, Value> | null {
   for (const line of lines.slice(1, end)) {
     const item = line.match(/^\s+-\s*(.*)$/);
     if (item && listKey) {
-      (out[listKey] as string[]).push(item[1].trim());
+      const v = item[1].trim();
+      if (v) (out[listKey] as string[]).push(v);
       continue;
     }
     const kv = line.match(/^([A-Za-z_][\w-]*):\s*(.*)$/);
@@ -53,7 +54,9 @@ export function validateRegistry(stacksDir: string): string[] {
   if (!isDir(stacksDir)) return [`${stacksDir}: stacks directory does not exist`];
 
   for (const end of subdirs(stacksDir)) {
-    for (const id of subdirs(join(stacksDir, end))) {
+    const ids = subdirs(join(stacksDir, end));
+    if (ids.length === 0) problems.push(`${end}: no stacks`);
+    for (const id of ids) {
       const dir = join(stacksDir, end, id);
       const where = `${end}/${id}`;
       const profilePath = join(dir, "profile.md");

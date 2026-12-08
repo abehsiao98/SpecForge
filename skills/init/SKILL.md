@@ -51,6 +51,7 @@ user-invocable: true
 
 - 該端有 **多於 1 個** stack → 詢問使用者選哪一個（選擇題，列出各 profile 的 `title`）。
 - 該端 **恰好 1 個** → 自動選定，不問。
+- 該端 **0 個** stack（`stacks/<端>/` 下沒有任何 `<id>/` 子目錄）→ 停止並回報 registry 異常（某端 0 個 stack＝registry 異常），不得靜默略過該端或繼續。
 - **不提供「新增 stack」選項**；新增 stack 是維護期工作（`stack-onboard` skill），不在使用者 init 時做。
 
 讀取每個選定 stack 的 `profile.md`（frontmatter：`slot`、`prereqs`、`bdd_runner`；內文：Run、Smoke）。回報：`已選 stack：core=<profile title>、web=<profile title>`（依實際端集合；v1 兩端各只有一個，皆自動選定：core=`.NET 10 Minimal API (Reqnroll)`、web=`Next.js App Router (playwright-bdd)`）。

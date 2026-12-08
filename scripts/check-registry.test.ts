@@ -60,6 +60,27 @@ test("multi-line prereqs list is accepted", () => {
   assert.deepEqual(run({ core: { dotnet: { raw } } }), []);
 });
 
+test("blank bullet in multi-line prereqs is skipped (no empty prereq)", () => {
+  const onlyBlank =
+    "---\nend: core\nid: dotnet\ntitle: t\nslot: services/core\nbdd_runner: Reqnroll\nprereqs:\n  - \n---\n";
+  const problems = run({ core: { dotnet: { raw: onlyBlank } } });
+  assert.ok(problems.some((p) => p.includes("prereqs")), problems.join("\n"));
+  const mixed =
+    "---\nend: core\nid: dotnet\ntitle: t\nslot: services/core\nbdd_runner: Reqnroll\nprereqs:\n  - docker\n  - \n  - dotnet>=10\n---\n";
+  assert.deepEqual(run({ core: { dotnet: { raw: mixed } } }), []);
+});
+
+test("end directory with no stack subdir is reported", () => {
+  const root = mkdtempSync(join(tmpdir(), "check-registry-"));
+  try {
+    mkdirSync(join(root, "core"), { recursive: true });
+    const problems = validateRegistry(root);
+    assert.ok(problems.some((p) => p.includes("core") && p.includes("no stacks")), problems.join("\n"));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("missing frontmatter key is reported with path", () => {
   const fm = validFm("core", "dotnet");
   delete fm.slot;
