@@ -61,7 +61,7 @@ apps/frontend/nextjs-web/
 import { defineConfig } from '@hey-api/openapi-ts'
 
 export default defineConfig({
-  input: '../../../packages/contracts/openapi/service.api.yml',
+  input: '../../specs/truth/contracts/openapi.yaml',
   output: { path: 'lib/api/', clean: true },
   plugins: ['@hey-api/client-next'],
 })
@@ -74,7 +74,7 @@ import { defineConfig } from '@playwright/test'
 import { defineBddConfig } from 'playwright-bdd'
 
 const testDir = defineBddConfig({
-  features: '../../../packages/specs-truth/frontend/packages/**/*.feature',
+  features: '../../specs/truth/features/frontend/**/*.feature',
   steps: 'e2e/steps/**/*.ts',
 })
 

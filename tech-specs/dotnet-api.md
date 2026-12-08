@@ -101,8 +101,8 @@ Reqnroll 必須用 `<ReqnrollFeatureFiles>` 引入 feature file：
 
 ```xml
 <ItemGroup>
-  <ReqnrollFeatureFiles Include="../../../packages/specs-truth/backend/packages/**/*.feature"
-                        Link="Tests/Features/Specs/%(RecursiveDir)%(Filename)%(Extension)" />
+  <ReqnrollFeatureFiles Include="../../specs/truth/features/backend/**/*.feature"
+                        Link="Tests/Features/%(RecursiveDir)%(Filename)%(Extension)" />
 </ItemGroup>
 ```
 
@@ -121,7 +121,7 @@ Reqnroll 必須用 `<ReqnrollFeatureFiles>` 引入 feature file：
   "runtime": "Net100",
   "documentGenerator": {
     "fromDocument": {
-      "url": "../../../packages/contracts/openapi/service.api.yml",
+      "url": "../../specs/truth/contracts/openapi.yaml",
       "newLineBehavior": "Auto"
     }
   },

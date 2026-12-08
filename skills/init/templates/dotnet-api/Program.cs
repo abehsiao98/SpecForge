@@ -25,7 +25,6 @@ builder.Services.AddCors(options =>
     options.AddDefaultPolicy(policy =>
     {
         policy.WithOrigins(builder.Configuration["CORS_ORIGIN"] ?? "http://localhost:3000")
-            .AllowCredentials()
             .WithHeaders("Content-Type")
             .WithMethods("GET", "POST", "PUT", "DELETE", "PATCH")
             .SetPreflightMaxAge(TimeSpan.FromHours(24));
