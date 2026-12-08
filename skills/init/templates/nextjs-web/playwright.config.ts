@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test'
 import { defineBddConfig } from 'playwright-bdd'
 
 const testDir = defineBddConfig({
-  features: ['../../specs/truth/features/frontend/**/*.feature', 'e2e/smoke/**/*.feature'],
+  features: ['../../specs/truth/features/web/**/*.feature', 'e2e/smoke/**/*.feature'],
   steps: 'e2e/steps/**/*.ts',
 })
 

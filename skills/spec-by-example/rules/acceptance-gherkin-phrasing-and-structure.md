@@ -1,7 +1,7 @@
 # Rule 1 - 只產總驗收層 Gherkin
 
 - Level: `MUST`
-- 產物是 plan package 內的 `features/acceptance/*.feature`。此階段不拆 `frontend` / `backend`，不產出 `dsl.md`，句子只表達 PM 要確認的驗收流程與業務結果，不混入實作層設計。
+- 產物是 plan package 內的 `features/acceptance/*.feature`。此階段不拆 `web` / `core`，不產出 `dsl.md`，句子只表達 PM 要確認的驗收流程與業務結果，不混入實作層設計。
 
 # Rule 2 - 每個 `Example` 盡量只驗一條 `Rule`
 

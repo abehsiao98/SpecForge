@@ -1,7 +1,7 @@
 # Tasks: 房間聊天規格調整
 
 **Plan Package**: `specs/plans/004-room-chat-adjustment`
-**Core Inputs**: `spec.md`, `plan.md`, `research.md`, `truth-delta.md`, `specs/truth/techstack.md`, `specs/truth/contracts/**`, `specs/truth/data/**`, `specs/truth/features/backend/**`, `specs/truth/features/frontend/**`, `ui/**`
+**Core Inputs**: `spec.md`, `plan.md`, `research.md`, `truth-delta.md`, `specs/truth/techstack.md`, `specs/truth/contracts/**`, `specs/truth/data/**`, `specs/truth/features/core/**`, `specs/truth/features/web/**`, `ui/**`
 
 ## Task Binding Contract
 
@@ -52,7 +52,7 @@
 
 **DSL 參照**:
 - 每一句只屬於一個權威 `dsl.md`：同模組 `specs/truth/features/{介面}/{模組}/dsl.md`，或介面根 `specs/truth/features/{介面}/dsl.md`。不得掃其他模組。
-- 後端各句在同模組 `specs/truth/features/backend/房間聊天/dsl.md`，前端那句在 `specs/truth/features/frontend/房間對戰/dsl.md`。本輪沒有介面根 `dsl.md` 的句。
+- 後端各句在同模組 `specs/truth/features/core/房間聊天/dsl.md`，前端那句在 `specs/truth/features/web/房間對戰/dsl.md`。本輪沒有介面根 `dsl.md` 的句。
 - 讀法：用 task title 的句型對到該檔那一列，以 `StepDef 實作語意` 當作測試程式碼語意。Given / When 讀 `怎麼做`、`權威狀態落地`、`回寫`；Then 讀 `必查`（`呈現結果`、`權威狀態`、`再讀確認`）。
 - `truth-delta.md` 只告訴這句是 ADD / MODIFY / DELETE。語意以 `dsl.md` 那一列為準，不得用 feature 措辭或舊 stepdef 自行發明。
 
@@ -63,14 +63,14 @@
 - 三個 marker 都只動測試層，不寫產品碼。
 
 **Shared Must Read**:
-- `specs/truth/features/backend/房間聊天/dsl.md`
+- `specs/truth/features/core/房間聊天/dsl.md`
   -> `When: "{玩家}" 送出訊息 "{內容}"`
   -> `Then: 對手仍看得到離房前訊息`
   -> `Given: "{玩家}" 在房間內單人等待`
   -> `When: "{玩家}" 嘗試送出空白訊息`
   -> `Then: 這次聊天送出被拒絕`
   -> `Then: "{玩家}" 看不到先前的聊天訊息`
-- `specs/truth/features/frontend/房間對戰/dsl.md` -> `Then: 畫面顯示 "{玩家}" 送出的訊息 "{內容}"`
+- `specs/truth/features/web/房間對戰/dsl.md` -> `Then: 畫面顯示 "{玩家}" 送出的訊息 "{內容}"`
 - `truth-delta.md` -> `specforge:dsl-refine` 有對應 ADD / MODIFY / DELETE 的句
 - `backend/features/steps/modules/房間聊天/操作與斷言.py`
 
@@ -101,13 +101,13 @@
 
 - [ ] T012 subagent review (phase quality gate)
 
-## Phase 4A: ADD Feature File - backend/房間聊天/單人等待與空白訊息拒絕.feature
+## Phase 4A: ADD Feature File - core/房間聊天/單人等待與空白訊息拒絕.feature
 
 **Goal**: 以最小送訊拒絕邏輯讓此 feature file 全綠。
 
 **Shared Must Read**:
-- `specs/truth/features/backend/房間聊天/單人等待與空白訊息拒絕.feature` -> `Feature: 單人等待與空白訊息拒絕`
-- `specs/truth/features/backend/房間聊天/dsl.md` -> `Given: "{玩家}" 在房間內單人等待`, `When: "{玩家}" 嘗試送出空白訊息`, `Then: 這次聊天送出被拒絕`
+- `specs/truth/features/core/房間聊天/單人等待與空白訊息拒絕.feature` -> `Feature: 單人等待與空白訊息拒絕`
+- `specs/truth/features/core/房間聊天/dsl.md` -> `Given: "{玩家}" 在房間內單人等待`, `When: "{玩家}" 嘗試送出空白訊息`, `Then: 這次聊天送出被拒絕`
 - `truth-delta.md` -> `specforge:dsl-refine` ADD 單人等待與空白訊息拒絕
 - `specs/truth/contracts/groups/房間聊天.yaml` -> `sendMessage` 空白拒絕
 
@@ -115,7 +115,7 @@
 - 只處理單人等待與空白拒絕，不處理開局延續或離開清空。
 
 **Test Scope**:
-- `specs/truth/features/backend/房間聊天/單人等待與空白訊息拒絕.feature`
+- `specs/truth/features/core/房間聊天/單人等待與空白訊息拒絕.feature`
 
 - [ ] T013 [BDD-GREEN] 讓 Test Scope 全綠
 - [ ] T014 [BDD-REFACTOR] 在綠燈下整理拒絕訊息與測試 helper
@@ -125,8 +125,8 @@
 **Goal**: 移除產品碼中保留離房訊息的過期分支，並確認新版 truth 仍成立。
 
 **Shared Must Read**:
-- `specs/truth/features/backend/房間聊天/離開後清空與他房隔離.feature` -> `Feature: 離開後清空與他房隔離`
-- `specs/truth/features/backend/房間聊天/dsl.md` -> `Then: "{玩家}" 看不到先前的聊天訊息`
+- `specs/truth/features/core/房間聊天/離開後清空與他房隔離.feature` -> `Feature: 離開後清空與他房隔離`
+- `specs/truth/features/core/房間聊天/dsl.md` -> `Then: "{玩家}" 看不到先前的聊天訊息`
 - `truth-delta.md` -> `specforge:dsl-refine` DELETE `Then: 對手仍看得到離房前訊息`
 - `backend/app/store.py` -> 可能仍保留離房訊息的產品分支
 
@@ -134,19 +134,19 @@
 - 只移除離房後保留舊訊息的過期語意，不移除雙方在場時的聊天歷史。
 
 **Test Scope**:
-- `specs/truth/features/backend/房間聊天/離開後清空與他房隔離.feature`
+- `specs/truth/features/core/房間聊天/離開後清空與他房隔離.feature`
 
 - [ ] T015 [CODE-REMOVE] 移除產品碼中保留離房訊息的過期分支
 - [ ] T016 [REGRESSION] 跑 Test Scope，確認新版 truth 成立
 
-## Phase 4C: ADD Feature File - frontend/房間對戰/送訊畫面.feature
+## Phase 4C: ADD Feature File - web/房間對戰/送訊畫面.feature
 
 **Goal**: 以最小產品行為讓此 feature file 全綠。
 
 **Shared Must Read**:
-- `specs/truth/features/frontend/房間對戰/送訊畫面.feature` -> `Feature: 送訊畫面`
-- `specs/truth/features/frontend/房間對戰/dsl.md` -> `Then: 畫面顯示 "{玩家}" 送出的訊息 "{內容}"`
-- `truth-delta.md` -> `specforge:dsl-refine` ADD `frontend/房間對戰/送訊畫面.feature`
+- `specs/truth/features/web/房間對戰/送訊畫面.feature` -> `Feature: 送訊畫面`
+- `specs/truth/features/web/房間對戰/dsl.md` -> `Then: 畫面顯示 "{玩家}" 送出的訊息 "{內容}"`
+- `truth-delta.md` -> `specforge:dsl-refine` ADD `web/房間對戰/送訊畫面.feature`
 - `ui/ui-plan.md` -> 房間對戰畫面的視覺方向、畫面與流程
 - `ui/index.html` -> 房間對戰雛形全文
 
@@ -154,7 +154,7 @@
 - 只讓此 Test Scope 全綠。畫面必須對齊該雛形。
 
 **Test Scope**:
-- `specs/truth/features/frontend/房間對戰/送訊畫面.feature`
+- `specs/truth/features/web/房間對戰/送訊畫面.feature`
 
 - [ ] T017 [BDD-GREEN] 讓 Test Scope 全綠
 - [ ] T018 [BDD-REFACTOR] 在綠燈下整理此 feature 的產品碼與測試 helper

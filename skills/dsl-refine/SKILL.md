@@ -1,6 +1,6 @@
 ---
 name: dsl-refine
-description: Truth owner skill。承接 plan package 的 acceptance Gherkin 與 system-analysis 產物，將業務 Journey 拆成 interface-level executable feature files 與 DSL，並更新 `specs/truth/features/backend/**`、`specs/truth/features/frontend/**`。完成後委派 `specforge:truth-delta` 記錄 feature/dsl truth 改動。
+description: Truth owner skill。承接 plan package 的 acceptance Gherkin 與 system-analysis 產物，將業務 Journey 拆成 interface-level executable feature files 與 DSL，並更新 `specs/truth/features/core/**`、`specs/truth/features/web/**`。完成後委派 `specforge:truth-delta` 記錄 feature/dsl truth 改動。
 user-invocable: false
 ---
 

@@ -38,7 +38,7 @@
        ReqnrollFeatureFiles item (SpecFlowFeature is silently ignored: builds, but 0 tests).
        Tests/Smoke/*.feature inside the project is picked up by default globbing. -->
   <ItemGroup>
-    <ReqnrollFeatureFiles Include="../../specs/truth/features/backend/**/*.feature"
+    <ReqnrollFeatureFiles Include="../../specs/truth/features/core/**/*.feature"
                           Link="Tests/Features/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 

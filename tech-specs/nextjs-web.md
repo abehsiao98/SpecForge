@@ -75,7 +75,7 @@ import { defineConfig } from '@playwright/test'
 import { defineBddConfig } from 'playwright-bdd'
 
 const testDir = defineBddConfig({
-  features: '../../specs/truth/features/frontend/**/*.feature',
+  features: '../../specs/truth/features/web/**/*.feature',
   steps: 'e2e/steps/**/*.ts',
 })
 

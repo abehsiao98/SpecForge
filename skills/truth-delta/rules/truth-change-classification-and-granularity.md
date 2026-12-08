@@ -34,4 +34,4 @@
 
 - DSL row 的句型、參數、DataTable、預設值與實作契約都未變，只是從模組 DSL 升格到介面根共用 DSL（或反向下放），記為**一筆 `MODIFY`**：`Truth 規格` 同時列舊位置、新位置與 DSL 句型，摘要寫「權威位置搬移，語意不變」。
 - 不得拆成 `DELETE + ADD`，否則下游會誤判為移除舊行為並新增另一個行為（產生錯誤的 BDD-REMOVE 與 BDD-RED）。搬移同時改了契約仍用 `MODIFY`，但摘要要另列實際語意改動，不得宣稱語意不變。
-- 例：`| MODIFY | specs/truth/features/backend/房間聊天/dsl.md → specs/truth/features/backend/dsl.md -> Then: 這次操作被拒絕 | 權威位置搬移，語意不變。 | 第二個模組開始使用完全相同契約。 |`
+- 例：`| MODIFY | specs/truth/features/core/房間聊天/dsl.md → specs/truth/features/core/dsl.md -> Then: 這次操作被拒絕 | 權威位置搬移，語意不變。 | 第二個模組開始使用完全相同契約。 |`

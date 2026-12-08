@@ -101,7 +101,7 @@ Reqnroll 必須用 `<ReqnrollFeatureFiles>` 引入 feature file：
 
 ```xml
 <ItemGroup>
-  <ReqnrollFeatureFiles Include="../../specs/truth/features/backend/**/*.feature"
+  <ReqnrollFeatureFiles Include="../../specs/truth/features/core/**/*.feature"
                         Link="Tests/Features/%(RecursiveDir)%(Filename)%(Extension)" />
 </ItemGroup>
 ```
