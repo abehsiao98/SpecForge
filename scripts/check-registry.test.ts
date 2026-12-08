@@ -1,0 +1,105 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { validateRegistry } from "./check-registry.ts";
+
+type Fm = Record<string, string | string[]>;
+type Stack = { fm?: Fm; raw?: string; skeleton?: boolean };
+type Spec = Record<string, Record<string, Stack>>;
+
+function validFm(end: string, id: string, runner = "Reqnroll"): Fm {
+  return { end, id, title: "t", slot: "services/core", bdd_runner: runner, prereqs: ["docker"] };
+}
+
+function render(fm: Fm): string {
+  const lines = Object.entries(fm).map(([k, v]) =>
+    Array.isArray(v) ? `${k}: [${v.join(", ")}]` : `${k}: ${v}`,
+  );
+  return `---\n${lines.join("\n")}\n---\n\n# profile\n`;
+}
+
+function scaffold(spec: Spec): string {
+  const root = mkdtempSync(join(tmpdir(), "check-registry-"));
+  for (const [end, stacks] of Object.entries(spec)) {
+    for (const [id, s] of Object.entries(stacks)) {
+      const d = join(root, end, id);
+      mkdirSync(d, { recursive: true });
+      writeFileSync(join(d, "profile.md"), s.raw ?? render(s.fm ?? validFm(end, id)));
+      if (s.skeleton !== false) mkdirSync(join(d, "skeleton"));
+    }
+  }
+  return root;
+}
+
+function run(spec: Spec): string[] {
+  const root = scaffold(spec);
+  try {
+    return validateRegistry(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("valid single-stack end has no problems", () => {
+  assert.deepEqual(run({ core: { dotnet: {} } }), []);
+});
+
+test("two stacks under one end are still valid", () => {
+  const problems = run({
+    core: { dotnet: {}, hono: { fm: validFm("core", "hono", "cucumber") } },
+  });
+  assert.deepEqual(problems, []);
+});
+
+test("multi-line prereqs list is accepted", () => {
+  const raw =
+    "---\nend: core\nid: dotnet\ntitle: t\nslot: services/core\nbdd_runner: Reqnroll\nprereqs:\n  - docker\n  - dotnet>=10\n---\n";
+  assert.deepEqual(run({ core: { dotnet: { raw } } }), []);
+});
+
+test("missing frontmatter key is reported with path", () => {
+  const fm = validFm("core", "dotnet");
+  delete fm.slot;
+  const problems = run({ core: { dotnet: { fm } } });
+  assert.ok(problems.some((p) => p.includes("slot") && p.includes("dotnet")), problems.join("\n"));
+});
+
+test("missing skeleton dir is reported", () => {
+  const problems = run({ core: { dotnet: { skeleton: false } } });
+  assert.ok(problems.some((p) => p.includes("skeleton")), problems.join("\n"));
+});
+
+test("end mismatching its directory is reported", () => {
+  const problems = run({ core: { dotnet: { fm: validFm("web", "dotnet") } } });
+  assert.ok(problems.some((p) => p.includes("end") && p.includes("web") && p.includes("core")), problems.join("\n"));
+});
+
+test("id mismatching its directory is reported", () => {
+  const problems = run({ core: { dotnet: { fm: validFm("core", "other") } } });
+  assert.ok(problems.some((p) => p.includes("id") && p.includes("other")), problems.join("\n"));
+});
+
+test("missing frontmatter block is reported", () => {
+  const problems = run({ core: { dotnet: { raw: "# no frontmatter\n" } } });
+  assert.ok(problems.some((p) => p.includes("frontmatter")), problems.join("\n"));
+});
+
+test("empty prereqs and empty slot are reported", () => {
+  const fm = { ...validFm("core", "dotnet"), prereqs: [] as string[], slot: "" };
+  const problems = run({ core: { dotnet: { fm } } });
+  assert.ok(problems.some((p) => p.includes("prereqs")), problems.join("\n"));
+  assert.ok(problems.some((p) => p.includes("slot")), problems.join("\n"));
+});
+
+test("missing profile.md is reported", () => {
+  const root = mkdtempSync(join(tmpdir(), "check-registry-"));
+  try {
+    mkdirSync(join(root, "core", "dotnet", "skeleton"), { recursive: true });
+    const problems = validateRegistry(root);
+    assert.ok(problems.some((p) => p.includes("profile.md")), problems.join("\n"));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
