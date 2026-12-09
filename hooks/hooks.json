@@ -3,12 +3,21 @@
   "hooks": {
     "PostToolUse": [
       {
-        "matcher": "Write|Edit|MultiEdit",
+        "matcher": "Write|Edit",
         "hooks": [
           {
             "type": "command",
+            "if": "Edit(**/specs/truth/contracts/**)",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/lint-contracts.mjs"]
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/lint-contracts.mjs"],
+            "statusMessage": "Linting OpenAPI contract…"
+          },
+          {
+            "type": "command",
+            "if": "Write(**/specs/truth/contracts/**)",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/lint-contracts.mjs"],
+            "statusMessage": "Linting OpenAPI contract…"
           }
         ]
       }

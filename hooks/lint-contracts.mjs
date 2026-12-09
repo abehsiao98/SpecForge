@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // SpecForge PostToolUse hook: auto-lint the OpenAPI contract.
 //
-// Fires after Write/Edit/MultiEdit. If the edited file is under
+// Fires after Write/Edit; hooks.json's `if` filter already limits it to the
+// contracts folder. If the edited file is under
 // `specs/truth/contracts/`, run the same OpenAPI lint the definition-of-done
 // rule requires (`npx --yes @redocly/cli@2 lint specs/truth/contracts/openapi.yaml`) and, on failure, feed
 // the errors back to Claude (exit 2) so they get fixed immediately instead of
