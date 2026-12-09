@@ -15,6 +15,8 @@ public sealed class AppExceptionHandler(IProblemDetailsService problemDetailsSer
         Exception exception,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(httpContext);
+
         if (exception is not AppException appException)
         {
             return false;

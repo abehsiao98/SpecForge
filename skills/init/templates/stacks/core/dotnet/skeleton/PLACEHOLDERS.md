@@ -13,9 +13,11 @@
 
 ## 版本解析（`dotnet package search <pkg> --exact-match --format json`，取 latest stable）
 
+> 跟 .NET 主版綁定的套件（EF Core、Npgsql EF、ASP.NET Core）主版號一律等於 TargetFramework 主版（`net10.0` → 10），取該主版內的最新穩定版。更新的主版（例：11）只支援 `net11.0`，restore 會報 NU1202。
+
 | Placeholder | 套件 |
 |:---|:---|
-| `{{EF_CORE_VERSION}}` | `Microsoft.EntityFrameworkCore` |
+| `{{EF_CORE_VERSION}}` | `Microsoft.EntityFrameworkCore`（主版號須為 10） |
 | `{{NPGSQL_EF_VERSION}}` | `Npgsql.EntityFrameworkCore.PostgreSQL`（主版號須與 EF Core 對齊） |
 | `{{ASPNET_VERSION}}` | `Microsoft.AspNetCore.Mvc.Testing`（主版號須為 10） |
 | `{{REQNROLL_VERSION}}` | `Reqnroll`（`Reqnroll.xUnit`、`Reqnroll.Tools.MsBuild.Generation` 同版） |
@@ -23,4 +25,4 @@
 | `{{XUNIT_VERSION}}` | `xunit` |
 | `{{XUNIT_RUNNER_VERSION}}` | `xunit.runner.visualstudio` |
 | `{{TEST_SDK_VERSION}}` | `Microsoft.NET.Test.Sdk` |
-| `{{ARCHUNIT_VERSION}}` | `ArchUnitNET.xUnit` |
+| `{{ARCHUNIT_VERSION}}` | `TngTech.ArchUnitNET.xUnit`（NuGet ID 帶 `TngTech.` 前綴；程式碼 namespace 仍是 `ArchUnitNET.*`） |

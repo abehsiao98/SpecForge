@@ -8,12 +8,16 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace {{PROJECT_NAMESPACE}}.Tests.Fixtures;
 
-// Content root: WebApplicationFactory resolves it through DotnetApi.sln (next to the csproj),
-// so do NOT call UseContentRoot here.
+// Content root: WebApplicationFactory searches upward for a *.sln (throws if none, so keep
+// DotnetApi.sln) and derives "<sln dir>/DotnetApi", which does not exist because the csproj sits
+// next to the sln. Point it at the test output instead; appsettings.json is copied there.
 public sealed class AppFactory : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        ArgumentNullException.ThrowIfNull(builder);
+        builder.UseContentRoot(AppContext.BaseDirectory);
+
         builder.ConfigureAppConfiguration((_, config) =>
         {
             config.AddInMemoryCollection(new Dictionary<string, string?>

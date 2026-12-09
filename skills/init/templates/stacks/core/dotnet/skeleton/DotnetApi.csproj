@@ -5,12 +5,14 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
-    <InvariantGlobalization>true</InvariantGlobalization>
     <RootNamespace>{{PROJECT_NAMESPACE}}</RootNamespace>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <InterceptorsNamespaces>$(InterceptorsNamespaces);Microsoft.AspNetCore.Http.Validation.Generated</InterceptorsNamespaces>
+    <!-- One project hosts both the API (top-level Program.cs) and its tests: stop Microsoft.NET.Test.Sdk
+         from generating a second entry point (CS7022, an error under TreatWarningsAsErrors). -->
+    <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
 
   <ItemGroup>
@@ -18,7 +20,7 @@
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="{{NPGSQL_EF_VERSION}}" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="{{EF_CORE_VERSION}}" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="{{TEST_SDK_VERSION}}" />
-    <PackageReference Include="ArchUnitNET.xUnit" Version="{{ARCHUNIT_VERSION}}" />
+    <PackageReference Include="TngTech.ArchUnitNET.xUnit" Version="{{ARCHUNIT_VERSION}}" />
     <PackageReference Include="Reqnroll" Version="{{REQNROLL_VERSION}}" />
     <PackageReference Include="Reqnroll.Tools.MsBuild.Generation" Version="{{REQNROLL_VERSION}}" />
     <PackageReference Include="Reqnroll.xUnit" Version="{{REQNROLL_VERSION}}" />

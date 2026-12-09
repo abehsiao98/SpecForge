@@ -1,8 +1,6 @@
-using ArchUnitNET.Domain;
-using ArchUnitNET.Fluent;
-using ArchUnitNET.Fluent.Slices;
 using ArchUnitNET.Loader;
 using ArchUnitNET.xUnit;
+using Xunit;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 using static ArchUnitNET.Fluent.Slices.SliceRuleDefinition;
 
@@ -14,22 +12,13 @@ namespace {{PROJECT_NAMESPACE}}.Tests.Architecture;
 /// </summary>
 public sealed class SliceIsolationTests
 {
-    private static readonly System.Reflection.Assembly DomainAssembly =
-        typeof(Program).Assembly;
-
     private static readonly ArchUnitNET.Domain.Architecture Architecture =
         new ArchLoader()
-            .LoadAssemblies(DomainAssembly)
+            .LoadAssemblies(typeof(Program).Assembly)
             .Build();
 
-    private static IObjectProvider<IType> InfrastructureTypes =>
-        Types().That().ResideInNamespace("{{PROJECT_NAMESPACE}}.Infrastructure", useRegularExpressions: false);
-
-    private static IObjectProvider<IType> DomainTypes =>
-        Types().That().ResideInNamespace("{{PROJECT_NAMESPACE}}.Domain", useRegularExpressions: false);
-
     [Fact]
-    public void Feature_slices_should_not_depend_on_each_other()
+    public void FeatureSlicesShouldNotDependOnEachOther()
     {
         // Slices API groups types by the first captured segment (*),
         // then NotDependOnEachOther checks cross-slice deps only — intra-slice deps are allowed.
@@ -38,27 +27,26 @@ public sealed class SliceIsolationTests
         Slices()
             .Matching("{{PROJECT_NAMESPACE}}.Features.(*).**")
             .Should().NotDependOnEachOther()
-            .Because("Vertical Slice Architecture: slices must be independent")
             .Check(Architecture);
     }
 
     [Fact]
-    public void Domain_should_not_depend_on_infrastructure()
+    public void DomainShouldNotDependOnInfrastructure()
     {
-        DomainTypes
-            .Should().NotDependOnAny(InfrastructureTypes)
+        Types().That().ResideInNamespaceOrBelow("{{PROJECT_NAMESPACE}}.Domain")
+            .Should().NotDependOnAny(Types().That().ResideInNamespaceOrBelow("{{PROJECT_NAMESPACE}}.Infrastructure"))
             .Because("Domain layer must not reference infrastructure concerns")
             .Check(Architecture);
     }
 
     [Fact]
-    public void Feature_slices_should_not_depend_on_tests()
+    public void FeatureSlicesShouldNotDependOnTests()
     {
-        Types().That()
-            .ResideInNamespace("{{PROJECT_NAMESPACE}}.Features", useRegularExpressions: false)
-            .Should().NotDependOnAny(
-                Types().That().ResideInNamespace("{{PROJECT_NAMESPACE}}.Tests", useRegularExpressions: false))
+        // Features/ stays empty until /build adds the first slice, so an empty selection must pass.
+        Types().That().ResideInNamespaceOrBelow("{{PROJECT_NAMESPACE}}.Features")
+            .Should().NotDependOnAny(Types().That().ResideInNamespaceOrBelow("{{PROJECT_NAMESPACE}}.Tests"))
             .Because("Production code must not reference test code")
+            .WithoutRequiringPositiveResults()
             .Check(Architecture);
     }
 }
