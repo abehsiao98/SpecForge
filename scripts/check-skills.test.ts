@@ -57,6 +57,13 @@ test("disable-model-invocation is flagged", () => {
   assert.ok(errors.some((e) => e.includes("disable-model-invocation")), errors.join("\n"));
 });
 
+test("init may set disable-model-invocation (user-only entry point)", () => {
+  const errors = run({
+    "init/SKILL.md": fm("init", "user-invocable: true\ndisable-model-invocation: true"),
+  });
+  assert.deepEqual(errors, []);
+});
+
 test(".agents/ is flagged", () => {
   const errors = run({ "alpha/SKILL.md": fm("alpha") + "read .agents/constitution/x.md\n" });
   assert.ok(errors.some((e) => e.includes(".agents/")), errors.join("\n"));

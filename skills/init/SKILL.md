@@ -2,6 +2,7 @@
 name: init
 description: 建立新產品專案的骨架。檢查工具鏈、詢問專案名稱，依 registry 選定各端 stack（v1：.NET 後端 + Next.js web），複製專案外殼 frame 與所選骨架，產出已回答三個基礎問題的 specs/truth/techstack.md，安裝依賴後以各 stack 的 smoke 驗證。專案開始時執行一次。
 user-invocable: true
+disable-model-invocation: true
 ---
 
 # Init
