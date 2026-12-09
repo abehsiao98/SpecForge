@@ -21,7 +21,7 @@ user-invocable: false
 
 1. READ 讀取使用者需求、指定的介面 `feature file` 或其明確區塊、同模組 `dsl.md`、該 feature 實際使用的介面根共用 `dsl.md` rows、相關測試程式與產品碼，確認本輪入口是 `red`、`green` 或 `refactor`，以及使用者圈定的範疇；若由 `specforge:implement` 委派，額外確認當前 task 只授權單一 `slice` 與單一 `requested step`。
 2. READ 寫產品碼前依 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/tech-reference-reading-order.md` 的順序讀規範（techstack → 本輪碰到端的 tech-spec → 存在時的 `.claude/constitution/`，憲法優先於 tech-spec）；若由 `specforge:implement` 委派，沿用其已載入的規範，不重複預讀。
-3. READ 若需要確認模組化 truth 的承接方式或專案既有 symlink 策略，讀取 `rules/modular-truth-on-demand-and-symlinks.md`。
+3. READ 若需要確認模組化 truth 的承接方式（DSL 查找範圍、唯一落地、focused runner 層級），讀取 `rules/modular-truth-on-demand.md`。
 4. READ 若需要確認本 skill 可承接的上游交付物、何時必須停止，或何種缺口應回交上游，讀取 `rules/upstream-handoff-and-return.md`。
 5. THINK 若本輪範疇、已載入 DSL、介面邊界或上游交付物仍有高影響缺口，先收斂最小必要澄清點。
 6. DELEGATE 若仍有會改變 slice 邊界、驗收結果或 DSL 承接方式的高影響缺口，以 Skill tool 呼叫 `specforge:clarify` 並停止受影響範圍；若缺口來自 `feature file` 或任一層 DSL 本身，改為回交 `specforge:dsl-refine` 或使用者指定的上游流程，不自行補寫規格。
