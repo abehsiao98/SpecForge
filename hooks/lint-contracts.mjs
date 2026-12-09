@@ -3,7 +3,7 @@
 //
 // Fires after Write/Edit/MultiEdit. If the edited file is under
 // `specs/truth/contracts/`, run the same OpenAPI lint the definition-of-done
-// rule requires (`npx @redocly/cli lint specs/truth/contracts/openapi.yaml`) and, on failure, feed
+// rule requires (`npx --yes @redocly/cli@2 lint specs/truth/contracts/openapi.yaml`) and, on failure, feed
 // the errors back to Claude (exit 2) so they get fixed immediately instead of
 // relying on the model to remember the prose MUST rule.
 //
@@ -50,7 +50,7 @@ if (!existsSync(openapi)) process.exit(0); // nothing to lint against
 
 // Mirror the definition-of-done command exactly: run from the project root, so
 // Redocly discovers the project's redocly.yaml (its config lives at the root).
-const res = spawnSync(`npx --yes @redocly/cli lint ${rel}`, {
+const res = spawnSync(`npx --yes @redocly/cli@2 lint ${rel}`, {
   cwd: root,
   encoding: 'utf8',
   shell: true,

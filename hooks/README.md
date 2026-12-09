@@ -14,7 +14,7 @@ the same lint the definition-of-done rule already requires
 `重構計畫.md` §6):
 
 ```
-npx --yes @redocly/cli lint specs/truth/contracts/openapi.yaml   # cwd = project root; uses the project's redocly.yaml
+npx --yes @redocly/cli@2 lint specs/truth/contracts/openapi.yaml   # cwd = project root; uses the project's redocly.yaml
 ```
 
 **Why a hook:** that lint was previously enforced only as a prose `MUST`, which

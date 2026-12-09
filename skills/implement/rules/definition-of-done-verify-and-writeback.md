@@ -10,4 +10,4 @@
    - Phase 3 review：本輪所有 Feature phase 的 `Test Scope` 跑起來沒有 undefined step，且 review subagent 沒有任何 issues。
    - `[BDD-GREEN]`：該 phase 的 `Test Scope` 全綠。
    - `[CODE-REMOVE]` / `[REGRESSION]`：過期產品行為已移除，`Test Scope` 通過，舊行為沒有被測試繼續保護。不得因新增測試通過，就把仍保護舊 truth 的測試留著並回寫 `[X]`。
-5. `MUST` 額外閘門（附加於上述各 phase 完成條件，不取代任何測試閘門）：task 若改到 `specs/truth/contracts/**`，除原有驗證外，還須執行 `npx @redocly/cli lint specs/truth/contracts/openapi.yaml` 並通過，才可回寫 `[X]`。
+5. `MUST` 額外閘門（附加於上述各 phase 完成條件，不取代任何測試閘門）：task 若改到 `specs/truth/contracts/**`，除原有驗證外，還須執行 `npx --yes @redocly/cli@2 lint specs/truth/contracts/openapi.yaml` 並通過，才可回寫 `[X]`。
