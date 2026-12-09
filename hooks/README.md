@@ -1,7 +1,8 @@
 # SpecForge hooks
 
-Plugin-level hooks (loaded whenever the SpecForge plugin is active — i.e. during
-`/build`). Declared in `hooks/hooks.json` under the required top-level `"hooks"`
+Plugin-level hooks. Whenever the SpecForge plugin is enabled, Claude Code merges
+them with the user and project hooks, so they run in every session, not only
+during `/build`. Declared in `hooks/hooks.json` under the required top-level `"hooks"`
 key, in the same shape as `settings.json`.
 
 ## `lint-contracts.mjs` — auto-lint the OpenAPI contract
