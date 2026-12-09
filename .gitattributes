@@ -1,0 +1,4 @@
+# Keep text files LF in the working tree whatever core.autocrlf says: init copies the templates
+# byte for byte, and the generated project's checks (Biome, .editorconfig end_of_line = lf)
+# reject CRLF.
+* text=auto eol=lf

@@ -1,0 +1,3 @@
+# Keep text files LF on every checkout whatever core.autocrlf says: Biome and .editorconfig
+# (end_of_line = lf) reject CRLF.
+* text=auto eol=lf
