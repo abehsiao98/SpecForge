@@ -3,10 +3,8 @@ node_modules/
 *.tsbuildinfo
 dist/
 
-# 參考素材 / scratch — 不屬於 plugin（見 CLAUDE.md）。
-# 註：ref/port 與 ref/clarify-over-specs-rules 早已 committed，仍受追蹤；
-# 此規則只擋未追蹤的新 scratch（如 ref/Abe、ref/aixbdd）被誤加。
-/ref/
+# 使用者放的 aixbdd 原始碼 clone（自帶 .git），只供參考，不屬於 plugin（見 CLAUDE.md）。
+/aixbdd/
 
 # .NET 建置產物：IDE（如 C# Dev Kit）會對模板骨架自動 restore 而產生 obj/，
 # 而 init 會整包複製 skeleton/，不能讓它進版控或殘留。
