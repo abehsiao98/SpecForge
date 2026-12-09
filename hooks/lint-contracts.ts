@@ -10,29 +10,35 @@
 //
 // Cross-platform: pure Node + a shell-resolved `npx` (works on Windows cmd and
 // POSIX sh). Runs from the project root so Redocly picks up the project's redocly.yaml.
+// TypeScript, run directly by Node (type stripping): keep to erasable syntax only.
 
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
+/** The part of the PostToolUse event this hook reads. */
+interface HookEvent {
+  tool_input?: { file_path?: unknown };
+}
+
 const MARKER = 'specs/truth/contracts/';
 
-function readStdin() {
+function readStdin(): Promise<string> {
   return new Promise((resolve) => {
     let raw = '';
     process.stdin.setEncoding('utf8');
-    process.stdin.on('data', (c) => (raw += c));
+    process.stdin.on('data', (chunk: string) => (raw += chunk));
     process.stdin.on('end', () => resolve(raw));
     // If no stdin is attached, don't hang.
-    setTimeout(() => resolve(raw), 2000).unref?.();
+    setTimeout(() => resolve(raw), 2000).unref();
   });
 }
 
 const raw = await readStdin();
 
-let data;
+let data: HookEvent;
 try {
-  data = JSON.parse(raw || '{}');
+  data = JSON.parse(raw || '{}') as HookEvent;
 } catch {
   process.exit(0); // not our business if we can't parse the event
 }

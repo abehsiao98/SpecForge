@@ -5,7 +5,7 @@ them with the user and project hooks, so they run in every session, not only
 during `/build`. Declared in `hooks/hooks.json` under the required top-level `"hooks"`
 key, in the same shape as `settings.json`.
 
-## `lint-contracts.mjs` — auto-lint the OpenAPI contract
+## `lint-contracts.ts` — auto-lint the OpenAPI contract
 
 **Event:** `PostToolUse`, matcher `Write|Edit`, with two handlers filtered by
 `if`: `Edit(**/specs/truth/contracts/**)` and `Write(**/specs/truth/contracts/**)`.
@@ -37,7 +37,9 @@ the model can skip. The hook makes it a hard, automatic check at edit time.
 - `npx`/node can't run → exit 1 (non-blocking notice); the DoD rule is the backstop.
 
 Cross-platform: pure Node + exec-form invocation (`node <script>` via `args`, no
-shell), so it runs the same on Windows (PowerShell/Git Bash) and POSIX. The lint
+shell), so it runs the same on Windows (PowerShell/Git Bash) and POSIX. The script
+is TypeScript that Node runs directly (built-in type stripping, so no build step
+and no dependency); keep it to erasable syntax (no `enum` or `namespace`). The lint
 runs from the project root, so Redocly picks up the project's `redocly.yaml`
 (extends `recommended`, with `no-empty-servers`/`info-license` off).
 
