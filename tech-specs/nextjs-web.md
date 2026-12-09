@@ -19,7 +19,6 @@
 | Linter / Formatter | **Biome + ESLint**——Biome 排版、ESLint 架構糾察 |
 | Architecture Guard | **eslint-plugin-boundaries** |
 | E2E / BDD Testing | **playwright-bdd**（Playwright + Gherkin feature） |
-| TS Loader | **tsx** |
 | TypeScript | **typescript** |
 | React | **react + react-dom** |
 
