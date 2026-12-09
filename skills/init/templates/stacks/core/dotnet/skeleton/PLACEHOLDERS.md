@@ -24,4 +24,3 @@
 | `{{XUNIT_RUNNER_VERSION}}` | `xunit.runner.visualstudio` |
 | `{{TEST_SDK_VERSION}}` | `Microsoft.NET.Test.Sdk` |
 | `{{ARCHUNIT_VERSION}}` | `ArchUnitNET.xUnit` |
-| `{{STYLECOP_VERSION}}` | `StyleCop.Analyzers`（只有 prerelease 時才取 prerelease，並在回報中說明） |

@@ -29,4 +29,4 @@ Gherkin 步驟綁在 Reqnroll `[Binding]` 類別（`[Given]/[When]/[Then]` regex
 
 ## techstack 片段
 - 後端：`.NET 10` Minimal API、Vertical Slice、NSwag DTO、ProblemDetails、`EF Core 10` + `Npgsql`、`PostgreSQL 17`、UUID v7
-- 測試：`Reqnroll` + `xUnit` + `WebApplicationFactory` + `Testcontainers.PostgreSql`；守門 `ArchUnitNET`；Lint `Roslyn` + `StyleCop.Analyzers` + `CSharpier`
+- 測試：`Reqnroll` + `xUnit` + `WebApplicationFactory` + `Testcontainers.PostgreSql`；守門 `ArchUnitNET`；Lint `Roslyn` + `CSharpier`

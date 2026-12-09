@@ -62,17 +62,5 @@ csharp_style_prefer_collection_expression = true:suggestion
 # File-scoped namespace
 csharp_style_namespace_declarations = file_scoped:error
 
-# StyleCop：整個 ruleset 關閉，只保留 SA1402（一檔一型別）。
-# 逐類別關閉（category 預設），再用具體規則覆寫把 SA1402 開回 error。
-dotnet_analyzer_diagnostic.category-StyleCop.CSharp.SpecialRules.severity = none
-dotnet_analyzer_diagnostic.category-StyleCop.CSharp.SpacingRules.severity = none
-dotnet_analyzer_diagnostic.category-StyleCop.CSharp.ReadabilityRules.severity = none
-dotnet_analyzer_diagnostic.category-StyleCop.CSharp.OrderingRules.severity = none
-dotnet_analyzer_diagnostic.category-StyleCop.CSharp.NamingRules.severity = none
-dotnet_analyzer_diagnostic.category-StyleCop.CSharp.MaintainabilityRules.severity = none
-dotnet_analyzer_diagnostic.category-StyleCop.CSharp.LayoutRules.severity = none
-dotnet_analyzer_diagnostic.category-StyleCop.CSharp.DocumentationRules.severity = none
-dotnet_diagnostic.SA1402.severity = error
-
 [*.{json,yml,yaml}]
 indent_size = 2

@@ -53,7 +53,7 @@
 | 前端 BDD techstack | `playwright-bdd`（`Playwright` + Gherkin） | web E2E：`bddgen` 由 `specs/truth/features/web/` Gherkin 產生測試後以 `playwright test` 執行，操作畫面並對到後端權威狀態 |
 | 架構守門（後端） | `ArchUnitNET` | VSA 切片隔離 |
 | 架構守門（web） | `eslint-plugin-boundaries` | 切片與層級隔離 |
-| Lint / Format（後端） | Roslyn analyzers + `StyleCop.Analyzers` + `CSharpier` | 程式碼規則與排版 |
+| Lint / Format（後端） | Roslyn analyzers + `CSharpier` | 程式碼規則與排版 |
 | Lint / Format（web） | `ESLint` + `Biome` | 型別安全規則與排版 |
 
 ### 共用與工具鏈
