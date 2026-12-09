@@ -3,7 +3,8 @@ import { defineBddConfig } from 'playwright-bdd'
 
 const testDir = defineBddConfig({
   features: ['../../specs/truth/features/web/**/*.feature', 'e2e/smoke/**/*.feature'],
-  steps: 'e2e/steps/**/*.ts',
+  // fixtures.ts must be listed: bddgen imports the custom `test` from it ("Can't guess test instance" otherwise).
+  steps: ['e2e/fixtures.ts', 'e2e/steps/**/*.ts'],
 })
 
 export default defineConfig({

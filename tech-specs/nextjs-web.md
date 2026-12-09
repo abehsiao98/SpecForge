@@ -75,7 +75,7 @@ import { defineBddConfig } from 'playwright-bdd'
 
 const testDir = defineBddConfig({
   features: '../../specs/truth/features/web/**/*.feature',
-  steps: 'e2e/steps/**/*.ts',
+  steps: ['e2e/fixtures.ts', 'e2e/steps/**/*.ts'], // 要列 fixtures.ts：bddgen 從它取得自訂的 test
 })
 
 export default defineConfig({ testDir })

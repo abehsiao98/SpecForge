@@ -27,7 +27,7 @@
     "@playwright/test": "{{PLAYWRIGHT_VERSION}}",
     "@types/node": "{{TYPES_NODE_VERSION}}",
     "@types/react": "{{TYPES_REACT_VERSION}}",
-    "@types/react-dom": "{{TYPES_REACT_VERSION}}",
+    "@types/react-dom": "{{TYPES_REACT_DOM_VERSION}}",
     "eslint": "{{ESLINT_VERSION}}",
     "eslint-plugin-boundaries": "{{ESLINT_BOUNDARIES_VERSION}}",
     "playwright-bdd": "{{PLAYWRIGHT_BDD_VERSION}}",

@@ -1,6 +1,8 @@
 packages:
   - "apps/*"
   - "packages/*"
+# 依賴的 build script 預設被擋；未列出者 pnpm 11 起直接報 ERR_PNPM_IGNORED_BUILDS。
 allowBuilds:
   esbuild: true
   sharp: true
+  "@biomejs/biome": false # postinstall 只檢查平台 binary 是否存在，不需執行
