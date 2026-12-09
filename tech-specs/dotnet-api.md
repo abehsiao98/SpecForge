@@ -25,7 +25,7 @@
 
 ### 版本解析策略
 
-template 用 placeholder，`/init` scaffold 時取最新穩定版填入。NuGet 套件使用精確版號。
+template 用 placeholder，`/specforge:init` scaffold 時取最新穩定版填入。NuGet 套件使用精確版號。
 
 ---
 
@@ -57,14 +57,16 @@ services/core/
 │       ├── IEndpointModule.cs           # 每個 Slice 實作此介面註冊 Minimal API endpoints
 │       └── EndpointModuleExtensions.cs  # Assembly 掃描自動發現所有 IEndpointModule——新增 feature 不需改 Program.cs
 ├── Tests/
+│   ├── Architecture/
+│   │   └── SliceIsolationTests.cs       # ArchUnitNET：Slice 隔離守門
 │   ├── Hooks/
-│   │   ├── ContainerHooks.cs            # [BeforeTestRun]：PostgreSqlBuilder(image).Build().StartAsync()
+│   │   ├── ContainerHooks.cs            # [BeforeTestRun]：啟動 postgres:17 container
 │   │   └── ScenarioHooks.cs             # [BeforeScenario]：EnsureCreated + 清空資料表
 │   ├── Fixtures/
 │   │   └── AppFactory.cs                # WebApplicationFactory：override config + DbContext
+│   ├── Smoke/                           # init 的 smoke：Health.feature + HealthSteps.cs
 │   ├── StepDefinitions/
-│   └── Features/Specs/
-│       └── *.feature                    # link 或 copy（見 csproj 設定）
+│   └── Features/                        # 虛擬路徑：csproj 從 specs/truth/features/core/ Link 進來，磁碟上沒有檔案
 ├── Program.cs                           # 服務註冊 + Middleware + MapEndpointModules()（auto-discovery，不手動掛載）
 ├── DotnetApi.csproj
 ├── DotnetApi.sln
@@ -79,32 +81,15 @@ services/core/
 
 ---
 
-### 重要架構注意事項
+### 重要架構注意事項（地雷）
 
-#### `Program.cs` 中的 DbContext 註冊
+以下都已在骨架實作。寫法以 `services/core` 內的實際檔案為準；本文只記原則與地雷，不重抄程式碼。
 
-`WebApplicationFactory.ConfigureWebHost` 在 builder 完成**之後**才被呼叫。`Program.cs` 不可在 builder 階段就讀取 connection string 並 throw，否則測試的 config override 無法生效。用 lambda factory 延遲解析：
-
-```csharp
-builder.Services.AddDbContext<AppDbContext>((sp, options) =>
-{
-    var config = sp.GetRequiredService<IConfiguration>();
-    var connectionString = config.GetConnectionString("DefaultConnection")
-        ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is required");
-    options.UseNpgsql(connectionString);
-});
-```
-
-#### Feature file 連結（Reqnroll）
-
-Reqnroll 必須用 `<ReqnrollFeatureFiles>` 引入 feature file：
-
-```xml
-<ItemGroup>
-  <ReqnrollFeatureFiles Include="../../specs/truth/features/core/**/*.feature"
-                        Link="Tests/Features/%(RecursiveDir)%(Filename)%(Extension)" />
-</ItemGroup>
-```
+- **DbContext 延遲取得 connection string**（`Program.cs`）：`WebApplicationFactory.ConfigureWebHost` 在 builder 完成**之後**才被呼叫。`Program.cs` 不可在 builder 階段就讀 connection string 並 throw，否則測試的 config override 無法生效；一律用 `AddDbContext((sp, options) => …)` 的 lambda 延遲解析。
+- **Feature 連結（Reqnroll）**：`DotnetApi.csproj` 必須用 `<ReqnrollFeatureFiles>` 連入 `../../specs/truth/features/core/**/*.feature`（路徑相對於 `services/core/`）。用 `<SpecFlowFeature>` 會 build 成功但跑出 0 個測試。
+- **NSwag 只產 DTO**（`nswag.json`）：來源 `specs/truth/contracts/openapi.yaml`，輸出 `Generated/Contracts.g.cs`（namespace `<RootNamespace>.Generated`）。只開 `generateDtoTypes` 與 `generateDataAnnotations`，不產 client、介面與例外類別。
+- **測試 DB**：`Tests/Hooks/ContainerHooks.cs` 在 `[BeforeTestRun]` 啟動一個 `postgres:17` container，整個 test run 共用。`Tests/Fixtures/AppFactory.cs` 以 `ConfigureAppConfiguration` 注入 `ConnectionStrings:DefaultConnection`（in-memory collection），讓上面的 lambda 讀到 container 的連線字串。
+- **每個 scenario 前清空資料**：`Tests/Hooks/ScenarioHooks.cs` 在 `[BeforeScenario]` 執行 `EnsureCreatedAsync()`；`/build` 每新增一個資料表，就補一行 `TRUNCATE ... RESTART IDENTITY CASCADE`。PascalCase 的資料表名稱必須加雙引號（例：`TRUNCATE "TableName" RESTART IDENTITY CASCADE`）。測試 hooks 豁免 Raw SQL 禁令（security.md G-7）。
 
 #### 聚焦執行（`dotnet test --filter`）
 
@@ -114,57 +99,13 @@ Reqnroll 必須用 `<ReqnrollFeatureFiles>` 引入 feature file：
 | 單一 Feature | `FullyQualifiedName~.<Feature標題>Feature.` |
 | 單一 Scenario | `DisplayName~<名稱>` |
 
-### `nswag.json` 鐵板模板
-
-```json
-{
-  "runtime": "Net100",
-  "documentGenerator": {
-    "fromDocument": {
-      "url": "../../specs/truth/contracts/openapi.yaml",
-      "newLineBehavior": "Auto"
-    }
-  },
-  "codeGenerators": {
-    "openApiToCSharpClient": {
-      "generateClientClasses": false,
-      "generateClientInterfaces": false,
-      "generateExceptionClasses": false,
-      "generateDtoTypes": true,
-      "generateDataAnnotations": true,
-      "injectHttpClient": false,
-      "disposeHttpClient": false,
-      "useBaseUrl": false,
-      "generateBaseUrlProperty": false,
-      "namespace": "{{PROJECT_NAMESPACE}}.Generated",
-      "output": "Generated/Contracts.g.cs"
-    }
-  }
-}
-```
-
-### Testcontainers 設定細節
-
-```csharp
-// ContainerHooks.cs — [BeforeTestRun]
-_container = new PostgreSqlBuilder("postgres:17")
-    .Build();
-
-await _container.StartAsync();
-ConnectionString = _container.GetConnectionString();
-```
-
-**`AppFactory.cs`**：`ConfigureAppConfiguration` 注入 `ConnectionStrings:DefaultConnection`（in-memory collection），確保 Program.cs 的 lambda factory 能讀到 test container 的 connection string。
-
-**`ScenarioHooks.cs`**：`[BeforeScenario]` 透過 factory 取得 `AppDbContext`，執行 `EnsureCreatedAsync()`，並清空各資料表（PostgreSQL 用 `TRUNCATE ... RESTART IDENTITY CASCADE`；PascalCase 的資料表名稱必須加雙引號，例如 `TRUNCATE "TableName" RESTART IDENTITY CASCADE`；測試 hooks 豁免 Raw SQL 禁令）。
-
 ---
 
 ### Slice 隔離規則
 
 - 每個 Slice 資料夾只能引用 `Domain/`、`Infrastructure/` 與 `Generated/`，**嚴禁跨 Slice 直接引用**
 - `Generated/` 中的 DTO 屬合約層（唯讀），不屬於任何 Slice
-- `ArchUnitNET` 在 CI 驗證這條規則
+- `ArchUnitNET`（`Tests/Architecture/SliceIsolationTests.cs`）隨 `dotnet test` 驗證這條規則
 
 ---
 
