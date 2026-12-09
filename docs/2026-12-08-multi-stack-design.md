@@ -1,7 +1,7 @@
 # 多 stack 支援設計（SpecForge）
 
 - 日期：2026-12-08
-- 狀態：**草案（待使用者核可）** — 核可前不得動任何程式碼
+- 狀態：**已核可**（2026-12-08）。Phase 1、Phase 2 第一塊（registry）已實作並在 `main`；後續 brick 見文末〈下一步〉。
 - 來源對話：brainstorming（superpowers:brainstorming）
 
 ## 意圖與為什麼
@@ -147,4 +147,5 @@ specs/truth/     contracts/openapi.yaml（核心權威契約）、features/...�
 1. ✅ 使用者已核可架構 + 關鍵決定；✅ builder-check 完成、上述定案已回填。
 2. ✅ **Phase 1：實作完成（命名／佈局正規化；gates 綠），live init smoke 待使用者手動驗收**（見 `docs/plans/2026-12-08-multi-stack-phase1-acceptance.md`）。
    - Phase 1 範圍僅限命名／佈局正規化；registry／選擇／onboarding 與新 stack（Expo mobile、Hono core、dual-BFF、`packages/contracts`）屬 Phase 2。
-3. Phase 2+ onboarding 新 stack，依使用者稍後指示。
+3. ✅ **Phase 2 第一塊（registry＋init 選 stack＋`stack-onboard` 骨架）：實作完成並在 `main`**（設計 `docs/2026-12-08-phase2-stack-registry-design.md`、計畫 `docs/plans/2026-12-08-phase2-registry-brick.md`）；live smoke 驗收見 `docs/plans/2026-12-08-phase2-registry-acceptance.md`。
+4. Phase 2 後續 brick（Hono core、Expo mobile、`packages/contracts`、dual-BFF）：**第 2 次試跑（《重構計畫》§9 步驟 4）之後**再依使用者指示決定順序（2026-12-09 使用者確認先試跑）。

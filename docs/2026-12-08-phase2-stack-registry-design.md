@@ -1,7 +1,7 @@
 # Phase 2 · Brick 1：stack registry + init 選 stack + onboarding 骨架（設計）
 
 - 日期：2026-12-08
-- 狀態：**草案（待使用者核可）** — 核可前不得動任何程式碼
+- 狀態：**已核可並已實作**（計畫 `docs/plans/2026-12-08-phase2-registry-brick.md`，在 `main`）；live smoke 驗收見 `docs/plans/2026-12-08-phase2-registry-acceptance.md`。
 - 母設計：`docs/2026-12-08-multi-stack-design.md`（整體架構 + 決定 A–H + 機制 §102–109 已核可）
 - 本文件範圍：Phase 2 的**第一塊**——把現有「寫死單一 stack」的 init 改成由 registry 驅動、每端選 stack，並立起 onboarding 的閘門骨架。**不**在本塊加入新 stack（Hono/Expo）、**不**插 BFF、**不**抽 `packages/contracts`——那些是後續 brick。
 
@@ -149,6 +149,6 @@ init 不再複製單一 `techstack.md`，改**組裝**：frame 級表頭（專�
 
 ## 下一步（流程）
 
-1. builder-check 讀本文件 → 把「只有你能定」的問題帶回給你（最多一輪）。
-2. 你核可本設計。
-3. 進 `superpowers:writing-plans` 寫這塊的實作計畫，再以 subagent-driven-development 執行（直接在 `main` 上，依你的 workflow 偏好）。
+1. ✅ builder-check 讀本文件 → 把「只有你能定」的問題帶回給你（最多一輪）。
+2. ✅ 你核可本設計。
+3. ✅ 實作計畫（`docs/plans/2026-12-08-phase2-registry-brick.md`）已寫並執行完（直接在 `main`）；剩使用者 live smoke 驗收。
