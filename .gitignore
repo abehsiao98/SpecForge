@@ -12,3 +12,6 @@ dist/
 # 而 init 會整包複製 skeleton/，不能讓它進版控或殘留。
 bin/
 obj/
+
+# plugin eval 每次執行的輸出（claude plugin eval）
+evals/results/
