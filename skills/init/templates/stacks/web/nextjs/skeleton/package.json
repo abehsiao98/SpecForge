@@ -31,7 +31,6 @@
     "eslint": "{{ESLINT_VERSION}}",
     "eslint-plugin-boundaries": "{{ESLINT_BOUNDARIES_VERSION}}",
     "playwright-bdd": "{{PLAYWRIGHT_BDD_VERSION}}",
-    "tsx": "{{TSX_VERSION}}",
     "typescript": "{{TYPESCRIPT_VERSION}}"
   }
 }

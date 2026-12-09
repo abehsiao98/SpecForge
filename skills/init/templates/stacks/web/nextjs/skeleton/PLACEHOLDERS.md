@@ -26,7 +26,6 @@
 | `{{SERVER_ONLY_VERSION}}` | `npm view server-only version` |
 | `{{OPENAPI_TS_VERSION}}` | `npm view @hey-api/openapi-ts version` |
 | `{{BIOME_VERSION}}` | `npm view @biomejs/biome@1 version` |
-| `{{TSX_VERSION}}` | `npm view tsx@4 version` |
 | `{{TYPESCRIPT_VERSION}}` | `npm view typescript@5 version` |
 | `{{ESLINT_VERSION}}` | `npm view eslint@9 version` |
 | `{{ESLINT_BOUNDARIES_VERSION}}` | `npm view eslint-plugin-boundaries@6 version` |
