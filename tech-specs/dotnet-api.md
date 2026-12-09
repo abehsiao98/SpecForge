@@ -20,7 +20,7 @@
 | Linter | **Roslyn Analyzers** |
 | Architecture Guard | **ArchUnitNET** |
 | BDD Acceptance | **xUnit + Reqnroll + WebApplicationFactory**——`Reqnroll.Tools.MsBuild.Generation` 必須安裝 |
-| Formatter | **CSharpier** |
+| Formatter | **`dotnet format`**——SDK 內建，依 `.editorconfig` 排版；不另裝工具 |
 | Logging | **Microsoft.Extensions.Logging（ILogger）** |
 
 ### 版本解析策略

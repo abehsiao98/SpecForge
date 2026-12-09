@@ -9,7 +9,7 @@ trim_trailing_whitespace = true
 insert_final_newline = true
 
 [*.cs]
-# CSharpier handles formatting; these align with its defaults
+# Formatting: `dotnet format` (built into the SDK) applies these settings
 csharp_new_line_before_open_brace = all
 csharp_indent_case_contents = true
 csharp_indent_switch_labels = true
