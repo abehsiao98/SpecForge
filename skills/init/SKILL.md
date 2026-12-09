@@ -58,11 +58,11 @@ user-invocable: true
 
 ## Step 3 -- 複製骨架、替換 placeholder
 
-1. 依上表目的地複製（含 `.gitignore`、`.editorconfig`、`.claude/` 等隱藏檔，要用能複製隱藏檔的方式，例如 `cp -a <src>/. <dst>/`；Windows PowerShell 用 `Copy-Item -Path <src>\* -Destination <dst> -Recurse -Force`，隱藏檔需另確認已一併複製，如 `Get-ChildItem -Force <src> | Copy-Item -Destination <dst> -Recurse -Force`）：`TEMPLATES/frame/` → 根目錄；每個所選 stack 的 `skeleton/` → 該 profile frontmatter 的 `slot`。**不要**複製 `techstack.template.md`（它在 `TEMPLATES/` 根而非 `frame/` 內，只由 Step 4 讀取；專案內不得出現此檔）。
+1. 依上表目的地複製（含 `.gitignore`、`.editorconfig`、`.claude/` 等隱藏檔，要用能複製隱藏檔的方式，例如 `cp -a <src>/. <dst>/`；Windows PowerShell 用 `Copy-Item -Path <src>\* -Destination <dst> -Recurse -Force`，隱藏檔需另確認已一併複製，如 `Get-ChildItem -Force <src> | Copy-Item -Destination <dst> -Recurse -Force`）：`TEMPLATES/frame/` → 根目錄；每個所選 stack 的 `skeleton/` → 該 profile frontmatter 的 `slot`。**不要**複製 `techstack.template.md`（它在 `TEMPLATES/` 根而非 `frame/` 內，只由 Step 4 讀取；專案內不得出現此檔）。複製後刪除目的地內的建置產物目錄 `bin/`、`obj/`（plugin 目錄若被 IDE 開過，可能已自動 restore 出這些目錄；它們不屬於模板，且內含未替換的 placeholder 字樣）。
 2. READ 每個所選 stack 的 `<slot>/PLACEHOLDERS.md`，逐一解析所有 placeholder：
    - 使用者輸入類：用 Step 2 的值。
-   - NuGet 版本：`dotnet package search <package> --exact-match --format json`，取最新穩定版（非 prerelease）。
-   - npm 版本：依 PLACEHOLDERS.md 的指令（`npm view <pkg>@<major> version`）。
+   - NuGet 版本：`dotnet package search <package> --exact-match --format json`，取最新穩定版（非 prerelease）；PLACEHOLDERS.md 標明主版號限制時（例：「主版號須為 10」），取該主版內的最新穩定版。
+   - npm 版本：依 PLACEHOLDERS.md 的指令（`npm view <pkg>@<major> version`）；列出多個版本時取最高者。
    - 所有版本一律寫成精確版號，不加 `^`、`~`。某個版本解析不到時停止並回報，不自行猜版號。
 3. 在所有複製過來的檔案中替換 placeholder（`{{PROJECT_TITLE}}`、`{{PROJECT_NAME}}`、`{{*_VERSION}}` 等）。`justfile` 內 `{{package}}` 之類的小寫變數是 just 語法，不是 placeholder，不得動。
 4. 各 stack 的 `PLACEHOLDERS.md` 用完即刪（不留在產品專案）。
