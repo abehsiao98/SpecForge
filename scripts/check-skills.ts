@@ -77,10 +77,11 @@ export function checkSkills(skillsDir: string): string[] {
     if (!TEXT_EXT.test(file)) continue;
     const text = readFileSync(file, "utf8");
     const f = rel(file);
-    // Internal skills are called by Claude through the Skill tool, so they must stay
-    // model-invocable. The user-facing init opts out on purpose (user-only entry point).
-    if (!EXTERNAL.has(f.split("/")[0]) && text.includes("disable-model-invocation")) {
-      errors.push(`${f}: contains "disable-model-invocation" (internal skills must stay model-invocable)`);
+    // Every skill stays model-invocable (internal ones are called through the Skill tool;
+    // /specify and /build may be triggered by Claude). Only init opts out: it scaffolds a
+    // whole project, so it runs only when the user types /specforge:init.
+    if (f.split("/")[0] !== "init" && text.includes("disable-model-invocation")) {
+      errors.push(`${f}: contains "disable-model-invocation" (only init may be user-only)`);
     }
     if (text.includes(".agents/")) errors.push(`${f}: contains ".agents/"`);
     for (const m of text.matchAll(/specforge:([a-z0-9][a-z0-9-]*)/g)) {

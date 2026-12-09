@@ -64,6 +64,13 @@ test("init may set disable-model-invocation (user-only entry point)", () => {
   assert.deepEqual(errors, []);
 });
 
+test("build may not set disable-model-invocation (only init is user-only)", () => {
+  const errors = run({
+    "build/SKILL.md": fm("build", "user-invocable: true\ndisable-model-invocation: true"),
+  });
+  assert.ok(errors.some((e) => e.includes("disable-model-invocation")), errors.join("\n"));
+});
+
 test(".agents/ is flagged", () => {
   const errors = run({ "alpha/SKILL.md": fm("alpha") + "read .agents/constitution/x.md\n" });
   assert.ok(errors.some((e) => e.includes(".agents/")), errors.join("\n"));
