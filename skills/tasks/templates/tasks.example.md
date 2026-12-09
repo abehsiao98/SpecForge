@@ -14,18 +14,18 @@
 
 ## Phase 1: Setup
 
-**Goal**: 本輪聊天要新增 websocket。後端用 FastAPI 內建 `WebSocket` 掛端點，測試端用 `websockets` 連線。先把套件與連線配置備好，最後用 smoke-test 確認測得到一條 websocket。不寫聊天 DSL 語意，不寫送訊產品行為。
+**Goal**: 本輪聊天要新增 websocket。後端用 `ws` 套件掛 `/ws` 端點，測試端用 Node 內建的 `WebSocket` 用戶端連線。先把套件與連線配置備好，最後用 smoke-test 確認測得到一條 websocket。不寫聊天 DSL 語意，不寫送訊產品行為。
 
-- [ ] T001 加入 `websockets` 套件與測試用連線設定
+- [ ] T001 加入 `ws` 套件與測試用連線設定
   - Read:
     - `specs/truth/techstack.md` -> 後端與測試與驗證
-  - 後端測試依賴加入 `websockets`。
+  - 後端依賴加入 `ws`。
   - 測試設定寫清 websocket URL（例如 `ws://127.0.0.1:{port}/ws`），給後續測試讀，不寫送訊語意。
 
-- [ ] T002 smoke-test 確認 `websockets` 能連上 FastAPI `/ws`
+- [ ] T002 smoke-test 確認測試端能連上後端 `/ws`
   - Read:
     - `specs/truth/techstack.md` -> 測試與驗證
-  - 用 `websockets.connect` 打 T001 的 URL，確認連得上就停。
+  - 用 `new WebSocket(url)` 打 T001 的 URL，確認連得上就停。
   - 不跑本輪 Feature，不寫 stepdef 語意。
 
 ## Phase 2: Foundational
@@ -35,15 +35,15 @@
 - [ ] T003 建立聊天測試共用 helper 入口與骨架
   - Read:
     - `truth-delta.md` -> `specforge:dsl-refine` 的聊天 ADD / MODIFY / DELETE rows
-    - `backend/features/steps/shared/chat_helpers.py`
-  - 只做：固定 helper 落在 `backend/features/steps/shared/chat_helpers.py`，留出後續 stepdef 會呼叫的函式殼。
+    - `services/core/features/steps/shared/chat-helpers.ts`
+  - 只做：固定 helper 落在 `services/core/features/steps/shared/chat-helpers.ts`，留出後續 stepdef 會呼叫的函式殼。
   - 不做：不寫各句 StepDef 實作語意，不寫送訊、清空或拒絕規則。
 
 - [ ] T004 建立 websocket 連線 helper
   - Read:
     - `specs/truth/techstack.md` -> 測試與驗證
-    - `backend/features/steps/shared/chat_helpers.py`
-  - 只做：用 `websockets.connect` 包開線／關線；context 記「玩家名 → 連線」；scenario 結束要關線。
+    - `services/core/features/steps/shared/chat-helpers.ts`
+  - 只做：用 `WebSocket` 包開線／關線；context 記「玩家名 → 連線」；scenario 結束要關線。
   - 不做：不送聊天內容，不斷言誰看得到什麼。
 
 ## Phase 3: Test Alignment & Implementation
@@ -72,7 +72,7 @@
   -> `Then: "{玩家}" 看不到先前的聊天訊息`
 - `specs/truth/features/web/房間對戰/dsl.md` -> `Then: 畫面顯示 "{玩家}" 送出的訊息 "{內容}"`
 - `truth-delta.md` -> `specforge:dsl-refine` 有對應 ADD / MODIFY / DELETE 的句
-- `backend/features/steps/modules/房間聊天/操作與斷言.py`
+- `services/core/features/steps/modules/房間聊天/操作與斷言.ts`
 
 **Boundary**:
 - 一條 DSL 一個 task。
@@ -84,10 +84,10 @@
 - T005–T011 各派一個獨立 subagent；T012 等全部回來再啟動 subagent 來 review。
 
 - [ ] T005 [P] [BDD-ALIGN] `When: "{玩家}" 送出訊息 "{內容}"`
-  - Read: `backend/features/steps/modules/房間聊天/操作與斷言.py`
+  - Read: `services/core/features/steps/modules/房間聊天/操作與斷言.ts`
 
 - [ ] T006 [P] [BDD-REMOVE] `Then: 對手仍看得到離房前訊息`
-  - Read: `backend/features/steps/modules/房間聊天/操作與斷言.py`
+  - Read: `services/core/features/steps/modules/房間聊天/操作與斷言.ts`
 
 - [ ] T007 [P] [BDD-RED] `Given: "{玩家}" 在房間內單人等待`
 
@@ -128,7 +128,7 @@
 - `specs/truth/features/core/房間聊天/離開後清空與他房隔離.feature` -> `Feature: 離開後清空與他房隔離`
 - `specs/truth/features/core/房間聊天/dsl.md` -> `Then: "{玩家}" 看不到先前的聊天訊息`
 - `truth-delta.md` -> `specforge:dsl-refine` DELETE `Then: 對手仍看得到離房前訊息`
-- `backend/app/store.py` -> 可能仍保留離房訊息的產品分支
+- `services/core/src/store.ts` -> 可能仍保留離房訊息的產品分支
 
 **Boundary**:
 - 只移除離房後保留舊訊息的過期語意，不移除雙方在場時的聊天歷史。
