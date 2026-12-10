@@ -28,11 +28,10 @@ user-invocable: false
 3. READ 讀取 `rules/truth-delta-test-alignment-and-bdd-delegation.md`，確認 ADD / MODIFY / DELETE 的執行策略，以及哪些 marker 才委派 `specforge:bdd`。
 4. THINK 依已讀任務與判準收斂 One-Shot 起點、是否命中 `Parallel Hint`、所屬 phase；預設做到交付，不停在第一筆。
 
-## Phase 2 -- 補強 repo hygiene 與執行前置
+## Phase 2 -- 執行前置（repo hygiene 僅在必要時）
 
-1. READ 讀取 `rules/repo-hygiene-and-ignore.md`，確認本次需要檢查哪些 ignore surfaces、哪些只可增補不可覆寫。
-2. THINK 依目前 repo、工具鏈、plan package、truth-delta 與 `specs/truth/techstack.md` 收斂本輪必做的最小 hygiene 補強。
-3. WRITE 只在實際相關且確有缺口時建立或增補 ignore 設定，避免擴張到無關工具鏈。
+1. baseline 的 ignore surfaces（git／editor／各 stack 工具鏈）由 `init` 從 frame 骨架一次建好；implement **不**每輪重新全面審查 hygiene。
+2. 僅當本次 One-Shot 會做到 setup／toolchain 類 task、或首次引入新工具鏈時，才 READ `rules/repo-hygiene-and-ignore.md`，並只為該工具鏈增補缺少的 ignore 條目（保留使用者既有內容、不擴張到無關工具鏈）。否則本階段無事可做，直接進 Phase 3。
 
 ## Phase 3 -- 收斂本輪任務集（不能跳步驟）
 
