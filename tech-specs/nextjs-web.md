@@ -24,7 +24,7 @@
 
 ### 版本解析策略
 
-template 用 `${PLACEHOLDER}`，`/init` scaffold 時以 `npm view <pkg>@<major> version` 取得最新穩定版填入。
+template 用 `${PLACEHOLDER}`，`/specforge:init` scaffold 時以 `npm view <pkg>@<major> version` 取得最新穩定版填入。
 
 ---
 
@@ -54,78 +54,31 @@ apps/web/
 └── tsconfig.json                   # 排除 lib/api/ 的 type-check
 ```
 
-### `openapi-ts.config.ts` 鐵板模板
+---
 
-```ts
-import { defineConfig } from '@hey-api/openapi-ts'
+### 重要設定與地雷
 
-export default defineConfig({
-  input: '../../specs/truth/contracts/openapi.yaml',
-  output: { path: 'lib/api/', clean: true },
-  plugins: ['@hey-api/client-next'],
-})
-```
+以下都已在骨架實作。設定值以 `apps/web` 內的實際檔案為準；本文只記原則與地雷，不重抄程式碼。
 
-### `playwright.config.ts`（playwright-bdd）
+- **API client codegen**（`openapi-ts.config.ts`）：input `../../specs/truth/contracts/openapi.yaml`、output `lib/api/`（`clean: true`）、plugin `@hey-api/client-next`。產出的 `lib/api/*.gen.ts` 屬合約層，禁止手改。
+- **playwright-bdd 設定**（`playwright.config.ts`）：`defineBddConfig` 的 `steps` 必須包含 `e2e/fixtures.ts`——bddgen 從它取得 `createBdd` 的自訂 `test`，漏列會報「Can't guess test instance」；`features` 指向 `../../specs/truth/features/web/**` 與 `e2e/smoke/**`。流程：先 `bddgen` 由 feature 產生 Playwright 測試，再 `playwright test`。
+- **tsconfig 排除 generated code**（`tsconfig.json`）：`@hey-api/client-next` 產出的 optional property 未加 `| undefined`，與 `exactOptionalPropertyTypes` 衝突，`exclude` 必須含 `lib/api/`（playwright-bdd 產測試的 `.features-gen` 同理排除）。
+- **環境變數用 bracket notation**：`noPropertyAccessFromIndexSignature` 擋掉 dot access，一律 `process.env['NEXT_PUBLIC_API_BASE_URL']`，不可寫成 `process.env.NEXT_PUBLIC_API_BASE_URL`。
+- **`@hey-api/openapi-ts` 版本鎖定**：pre-v1，每個 minor 可能含 breaking change；`package.json` 必須精確版號、不加 `^`／`~`。
 
-```ts
-import { defineConfig } from '@playwright/test'
-import { defineBddConfig } from 'playwright-bdd'
+#### 聚焦執行
 
-const testDir = defineBddConfig({
-  features: '../../specs/truth/features/web/**/*.feature',
-  steps: ['e2e/fixtures.ts', 'e2e/steps/**/*.ts'], // 要列 fixtures.ts：bddgen 從它取得自訂的 test
-})
-
-export default defineConfig({ testDir })
-```
-
-執行流程：先 `bddgen` 由 feature 產生 Playwright 測試，再 `playwright test`。
-
-### 聚焦執行
-
-用 Playwright 的 grep 過濾 playwright-bdd 產生的測試（測試標題 = Feature / Scenario 標題）：
+用 Playwright 的 `--grep` 過濾 playwright-bdd 產生的測試（測試標題 = Feature／Scenario 標題）：
 
 ```bash
 npx bddgen && npx playwright test --grep "<Scenario 名稱或 Feature 標題>"
 ```
 
-### tsconfig 特殊設定
+#### E2E 架構要點
 
-`@hey-api/client-next` 生成的程式碼與 `exactOptionalPropertyTypes: true` 不相容。解法：tsconfig `exclude` 加入 `lib/api/`，排除 generated code 的 type-check。
-
-```jsonc
-{
-  "compilerOptions": {
-    "module": "ESNext",
-    "moduleResolution": "Bundler",
-    "lib": ["DOM", "DOM.Iterable", "ES2024"],
-    "jsx": "preserve",
-    "noEmit": true,
-    "plugins": [{ "name": "next" }]
-  },
-  "include": ["**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules", "lib/api"]
-}
-```
-
-### `process.env` 存取規範
-
-`noPropertyAccessFromIndexSignature` 要求環境變數必須用 bracket notation：
-
-```ts
-// ❌ TypeScript error
-const url = process.env.NEXT_PUBLIC_API_BASE_URL
-
-// ✅
-const url = process.env['NEXT_PUBLIC_API_BASE_URL']
-```
-
-### E2E 架構要點
-
-- 每個 scenario 由 Playwright 提供獨立的 `BrowserContext` + `Page`（隔離 cookie/state）
-- step definitions 以 `createBdd(test)` 取得 `Given` / `When` / `Then`，共享狀態走 fixtures
-- **Base URL**：`NEXT_PUBLIC_API_BASE_URL` 必須與 Next.js dev server 不同 port，否則 `page.route` glob 會攔截頁面導覽
+- 每個 scenario 由 Playwright 提供獨立的 `BrowserContext` + `Page`（隔離 cookie／state）。
+- step definitions 以 `createBdd(test)` 取得 `Given`／`When`／`Then`，共享狀態走 `e2e/fixtures.ts`。
+- **Base URL**：`NEXT_PUBLIC_API_BASE_URL` 必須與 Next.js dev server 不同 port，否則 `page.route` glob 會攔截頁面導覽。
 
 ---
 
@@ -145,13 +98,3 @@ const url = process.env['NEXT_PUBLIC_API_BASE_URL']
 - **禁止**原生 `fetch()`——必須用 `serverFetch`（Server Component 專用）/ `clientFetch`（Client Component 專用）（security.md G-1）
 - Server-side fetch base URL 必須來自 `NEXT_PUBLIC_API_BASE_URL`，**禁止**拼接 user input（security.md G-3）
 - Route Handler 必須用 Zod validate request body
-
----
-
-## 技術風險
-
-| 項目 | 風險說明與緩解措施 |
-| :--- | :--- |
-| **`exactOptionalPropertyTypes` vs @hey-api/client-next** | 生成的 client 碼 optional property 未加 `\| undefined`，與此 tsconfig 選項衝突。**解法**：tsconfig exclude `lib/api/`。 |
-| **@hey-api/openapi-ts 版本鎖定** | pre-v1，每個 minor 可能含 breaking changes；`package.json` 必須精確版號 |
-| **E2E API Host 分離** | `NEXT_PUBLIC_API_BASE_URL` 必須與 Next.js dev server host 不同 port |
