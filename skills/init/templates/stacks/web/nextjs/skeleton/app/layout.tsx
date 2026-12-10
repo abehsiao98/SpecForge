@@ -7,7 +7,7 @@ export const metadata: Metadata = {
 
 const RootLayout = ({ children }: { readonly children: React.ReactNode }) => {
   return (
-    <html lang="zh-Hant">
+    <html lang="zh-TW">
       <body>{children}</body>
     </html>
   )

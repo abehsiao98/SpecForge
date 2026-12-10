@@ -11,7 +11,10 @@ export default [
     rules: {
       'no-restricted-globals': [
         'error',
-        { name: 'fetch', message: 'Use serverFetch / clientFetch, not native fetch (security.md G-1).' },
+        {
+          name: 'fetch',
+          message: 'Use serverFetch / clientFetch, not native fetch (security.md G-1).',
+        },
       ],
     },
   },
@@ -59,7 +62,8 @@ export default [
           patterns: [
             {
               group: ['**/client-fetch*', '**/clientFetch*'],
-              message: 'RSC/Route Handlers must use serverFetch, not clientFetch (security.md G-1).',
+              message:
+                'RSC/Route Handlers must use serverFetch, not clientFetch (security.md G-1).',
             },
           ],
         },
@@ -75,7 +79,8 @@ export default [
           patterns: [
             {
               group: ['**/server-fetch*', '**/serverFetch*', 'next/headers'],
-              message: 'Client Components must use clientFetch, not serverFetch/cookies() (security.md G-1).',
+              message:
+                'Client Components must use clientFetch, not serverFetch/cookies() (security.md G-1).',
             },
           ],
         },
