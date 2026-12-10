@@ -8,7 +8,7 @@
 
 ## 前置
 
-Docker 已啟動、pnpm（>= 9）、.NET（>= 10）、node（>= 24）。init 檢查的是所選各 stack 的 `prereqs` 聯集，缺任一項會停止並告知。
+Docker 已啟動、pnpm（>= 9）、.NET（>= 10）、node（>= 26）。init 檢查的是所選各 stack 的 `prereqs` 聯集，缺任一項會停止並告知。
 
 ## 步驟
 

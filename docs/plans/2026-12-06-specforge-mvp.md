@@ -9,7 +9,7 @@
 - **內部 skill**：從 aixbdd 移植，設為 `user-invocable: false`，只做計畫要求的修改。
 - **`init` skill**：附 .NET、web、monorepo 骨架與 tech-spec。
 
-**Tech Stack:** Claude Code plugin 格式、Markdown skill、TypeScript（Node 24，`node --test`）、.NET 10 + Reqnroll + Testcontainers.PostgreSql、Next.js + playwright-bdd、Context7 MCP。
+**Tech Stack:** Claude Code plugin 格式、Markdown skill、TypeScript（Node 26，`node --test`）、.NET 10 + Reqnroll + Testcontainers.PostgreSql、Next.js + playwright-bdd、Context7 MCP。
 
 **Spec:** `docs/重構計畫.md`（已核准；§4–§9 為本計畫依據；§10 的未決事項都不擋本計畫）＋ `docs/skill-slim-design.md`（已核准 2026-12-07，列出每支 skill 的用處與瘦身原則；本計畫 Task 2A 及受影響 Task 依它執行）。
 
@@ -69,8 +69,8 @@
 
 - [ ] **Step 1：** （repo 已建立，略過）。
 - [ ] **Step 2：** `plugin.json` 寫入 `{"name":"specforge","description":"Claude-only BDD framework: /specify → /build","version":"0.1.0"}`。
-- [ ] **Step 3：** `.mcp.json` 加入 Context7（`npx -y @upstash/context7-mcp`）。先查 Context7 官方文件確認套件名稱，Windows 上不能直接跑時改用 `cmd /c npx`。
-- [ ] **Step 4：** README 寫三件事：安裝方式（`claude --plugin-dir C:\specforge`）、指令（`/specforge:init`、`/specify`、`/build`）、前置需求（.NET 10 SDK、Node 24、pnpm、Docker Desktop）。
+- [ ] **Step 3：** `.mcp.json` 加入 Context7，使用官方 remote HTTP server（`"type": "http"`、`"url": "https://mcp.context7.com/mcp"`）。
+- [ ] **Step 4：** README 寫三件事：安裝方式（`claude --plugin-dir C:\specforge`）、指令（`/specforge:init`、`/specify`、`/build`）、前置需求（.NET 10 SDK、Node 26、pnpm、Docker Desktop）。
 - [ ] **Step 5：** 驗證：`claude plugin validate C:\specforge` 輸出 `Validation passed`。
 - [ ] **Step 6：** Commit：`chore: plugin manifest and Context7 MCP`。
 
@@ -125,7 +125,7 @@
 ### Task 3: DSL 稽核腳本（TS）
 
 **Files:**
-- Create: `C:\specforge\skills\gherkin-and-dsl\scripts\audit_feature_dsl_topology.ts`（取自 `ref/port/skills/gherkin-and-dsl/scripts/`）
+- Create: `C:\specforge\skills\gherkin-and-dsl\scripts\audit_feature_dsl_topology.ts`（當時取自 `ref/port/skills/gherkin-and-dsl/scripts/`；`ref/` 已於 2026-12-09 刪除，本 Task 其餘對 `ref/port` 的引用同為當時紀錄，現以 repo 內檔案為準）
 - Delete: `C:\specforge\skills\gherkin-and-dsl\scripts\audit_feature_dsl_topology.py`
 - Modify: `C:\specforge\skills\gherkin-and-dsl\SKILL.md`（執行指令那一行）
 - Test: `C:\specforge\skills\gherkin-and-dsl\scripts\audit.test.ts`、`fixtures\backend\**`
@@ -292,7 +292,7 @@
   - web 改用 playwright-bdd，刪除 `cucumber.config.ts`、`e2e/support/**`。
   - 更新兩份 `PLACEHOLDERS.md`。
 - [ ] **Step 2：寫 `init/SKILL.md`。** 流程：
-  1. 檢查 `docker ps`、`dotnet --version`、`node --version`（≥24）、`pnpm --version`；失敗時給明確提示並停止。
+  1. 檢查 `docker ps`、`dotnet --version`、`node --version`（≥26）、`pnpm --version`；失敗時給明確提示並停止。
   2. 問專案名稱。
   3. 複製骨架、替換 placeholder，版本用 `dotnet package search`、`npm view` 解析。
   4. 寫入 `techstack.md`。

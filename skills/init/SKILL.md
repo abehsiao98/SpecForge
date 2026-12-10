@@ -23,12 +23,12 @@ disable-model-invocation: true
 
 ## Step 1 -- 檢查工具鏈
 
-先決定要檢查的工具（需 Step 2.5 的選定結果，故本步與 Step 2.5 合看：先做 Step 2.5 的列舉與選擇，再回來檢查）。檢查範圍 = **所選各 stack 的 profile frontmatter `prereqs` 的聯集**（v1：dotnet + nextjs 的聯集 = docker、dotnet>=10、node>=24、pnpm），不得寫死清單。依序執行，任何一項失敗就停止，不往下做，並告訴使用者缺什麼與如何補（指向專案根的 `PREREQUISITES.md`，或直接引用 `TEMPLATES/frame/PREREQUISITES.md` 的對應列）。各工具的檢查方式：
+先決定要檢查的工具（需 Step 2.5 的選定結果，故本步與 Step 2.5 合看：先做 Step 2.5 的列舉與選擇，再回來檢查）。檢查範圍 = **所選各 stack 的 profile frontmatter `prereqs` 的聯集**（v1：dotnet + nextjs 的聯集 = docker、dotnet>=10、node>=26、pnpm），不得寫死清單。依序執行，任何一項失敗就停止，不往下做，並告訴使用者缺什麼與如何補（指向專案根的 `PREREQUISITES.md`，或直接引用 `TEMPLATES/frame/PREREQUISITES.md` 的對應列）。各工具的檢查方式：
 
 - `docker`：`docker ps` 必須成功（後端 BDD 用 Testcontainers 啟動 PostgreSQL）。失敗 → 提示啟動 Docker。
 - `dotnet>=N`：`dotnet --version`，主版號 >= N。
 - `node>=N`：`node --version`，主版號 >= N。
-- `pnpm`：`pnpm --version` 必須成功且主版號 >= 9（版本下限 9.0.0，同 `PREREQUISITES.md`）。失敗 → 提示 `corepack enable pnpm` 或 `npm i -g pnpm`；**不要自行安裝 pnpm 或其他全域工具**。
+- `pnpm`：`pnpm --version` 必須成功且主版號 >= 9（版本下限 9.0.0，同 `PREREQUISITES.md`）。失敗 → 提示 `npm i -g pnpm`（Node 25 起不再內建 corepack）；**不要自行安裝 pnpm 或其他全域工具**。
 
 另確認目前目錄尚無 `apps/`、`packages/`、`services/`、所選 stack 的 `slot` 目錄與 `specs/truth/techstack.md`；已存在就停止並告知使用者，不覆寫任何既有檔案。
 

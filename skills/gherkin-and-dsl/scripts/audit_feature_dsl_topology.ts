@@ -2,7 +2,7 @@
  * 機械稽核 feature 與 DSL 的模組拓樸及句型唯一匹配。
  *
  * 由 aixbdd 的 `audit_feature_dsl_topology.py` 移植：檢查規則、訊息、排序與 exit code 對齊原版。
- * Node >= 22.18（本專案為 24）可直接執行 .ts；更舊版本改用 `npx tsx`。
+ * Node >= 22.18（本專案為 26）可直接執行 .ts；更舊版本改用 `npx tsx`。
  *
  * 用法：node audit_feature_dsl_topology.ts --root <features-root>
  * exit code：0 = 通過（warning 不影響）、1 = 有 error、2 = 參數錯誤。

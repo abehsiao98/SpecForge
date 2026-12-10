@@ -30,7 +30,7 @@
 | `{{TYPESCRIPT_VERSION}}` | `npm view typescript@5 version` |
 | `{{ESLINT_VERSION}}` | `npm view eslint@9 version` |
 | `{{ESLINT_BOUNDARIES_VERSION}}` | `npm view eslint-plugin-boundaries@6 version` |
-| `{{TYPES_NODE_VERSION}}` | `npm view @types/node@24 version` |
+| `{{TYPES_NODE_VERSION}}` | `npm view @types/node@26 version` |
 | `{{TYPESCRIPT_ESLINT_VERSION}}` | `npm view typescript-eslint@8 version`（供 `packages/eslint-config` 使用） |
 
 > 版本一律寫成精確版號（不加 `^`、`~`）。`@hey-api/openapi-ts` 為 pre-v1，尤其不可浮動。

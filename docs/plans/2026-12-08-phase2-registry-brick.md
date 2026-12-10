@@ -134,7 +134,7 @@ test('end mismatch dir → reports mismatch', () => { /* profile end=web 放在 
 
 **profile 內容（依設計 §2）：** frontmatter 六鍵 + prose 區塊：`## Run`（聚焦指令與期望，如 `dotnet test services/core → Passed:N(N≥1) Failed:0`）、`## DB / 容器`、`## DSL → step 綁法`、`## Smoke（scenario≥1）`、`## Feature 接線與地雷`、`## 版本 placeholder`（指向 `skeleton/PLACEHOLDERS.md`）、`## techstack 片段`（本 stack 貢獻給 techstack 的列；v1 作文件用，init 尚不機械組裝）。值取自現 `techstack.md`／各 skeleton：
   - core/dotnet：`slot: services/core`、`bdd_runner: Reqnroll`、`prereqs: [docker, dotnet>=10]`。
-  - web/nextjs：`slot: apps/web`、`bdd_runner: playwright-bdd`、`prereqs: [node>=24, pnpm]`。
+  - web/nextjs：`slot: apps/web`、`bdd_runner: playwright-bdd`、`prereqs: [node>=26, pnpm]`。
 
 **techstack.template.md（v1＝frame 範本＋填值，不做片段組裝）：** 保留現檔的類別結構與內容，但：(a) **刪**第 4 行「技術棧固定為 .NET + Next.js + PostgreSQL，不做堆疊選擇題」；(b) 把「## 本次（Phase 1）範圍外」改為中性標題（如「## 範圍外／非目標」與「## 已設計，之後引入」），不再綁 SpecForge 的 Phase 字樣；(c) 保留 `{{PROJECT_TITLE}}`，其餘內容維持（v1 仍 core=.NET+web=Next，故等價）。
 

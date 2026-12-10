@@ -4,7 +4,7 @@ id: nextjs
 title: "Next.js App Router (playwright-bdd)"
 slot: apps/web
 bdd_runner: playwright-bdd
-prereqs: [node>=24, pnpm]
+prereqs: [node>=26, pnpm]
 ---
 
 # web / nextjs
