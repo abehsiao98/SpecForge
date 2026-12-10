@@ -22,7 +22,7 @@
 | UI | `Tailwind CSS 4` + `shadcn/ui` | 樣式與元件；由 `/build` 按功能安裝 |
 | Client 狀態 | `Zustand 5` | client 端 UI 狀態 |
 | 伺服器資料 | `TanStack Query 5` | Client Component 的資料抓取與快取；由 `/build` 按功能安裝 |
-| API client | `@hey-api/openapi-ts` + `@hey-api/client-next` | 由 `specs/truth/contracts/openapi.yaml` 生成型別安全 client |
+| API client | `@hey-api/openapi-ts`（client plugin：`@hey-api/client-next`，內建） | 由 `specs/truth/contracts/openapi.yaml` 生成型別安全 client |
 | 呼叫後端 | `serverFetch` / `clientFetch`（`lib/`） | 禁止原生 `fetch()`；base URL 只來自 `NEXT_PUBLIC_API_BASE_URL` |
 
 ### 後端（`services/core`）

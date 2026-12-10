@@ -19,7 +19,6 @@
 | `{{REACT_VERSION}}` | `npm view react@19 version` |
 | `{{TYPES_REACT_VERSION}}` | `npm view @types/react@19 version` |
 | `{{TYPES_REACT_DOM_VERSION}}` | `npm view @types/react-dom@19 version`（與 `@types/react` 各自發版，不可共用版號） |
-| `{{CLIENT_NEXT_VERSION}}` | `npm view @hey-api/client-next version` |
 | `{{PLAYWRIGHT_VERSION}}` | `npm view @playwright/test@1 version` |
 | `{{PLAYWRIGHT_BDD_VERSION}}` | `npm view playwright-bdd version`（確認其 peer `@playwright/test` 範圍涵蓋上一列版本） |
 | `{{ZUSTAND_VERSION}}` | `npm view zustand@5 version` |

@@ -11,7 +11,6 @@
     "test:bdd": "bddgen && playwright test"
   },
   "dependencies": {
-    "@hey-api/client-next": "{{CLIENT_NEXT_VERSION}}",
     "@{{PROJECT_NAME}}/shared": "workspace:*",
     "next": "{{NEXT_VERSION}}",
     "react": "{{REACT_VERSION}}",

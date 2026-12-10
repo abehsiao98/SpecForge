@@ -15,7 +15,7 @@
 | State Management | **Zustand** |
 | Validation | **Zod**——Route Handler request body 驗證；型別以 `z.infer` 推導 |
 | Client-Side Fetching | **TanStack Query**——僅 Client Component（Server Component 用 @hey-api/client-next） |
-| API Client | **@hey-api/openapi-ts + @hey-api/client-next**——plugin `'@hey-api/client-next'`（獨立套件）；精確版號 |
+| API Client | **`@hey-api/openapi-ts`**——client 由 `plugins: ['@hey-api/client-next']` 產生；v0.73 起 client 已內建打包，**不需**獨立安裝 `@hey-api/client-next`；openapi-ts 用精確版號（pre-v1） |
 | Linter / Formatter | **Biome + ESLint**——Biome 排版、ESLint 架構糾察 |
 | Architecture Guard | **eslint-plugin-boundaries** |
 | E2E / BDD Testing | **playwright-bdd**（Playwright + Gherkin feature） |
