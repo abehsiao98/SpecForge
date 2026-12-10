@@ -26,3 +26,4 @@
 | `{{XUNIT_RUNNER_VERSION}}` | `xunit.runner.visualstudio` |
 | `{{TEST_SDK_VERSION}}` | `Microsoft.NET.Test.Sdk` |
 | `{{ARCHUNIT_VERSION}}` | `TngTech.ArchUnitNET.xUnit`（NuGet ID 帶 `TngTech.` 前綴；程式碼 namespace 仍是 `ArchUnitNET.*`） |
+| `{{NSWAG_MSBUILD_VERSION}}` | `NSwag.MSBuild`（契約 codegen 的 build-time 工具；版本獨立於 .NET 主版，取最新穩定版） |

@@ -30,6 +30,10 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <!-- Build-time only: provides $(NSwagExe_Net100) + the bundled dotnet-nswag tool. -->
+    <PackageReference Include="NSwag.MSBuild" Version="{{NSWAG_MSBUILD_VERSION}}">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
   </ItemGroup>
 
   <!-- Truth features stay in specs/truth; link them in. Reqnroll only generates tests for the
@@ -39,5 +43,19 @@
     <ReqnrollFeatureFiles Include="../../specs/truth/features/core/**/*.feature"
                           Link="Tests/Features/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
+
+  <!-- Contract → DTO codegen. Regenerate Generated/Contracts.g.cs from the OpenAPI contract
+       before compile so the DTOs are available to the build. Incremental via Inputs/Outputs:
+       skips unless nswag.json or the contract is newer than the generated file.
+       $(NSwagExe_Net100) comes from the NSwag.MSBuild package and runs the bundled dotnet-nswag
+       tool on .NET 10 (matches nswag.json "runtime": "Net100"). The generated file is build output
+       (Generated/ is git-ignored, never hand-edited); the SDK compiles it via default globbing once
+       it exists, and a fresh checkout produces it on the first `dotnet build`. -->
+  <Target Name="NSwagGenerateContracts"
+          BeforeTargets="CoreCompile"
+          Inputs="nswag.json;../../specs/truth/contracts/openapi.yaml"
+          Outputs="Generated/Contracts.g.cs">
+    <Exec Command="$(NSwagExe_Net100) run nswag.json" />
+  </Target>
 
 </Project>
