@@ -41,4 +41,4 @@ user-invocable: false
 
 ## Phase 5 -- Handoff
 
-1. WRITE 向使用者回報 plan package 路徑、本次是否進入 `specforge:clarify`、仍保留的 `NEEDS CLARIFICATION` 或假設，以及是否可進入 `specforge:spec-by-example` 或 `specforge:technical-research`。`new` 另報 truth-delta 路徑；`revise` 另報**被改動的 section 清單**（供 orchestrator 做差異摘要）與實際回寫的檔案。
+1. WRITE 向呼叫者回報 plan package 路徑、本次是否進入 `specforge:clarify`、仍保留的 `NEEDS CLARIFICATION` 或假設，以及是否可進入 `specforge:spec-by-example` 或 `specforge:technical-research`。`new` 另報 truth-delta 路徑；`revise` 另報**被改動的 section 清單**（供 orchestrator 做差異摘要）與實際回寫的檔案。
