@@ -284,5 +284,5 @@ export const createItemService =
 
 | 路徑 | 例外 |
 | :--- | :--- |
-| `packages/contracts/generated/**` | `@hey-api/openapi-ts` 生成碼，不經嚴格 type-check（`packages/contracts` 無 tsconfig；見 nextjs-web.md `exactOptionalPropertyTypes` 一節），不手改 |
+| `packages/contracts/{generated,dist}/**` | `@hey-api/openapi-ts` 生成碼 + `tsc` 編譯產物；web 消費 `dist` 的 `.d.ts`（`skipLibCheck` 跳過），不經 web 嚴格 type-check（見 nextjs-web.md 的編譯一節），不手改 |
 | `page.tsx` / `layout.tsx` / `route.ts` | 允許 `export default` |

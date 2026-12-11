@@ -4,6 +4,8 @@
 - 狀態：**已核准（2026-12-11）**
 - 來源：superpowers:brainstorming。母設計 `docs/2026-12-08-multi-stack-design.md` 決定 **C**（單一權威契約＝核心 OpenAPI，兩 BFF 消費其生成 client）與 **H**（過線形狀單一來源＝契約 codegen，不手寫、不放 `packages/shared`），reviewer 答 #4。使用者 2026-12-11 於兩方案中選 **A**。
 
+> **實作後修訂（2026-12-11，final review 後）**：原設計把生成輸出當「源碼直出」（比照 `packages/shared` 匯出 `.ts`、不編譯）。fresh-subagent review＋實測發現：web 以 sibling 依賴 import 生成碼時，hey-api 捆入的 client-fetch runtime 不符 web 的 `exactOptionalPropertyTypes`，且被 import 的 `.ts` 無法被 web `exclude` →`/build` 的 web typecheck 會紅。**定案改為**：`packages/contracts` 以 `tsc -p tsconfig.build.json`（放寬 pedantic flag）**編譯成 `dist/`（`.js`+`.d.ts`）**，web 消費 `dist`（`skipLibCheck` 跳過生成 `.d.ts`）。故下文「生成輸出／`exports`／不編譯」等處以此為準：`exports` 指 `dist`、`generate` = `openapi-ts` + `tsc` build、devDeps 含 `@{{PROJECT_NAME}}/tsconfig` + `typescript`、新增 `tsconfig.build.json`。consume path 已於 throwaway 以非空契約＋真實 import 驗綠。
+
 ## 意圖與為什麼
 
 把「由核心 OpenAPI 生成的 TS typed client」從 web 內部（現在各自生在 `apps/web/lib/api/`）抽成一個**全端共用**的 workspace 套件 `packages/contracts`，讓 web（以及之後的 mobile／dual-BFF）用**同一份** typed client 打核心，而不是各端各自重生、各自 drift。這是 Hono／Expo 之前該先鋪好的地基：Expo mobile 會直接消費同一個 `@<專案>/contracts`。

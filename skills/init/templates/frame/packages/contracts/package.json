@@ -2,11 +2,18 @@
   "name": "@{{PROJECT_NAME}}/contracts",
   "private": true,
   "type": "module",
-  "exports": { ".": "./generated/index.ts" },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
   "scripts": {
-    "generate": "openapi-ts"
+    "generate": "openapi-ts && tsc -p tsconfig.build.json"
   },
   "devDependencies": {
-    "@hey-api/openapi-ts": "{{OPENAPI_TS_VERSION}}"
+    "@hey-api/openapi-ts": "{{OPENAPI_TS_VERSION}}",
+    "@{{PROJECT_NAME}}/tsconfig": "workspace:*",
+    "typescript": "{{TYPESCRIPT_VERSION}}"
   }
 }
