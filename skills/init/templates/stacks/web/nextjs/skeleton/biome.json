@@ -1,24 +1,30 @@
 {
-  "$schema": "https://biomejs.dev/schemas/1.9.4/schema.json",
-  "organizeImports": { "enabled": true },
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  "assist": { "actions": { "source": { "organizeImports": "on" } } },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
-  "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" } },
+  "javascript": {
+    "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" }
+  },
   "linter": {
     "enabled": true,
     "rules": {
       "complexity": { "useLiteralKeys": "off" },
-      "style": { "useConst": "error", "useNamingConvention": "warn" },
+      "style": {
+        "useConst": "error",
+        "useNamingConvention": { "level": "warn", "options": { "strictCase": false } }
+      },
       "correctness": { "noUnusedVariables": "error" }
     }
   },
   "files": {
-    "ignore": [
-      "lib/api/**",
-      ".next/**",
-      ".features-gen/**",
-      "node_modules/**",
-      "test-results/**",
-      "next-env.d.ts"
+    "includes": [
+      "**",
+      "!**/lib/api",
+      "!**/.next",
+      "!**/.features-gen",
+      "!**/node_modules",
+      "!**/test-results",
+      "!**/next-env.d.ts"
     ]
   }
 }

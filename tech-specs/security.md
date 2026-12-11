@@ -3,7 +3,44 @@
 > 本文件定義所有 boundary 共用的資安守護基準。
 > `implement` / `bdd` skill 在產生程式碼時**必須遵守**。
 > 各 boundary 特有實作見對應 tech-spec 的「資安守護」章節。
-> 本專案無驗證／授權（no auth），故不含登入、token 相關規範。
+> scaffold 本身**無 auth**（不含登入實作）；但定義 auth 來臨時的慣例（見 §0 Tier 2）與 token／密鑰禁令（§1、G-5）。
+
+---
+
+## 0. 整體方向與分層
+
+**做到什麼程度**：app-independent 的安全基線做滿、從第一天就在；app-dependent 的只示範慣例、不替 app 實作；infra／ops／投機的明確不做。
+
+**通則**：每個控制，**機制／管線屬 Tier 1，app 專屬的內容／閾值／規則屬 Tier 2**。
+- 例（驗證）：「有沒有驗型別／必填／長度」是 Tier 1 管線；「訂單金額 ≤ 信用額度」是 Tier 2 業務規則。
+- 例（rate limit）：「有機制＋拒絕時回 ProblemDetails(429)」是 Tier 1；「登入端點 5/分、查詢 100/分、以 tenant 分流」是 Tier 2。
+
+| 層 | 意義 | 內容（細則見各節） |
+|:---|:---|:---|
+| **Tier 1 烘進骨架** | app 無關、便宜、事後補很痛；**所有 HTTP 邊界（兩 core＋兩 BFF）一致、從第一天就齊**；原生 client（mobile app／瀏覽器）另見 delta | TLS/HSTS（§3）、安全 header（§3）、CORS 白名單（§4，瀏覽器邊界才適用）、結構／schema 驗證管線（§5）、body size（§5）、rate limit 機制（in-process／單實例；proxy-safe 全域粗上限預設、per-IP 分流屬 Tier 2 opt-in）＋拒絕回 ProblemDetails(429)、錯誤衛生（§6）、密鑰走 env（§1、G-5）、禁 raw SQL（G-7）、依賴 pin＋lockfile、cookie SameSite 基線（§2） |
+| **Tier 2 示範慣例、app 填** | app 相關；骨架定好慣例，功能來了 `/build` 接 | authN/Z（外部 IdP→驗 JWT→core 授權，見重構計畫 §7）、業務規則驗證、嚴格 CSP（nonce）、逐端點授權與 CSRF token、rate limit 閾值與分流 key、對外第三方 token（最小權限＋secret store） |
+| **Tier 3 明確不做** | 投機／平台／營運層；app 或營運需求出現才談 | WAF/DDoS、COOP/CORP/COEP 跨源隔離、CI 漏洞掃描、審計日誌/SIEM、密鑰輪替機器 |
+
+**升級觸發條件**（讓分層是活決策、非死禁令）：
+- baseline CSP → 嚴格（nonce via middleware）：app 開始**嵌第三方 script／吃使用者產生內容／處理敏感表單**時。
+- authN/Z 慣例 → 接上實作：**第一個需要使用者身分的功能**出現時。
+- Tier 3 → 拉進 Tier 1：rate-limit 調參／WAF＝**出現真實流量或濫用**；審計日誌＝**合規要求**。
+
+**跨端一致性**：雙 core（.NET-minimal／Hono 可換）＋雙 BFF（web／mobile），**換一端不改變安全姿態**。安全邊界其實是「所有 HTTP 伺服器面」（兩 core＋兩 BFF）共用 Tier 1，加上各原生 client（mobile app／瀏覽器）自己那組——不是 BDD 的三個 end。
+- 兩 core **安全等價**（同一套 Tier 1）；Hono 須自備 **RFC 9457 等價的錯誤形狀**（.NET 有 ProblemDetails 內建，Hono 用 middleware 補）。
+- 錯誤／契約形狀全端共用（單一 OpenAPI、ProblemDetails）。
+- **限流的分界是部署形態、不是 core/BFF**：單實例／in-process 機制＝Tier 1 基礎（core 現用這個）；跨多實例／serverless 需要的共享 store＋具體閾值／分流 key＝Tier 2／部署層（哪端都一樣——core 若多實例，in-memory 限流同樣要改共享 store）。
+
+**各端 Tier-1 之上的 delta**：
+- **core（.NET／Hono）**：純 JSON API；回應 CSP 用 `default-src 'none'`（§4；若某端點改供 HTML，該端點要自己放寬、別繼承）。
+- **web（Next BFF）**：server 密鑰不漏到 client；route handler 用 Zod 驗；只走 serverFetch／clientFetch（G-1、G-3 擋 SSRF）；有 session 時 cookie 照 §2。
+- **mobile（Expo）**：
+  - app 內**不放私鑰／API secret／簽章金鑰**等機密憑證（binary 可反解）；公開識別碼（如 PKCE 的 OAuth `client_id`）可放；密鑰留 mobile-BFF。
+  - token 存 secure-store（Keychain／Keystore），不放明文。
+  - 只走 HTTPS（iOS ATS、Android 關 cleartext）；憑證釘選看需求。
+  - 驗所有外來輸入：**deep link、WebView／原生橋接（postMessage／JS bridge）** payload。
+  - **OTA 更新（EAS）走受控頻道＋簽章**（供應鏈邊界；EAS 帳號／管線層 ops 控制，非骨架實作）。
+  - log／crash report 不帶敏感資料。
 
 ---
 
@@ -77,7 +114,7 @@ context.Response.Cookies.Append("name", value, new CookieOptions
 | `allowMethods` | `GET`, `POST`, `PUT`, `DELETE`, `PATCH` | 僅允許必要 method |
 | `maxAge` | `86400`（24 小時） | 減少 preflight 請求 |
 
-CSP 高度依賴應用內容，scaffold 不預設 CSP；部署前應手動配置（後端 API 用 `default-src 'none'`）。
+CSP 高度依賴應用內容，故 scaffold **只預設與內容無關的指令**：nextjs-web 的 `next.config.ts` 預設 `frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`（不碰 script/style 載入，對 Next 的 inline runtime 安全）。要收嚴（`script-src`／`style-src` + nonce）時，整份 CSP 搬進 `middleware.ts` 逐請求注入 nonce（Next 原生支援）。後端 API（無 HTML）用 `default-src 'none'`（**骨架已預設**於 core 的 header middleware，見 §0 core delta；某端點改供 HTML 時該端點自己放寬、別繼承）。
 
 ---
 
@@ -111,6 +148,6 @@ CSP 高度依賴應用內容，scaffold 不預設 CSP；部署前應手動配置
 | **G-2** | 禁止 `eval()` / `new Function()` | 全部 |
 | **G-3** | Server-side fetch base URL 必須來自環境變數，禁止拼接 user input（SSRF） | nextjs-web |
 | **G-4** | Cookie 設定必須符合 §2 規範 | 後端 |
-| **G-5** | 禁止在 log 中記錄密鑰原文 | 全部 |
+| **G-5** | 禁止把密鑰／token 原文寫進 log、AI prompt 或產生的程式碼（密鑰一律依 §1 由環境變數／secret store 注入） | 全部 |
 | **G-6** | 禁止在 error response 中返回 stack trace 或內部路徑 | 全部 |
 | **G-7** | 禁止 Raw SQL（`FromSqlRaw` / `ExecuteSqlRaw`；測試 hooks 豁免） | dotnet-api |

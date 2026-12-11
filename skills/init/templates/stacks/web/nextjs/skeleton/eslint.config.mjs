@@ -33,21 +33,44 @@ export default [
     plugins: { boundaries },
     settings: {
       'boundaries/elements': [
-        { type: 'app', pattern: 'app/*' },
-        { type: 'components', pattern: 'components/*' },
-        { type: 'lib', pattern: 'lib/*' },
-        { type: 'store', pattern: 'store/*' },
+        { type: 'app', pattern: 'app', partialMatch: false },
+        { type: 'components', pattern: 'components', partialMatch: false },
+        { type: 'lib', pattern: 'lib', partialMatch: false },
+        { type: 'store', pattern: 'store', partialMatch: false },
       ],
+      // boundaries delegates import resolution to import/resolver; without the TS resolver it
+      // can't resolve extensionless .ts/.tsx imports and silently skips the check (dead rule).
+      'import/resolver': {
+        typescript: {
+          alwaysTryTypes: true,
+          project: './tsconfig.json',
+        },
+      },
     },
     rules: {
-      'boundaries/element-types': [
+      'boundaries/dependencies': [
         'error',
         {
           default: 'disallow',
-          rules: [
-            { from: 'app', allow: ['components', 'lib', 'store'] },
-            { from: 'components', allow: ['lib', 'store'] },
-            { from: 'store', allow: ['lib'] },
+          policies: [
+            {
+              from: { element: { type: 'app' } },
+              allow: {
+                to: [
+                  { element: { type: 'components' } },
+                  { element: { type: 'lib' } },
+                  { element: { type: 'store' } },
+                ],
+              },
+            },
+            {
+              from: { element: { type: 'components' } },
+              allow: { to: [{ element: { type: 'lib' } }, { element: { type: 'store' } }] },
+            },
+            {
+              from: { element: { type: 'store' } },
+              allow: { to: { element: { type: 'lib' } } },
+            },
           ],
         },
       ],

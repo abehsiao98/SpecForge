@@ -8,6 +8,13 @@ const securityHeaders = [
   { key: 'X-DNS-Prefetch-Control', value: 'on' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
   { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
+  // Baseline CSP: only the directives that do NOT touch script/style loading, so they are safe
+  // with Next's inline runtime. A full script-src/style-src CSP needs per-request nonces
+  // (middleware) — add that when the app ships. Hardens clickjacking / base-tag / form / plugins.
+  {
+    key: 'Content-Security-Policy',
+    value: "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+  },
 ]
 
 const nextConfig: NextConfig = {

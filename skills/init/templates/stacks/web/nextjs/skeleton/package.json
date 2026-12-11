@@ -29,6 +29,7 @@
     "@types/react": "{{TYPES_REACT_VERSION}}",
     "@types/react-dom": "{{TYPES_REACT_DOM_VERSION}}",
     "eslint": "{{ESLINT_VERSION}}",
+    "eslint-import-resolver-typescript": "{{ESLINT_IMPORT_RESOLVER_TS_VERSION}}",
     "eslint-plugin-boundaries": "{{ESLINT_BOUNDARIES_VERSION}}",
     "playwright-bdd": "{{PLAYWRIGHT_BDD_VERSION}}",
     "typescript": "{{TYPESCRIPT_VERSION}}"

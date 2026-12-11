@@ -25,10 +25,11 @@
 | `{{ZOD_VERSION}}` | `npm view zod@4 version` |
 | `{{SERVER_ONLY_VERSION}}` | `npm view server-only version` |
 | `{{OPENAPI_TS_VERSION}}` | `npm view @hey-api/openapi-ts version` |
-| `{{BIOME_VERSION}}` | `npm view @biomejs/biome@1 version` |
-| `{{TYPESCRIPT_VERSION}}` | `npm view typescript@5 version` |
-| `{{ESLINT_VERSION}}` | `npm view eslint@9 version` |
-| `{{ESLINT_BOUNDARIES_VERSION}}` | `npm view eslint-plugin-boundaries@6 version` |
+| `{{BIOME_VERSION}}` | `npm view @biomejs/biome@2 version` |
+| `{{TYPESCRIPT_VERSION}}` | `npm view typescript@6.0 version` |
+| `{{ESLINT_VERSION}}` | `npm view eslint@10 version` |
+| `{{ESLINT_BOUNDARIES_VERSION}}` | `npm view eslint-plugin-boundaries@7 version` |
+| `{{ESLINT_IMPORT_RESOLVER_TS_VERSION}}` | `npm view eslint-import-resolver-typescript@4 version`（boundaries 靠它解 TS import，缺了分層檢查會靜默失效） |
 | `{{TYPES_NODE_VERSION}}` | `npm view @types/node@26 version` |
 | `{{TYPESCRIPT_ESLINT_VERSION}}` | `npm view typescript-eslint@8 version`（供 `packages/eslint-config` 使用） |
 
