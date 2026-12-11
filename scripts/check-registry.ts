@@ -1,7 +1,11 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const REQUIRED = ["end", "id", "title", "slot", "bdd_runner", "prereqs"];
+const REQUIRED = ["end", "id", "title", "slot", "bdd_runner", "prereqs", "summary", "test_command"];
+// Headings init reads (Step 4–6); matched as whole lines so "## Installation" does not count.
+const REQUIRED_SECTIONS = ["## Install", "## Verify", "## techstack 片段"];
+const TECHSTACK_SECTION = "## techstack 片段";
+const BASIC_QUESTIONS = "### 三個基礎問題";
 
 type Value = string | string[];
 
@@ -49,6 +53,22 @@ function parseFrontmatter(text: string): Record<string, Value> | null {
   return out;
 }
 
+// Body lines after the frontmatter's closing '---', right-trimmed (call only when the frontmatter parsed).
+function bodyLines(text: string): string[] {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const end = lines.findIndex((l, i) => i > 0 && l.trim() === "---");
+  return lines.slice(end + 1).map((l) => l.trimEnd());
+}
+
+// The lines of `## techstack 片段` up to the next `## ` heading, or null when the section is absent.
+function techstackRegion(body: string[]): string[] | null {
+  const start = body.indexOf(TECHSTACK_SECTION);
+  if (start < 0) return null;
+  const rest = body.slice(start + 1);
+  const stop = rest.findIndex((l) => l.startsWith("## "));
+  return stop < 0 ? rest : rest.slice(0, stop);
+}
+
 export function validateRegistry(stacksDir: string): string[] {
   const problems: string[] = [];
   if (!isDir(stacksDir)) return [`${stacksDir}: stacks directory does not exist`];
@@ -68,10 +88,19 @@ export function validateRegistry(stacksDir: string): string[] {
         problems.push(`${where}: missing profile.md`);
         continue;
       }
-      const fm = parseFrontmatter(readFileSync(profilePath, "utf8"));
+      const text = readFileSync(profilePath, "utf8");
+      const fm = parseFrontmatter(text);
       if (!fm) {
         problems.push(`${where}/profile.md: missing or unterminated '---' frontmatter block`);
         continue;
+      }
+      const body = bodyLines(text);
+      for (const section of REQUIRED_SECTIONS) {
+        if (!body.includes(section)) problems.push(`${where}/profile.md: missing section '${section}'`);
+      }
+      const region = techstackRegion(body);
+      if (region && !region.includes(BASIC_QUESTIONS)) {
+        problems.push(`${where}/profile.md: missing '${BASIC_QUESTIONS}' under '${TECHSTACK_SECTION}'`);
       }
       for (const key of REQUIRED) {
         if (!(key in fm)) problems.push(`${where}/profile.md: missing frontmatter key '${key}'`);

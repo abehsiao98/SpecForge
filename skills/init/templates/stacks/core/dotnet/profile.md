@@ -5,6 +5,8 @@ title: ".NET 10 Minimal API (Reqnroll)"
 slot: services/core
 bdd_runner: Reqnroll
 prereqs: [docker, dotnet>=10]
+summary: "C# / .NET 10 Minimal API；編譯期分析器與內建輸入驗證；需安裝 .NET SDK 10"
+test_command: dotnet test services/core
 ---
 
 # core / dotnet
@@ -27,6 +29,49 @@ Gherkin 步驟綁在 Reqnroll `[Binding]` 類別（`[Given]/[When]/[Then]` regex
 ## 版本 placeholder
 見 `skeleton/PLACEHOLDERS.md`。
 
+## Install
+
+```
+dotnet restore services/core
+```
+
+## Verify
+
+```
+dotnet test services/core
+```
+
+通過條件：輸出含 `Passed: N`（N≥1）與 `Failed: 0`。
+
 ## techstack 片段
-- 後端：`.NET 10` Minimal API、Vertical Slice、NSwag DTO、ProblemDetails、`EF Core 10` + `Npgsql`、`PostgreSQL 17`、UUID v7
-- 測試：`Reqnroll` + `xUnit` + `WebApplicationFactory` + `Testcontainers.PostgreSql`；守門 `ArchUnitNET`；Lint `Roslyn`；排版 `dotnet format`（SDK 內建）
+
+### 三個基礎問題
+
+- BDD：核心 `core`：**Reqnroll**（xUnit + WebApplicationFactory）
+- 端：**`core`**（`services/core`）
+- 驗收 feature：`specs/truth/features/core/` 由後端 Reqnroll 執行
+
+### 後端（`services/core`）
+
+| 類別 | 採用技術 | 用途 |
+| --- | --- | --- |
+| 架構 | Vertical Slice Architecture | 依功能切片，切片只依賴共用層與 codegen 產物 |
+| 執行環境 | `.NET 10` Minimal API | 後端執行環境與路由（`IEndpointModule` 自動註冊） |
+| Request 驗證 | `NSwag` DTO（由契約生成）+ `AddValidation()` | API 邊界的格式與必填驗證 |
+| 錯誤格式 | ProblemDetails（RFC 9457） | `AppExceptionHandler` 將領域例外轉成標準錯誤回應 |
+| 日誌 | `ILogger` | 結構化日誌 |
+
+### 資料
+
+| 主鍵產生 | `Guid.CreateVersion7()` | UUID v7，應用層產生 |
+| ORM | `EF Core 10` + `Npgsql` | 資料存取與 entity configuration |
+
+### 測試與驗證
+
+| 後端 BDD techstack | `Reqnroll` + `xUnit` + `WebApplicationFactory` + `Testcontainers.PostgreSql` | 後端 E2E：跑 `specs/truth/features/core/` Gherkin，in-process 打 API 並驗 DB 權威狀態 |
+| 架構守門（後端） | `ArchUnitNET` | VSA 切片隔離 |
+| Lint / Format（後端） | Roslyn analyzers + `dotnet format`（SDK 內建） | 程式碼規則與排版 |
+
+### 共用與工具鏈
+
+| 契約 codegen（後端） | `NSwag` | 由 `specs/truth/contracts/openapi.yaml` 生成 .NET DTO |

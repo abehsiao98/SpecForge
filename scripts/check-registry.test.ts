@@ -7,18 +7,48 @@ import { fileURLToPath } from "node:url";
 import { validateRegistry } from "./check-registry.ts";
 
 type Fm = Record<string, string | string[]>;
-type Stack = { fm?: Fm; raw?: string; skeleton?: boolean };
+type Stack = { fm?: Fm; raw?: string; body?: string; skeleton?: boolean };
 type Spec = Record<string, Record<string, Stack>>;
 
 function validFm(end: string, id: string, runner = "Reqnroll"): Fm {
-  return { end, id, title: "t", slot: "services/core", bdd_runner: runner, prereqs: ["docker"] };
+  return {
+    end,
+    id,
+    title: "t",
+    slot: "services/core",
+    bdd_runner: runner,
+    prereqs: ["docker"],
+    summary: "s",
+    test_command: "run",
+  };
 }
 
-function render(fm: Fm): string {
+const VALID_BODY = [
+  "# profile",
+  "",
+  "## Install",
+  "",
+  "無",
+  "",
+  "## Verify",
+  "",
+  "run",
+  "",
+  "## techstack 片段",
+  "",
+  "### 三個基礎問題",
+  "",
+  "- BDD：x",
+  "- 端：y",
+  "- 驗收 feature：z",
+  "",
+].join("\n");
+
+function render(fm: Fm, body = VALID_BODY): string {
   const lines = Object.entries(fm).map(([k, v]) =>
     Array.isArray(v) ? `${k}: [${v.join(", ")}]` : `${k}: ${v}`,
   );
-  return `---\n${lines.join("\n")}\n---\n\n# profile\n`;
+  return `---\n${lines.join("\n")}\n---\n\n${body}`;
 }
 
 function scaffold(spec: Spec): string {
@@ -27,7 +57,7 @@ function scaffold(spec: Spec): string {
     for (const [id, s] of Object.entries(stacks)) {
       const d = join(root, end, id);
       mkdirSync(d, { recursive: true });
-      writeFileSync(join(d, "profile.md"), s.raw ?? render(s.fm ?? validFm(end, id)));
+      writeFileSync(join(d, "profile.md"), s.raw ?? render(s.fm ?? validFm(end, id), s.body));
       if (s.skeleton !== false) mkdirSync(join(d, "skeleton"));
     }
   }
@@ -56,17 +86,20 @@ test("two stacks under one end are still valid", () => {
 
 test("multi-line prereqs list is accepted", () => {
   const raw =
-    "---\nend: core\nid: dotnet\ntitle: t\nslot: services/core\nbdd_runner: Reqnroll\nprereqs:\n  - docker\n  - dotnet>=10\n---\n";
+    "---\nend: core\nid: dotnet\ntitle: t\nslot: services/core\nbdd_runner: Reqnroll\nsummary: s\ntest_command: run\nprereqs:\n  - docker\n  - dotnet>=10\n---\n" +
+    VALID_BODY;
   assert.deepEqual(run({ core: { dotnet: { raw } } }), []);
 });
 
 test("blank bullet in multi-line prereqs is skipped (no empty prereq)", () => {
   const onlyBlank =
-    "---\nend: core\nid: dotnet\ntitle: t\nslot: services/core\nbdd_runner: Reqnroll\nprereqs:\n  - \n---\n";
+    "---\nend: core\nid: dotnet\ntitle: t\nslot: services/core\nbdd_runner: Reqnroll\nsummary: s\ntest_command: run\nprereqs:\n  - \n---\n" +
+    VALID_BODY;
   const problems = run({ core: { dotnet: { raw: onlyBlank } } });
   assert.ok(problems.some((p) => p.includes("prereqs")), problems.join("\n"));
   const mixed =
-    "---\nend: core\nid: dotnet\ntitle: t\nslot: services/core\nbdd_runner: Reqnroll\nprereqs:\n  - docker\n  - \n  - dotnet>=10\n---\n";
+    "---\nend: core\nid: dotnet\ntitle: t\nslot: services/core\nbdd_runner: Reqnroll\nsummary: s\ntest_command: run\nprereqs:\n  - docker\n  - \n  - dotnet>=10\n---\n" +
+    VALID_BODY;
   assert.deepEqual(run({ core: { dotnet: { raw: mixed } } }), []);
 });
 
@@ -124,6 +157,43 @@ test("missing profile.md is reported", () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("missing summary or test_command is reported", () => {
+  for (const key of ["summary", "test_command"]) {
+    const fm = validFm("core", "dotnet");
+    delete fm[key];
+    const problems = run({ core: { dotnet: { fm } } });
+    assert.ok(
+      problems.includes(`core/dotnet/profile.md: missing frontmatter key '${key}'`),
+      problems.join("\n"),
+    );
+  }
+});
+
+test("missing required section is reported", () => {
+  for (const section of ["## Install", "## Verify", "## techstack 片段"]) {
+    const body = VALID_BODY.replace(`${section}\n`, "");
+    const problems = run({ core: { dotnet: { body } } });
+    assert.ok(
+      problems.includes(`core/dotnet/profile.md: missing section '${section}'`),
+      `${section}: ${problems.join("\n")}`,
+    );
+  }
+});
+
+test("section heading must match exactly", () => {
+  const body = VALID_BODY.replace("## Install\n", "## Installation\n");
+  const problems = run({ core: { dotnet: { body } } });
+  assert.ok(problems.includes("core/dotnet/profile.md: missing section '## Install'"), problems.join("\n"));
+});
+
+test("techstack 片段 without 三個基礎問題 is reported", () => {
+  const expected = "core/dotnet/profile.md: missing '### 三個基礎問題' under '## techstack 片段'";
+  const removed = VALID_BODY.replace("### 三個基礎問題\n", "");
+  assert.ok(run({ core: { dotnet: { body: removed } } }).includes(expected), "removed");
+  const misplaced = removed.replace("## Verify\n", "## Verify\n\n### 三個基礎問題\n");
+  assert.ok(run({ core: { dotnet: { body: misplaced } } }).includes(expected), "outside 片段 must not count");
 });
 
 test("real registry (skills/init/templates/stacks) is valid", () => {
