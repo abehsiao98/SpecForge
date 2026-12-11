@@ -1,0 +1,12 @@
+{
+  "name": "@{{PROJECT_NAME}}/contracts",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./generated/index.ts" },
+  "scripts": {
+    "generate": "openapi-ts"
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "{{OPENAPI_TS_VERSION}}"
+  }
+}
