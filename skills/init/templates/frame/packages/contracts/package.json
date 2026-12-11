@@ -6,10 +6,17 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./zod": {
+      "types": "./dist/zod.gen.d.ts",
+      "default": "./dist/zod.gen.js"
     }
   },
   "scripts": {
     "generate": "openapi-ts && tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "zod": "{{ZOD_VERSION}}"
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "{{OPENAPI_TS_VERSION}}",

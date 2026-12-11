@@ -246,7 +246,7 @@ export const createItemService =
 
 | 層級 | 機制 |
 | :--- | :--- |
-| **API 契約**（格式、必填） | 型別由 `@hey-api/openapi-ts` 從 OpenAPI 生成（在 `packages/contracts`），**嚴禁手寫重複型別** |
+| **API 契約**（格式、必填） | 型別由 `@hey-api/openapi-ts` 從 OpenAPI 生成（在 `packages/contracts`），**嚴禁手寫重複型別**；Zod schema 也在 `packages/contracts` 生成（`@<proj>/contracts/zod`），驗證契約形狀時 import 它，不另寫 |
 | **Route Handler / 表單輸入** | 用 Zod validate，型別以 `z.infer` 推導 |
 | **業務規則**（需查狀態） | service 內檢查，走 `Result` |
 
@@ -284,5 +284,17 @@ export const createItemService =
 
 | 路徑 | 例外 |
 | :--- | :--- |
-| `packages/contracts/{generated,dist}/**` | `@hey-api/openapi-ts` 生成碼 + `tsc` 編譯產物；web 消費 `dist` 的 `.d.ts`（`skipLibCheck` 跳過），不經 web 嚴格 type-check（見 nextjs-web.md 的編譯一節），不手改 |
+| `packages/contracts/{generated,dist}/**` | `@hey-api/openapi-ts` 生成碼（型別、sdk、client，以及 Zod schema `zod.gen`）+ `tsc` 編譯產物；相對 specifier 一律帶 `.js`（`output.module.extension`），`dist` 才能被 Node 直接 import；web 消費 `dist` 的 `.d.ts`（`skipLibCheck` 跳過），不經 web 嚴格 type-check（見 nextjs-web.md 的編譯一節），不手改 |
 | `page.tsx` / `layout.tsx` / `route.ts` | 允許 `export default` |
+
+---
+
+## 14. Node 直接執行的 TS
+
+不經編譯、由 Node 內建 type stripping 直接執行的 `.ts`：Hono core 的程式與測試、`packages/shared`、`packages/eslint-config/index.ts`、各端的 `eslint.rules.ts`、`scripts/`。Node 只抹掉型別語法、不做型別分析，所以：
+
+- **只用可抹除的語法**：base tsconfig 開 `erasableSyntaxOnly`，`enum`、`namespace`、constructor parameter properties、`import x = require()` 會被 tsc 擋下，而不是到執行期才爆。
+- **相對 import 寫實際副檔名 `.ts`**（`module`／`moduleResolution: NodeNext`＋`allowImportingTsExtensions`）：Node 不補副檔名，也不會把 `.js` 對回 `.ts`。
+- **型別一律 `import type`**（`verbatimModuleSyntax`）：混在值 import 裡的型別，Node 會當成執行期匯出去找而失敗。
+- **不用 tsconfig `paths`**：Node 不讀 tsconfig。要別名用 `package.json` 的 `imports`（`#` 開頭），tsc 與 Node 都認得。
+- 這類套件的 `package.json` 標 `"type": "module"`（frame 的 `packages/*` 與 web 都已標），Node 才直接當 ESM 載入，不會先當 CommonJS 失敗、再重解析並印 `MODULE_TYPELESS_PACKAGE_JSON` 警告。
