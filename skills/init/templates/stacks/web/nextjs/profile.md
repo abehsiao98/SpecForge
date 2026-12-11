@@ -28,5 +28,5 @@ web 本身不起 DB／容器；`playwright.config.ts` 的 `webServer` 以 `pnpm 
 見 `skeleton/PLACEHOLDERS.md`。版本一律精確版號；`@hey-api/openapi-ts` 為 pre-v1 不可浮動。
 
 ## techstack 片段
-- 前端：`Next.js 16`（App Router）、`Tailwind CSS 4` + `shadcn/ui`、`Zustand 5`、`TanStack Query 5`、`@hey-api/openapi-ts`、`serverFetch`/`clientFetch`
+- 前端：`Next.js 16`（App Router）、`Tailwind CSS 4` + `shadcn/ui`、`Zustand 5`、`TanStack Query 5`、契約 client（消費 `packages/contracts`）、`serverFetch`/`clientFetch`
 - 測試：`playwright-bdd`（`Playwright` + Gherkin）；守門 `eslint-plugin-boundaries`；Lint `ESLint` + `Biome`

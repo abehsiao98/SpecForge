@@ -22,7 +22,7 @@
 | UI | `Tailwind CSS 4` + `shadcn/ui` | 樣式與元件；由 `/build` 按功能安裝 |
 | Client 狀態 | `Zustand 5` | client 端 UI 狀態 |
 | 伺服器資料 | `TanStack Query 5` | Client Component 的資料抓取與快取；由 `/build` 按功能安裝 |
-| API client | `@hey-api/openapi-ts`（client plugin：`@hey-api/client-next`，內建） | 由 `specs/truth/contracts/openapi.yaml` 生成型別安全 client |
+| API client | `@hey-api/openapi-ts`（client plugin：`@hey-api/client-fetch`，內建） | 消費 `packages/contracts` 由 `specs/truth/contracts/openapi.yaml` 生成的型別安全 client（web／mobile 共用） |
 | 呼叫後端 | `serverFetch` / `clientFetch`（`lib/`） | 禁止原生 `fetch()`；base URL 只來自 `NEXT_PUBLIC_API_BASE_URL` |
 
 ### 後端（`services/core`）
@@ -62,8 +62,8 @@
 | --- | --- | --- |
 | Monorepo | `pnpm` workspace（可選 `just`） | 套件管理與任務入口 |
 | 共用套件 | `packages/shared` | Result、assert、ValueOf 等跨 app 的非契約型別與工具 |
-| TypeScript | `TypeScript 5` strict | 共用 `packages/tsconfig` 嚴格設定 |
-| 契約 codegen（web） | `@hey-api/openapi-ts`（精確版號） | 由 `specs/truth/contracts/openapi.yaml` 生成 TS client |
+| TypeScript | `TypeScript 6` strict | 共用 `packages/tsconfig` 嚴格設定 |
+| 契約 codegen（TS） | `@hey-api/openapi-ts`（精確版號，`packages/contracts`） | 由 `specs/truth/contracts/openapi.yaml` 生成 TS client，web／mobile 消費 |
 | 契約 codegen（後端） | `NSwag` | 由 `specs/truth/contracts/openapi.yaml` 生成 .NET DTO |
 
 ## 範圍外
