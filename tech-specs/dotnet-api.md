@@ -118,8 +118,9 @@ services/core/
 
 | 守護項 | 實作位置 | 說明 |
 |:---|:---|:---|
-| **安全標頭** | `Program.cs` inline middleware | `X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`、`X-Permitted-Cross-Domain-Policies` |
-| **HSTS** | `Program.cs` `UseHsts()` | 僅 `!IsDevelopment()` 時啟用 |
+| **安全標頭** | `Program.cs` inline middleware（`Response.OnStarting`） | security.md §3 全套＋CSP `default-src 'none'; frame-ancestors 'none'`；在回應開始時才寫入，所以例外轉成的錯誤回應（`UseExceptionHandler` 會先清空 response）也帶齊 |
+| **HSTS** | `Program.cs` `AddHsts`（365 天、`includeSubDomains`）＋`UseHsts()` | 僅 `!IsDevelopment()`、且只對 HTTPS 請求（排除 localhost）送出；header middleware 保留它，錯誤回應也帶。TLS 在 proxy 終結時要另配 ForwardedHeaders 才看得到 HTTPS（部署議題，骨架刻意不加） |
+| **錯誤回應格式** | `Program.cs` `AddProblemDetails`（`CustomizeProblemDetails`）＋`UseStatusCodePages()` | 所有 4xx/5xx 都是 `application/problem+json`：沒有 body 的錯誤（未知路由 404、壞 JSON 400、Content-Type 不符 415、超過上限 413）也補上；補契約必填的 `type`（.NET 預設對 413、429 沒有）；驗證錯誤 `errors` 的 key 用契約欄位名（camelCase），不是 C# 屬性名 |
 | **Body Size 限制** | `Program.cs` — `ConfigureKestrel` | `MaxRequestBodySize` 預設 1MB，可透過 `Security:BodyLimit:MaxSize` 調整 |
 | **CORS 收窄** | `Program.cs` | `WithHeaders("Content-Type")` + `WithMethods(...)` 取代 `AllowAnyHeader/Method` |
 

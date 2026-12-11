@@ -4,11 +4,38 @@ using {{PROJECT_NAMESPACE}}.Infrastructure.Routing;
 using Microsoft.EntityFrameworkCore;
 using System.Threading.RateLimiting;
 using System.Globalization;
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(options =>
+{
+    options.CustomizeProblemDetails = context =>
+    {
+        var problem = context.ProblemDetails;
+        // The contract's ProblemDetails requires `type`; .NET's built-in defaults have none for 413/429.
+        problem.Type ??= problem.Status switch
+        {
+            StatusCodes.Status413PayloadTooLarge => "https://tools.ietf.org/html/rfc9110#section-15.5.14",
+            StatusCodes.Status429TooManyRequests => "https://tools.ietf.org/html/rfc6585#section-4",
+            _ => "about:blank",
+        };
+        // `errors` keys are the contract's field names (JSON camelCase), not C# property names.
+        if (problem is HttpValidationProblemDetails validation)
+        {
+            var renamed = validation.Errors.ToDictionary(
+                e => string.Join('.', e.Key.Split('.').Select(JsonNamingPolicy.CamelCase.ConvertName)),
+                e => e.Value,
+                StringComparer.Ordinal);
+            validation.Errors.Clear();
+            foreach (var (key, messages) in renamed)
+            {
+                validation.Errors[key] = messages;
+            }
+        }
+    };
+});
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 
 builder.Services.AddDbContext<AppDbContext>((sp, options) =>
@@ -21,6 +48,13 @@ builder.Services.AddDbContext<AppDbContext>((sp, options) =>
 
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddValidation(); // .NET 10 built-in minimal-API validation (source-gen wired via <InterceptorsNamespaces> in the csproj)
+
+// ── HSTS ── security.md §3 value; the default (30 days, no subdomains) is weaker. Sent only on HTTPS.
+builder.Services.AddHsts(options =>
+{
+    options.MaxAge = TimeSpan.FromDays(365);
+    options.IncludeSubDomains = true;
+});
 
 // ── CORS ──
 builder.Services.AddCors(options =>
@@ -93,6 +127,10 @@ var app = builder.Build();
 // ── Middleware Pipeline ──
 app.UseExceptionHandler();
 
+// Errors that leave no body (unknown route 404, malformed JSON 400, wrong Content-Type 415, body over
+// the limit 413) get the same RFC 9457 ProblemDetails body as every other error.
+app.UseStatusCodePages();
+
 // TLS termination + HTTP→HTTPS redirect are assumed handled upstream (ingress/proxy/CDN), so
 // UseHttpsRedirection is intentionally omitted. If you expose Kestrel directly, add
 // app.UseHttpsRedirection() together with ForwardedHeaders (X-Forwarded-Proto).
@@ -103,15 +141,29 @@ if (!app.Environment.IsDevelopment())
 
 app.Use(async (context, next) =>
 {
-    context.Response.Headers["X-Content-Type-Options"] = "nosniff";
-    context.Response.Headers["X-Frame-Options"] = "DENY";
-    context.Response.Headers["X-XSS-Protection"] = "0";
-    context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-    context.Response.Headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
-    context.Response.Headers["X-Permitted-Cross-Domain-Policies"] = "none";
-    // core is a pure JSON API — lock the response CSP down. If an endpoint ever serves HTML
-    // (e.g. a dev-only API explorer), give THAT endpoint its own relaxed CSP; don't inherit this.
-    context.Response.Headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+    // Set when the response starts, not now: UseExceptionHandler clears the response before writing
+    // its ProblemDetails, which would otherwise strip these from every exception-mapped 4xx/5xx.
+    // UseHsts (above) has already decided whether this response gets HSTS; keep that decision too.
+    var hsts = context.Response.Headers.StrictTransportSecurity;
+    context.Response.OnStarting(() =>
+    {
+        var headers = context.Response.Headers;
+        if (hsts.Count > 0)
+        {
+            headers.StrictTransportSecurity = hsts;
+        }
+
+        headers["X-Content-Type-Options"] = "nosniff";
+        headers["X-Frame-Options"] = "DENY";
+        headers["X-XSS-Protection"] = "0";
+        headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+        headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
+        headers["X-Permitted-Cross-Domain-Policies"] = "none";
+        // core is a pure JSON API — lock the response CSP down. If an endpoint ever serves HTML
+        // (e.g. a dev-only API explorer), give THAT endpoint its own relaxed CSP; don't inherit this.
+        headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+        return Task.CompletedTask;
+    });
     await next();
 });
 

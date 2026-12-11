@@ -100,7 +100,7 @@ context.Response.Cookies.Append("name", value, new CookieOptions
 
 | Boundary | 機制 | 備註 |
 |:---|:---|:---|
-| **dotnet-api** | inline middleware + `UseHsts()` | HSTS 僅在 `!IsDevelopment()` 時啟用 |
+| **dotnet-api** | inline middleware（`Response.OnStarting`，例外轉成的錯誤回應也帶）+ `AddHsts`（365 天、`includeSubDomains`）+ `UseHsts()` | HSTS 僅在 `!IsDevelopment()` 且 HTTPS 請求時送出；TLS 在 proxy 終結時需配 ForwardedHeaders（部署議題，刻意不加） |
 | **nextjs-web** | `next.config.ts` `headers()` + `poweredByHeader: false` | HSTS 由反向代理處理 |
 
 ---
@@ -136,7 +136,7 @@ CSP 高度依賴應用內容，故 scaffold **只預設與內容無關的指令*
 | Development | `ProblemDetails.Detail` 含完整 exception message |
 | Production | 領域例外（4xx）：受控 message；未預期例外（5xx）：generic message，**不含 stack trace** |
 
-`AppExceptionHandler` 只處理 `AppException` 子類別；非 `AppException` 落入 `AddProblemDetails()` 預設 500（自動隱藏 stack trace）。
+`AppExceptionHandler` 只處理 `AppException` 子類別；非 `AppException` 落入 `AddProblemDetails()` 預設 500（自動隱藏 stack trace）。framework 直接回的錯誤（未知路由 404、壞 JSON 400、Content-Type 不符 415、超過 body 上限 413）由 `UseStatusCodePages()` 補成 ProblemDetails；`CustomizeProblemDetails` 補上契約必填的 `type`。
 
 ---
 
