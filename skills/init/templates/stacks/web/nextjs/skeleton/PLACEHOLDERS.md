@@ -24,7 +24,7 @@
 | `{{ZUSTAND_VERSION}}` | `npm view zustand@5 version` |
 | `{{ZOD_VERSION}}` | `npm view zod@4 version` |
 | `{{SERVER_ONLY_VERSION}}` | `npm view server-only version` |
-| `{{OPENAPI_TS_VERSION}}` | `npm view @hey-api/openapi-ts version` |
+| `{{OPENAPI_TS_VERSION}}` | `npm view @hey-api/openapi-ts version`（供 frame `packages/contracts` 的契約 client 生成使用，web 消費其產物） |
 | `{{BIOME_VERSION}}` | `npm view @biomejs/biome@2 version` |
 | `{{TYPESCRIPT_VERSION}}` | `npm view typescript@6.0 version` |
 | `{{ESLINT_VERSION}}` | `npm view eslint@10 version` |

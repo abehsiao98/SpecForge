@@ -19,7 +19,6 @@
   "files": {
     "includes": [
       "**",
-      "!**/lib/api",
       "!**/.next",
       "!**/.features-gen",
       "!**/node_modules",

@@ -7,10 +7,10 @@
     "start": "next start",
     "lint": "eslint . && biome check .",
     "typecheck": "tsc --noEmit",
-    "generate": "openapi-ts",
     "test:bdd": "bddgen && playwright test"
   },
   "dependencies": {
+    "@{{PROJECT_NAME}}/contracts": "workspace:*",
     "@{{PROJECT_NAME}}/shared": "workspace:*",
     "next": "{{NEXT_VERSION}}",
     "react": "{{REACT_VERSION}}",
@@ -21,7 +21,6 @@
   },
   "devDependencies": {
     "@biomejs/biome": "{{BIOME_VERSION}}",
-    "@hey-api/openapi-ts": "{{OPENAPI_TS_VERSION}}",
     "@{{PROJECT_NAME}}/eslint-config": "workspace:*",
     "@{{PROJECT_NAME}}/tsconfig": "workspace:*",
     "@playwright/test": "{{PLAYWRIGHT_VERSION}}",

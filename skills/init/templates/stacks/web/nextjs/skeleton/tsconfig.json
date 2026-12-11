@@ -9,5 +9,5 @@
     "plugins": [{ "name": "next" }]
   },
   "include": ["**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],
-  "exclude": ["node_modules", "lib/api", ".features-gen"]
+  "exclude": ["node_modules", ".features-gen"]
 }

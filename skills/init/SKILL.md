@@ -84,8 +84,9 @@ READ `TEMPLATES/techstack.template.md`，把 `{{PROJECT_TITLE}}` 填成 Step 2 �
 在專案根目錄依序執行，任一失敗就停止並回報錯誤輸出。依所選 stack 與 frame 決定（v1 聯集如下）：
 
 1. `pnpm install`（frame 為 pnpm workspace，含所選的 node 系 stack）
-2. node 系 stack（如 web/nextjs）：`pnpm --filter web exec playwright install chromium`
-3. dotnet 系 stack（如 core/dotnet）：`dotnet restore <slot>`（v1：`dotnet restore services/core`）
+2. 契約 client（frame `packages/contracts`，由核心 OpenAPI 生成、供 web／mobile 消費）：`pnpm --filter "@{{PROJECT_NAME}}/contracts" run generate`（讀 `specs/truth/contracts/openapi.yaml`，須在 web typecheck／smoke 前完成）
+3. node 系 stack（如 web/nextjs）：`pnpm --filter web exec playwright install chromium`
+4. dotnet 系 stack（如 core/dotnet）：`dotnet restore <slot>`（v1：`dotnet restore services/core`）
 
 ## Step 6 -- Smoke（完成標準）
 

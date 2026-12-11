@@ -4,7 +4,7 @@ import boundaries from 'eslint-plugin-boundaries'
 export default [
   ...sharedConfig,
   {
-    ignores: ['lib/api/**', '.next/**', '.features-gen/**'],
+    ignores: ['.next/**', '.features-gen/**'],
   },
   {
     files: ['**/*.ts', '**/*.tsx'],
