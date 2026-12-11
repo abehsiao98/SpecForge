@@ -1,6 +1,8 @@
 packages:
   - "apps/*"
   - "packages/*"
+  # core=Hono 時 services/core 是 pnpm 套件；core=.NET 時沒有 package.json，pnpm 會忽略。
+  - "services/*"
 # 依賴的 build script 預設被擋；未列出者 pnpm 11 起直接報 ERR_PNPM_IGNORED_BUILDS。
 allowBuilds:
   sharp: true

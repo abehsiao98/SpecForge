@@ -6,7 +6,7 @@
 
 | 工具 | 最低版本 | 安裝方式 | 用途 |
 |:---|:---|:---|:---|
-| **Node.js** | 26.0.0 | [fnm](https://github.com/Schniz/fnm)：`fnm install 26` 或 [官網下載](https://nodejs.org/) | web 工具鏈 |
+| **Node.js** | 26.0.0 | [fnm](https://github.com/Schniz/fnm)：`fnm install 26` 或 [官網下載](https://nodejs.org/) | TS 工具鏈；Node 系 stack 的執行環境 |
 | **pnpm** | 9.0.0 | `npm i -g pnpm`（Node 25 起不再內建 corepack） | Workspace 管理 |
 | **.NET SDK** | 10.0 | [官網下載](https://dotnet.microsoft.com/download/dotnet/10.0) | `services/core` 後端 |
 | **Docker** | 最新穩定版 | [官網下載](https://www.docker.com/products/docker-desktop/) | Testcontainers（後端 BDD 啟動 PostgreSQL） |

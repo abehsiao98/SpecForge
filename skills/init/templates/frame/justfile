@@ -9,18 +9,9 @@ set dotenv-load
 set windows-shell := ["powershell.exe", "-NoProfile", "-Command"]
 
 # === Test ===
+# 由 init 依所選 stack profile 的 test_command 產生：每端一個 test-<端>，test-all 依序跑所有端。
 
-# Run BDD tests for one workspace package (e.g. just test web)
-test package:
-    pnpm --filter {{package}} test:bdd
-
-# Run BDD tests across all pnpm workspace packages
-test-all:
-    pnpm -r test:bdd
-
-# Run BDD tests of the .NET core
-test-core:
-    dotnet test services/core
+{{TEST_RECIPES}}
 
 # === Codegen ===
 
