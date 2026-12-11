@@ -246,7 +246,7 @@ export const createItemService =
 
 | 層級 | 機制 |
 | :--- | :--- |
-| **API 契約**（格式、必填） | 型別由 `@hey-api/openapi-ts` 從 OpenAPI 生成，**嚴禁手寫重複型別** |
+| **API 契約**（格式、必填） | 型別由 `@hey-api/openapi-ts` 從 OpenAPI 生成（在 `packages/contracts`），**嚴禁手寫重複型別** |
 | **Route Handler / 表單輸入** | 用 Zod validate，型別以 `z.infer` 推導 |
 | **業務規則**（需查狀態） | service 內檢查，走 `Result` |
 
@@ -284,5 +284,5 @@ export const createItemService =
 
 | 路徑 | 例外 |
 | :--- | :--- |
-| `lib/api/**`（nextjs-web） | `@hey-api/openapi-ts` 生成碼，排除於 tsconfig type-check（見 nextjs-web.md `exactOptionalPropertyTypes` 一節），不手改 |
+| `packages/contracts/generated/**` | `@hey-api/openapi-ts` 生成碼，不經嚴格 type-check（`packages/contracts` 無 tsconfig；見 nextjs-web.md `exactOptionalPropertyTypes` 一節），不手改 |
 | `page.tsx` / `layout.tsx` / `route.ts` | 允許 `export default` |

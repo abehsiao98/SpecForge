@@ -14,8 +14,8 @@
 | UI / Styling | **TailwindCSS + Shadcn UI** |
 | State Management | **Zustand** |
 | Validation | **Zod**——Route Handler request body 驗證；型別以 `z.infer` 推導 |
-| Client-Side Fetching | **TanStack Query**——僅 Client Component（Server Component 用 @hey-api/client-next） |
-| API Client | **`@hey-api/openapi-ts`**——client 由 `plugins: ['@hey-api/client-next']` 產生；v0.73 起 client 已內建打包，**不需**獨立安裝 `@hey-api/client-next`；openapi-ts 用精確版號（pre-v1） |
+| Client-Side Fetching | **TanStack Query**——僅 Client Component（Server Component 直接用 `@proj/contracts` 生成的 client） |
+| API Client | **`@proj/contracts`**（frame 共用套件）——由 `@hey-api/openapi-ts` + `plugins: ['@hey-api/client-fetch']` 從契約生成；client 已內建打包不需另裝；web 只消費、不自生；openapi-ts 用精確版號（pre-v1） |
 | Linter / Formatter | **Biome + ESLint**——Biome 排版、ESLint 架構糾察 |
 | Architecture Guard | **eslint-plugin-boundaries** |
 | E2E / BDD Testing | **playwright-bdd**（Playwright + Gherkin feature） |
@@ -39,20 +39,19 @@ apps/web/
 │   ├── ui/                         # Shadcn UI
 │   └── features/                   # 功能性組件
 ├── lib/
-│   └── api/                        # @hey-api/openapi-ts 產出 — 禁止手動修改；tsconfig 排除此目錄的 type-check
-│       ├── sdk.gen.ts              # 型別安全 API client
-│       ├── types.gen.ts            # Request/Response 型別
-│       └── client.gen.ts           # client instance
+│   ├── client-fetch.ts             # clientFetch 包裝（Client Component；禁原生 fetch）
+│   └── server-fetch.ts             # serverFetch 包裝（Server Component）
 ├── store/                          # Zustand stores
 ├── e2e/
 │   ├── steps/                      # playwright-bdd step definitions
 │   └── fixtures.ts                 # createBdd 的 test fixtures
-├── openapi-ts.config.ts            # plugins: ['@hey-api/client-next']
 ├── playwright.config.ts            # defineBddConfig：features + steps
 ├── next.config.ts
-├── package.json
-└── tsconfig.json                   # 排除 lib/api/ 的 type-check
+├── package.json                    # 依賴 @proj/contracts（workspace）
+└── tsconfig.json                   # 排除 .features-gen 的 type-check
 ```
+
+> 契約 client 不在 `apps/web` 內：由 frame 的 `packages/contracts` 生成，web 以 workspace 依賴 `@proj/contracts` 消費。
 
 ---
 
@@ -60,11 +59,11 @@ apps/web/
 
 以下都已在骨架實作。設定值以 `apps/web` 內的實際檔案為準；本文只記原則與地雷，不重抄程式碼。
 
-- **API client codegen**（`openapi-ts.config.ts`）：input `../../specs/truth/contracts/openapi.yaml`、output `lib/api/`（`clean: true`）、plugin `@hey-api/client-next`。產出的 `lib/api/*.gen.ts` 屬合約層，禁止手改。
+- **契約 client 由 `packages/contracts` 生成**（web 不自生）：frame 的 `@proj/contracts`（`openapi-ts.config.ts`）input `../../specs/truth/contracts/openapi.yaml`、output gitignore 的 `generated/`（`clean: true`）、plugin `@hey-api/client-fetch`。產出的 `generated/*.gen.ts` 屬合約層、禁止手改；web `package.json` 以 workspace 依賴 `@proj/contracts` 消費，init Step 5 在 web smoke 前先跑一次 generate。
 - **playwright-bdd 設定**（`playwright.config.ts`）：`defineBddConfig` 的 `steps` 必須包含 `e2e/fixtures.ts`——bddgen 從它取得 `createBdd` 的自訂 `test`，漏列會報「Can't guess test instance」；`features` 指向 `../../specs/truth/features/web/**` 與 `e2e/smoke/**`。流程：先 `bddgen` 由 feature 產生 Playwright 測試，再 `playwright test`。
-- **tsconfig 排除 generated code**（`tsconfig.json`）：`@hey-api/client-next` 產出的 optional property 未加 `| undefined`，與 `exactOptionalPropertyTypes` 衝突，`exclude` 必須含 `lib/api/`（playwright-bdd 產測試的 `.features-gen` 同理排除）。
+- **生成碼不過嚴格 typecheck**：openapi-ts 產出的 optional property 未加 `| undefined`，與 `exactOptionalPropertyTypes` 衝突——故 `packages/contracts` 刻意不設 tsconfig（生成碼不獨立 typecheck，比照 `packages/shared`）。web `tsconfig.json` 的 `exclude` 仍含 playwright-bdd 產測試的 `.features-gen`。
 - **環境變數用 bracket notation**：`noPropertyAccessFromIndexSignature` 擋掉 dot access，一律 `process.env['NEXT_PUBLIC_API_BASE_URL']`，不可寫成 `process.env.NEXT_PUBLIC_API_BASE_URL`。
-- **`@hey-api/openapi-ts` 版本鎖定**：pre-v1，每個 minor 可能含 breaking change；`package.json` 必須精確版號、不加 `^`／`~`。
+- **`@hey-api/openapi-ts` 版本鎖定**：pre-v1，每個 minor 可能含 breaking change；`packages/contracts` 的 `package.json` 必須精確版號、不加 `^`／`~`。
 
 #### 聚焦執行
 
