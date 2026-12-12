@@ -9,35 +9,34 @@ namespace {{PROJECT_NAMESPACE}}.Tests.Smoke;
 /// Smoke test step definitions for health endpoint validation.
 /// </summary>
 [Binding]
-public sealed class HealthSteps(AppFactory factory)
+public sealed class HealthSteps(AppFactory factory, ResponseContext context)
 {
-    private HttpResponseMessage? _response;
-    private string _body = string.Empty;
-
     [Given(@"the server is running")]
     public void GivenTheServerIsRunning()
     {
         // No-op: AppFactory boots the server via WebApplicationFactory
     }
 
-    [When(@"I send a GET request to ""(.*)""")]
+    // A quoted argument is ""([^""]*)"", never ""(.*)"": a greedy group would also match the longer
+    // sentence of SecurityBaselineSteps (… "/x" from origin "…") and make the step ambiguous.
+    [When(@"I send a GET request to ""([^""]*)""")]
     public async Task WhenISendAGetRequestTo(string path)
     {
         var client = factory.CreateClient();
-        _response = await client.GetAsync(path);
-        _body = await _response.Content.ReadAsStringAsync();
+        context.Response = await client.GetAsync(path);
+        context.Body = await context.Response.Content.ReadAsStringAsync();
     }
 
     [Then(@"the response status should be (.*)")]
     public void ThenTheResponseStatusShouldBe(int statusCode)
     {
-        var response = _response ?? throw new InvalidOperationException("No response captured");
+        var response = context.Response ?? throw new InvalidOperationException("No response captured");
         Assert.Equal((HttpStatusCode)statusCode, response.StatusCode);
     }
 
-    [Then(@"the response body should contain ""(.*)""")]
+    [Then(@"the response body should contain ""([^""]*)""")]
     public void ThenTheResponseBodyShouldContain(string text)
     {
-        Assert.Contains(text, _body);
+        Assert.Contains(text, context.Body);
     }
 }
