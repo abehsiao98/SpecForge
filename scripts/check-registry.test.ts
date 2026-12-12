@@ -196,6 +196,28 @@ test("techstack 片段 without 三個基礎問題 is reported", () => {
   assert.ok(run({ core: { dotnet: { body: misplaced } } }).includes(expected), "outside 片段 must not count");
 });
 
+test("三個基礎問題 missing one of its three bullets is reported", () => {
+  for (const [line, prefix] of [
+    ["- BDD：x\n", "- BDD："],
+    ["- 端：y\n", "- 端："],
+    ["- 驗收 feature：z\n", "- 驗收 feature："],
+  ]) {
+    const body = VALID_BODY.replace(line, "");
+    const expected = `core/dotnet/profile.md: '### 三個基礎問題' needs exactly one non-empty '${prefix}' line`;
+    assert.ok(run({ core: { dotnet: { body } } }).includes(expected), `${prefix}: ${expected}`);
+  }
+});
+
+test("an empty, duplicated or misplaced 三個基礎問題 bullet is reported", () => {
+  const expected = "core/dotnet/profile.md: '### 三個基礎問題' needs exactly one non-empty '- 端：' line";
+  const empty = VALID_BODY.replace("- 端：y\n", "- 端：\n");
+  assert.ok(run({ core: { dotnet: { body: empty } } }).includes(expected), "empty");
+  const twice = VALID_BODY.replace("- 端：y\n", "- 端：y\n- 端：w\n");
+  assert.ok(run({ core: { dotnet: { body: twice } } }).includes(expected), "duplicated");
+  const misplaced = `${VALID_BODY.replace("- 端：y\n", "")}\n### 資料\n\n- 端：y\n`;
+  assert.ok(run({ core: { dotnet: { body: misplaced } } }).includes(expected), "under another ### heading");
+});
+
 test("real registry (skills/init/templates/stacks) is valid", () => {
   const stacks = join(dirname(fileURLToPath(import.meta.url)), "..", "skills", "init", "templates", "stacks");
   assert.deepEqual(validateRegistry(stacks), []);

@@ -6,6 +6,8 @@ const REQUIRED = ["end", "id", "title", "slot", "bdd_runner", "prereqs", "summar
 const REQUIRED_SECTIONS = ["## Install", "## Verify", "## techstack 片段"];
 const TECHSTACK_SECTION = "## techstack 片段";
 const BASIC_QUESTIONS = "### 三個基礎問題";
+// The three answers init copies into techstack.md (init SKILL.md Step 4): the text after each prefix.
+const BASIC_ANSWERS = ["- BDD：", "- 端：", "- 驗收 feature："];
 
 type Value = string | string[];
 
@@ -69,6 +71,13 @@ function techstackRegion(body: string[]): string[] | null {
   return stop < 0 ? rest : rest.slice(0, stop);
 }
 
+// The lines under `### 三個基礎問題` up to the next `### ` heading (the region already ends at `## `).
+function basicQuestionLines(region: string[]): string[] {
+  const rest = region.slice(region.indexOf(BASIC_QUESTIONS) + 1);
+  const stop = rest.findIndex((l) => l.startsWith("### "));
+  return stop < 0 ? rest : rest.slice(0, stop);
+}
+
 export function validateRegistry(stacksDir: string): string[] {
   const problems: string[] = [];
   if (!isDir(stacksDir)) return [`${stacksDir}: stacks directory does not exist`];
@@ -101,6 +110,14 @@ export function validateRegistry(stacksDir: string): string[] {
       const region = techstackRegion(body);
       if (region && !region.includes(BASIC_QUESTIONS)) {
         problems.push(`${where}/profile.md: missing '${BASIC_QUESTIONS}' under '${TECHSTACK_SECTION}'`);
+      } else if (region) {
+        const lines = basicQuestionLines(region);
+        for (const prefix of BASIC_ANSWERS) {
+          const answers = lines.filter((l) => l.startsWith(prefix));
+          if (answers.length !== 1 || (answers[0] ?? "").slice(prefix.length).trim() === "") {
+            problems.push(`${where}/profile.md: '${BASIC_QUESTIONS}' needs exactly one non-empty '${prefix}' line`);
+          }
+        }
       }
       for (const key of REQUIRED) {
         if (!(key in fm)) problems.push(`${where}/profile.md: missing frontmatter key '${key}'`);
