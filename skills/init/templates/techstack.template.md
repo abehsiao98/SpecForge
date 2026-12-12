@@ -48,8 +48,8 @@
 - 驗證／授權（登入、token、密碼雜湊、路由保護）
 - Desktop app
 - PWA（Service Worker、離線快取）
+- core 之間的遷移工具：換 core（.NET Minimal API／Hono）時由契約＋Gherkin/DSL 重新產生，不做遷移
 
 ### 已設計，之後引入
 - 行動端 `apps/mobile`（Expo / React Native）
 - 雙 BFF 分層：Next.js／Expo 的 API routes 作薄 BFF，核心業務與 DB 收斂於 `services/core`
-- core 於 init 時二選一（.NET Minimal API／Hono）；之後換 core 由契約＋Gherkin/DSL 重生，不做遷移

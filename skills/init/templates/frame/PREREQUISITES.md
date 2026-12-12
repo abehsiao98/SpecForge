@@ -16,7 +16,7 @@
 
 | 工具 | 安裝方式 | 用途 |
 |:---|:---|:---|
-| **just** | `winget install Casey.Just` 或 `cargo install just` | `justfile` 的指令捷徑；不裝也能直接用 `pnpm` / `dotnet` 指令 |
+| **just** | `winget install Casey.Just` 或 `cargo install just` | `justfile` 的指令捷徑；不裝也能直接執行 `justfile` 裡的原生指令 |
 
 ## 驗證指令
 

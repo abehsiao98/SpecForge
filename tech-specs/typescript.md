@@ -150,7 +150,7 @@ export const UserCard = ({ user }: { user: User }) => <div>{user.name}</div>
 ### 共用收斂器
 
 ```ts
-// packages/shared-utils/result.ts
+// packages/shared/result.ts
 type Ok<T> = { readonly ok: true; readonly value: T }
 type Err<E> = { readonly ok: false; readonly error: E }
 export type Result<T, E> = Ok<T> | Err<E>

@@ -140,7 +140,7 @@ profile.md 維持「frontmatter＋固定章節」。init 是 Claude 照 `SKILL.m
 
 **D5 資料層**
 - Drizzle ORM＋`pg`；schema 寫在 TS（`src/infrastructure/db/schema/`）。
-- UUID v7 用 Node 26 內建 `crypto.randomUUIDv7()`，應用層產生、DB 不設 default（§7「原生產生」，對齊 .NET 的 `Guid.CreateVersion7()`；本機已確認 Node 26.15 有此函式）。
+- UUID v7 用 Node 26 內建的 `randomUUIDv7()`（`import { randomUUIDv7 } from 'node:crypto'`），應用層產生、DB 不設 default（§7「原生產生」，對齊 .NET 的 `Guid.CreateVersion7()`）。（2026-12-12 實作時更正：原文寫 `crypto.randomUUIDv7()`，但全域 `crypto` 是 Web Crypto、沒有這個函式；當初的本機確認是在 `node -e` 下跑的，那裡的 `crypto` 剛好是 `node:crypto` 模組。）
 - 測試：每次測試對全新的 container 依 TS schema 直接建表（等同 .NET 的 `EnsureCreated`，空 DB 不會有 rename 的互動提問）；實作時以 spike 決定用 drizzle-kit 的程式化 push 或 CLI `drizzle-kit push --force`，並處理「schema 還沒有任何表」的情況。
 - 正式環境 migration 用 `drizzle-kit generate`＋`migrate()`，不在 BDD 迴圈內（同 .NET）。
 - 產品碼禁 `sql.raw`（G-7 的 Hono 版，ESLint 內建規則擋；測試 hook 豁免）。
