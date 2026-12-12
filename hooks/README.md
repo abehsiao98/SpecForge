@@ -18,10 +18,11 @@ the contracts folder fire it.
 After any edit whose `file_path` is under `specs/truth/contracts/`, the hook runs
 the same lint the definition-of-done rule already requires
 (`skills/implement/rules/definition-of-done-verify-and-writeback.md`, and
-`重構計畫.md` §6):
+`重構計畫.md` §6): the project's own recipe, from the project root (the folder that
+holds `specs/truth/contracts/` and a `justfile`).
 
 ```
-npx --yes @redocly/cli@2 lint specs/truth/contracts/openapi.yaml   # cwd = project root; uses the project's redocly.yaml
+just lint-contracts   # the project's pinned Redocly with its redocly.yaml
 ```
 
 **Why a hook:** that lint was previously enforced only as a prose `MUST`, which
@@ -31,17 +32,16 @@ the model can skip. The hook makes it a hard, automatic check at edit time.
 - Lint passes → exit 0 (silent).
 - Lint fails → exit 2; the Redocly errors are written to stderr and fed back to
   Claude to fix (the tool already ran, so this doesn't block — it's feedback).
-- Edit isn't under `specs/truth/contracts/`, or no `openapi.yaml` there → exit 0
+- Edit isn't under `specs/truth/contracts/`, or no `justfile` above it → exit 0
   (no-op). The script keeps this path check as a second line of defence behind
   the `if` filter.
-- `npx`/node can't run → exit 1 (non-blocking notice); the DoD rule is the backstop.
+- No `lint-contracts` recipe (a project made before it existed), no `just`, or the
+  command cannot start → exit 1 (non-blocking notice); the DoD rule is the backstop.
 
-Cross-platform: pure Node + exec-form invocation (`node <script>` via `args`, no
-shell), so it runs the same on Windows (PowerShell/Git Bash) and POSIX. The script
-is TypeScript that Node runs directly (built-in type stripping, so no build step
-and no dependency); keep it to erasable syntax (no `enum` or `namespace`). The lint
-runs from the project root, so Redocly picks up the project's `redocly.yaml`
-(extends `recommended`, with `no-empty-servers`/`info-license` off).
+Cross-platform: the hook itself is exec-form (`node <script>` via `args`), so it
+runs the same on Windows (PowerShell/Git Bash) and POSIX. The script is TypeScript
+that Node runs directly (built-in type stripping, so no build step and no
+dependency); keep it to erasable syntax (no `enum` or `namespace`).
 
 Validate after changes: `claude plugin validate .` from the plugin root, then
 `/reload-plugins` or a new session.

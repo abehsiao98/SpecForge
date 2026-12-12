@@ -3,89 +3,34 @@
 //   node init.ts probe                                  tools of every stack, as JSON
 //   node init.ts names <title> [--name <kebab-name>]    the names derived from the project title
 //   node init.ts create <title> --<end> <id> … [--name <kebab-name>] [--dir <path>]
+//   node init.ts outdated                               for maintainers: releases newer than the stacks allow
 //
-// `create` copies the frame and the chosen skeletons, fills in the project names, pins every package
-// range in them to the newest release inside it, writes the justfile recipes, specs/truth/techstack.md
-// and PREREQUISITES.md, installs, runs every stack's checks and, in a directory that was not a git
-// repository yet, makes the first commit.
+// `create` copies the frame, the chosen skeletons and their norms, fills in the project names, pins
+// every package range to the newest release inside it, writes the justfile recipes, techstack.md,
+// PREREQUISITES.md and .claude/settings.json, installs, runs every check and, in a directory that was
+// not a git repository yet, makes the first commit. What differs between stacks or ecosystems comes
+// from stacks/ (see stacks/registry.ts).
 
-import { exec, spawnSync } from 'node:child_process'
-import {
-  appendFileSync,
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { basename, dirname, join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { promisify } from 'node:util'
-import { type Check, loadStacks, type Stack, type ToolSpec } from './stacks.ts'
+import {
+  type Check,
+  type Frame,
+  isIgnored,
+  loadFrame,
+  loadStacks,
+  type PackageSource,
+  type Stack,
+  type ToolSpec,
+} from '../../../stacks/registry.ts'
 
-const TEMPLATES = fileURLToPath(new URL('../templates/', import.meta.url))
-// Build, install and test output a template directory may hold locally (compared in lower case).
-const SKIP_DIRS = new Set([
-  'bin',
-  'obj',
-  'node_modules',
-  'dist',
-  'generated',
-  '.next',
-  '.features-gen',
-  'test-results',
-  'playwright-report',
-])
-// Reqnroll writes a code-behind next to each .feature whenever the project builds, the template too.
-const SKIP_FILES = /\.feature\.cs$/i
+const STACKS = fileURLToPath(new URL('../../../stacks/', import.meta.url))
 const PLACEHOLDER = /\{\{[A-Z][A-Z0-9_]*\}\}/
 
 // ── Tools ──────────────────────────────────────────────────────────────────────────────────────
-
-const COMMON_TOOLS: readonly ToolSpec[] = [
-  {
-    id: 'node',
-    label: 'Node.js',
-    min: '26.0.0',
-    probe: 'node --version',
-    install: '`fnm install 26`，或從 https://nodejs.org/ 下載',
-    purpose: 'TS 工具鏈與 Node 系 stack 的執行環境',
-  },
-  {
-    id: 'pnpm',
-    label: 'pnpm',
-    // From 11.0 pnpm honours a version range in devEngines.packageManager and switches to it.
-    min: '11.0.0',
-    probe: 'pnpm --version',
-    install: '`npm install -g pnpm`',
-    purpose: 'workspace 與套件管理（專案用的版本寫在 package.json 的 devEngines，pnpm 會自動切換）',
-  },
-  {
-    id: 'docker',
-    label: 'Docker',
-    probe: 'docker info --format "{{.ServerVersion}}"',
-    install: 'Docker Desktop：https://www.docker.com/products/docker-desktop/（裝好後要先啟動）',
-    purpose: '測試與開發用的 PostgreSQL',
-  },
-  {
-    id: 'git',
-    label: 'Git',
-    min: '2.0.0',
-    probe: 'git --version',
-    install: 'https://git-scm.com/downloads',
-    purpose: '版本控制',
-  },
-  {
-    id: 'just',
-    label: 'just',
-    probe: 'just --version',
-    install: '`winget install Casey.Just`（Windows）、`brew install just`（macOS），或見 https://just.systems/',
-    purpose: '專案指令入口（例如 `just test-all`）',
-  },
-]
 
 type ToolStatus = {
   readonly id: string
@@ -146,14 +91,14 @@ const reservedNames = (stacks: readonly Stack[]): readonly string[] => [
   ...new Set([...endsOf(stacks), ...stacks.flatMap((s) => s.reservedNames ?? [])]),
 ]
 
-const probe = (stacks: readonly Stack[]): void => {
+const probe = (frame: Frame, stacks: readonly Stack[]): void => {
   const statuses = new Map<string, ToolStatus>()
   const status = (tool: ToolSpec): ToolStatus => {
     const known = statuses.get(tool.id) ?? checkTool(tool)
     statuses.set(tool.id, known)
     return known
   }
-  const common = COMMON_TOOLS.map(status)
+  const common = frame.tools.map(status)
   const ends = endsOf(stacks).map((end) => ({
     end,
     stacks: stacks
@@ -167,96 +112,23 @@ const probe = (stacks: readonly Stack[]): void => {
 }
 
 // ── Package versions ───────────────────────────────────────────────────────────────────────────
-// The templates write every dependency as a range in its ecosystem's own syntax: semver in package.json
-// and in the pnpm catalog, NuGet floating versions (10.*, *) in .csproj. create pins each range to the
-// newest stable release inside it. Peer ranges, workspace: and catalog: references stay as they are.
+// Each ecosystem's source finds the ranges of its files; the newest stable release inside a range
+// replaces it, and a newer release outside the range is reported: the stack has not caught up yet.
 
-type Pin = { readonly registry: 'npm' | 'nuget'; readonly name: string; readonly range: string }
+type Output = { readonly path: string; readonly text: string }
 
-// Called for each range found; the version it returns replaces the range (undefined keeps it).
-type Pinner = (pin: Pin) => string | undefined
+type Pinned = { readonly files: readonly Output[]; readonly newer: readonly string[] }
 
-const DEPENDENCY_SECTION = /"(?:dependencies|devDependencies|optionalDependencies)"\s*:\s*\{[^}]*\}/g
-const JSON_PAIR = /"([^"]+)"(\s*:\s*)"([^"]+)"/g
-// `  name: range` and `  "@scope/name": range` under the top-level `catalog:` key.
-const CATALOG_ENTRY = /^( {2}("?)([^"#\s:][^"\s:]*)\2: *"?)([^\s#"]+)/
-const PACKAGE_REFERENCE = /(<PackageReference\s+Include="([^"]+)"\s+Version=")([^"]+)"/g
-
-const isRange = (spec: string): boolean => !/^\d+(\.\d+)*$/.test(spec) && !/^(workspace|catalog):/.test(spec)
-
-const MSBUILD = /\.(csproj|props|targets)$/
-
-const holdsVersions = (path: string): boolean => {
-  const file = basename(path)
-  return file === 'package.json' || file === 'pnpm-workspace.yaml' || MSBUILD.test(file)
-}
-
-// Finds the ranges of one template file and puts back what `pin` returns for them.
-const rewriteRanges = (path: string, text: string, pin: Pinner): string => {
-  const swap = (registry: Pin['registry'], name: string, range: string): string | undefined =>
-    isRange(range) ? pin({ registry, name, range }) : undefined
-  const file = basename(path)
-  if (file === 'package.json') {
-    return text.replace(DEPENDENCY_SECTION, (section) =>
-      section.replace(JSON_PAIR, (pair, name: string, colon: string, range: string) => {
-        const version = swap('npm', name, range)
-        return version === undefined ? pair : `"${name}"${colon}"${version}"`
-      }),
-    )
-  }
-  if (file === 'pnpm-workspace.yaml') {
-    let inCatalog = false
-    return text
-      .split(/(?<=\n)/)
-      .map((line) => {
-        if (/^[^\s#]/.test(line)) inCatalog = /^catalog:\s*(#.*)?\s*$/.test(line)
-        if (!inCatalog) return line
-        return line.replace(CATALOG_ENTRY, (entry, head: string, _quote: string, name: string, range: string) => {
-          const version = swap('npm', name, range)
-          return version === undefined ? entry : `${head}${version}`
-        })
-      })
-      .join('')
-  }
-  if (file.endsWith('.csproj')) {
-    return text.replace(PACKAGE_REFERENCE, (reference, head: string, name: string, range: string) => {
-      const version = swap('nuget', name, range)
-      return version === undefined ? reference : `${head}${version}"`
-    })
-  }
-  return text
-}
-
-const execAsync = promisify(exec)
-
-type NuGetSearch = {
-  readonly problems?: readonly unknown[]
-  readonly searchResult?: readonly { readonly packages?: readonly { readonly version: string }[] }[]
-}
+// Every source the frame and the stacks know, chosen or not: a version file no source reads would
+// reach the project with its ranges unpinned and unchecked.
+const sourcesOf = (frame: Frame, stacks: readonly Stack[]): readonly PackageSource[] => [
+  ...new Set([frame.packages, ...stacks.flatMap((s) => (s.packages === undefined ? [] : [s.packages]))]),
+]
 
 // The highest stable release by number: registries list versions in publish order, so a patch to
 // an older line (react 19.1.10, published after 19.3.1) can come last.
 const highestRelease = (versions: readonly string[]): string | undefined =>
   versions.filter((v) => /^\d+(\.\d+)*$/.test(v)).toSorted(compareVersions).at(-1)
-
-// Run in the project's directory, so the lookups read the same registry settings its install does.
-const releasesOf = async ({ registry, name, range }: Pin, cwd: string): Promise<readonly string[]> => {
-  if (registry === 'npm') {
-    const { stdout } = await execAsync(`npm view "${name}@${range}" version --json`, { cwd })
-    if (stdout.trim() === '') return []
-    const found: unknown = JSON.parse(stdout)
-    return (Array.isArray(found) ? found : [found]).filter((v): v is string => typeof v === 'string')
-  }
-  if (!/^(\d+\.)*\*$/.test(range)) throw new Error(`只支援 NuGet 浮動版本（例如 10.*、*），不支援「${range}」`)
-  // dotnet asks the package sources this machine is set up with, and leaves unlisted versions out.
-  const { stdout } = await execAsync(`dotnet package search ${name} --exact-match --format json`, { cwd })
-  const { problems = [], searchResult = [] } = JSON.parse(stdout) as NuGetSearch
-  const versions = searchResult.flatMap((source) => source.packages ?? []).map((found) => found.version)
-  if (versions.length === 0 && problems.length > 0) throw new Error(JSON.stringify(problems))
-  return versions.filter((v) => v.startsWith(range.slice(0, -1)))
-}
-
-const keyOf = (pin: Pin): string => `${pin.registry} ${pin.name}@${pin.range}`
 
 // Runs `task` over `items` with at most `limit` running at once; results keep the order of items.
 const mapLimited = async <T, R>(items: readonly T[], limit: number, task: (item: T) => Promise<R>): Promise<R[]> => {
@@ -272,74 +144,52 @@ const mapLimited = async <T, R>(items: readonly T[], limit: number, task: (item:
   return results
 }
 
-const pinVersions = async (files: readonly Output[], cwd: string): Promise<readonly Output[]> => {
-  const wanted = new Map<string, Pin>()
+const pinVersions = async (files: readonly Output[], sources: readonly PackageSource[], cwd: string): Promise<Pinned> => {
+  const sourceOf = (path: string): PackageSource | undefined => sources.find((s) => s.holds(path))
+  const keyOf = (source: PackageSource, name: string, range: string): string =>
+    `${sources.indexOf(source)} ${name}@${range}`
+  const wanted = new Map<string, { source: PackageSource; name: string; range: string }>()
   for (const { path, text } of files) {
-    rewriteRanges(path, text, (pin) => {
-      wanted.set(keyOf(pin), pin)
+    const source = sourceOf(path)
+    source?.rewrite(path, text, (name, range) => {
+      wanted.set(keyOf(source, name, range), { source, name, range })
       return undefined
     })
   }
-  const pinned = await mapLimited([...wanted], 8, async ([key, pin]) => {
-    const where = `${pin.name}（${pin.range}）`
-    const releases = await releasesOf(pin, cwd).catch((error: unknown) => {
+  const found = await mapLimited([...wanted], 8, async ([key, { source, name, range }]) => {
+    const where = `${name}（${range}）`
+    const releases = await source.releases(name, range, cwd).catch((error: unknown) => {
       throw new Error(`查不到 ${where} 的版本（需要網路）：${error instanceof Error ? error.message : error}`)
     })
-    const version = highestRelease(releases)
+    const version = highestRelease(releases.inRange)
     if (version === undefined) throw new Error(`${where} 沒有穩定版`)
-    return [key, version] as const
+    const newest = highestRelease(releases.all)
+    const newer =
+      newest !== undefined && compareVersions(newest, version) > 0
+        ? `${name}：範圍 ${range} 鎖定 ${version}，最新 ${newest}`
+        : undefined
+    return { key, version, newer }
   })
-  const exact = new Map(pinned)
+  const exact = new Map(found.map((f) => [f.key, f.version]))
   appendFileSync(LOG, `versions ${JSON.stringify(Object.fromEntries(exact), null, 2)}\n`)
-  return files.map((file) => ({ ...file, text: rewriteRanges(file.path, file.text, (pin) => exact.get(keyOf(pin))) }))
-}
-
-type Spec = readonly [name: string, spec: string]
-
-// Entries under the top-level catalog: and catalogs: keys, whatever their indentation, quotes or
-// comments. A catalog written inline is returned whole, so it counts as a range.
-const catalogSpecs = (text: string): readonly Spec[] => {
-  let inCatalog = false
-  return text.split(/\r?\n/).flatMap((line): Spec[] => {
-    const key = line.match(/^([^\s#][^:]*):(.*)$/)
-    if (key !== null) {
-      inCatalog = /^catalogs?$/.test((key[1] ?? '').trim())
-      const inline = (key[2] ?? '').replace(/#.*/, '').trim()
-      return inCatalog && inline !== '' ? [[key[1] ?? '', inline]] : []
-    }
-    const entry = inCatalog ? line.match(/^\s+["']?([^"'#\s:]+)["']?\s*:\s*["']?([^"'#\s]+)/) : null
-    return entry === null ? [] : [[entry[1] ?? '', entry[2] ?? '']]
-  })
-}
-
-// Every Version and VersionOverride of an MSBuild file, as an attribute in either quote or as a child
-// element, named after the closest Include before it.
-const msbuildSpecs = (text: string): readonly Spec[] =>
-  [...text.matchAll(/\bVersion(?:Override)?\s*=\s*(["'])(.*?)\1|<Version(?:Override)?>\s*([^<]*?)\s*<\//g)].map(
-    (m): Spec => {
-      const includes = [...text.slice(0, m.index).matchAll(/\bInclude\s*=\s*["']([^"']+)["']/g)]
-      return [includes.at(-1)?.[1] ?? '?', m[2] ?? m[3] ?? '']
-    },
-  )
-
-// Every dependency of one file, read more loosely than rewriteRanges reads them.
-const dependencySpecs = (path: string, text: string): readonly Spec[] => {
-  const file = basename(path)
-  if (file === 'package.json') {
-    const json = JSON.parse(text) as Partial<Record<string, Record<string, string>>>
-    return ['dependencies', 'devDependencies', 'optionalDependencies'].flatMap((key) => Object.entries(json[key] ?? {}))
+  return {
+    files: files.map((file) => {
+      const source = sourceOf(file.path)
+      if (source === undefined) return file
+      return { ...file, text: source.rewrite(file.path, file.text, (name, range) => exact.get(keyOf(source, name, range))) }
+    }),
+    newer: found.flatMap((f) => (f.newer === undefined ? [] : [f.newer])),
   }
-  if (file === 'pnpm-workspace.yaml') return catalogSpecs(text)
-  if (MSBUILD.test(file)) return msbuildSpecs(text)
-  return []
 }
 
-// The dependencies still written as a range after pinning, as "path：name spec": a template line
-// rewriteRanges does not recognise fails init here instead of reaching the project as a range.
-const unpinned = ({ path, text }: Output): readonly string[] =>
-  dependencySpecs(path, text)
-    .filter(([, spec]) => isRange(spec))
-    .map(([name, spec]) => `${path}：${name} ${spec}`)
+// The dependencies still written as a range after pinning, as "path：name spec".
+const unpinned = (outputs: readonly Output[], sources: readonly PackageSource[], root: string): readonly string[] =>
+  outputs.flatMap(({ path, text }) =>
+    sources
+      .filter((source) => source.holds(path))
+      .flatMap((source) => source.ranges(path, text))
+      .map(([name, spec]) => `${relative(root, path).replaceAll('\\', '/')}：${name} ${spec}`),
+  )
 
 // ── Names ──────────────────────────────────────────────────────────────────────────────────────
 
@@ -401,7 +251,26 @@ const nameValues = (names: Names): Readonly<Record<string, string>> => ({
 
 // ── Assembly ───────────────────────────────────────────────────────────────────────────────────
 
-type Output = { readonly path: string; readonly text: string }
+// A placeholder alone on its line gives each line of its value that line's indentation, and an empty
+// value takes the line away; anywhere else the value goes in as it is.
+const fill = (text: string, values: Readonly<Record<string, string>>): string =>
+  text
+    .replace(/^([ \t]*)\{\{([A-Z][A-Z0-9_]*)\}\}[ \t]*(\r?\n|$)/gm, (line, indent: string, key: string, end: string) => {
+      const value = values[key]
+      if (value === undefined) return line
+      if (value === '') return ''
+      return `${value
+        .split('\n')
+        .map((part) => (part === '' ? part : `${indent}${part}`))
+        .join('\n')}${end}`
+    })
+    .replace(/\{\{([A-Z][A-Z0-9_]*)\}\}/g, (match, key: string) => values[key] ?? match)
+
+// The lines each stack adds to the frame's placeholders, in the order of the stacks.
+const fillValues = (frame: Frame, stacks: readonly Stack[]): Readonly<Record<string, string>> =>
+  Object.fromEntries(
+    frame.fills.map((key) => [key, stacks.flatMap((s) => (s.fills?.[key] === undefined ? [] : [s.fills[key]])).join('\n')]),
+  )
 
 const justRecipes = (stacks: readonly Stack[]): string => {
   const perEnd = stacks.map((s) => `# Run BDD tests of the ${s.end} end\ntest-${s.end}:\n    ${s.test}`)
@@ -409,9 +278,15 @@ const justRecipes = (stacks: readonly Stack[]): string => {
   return [...perEnd, all].join('\n\n')
 }
 
+// `just check` runs what init runs to verify a new project.
+const checks = (frame: Frame, stacks: readonly Stack[]): readonly Check[] => [
+  ...frame.verify,
+  ...stacks.flatMap((s) => s.verify),
+]
+
 // Fills the techstack template. A row placeholder stands alone on its line: with no rows the line
 // goes, and a table left with only its header goes together with its ### heading.
-const renderTechstack = (names: Names, stacks: readonly Stack[]): string => {
+const renderTechstack = (template: string, names: Names, stacks: readonly Stack[]): string => {
   const pieces = stacks.map((s) => s.techstack)
   const values: Record<string, string> = {
     PROJECT_TITLE: names.title,
@@ -425,11 +300,13 @@ const renderTechstack = (names: Names, stacks: readonly Stack[]): string => {
     TEST_ROWS: pieces.flatMap((p) => p.tests),
     TOOLCHAIN_ROWS: pieces.flatMap((p) => p.toolchain),
   }
-  const template = readFileSync(join(TEMPLATES, 'techstack.template.md'), 'utf8').replace(/\r\n/g, '\n')
-  const lines = template.split('\n').flatMap((line) => {
-    const key = line.trim().match(/^\{\{([A-Z_]+_ROWS)\}\}$/)?.[1]
-    return key === undefined ? [line] : [...(rows[key] ?? [])]
-  })
+  const lines = template
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .flatMap((line) => {
+      const key = line.trim().match(/^\{\{([A-Z_]+_ROWS)\}\}$/)?.[1]
+      return key === undefined ? [line] : [...(rows[key] ?? [])]
+    })
   const blocks = lines.join('\n').split(/\n{2,}/)
   const isEmptyTable = (block: string | undefined): boolean =>
     block !== undefined && block.startsWith('|') && block.split('\n').length < 3
@@ -451,18 +328,44 @@ const renderPrerequisites = (tools: readonly ToolSpec[]): string =>
     '',
   ].join('\n')
 
-const fill = (text: string, values: Readonly<Record<string, string>>): string =>
-  text.replace(/\{\{([A-Z][A-Z0-9_]*)\}\}/g, (match, key: string) => values[key] ?? match)
+// Claude Code asks the user before it changes a protected file, so the guards stay as the user set them.
+const renderSettings = (frame: Frame, stacks: readonly Stack[]): string => {
+  const globs = [...frame.protected, ...stacks.flatMap((s) => s.protected.map((glob) => `${s.slot}/${glob}`))]
+  return `${JSON.stringify({ permissions: { ask: globs.map((glob) => `Edit(/${glob})`) } }, null, 2)}\n`
+}
 
-// Every template file under dir, as paths relative to it.
-const filesUnder = (dir: string): readonly string[] =>
-  readdirSync(dir).flatMap((entry) => {
-    const path = join(dir, entry)
-    if (statSync(path).isDirectory()) {
-      return SKIP_DIRS.has(entry.toLowerCase()) ? [] : filesUnder(path).map((p) => join(entry, p))
-    }
-    return SKIP_FILES.test(entry) ? [] : [entry]
-  })
+const RULES = join('.claude', 'rules')
+
+// The frame's norms carry their own `paths:`; a stack's load when Claude Code works on its slot.
+const renderRules = (frame: Frame, stacks: readonly Stack[], target: string): readonly Output[] => [
+  ...filesUnder(frame.rules).map((p) => ({ path: join(target, RULES, p), text: readFileSync(join(frame.rules, p), 'utf8') })),
+  ...stacks.flatMap((s) =>
+    filesUnder(s.rules).map((p) => ({
+      path: join(target, RULES, s.end, p),
+      text: `---\npaths:\n  - "${s.slot}/**"\n---\n\n${readFileSync(join(s.rules, p), 'utf8')}`,
+    })),
+  ),
+]
+
+// Every file under dir, as '/'-separated paths relative to it, but the output `ignore` names.
+const filesUnder = (dir: string, ignore: readonly string[] = [], rel = ''): readonly string[] =>
+  existsSync(dir)
+    ? readdirSync(dir).flatMap((entry) => {
+        const path = rel === '' ? entry : `${rel}/${entry}`
+        if (isIgnored(path, ignore)) return []
+        return statSync(join(dir, entry)).isDirectory() ? filesUnder(join(dir, entry), ignore, path) : [path]
+      })
+    : []
+
+type Copy = { readonly from: string; readonly to: string }
+
+// Where each file of the frame and the stacks' skeletons goes.
+const copiesOf = (frame: Frame, stacks: readonly Stack[], target: string): readonly Copy[] => [
+  ...filesUnder(frame.skeleton, frame.ignore).map((p) => ({ from: join(frame.skeleton, p), to: join(target, p) })),
+  ...stacks.flatMap((s) =>
+    filesUnder(s.skeleton, [...frame.ignore, ...(s.ignore ?? [])]).map((p) => ({ from: join(s.skeleton, p), to: join(target, s.slot, p) })),
+  ),
+]
 
 // ── Commands ───────────────────────────────────────────────────────────────────────────────────
 
@@ -531,6 +434,9 @@ const initGit = (cwd: string): string => {
   ].join('\n')
 }
 
+const newerReport = (header: string, newer: readonly string[]): readonly string[] =>
+  newer.length === 0 ? [] : [`ℹ ${header}`, ...newer.map((n) => `  - ${n}`)]
+
 // ── create ─────────────────────────────────────────────────────────────────────────────────────
 
 const choose = (stacks: readonly Stack[], options: ReadonlyMap<string, string>): readonly Stack[] =>
@@ -548,50 +454,69 @@ const listed = (target: string, paths: readonly string[]): string =>
     .map((p) => `- ${relative(target, p)}`)
     .join('\n')
 
-const create = async (all: readonly Stack[], title: string, options: ReadonlyMap<string, string>): Promise<void> => {
+type Assembly = { readonly verbatim: readonly Copy[]; readonly outputs: readonly Output[] }
+
+// Everything the project gets, before pinning. A file with nothing to fill in or pin is copied byte
+// for byte, so images and the like survive.
+const assemble = (
+  frame: Frame,
+  stacks: readonly Stack[],
+  sources: readonly PackageSource[],
+  names: Names,
+  target: string,
+): Assembly => {
+  const values = {
+    ...nameValues(names),
+    ...fillValues(frame, stacks),
+    TEST_RECIPES: justRecipes(stacks),
+    CHECK_COMMANDS: checks(frame, stacks)
+      .map((check) => check.run)
+      .join('\n'),
+  }
+  const copies = copiesOf(frame, stacks, target).map((c) => ({ ...c, text: readFileSync(c.from, 'utf8') }))
+  const verbatim = copies.filter((c) => !PLACEHOLDER.test(c.text) && !sources.some((s) => s.holds(c.to)))
+  const template = readFileSync(join(dirname(frame.skeleton), 'techstack.template.md'), 'utf8')
+  return {
+    verbatim,
+    outputs: [
+      ...copies.filter((c) => !verbatim.includes(c)).map((c) => ({ path: c.to, text: fill(c.text, values) })),
+      ...renderRules(frame, stacks, target).map((r) => ({ ...r, text: fill(r.text, nameValues(names)) })),
+      { path: join(target, 'specs', 'truth', 'techstack.md'), text: renderTechstack(template, names, stacks) },
+      { path: join(target, 'PREREQUISITES.md'), text: renderPrerequisites(uniqueTools([...frame.tools, ...stacks.flatMap((s) => s.tools)])) },
+      { path: join(target, '.claude', 'settings.json'), text: renderSettings(frame, stacks) },
+    ],
+  }
+}
+
+const create = async (frame: Frame, all: readonly Stack[], title: string, options: ReadonlyMap<string, string>): Promise<void> => {
   const stacks = choose(all, options)
   const names = deriveNames(title, options.get('name'), reservedNames(all))
   const target = resolve(options.get('dir') ?? '.')
+  const sources = sourcesOf(frame, all)
+  const { verbatim, outputs } = assemble(frame, stacks, sources, names, target)
 
-  // Where each template file goes. Nothing that exists is overwritten, and a stack's slot must not exist.
-  const frame = join(TEMPLATES, 'frame')
-  const copies = [
-    ...filesUnder(frame).map((p) => ({ from: join(frame, p), to: join(target, p) })),
-    ...stacks.flatMap((s) => filesUnder(s.skeleton).map((p) => ({ from: join(s.skeleton, p), to: join(target, s.slot, p) }))),
-  ]
-  const techstackPath = join(target, 'specs', 'truth', 'techstack.md')
-  const prerequisitesPath = join(target, 'PREREQUISITES.md')
-  const slots = stacks.map((s) => join(target, s.slot))
-  const conflicts = [...slots, ...copies.map((c) => c.to), techstackPath, prerequisitesPath].filter((p) => existsSync(p))
+  // Nothing that exists is overwritten, and a stack's slot must not exist.
+  const paths = [...stacks.map((s) => join(target, s.slot)), ...verbatim.map((c) => c.to), ...outputs.map((o) => o.path)]
+  const conflicts = paths.filter((p) => existsSync(p))
   if (conflicts.length > 0) fail(`以下檔案或目錄已存在，init 不覆寫：\n${listed(target, conflicts)}`)
 
-  const tools = uniqueTools([...COMMON_TOOLS, ...stacks.flatMap((s) => s.tools)])
-  const missing = tools.map(checkTool).filter((t) => !t.ok)
+  const missing = uniqueTools([...frame.tools, ...stacks.flatMap((s) => s.tools)])
+    .map(checkTool)
+    .filter((t) => !t.ok)
   if (missing.length > 0) {
     const lines = missing.map((t) => `- ${t.label} ${t.need ?? ''}（目前：${t.found ?? '未安裝或未啟動'}）：${t.install}`)
     fail(`缺少工具：\n${lines.join('\n')}`)
   }
 
   console.log(`→ 建立 ${names.title}（${names.name}）：${stacks.map((s) => `${s.end}=${s.title}`).join('、')}`)
-  const values = { ...nameValues(names), TEST_RECIPES: justRecipes(stacks) }
-  const sources = copies.map((c) => ({ ...c, text: readFileSync(c.from, 'utf8') }))
-  // A file with nothing to fill in or pin is copied byte for byte, so images and the like survive.
-  const verbatim = sources.filter((s) => !PLACEHOLDER.test(s.text) && !holdsVersions(s.to))
-  const filled = sources
-    .filter((s) => !verbatim.includes(s))
-    .map((s) => ({ path: s.to, text: fill(s.text, values) }))
   console.log('→ 查詢套件版本')
   mkdirSync(target, { recursive: true })
-  const outputs = [
-    ...(await pinVersions(filled, target)),
-    { path: techstackPath, text: renderTechstack(names, stacks) },
-    { path: prerequisitesPath, text: renderPrerequisites(tools) },
-  ]
-  const leftovers = outputs.filter((o) => PLACEHOLDER.test(o.text)).map((o) => o.path)
+  const pinned = await pinVersions(outputs, sources, target)
+  const leftovers = pinned.files.filter((o) => PLACEHOLDER.test(o.text)).map((o) => o.path)
   if (leftovers.length > 0) fail(`模板還有未代入的變數：\n${listed(target, leftovers)}`)
-  const ranges = outputs.flatMap(unpinned)
+  const ranges = unpinned(pinned.files, sources, target)
   if (ranges.length > 0) fail(`以下依賴沒有換成精確版號：\n${ranges.map((r) => `- ${r}`).join('\n')}`)
-  for (const { path, text } of outputs) {
+  for (const { path, text } of pinned.files) {
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, text)
   }
@@ -601,12 +526,15 @@ const create = async (all: readonly Stack[], title: string, options: ReadonlyMap
   }
 
   console.log('→ 安裝依賴')
-  run('pnpm install', target)
-  run(`pnpm --filter "@${names.name}/contracts" run generate`, target)
-  for (const stack of stacks) for (const command of stack.install) run(command, target, stack.env)
+  const values = nameValues(names)
+  for (const command of frame.install) run(fill(command, values), target)
+  for (const stack of stacks) for (const command of stack.install) run(fill(command, values), target, stack.env)
 
   console.log('→ 驗證')
-  const results = stacks.flatMap((s) => s.verify.map((check) => verify(check, target, s.env)))
+  const results = [
+    ...frame.verify.map((check) => verify(check, target)),
+    ...stacks.flatMap((s) => s.verify.map((check) => verify(check, target, s.env))),
+  ]
   const git = initGit(target)
 
   console.log(
@@ -616,9 +544,19 @@ const create = async (all: readonly Stack[], title: string, options: ReadonlyMap
       `✔ stack：${stacks.map((s) => `${s.end}=${s.title}`).join('、')}`,
       ...results.map((r) => `✔ ${r}`),
       git,
+      ...newerReport('以下套件有 stack 範圍外的新版本，本專案用範圍內的版本；要用新版得先更新 stack：', pinned.newer),
       `完整輸出：${LOG}`,
     ].join('\n'),
   )
+}
+
+// Every stack at once, nothing written: the maintainer's view of which stacks fall behind.
+const outdated = async (frame: Frame, stacks: readonly Stack[]): Promise<void> => {
+  const sources = sourcesOf(frame, stacks)
+  const { outputs } = assemble(frame, stacks, sources, deriveNames('Outdated Check'), process.cwd())
+  const { newer } = await pinVersions(outputs, sources, process.cwd())
+  const header = '以下套件有 stack 範圍外的新版本（要不要更新 stack 由使用者決定）：'
+  console.log(newer.length === 0 ? '✔ 每個套件的最新版都在 stack 的範圍內' : newerReport(header, newer).join('\n'))
 }
 
 // ── CLI ────────────────────────────────────────────────────────────────────────────────────────
@@ -644,29 +582,36 @@ const main = async (): Promise<void> => {
   const [command, ...rest] = process.argv.slice(2)
   const { positional, options } = parseOptions(rest)
   try {
-    const stacks = await loadStacks(join(TEMPLATES, 'stacks'))
+    const frame = await loadFrame(STACKS)
+    const stacks = await loadStacks(STACKS, frame)
     if (command === 'names') {
       console.log(JSON.stringify(deriveNames(positional[0] ?? '', options.get('name'), reservedNames(stacks)), null, 2))
       return
     }
-    if (command === 'probe') return probe(stacks)
-    if (command === 'create') return await create(stacks, positional[0] ?? '', options)
+    if (command === 'probe') return probe(frame, stacks)
+    if (command === 'create') return await create(frame, stacks, positional[0] ?? '', options)
+    if (command === 'outdated') return await outdated(frame, stacks)
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error))
   }
-  fail('用法：node init.ts probe | names <title> [--name <kebab>] | create <title> --<end> <id> [--name <kebab>] [--dir <path>]')
+  fail(
+    '用法：node init.ts probe | names <title> [--name <kebab>] | create <title> --<end> <id> [--name <kebab>] [--dir <path>] | outdated',
+  )
 }
 
 if (import.meta.main) await main()
 
 export {
-  dependencySpecs,
+  assemble,
   deriveNames,
   filesUnder,
+  fill,
   highestRelease,
   justRecipes,
   passedIn,
+  pinVersions,
+  renderSettings,
   renderTechstack,
-  rewriteRanges,
+  STACKS,
   unpinned,
 }

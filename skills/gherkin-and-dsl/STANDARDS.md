@@ -124,10 +124,13 @@ Then 用「驗證契約」來寫，不用固定模板硬填，但至少從這些
 - Then 不能只停在 response
 - 對於「開了新房」「加入了既有房間」「猜中密文」「這次操作被拒絕」這種業務事實，至少要同時驗 response 與權威狀態
 - 拒絕類 Then 特別要驗「狀態沒被失敗請求改壞」
+- 錯誤回應只斷言契約保證的部分：status、ProblemDetails 的 `type`、`errors` 的 key；不斷言訊息文字與框架額外加的欄位。要斷言 `errors` 的 key 時，輸入用「缺少必填欄位」：契約只保證這種錯誤有 `errors`，型別不符或 `null` 不保證
+- `Content-Type` 只比媒體類型，不比參數（例如 charset），成功與錯誤回應都一樣
+- 這樣換 stack 重新產生程式後，scenario 才不會失敗
 
 ## 6. 前端 DSL 的實作語意
 
-前端假設要落地成 Playwright BDD。
+前端 DSL 要能落地成 web 端的 BDD 測試（用什麼工具見 `techstack.md`）。
 
 ### 6.1 不該在 DSL 主表出現的東西
 

@@ -1,0 +1,70 @@
+import type { FrameDefinition } from '../registry.ts'
+import { npm } from './npm.ts'
+
+export default {
+  tools: [
+    {
+      id: 'node',
+      label: 'Node.js',
+      min: '26.0.0',
+      probe: 'node --version',
+      install: '`fnm install 26`，或從 https://nodejs.org/ 下載',
+      purpose: 'TS 工具鏈與 Node 系 stack 的執行環境',
+    },
+    {
+      id: 'pnpm',
+      label: 'pnpm',
+      // From 11.0 pnpm honours a version range in devEngines.packageManager and switches to it.
+      min: '11.0.0',
+      probe: 'pnpm --version',
+      install: '`npm install -g pnpm`',
+      purpose: 'workspace 與套件管理（專案用的版本寫在 package.json 的 devEngines，pnpm 會自動切換）',
+    },
+    {
+      id: 'docker',
+      label: 'Docker',
+      probe: 'docker info --format "{{.ServerVersion}}"',
+      install: 'Docker Desktop：https://www.docker.com/products/docker-desktop/（裝好後要先啟動）',
+      purpose: '測試與開發用的 PostgreSQL',
+    },
+    {
+      id: 'git',
+      label: 'Git',
+      min: '2.0.0',
+      probe: 'git --version',
+      install: 'https://git-scm.com/downloads',
+      purpose: '版本控制',
+    },
+    {
+      id: 'just',
+      label: 'just',
+      probe: 'just --version',
+      install: '`winget install Casey.Just`（Windows）、`brew install just`（macOS），或見 https://just.systems/',
+      purpose: '專案指令入口（例如 `just check`）',
+    },
+  ],
+  packages: npm,
+  fills: ['CATALOG', 'ALLOW_BUILDS'],
+  install: ['pnpm install', 'pnpm --filter "@{{PROJECT_NAME}}/contracts" run generate'],
+  verify: [{ run: 'just lint-contracts' }],
+  // The guards every stack is held to: baseline features, lint and type settings, versions, the
+  // checks themselves and Claude Code's own settings and rules.
+  protected: [
+    '.claude/**',
+    'specs/baseline/**',
+    'packages/eslint-config/**',
+    'packages/tsconfig/**',
+    'package.json',
+    'pnpm-workspace.yaml',
+    'justfile',
+    'redocly.yaml',
+    // At any depth: ESLint uses the config nearest to each file, so a new one would override these.
+    '**/eslint.config.*',
+    '**/biome.json',
+    '**/biome.jsonc',
+    '**/.biome.json',
+    '**/.biome.jsonc',
+    '**/tsconfig*.json',
+  ],
+  ignore: ['node_modules', 'packages/contracts/generated', 'packages/contracts/dist'],
+} satisfies FrameDefinition

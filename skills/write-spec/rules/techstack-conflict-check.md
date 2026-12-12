@@ -7,7 +7,7 @@
 
 ## Good Example
 
-需求寫「資料存 LocalStorage」，`techstack.md` 為 PostgreSQL 後端：這是衝突，呼叫 `specforge:clarify` 問「要改用 LocalStorage，還是維持後端資料庫？」。
+需求寫「資料存 LocalStorage」，`techstack.md` 記載資料存在後端資料庫：這是衝突，呼叫 `specforge:clarify` 問「要改用 LocalStorage，還是維持後端資料庫？」。
 
 ## Bad Example
 

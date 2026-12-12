@@ -1,0 +1,8 @@
+# OpenAPI lint config for specs/truth/contracts/openapi.yaml (just lint-contracts). Two rules are off:
+# - no-empty-servers: the contract is a codegen source; each client sets the API base URL itself.
+# - info-license: an internal product API needs no license.
+extends:
+  - recommended
+rules:
+  no-empty-servers: off
+  info-license: off

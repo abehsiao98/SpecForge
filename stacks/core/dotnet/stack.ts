@@ -1,0 +1,84 @@
+import type { StackDefinition } from '../../registry.ts'
+import { nuget } from './nuget.ts'
+
+export default {
+  title: '.NET 10 Minimal API (Reqnroll)',
+  summary: 'C# / .NET 10 Minimal API；編譯期分析器與內建輸入驗證；需安裝 .NET SDK 10',
+  slot: 'services/core',
+  tools: [
+    {
+      id: 'dotnet',
+      label: '.NET SDK',
+      major: 10,
+      probe: 'dotnet --list-sdks',
+      install: 'https://dotnet.microsoft.com/download/dotnet/10.0',
+      purpose: '.NET 的 core（`services/core`）',
+    },
+  ],
+  // dotnet translates its test summary into the UI language; the count pattern reads the English one.
+  env: { DOTNET_CLI_UI_LANGUAGE: 'en' },
+  // The namespace `Program` would clash with the skeleton's Program class.
+  reservedNames: ['program'],
+  packages: nuget,
+  // The Tier 1 pipeline, the baseline steps, the test harness, the architecture tests and the
+  // analyzer, warning and package settings.
+  protected: [
+    'Program.cs',
+    'Infrastructure/ErrorHandling/**',
+    'Infrastructure/Routing/**',
+    'Tests/Smoke/**',
+    'Tests/Architecture/**',
+    'Tests/Hooks/ContainerHooks.cs',
+    'Tests/Fixtures/AppFactory.cs',
+    'appsettings*.json',
+    // At any depth: build and analyzer settings (SuppressionTests also checks the folders above the
+    // slot) and the version list.
+    '**/*.csproj',
+    '**/*.rsp',
+    '**/Directory.Build.*',
+    '**/Directory.Packages.props',
+    '**/.editorconfig',
+    '**/.globalconfig',
+  ],
+  ignore: ['bin', 'obj', '/Generated', 'TestResults', '*.feature.cs'],
+  test: 'dotnet test services/core',
+  install: ['dotnet restore services/core'],
+  // Counted apart, so the architecture tests cannot stand in for zero scenarios.
+  verify: [
+    {
+      run: 'dotnet test services/core --filter "FullyQualifiedName~.Tests.Architecture."',
+      count: { pattern: /Passed:\s+(\d+)/, sample: 'Passed!  - Failed:     0, Passed:     3, Skipped:     0, Total:     3' },
+    },
+    {
+      run: 'dotnet test services/core --filter "FullyQualifiedName!~.Tests.Architecture."',
+      count: { pattern: /Passed:\s+(\d+)/, sample: 'Passed!  - Failed:     0, Passed:     6, Skipped:     0, Total:     6' },
+    },
+  ],
+  techstack: {
+    bdd: '核心 `core`：**Reqnroll**（xUnit + WebApplicationFactory）',
+    end: '**`core`**（`services/core`）',
+    features: '`specs/truth/features/core/` 由後端 Reqnroll 執行',
+    section: `### 後端（\`services/core\`）
+
+| 類別 | 採用技術 | 用途 |
+| --- | --- | --- |
+| 架構 | Vertical Slice Architecture | 依功能切片，切片只依賴共用層與 codegen 產物 |
+| 執行環境 | \`.NET\` Minimal API | 後端執行環境與路由（\`IEndpointModule\` 自動註冊） |
+| Request 驗證 | \`NSwag\` DTO（由契約生成）+ \`AddValidation()\` | API 邊界的格式與必填驗證 |
+| 錯誤格式 | ProblemDetails（RFC 9457） | \`AppExceptionHandler\` 將領域例外轉成標準錯誤回應 |
+| 日誌 | \`ILogger\` | 結構化日誌 |`,
+    data: [
+      '| 主鍵產生 | `Guid.CreateVersion7()` | UUID v7，應用層產生 |',
+      '| ORM | `EF Core` + `Npgsql` | 資料存取與 entity configuration |',
+    ],
+    tests: [
+      '| 後端 BDD techstack | `Reqnroll` + `xUnit` + `WebApplicationFactory` + `Testcontainers.PostgreSql` | 後端 E2E：跑 `specs/truth/features/core/` Gherkin，in-process 打 API 並驗 DB 權威狀態 |',
+      '| 架構守門（後端） | `ArchUnitNET` | VSA 切片隔離 |',
+      '| Lint / Format（後端） | Roslyn analyzers + `dotnet format`（SDK 內建） | 程式碼規則與排版 |',
+    ],
+    toolchain: [
+      '| 契約 codegen（後端） | `NSwag` | 由 `specs/truth/contracts/openapi.yaml` 生成 .NET DTO |',
+      '| NuGet 套件（後端） | Central Package Management | 版本都在 `services/core/Directory.Packages.props` |',
+    ],
+  },
+} satisfies StackDefinition

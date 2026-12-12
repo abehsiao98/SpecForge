@@ -1,0 +1,5 @@
+bin/
+obj/
+TestResults/
+# NSwag rewrites the contract DTOs here on every build.
+/Generated/

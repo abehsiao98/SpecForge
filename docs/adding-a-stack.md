@@ -1,13 +1,33 @@
 # 新增 stack（維護者）
 
-把一個新 stack 加進 `/specforge:init` 的選項。這是維護 plugin 的工作；使用者跑 init 時不會新增 stack。init 的程式不用改：目錄本身就是 registry。
+把一個新 stack 加進 `/specforge:init` 的選項：在 `stacks/<端>/<id>/` 加一個目錄。init、skills、hooks 都不用改（registry 的說明在 `stacks/registry.ts` 開頭）。這是維護 plugin 的工作；使用者跑 init 時不會新增 stack。
 
-1. **建目錄** `skills/init/templates/stacks/<端>/<id>/`，裡面放：
-   - `skeleton/`：init 原樣複製到該 stack 的 `slot`。專案名稱寫成變數（清單見 `skills/init/scripts/init.ts` 的 `nameValues`）。
-   - `stack.ts`：`export default { … } satisfies StackDefinition`（型別在 `skills/init/scripts/stacks.ts`），寫 slot、需要的工具、安裝與檢查指令、techstack 片段。測試指令的輸出要數得出通過幾個 scenario：`count.pattern` 的第 1 組抓數字，`count.sample` 放一行 runner 實際印出的摘要（靜態測試會用它驗 pattern）。指令需要固定的環境變數時寫在 `env`。
-2. **套件版本**用各生態系的原生寫法寫範圍（package.json 寫 `^5.0.0`，csproj 寫 `10.*`）；init 建專案時換成範圍內最新的精確版號。frame 的 `pnpm-workspace.yaml` catalog 已列的共用工具鏈，一律寫 `"catalog:"`。
-3. **接上 features**：BDD 要讀 `specs/truth/features/<端>/**`（路徑相對於 init 後的 slot）。同一端已有 stack 時，要帶與既有 stack 逐字相同的 `.feature`（檔名照各自慣例），步驟自己實作。
-4. **靜態檢查**：`node --test "scripts/*.test.ts"` 要綠。
-5. **實際建一次**：`node skills/init/scripts/init.ts create "Stack Check" --<端> <id> --dir <空目錄>` 要整個跑完；0 個 scenario 算失敗。
-6. **交給使用者審**：附上骨架與檢查結果，使用者核可後才 commit。
-7. 找不到能真的跑 BDD 的做法，就停下來說明，不要用假的 harness 讓檢查變綠。
+## 目錄內容
+
+- `stack.ts`：`export default { … } satisfies StackDefinition`（型別在 `stacks/registry.ts`）。
+  - `slot`、需要的工具、安裝與檢查指令、techstack.md 的片段（不寫版號；npm 以外的套件要寫版本清單在哪個檔案）。
+  - `verify`：lint、型別檢查、架構測試、BDD 測試；init 建專案時逐一執行，`just check` 也是跑這些。跑 scenario 的檢查要寫 `count`：`pattern` 的第 1 組抓通過數，`sample` 放一行 runner 實際印出的摘要（靜態測試用它驗 pattern）。0 個算失敗。
+  - 指令需要固定的環境變數時寫在 `env`。
+  - `protected`：從 slot 起算的 glob。init 寫進專案的 `.claude/settings.json`，Claude Code 改這些檔案前會先問使用者。至少包含資安管線、執行資安基線的步驟、測試 harness，以及 lint、型別、架構測試的設定；不要包含 /build 日常要改的檔案（例如加資料表時要補的清表程式、step 共用的狀態）；/build 每個功能都要做的事（例如註冊新的 handler）要讓骨架自動處理。以 `**/` 開頭的 glob 連還不存在的檔案也保護：能關掉 lint 或 analyzer 的設定檔（例如 .NET 的 `**/.editorconfig`）用這種寫法。frame 已保護任何深度的 ESLint、Biome 與 tsconfig 設定。
+  - `ignore`：骨架在本機可能有的建置與測試輸出（例如 `bin`、`obj`），init 不複製。不含 `/` 的比對任何深度的名稱，含 `/` 的比對從骨架根目錄起算的路徑。
+- `skeleton/`：init 複製到 slot。專案名稱寫成變數（清單見 `skills/init/scripts/init.ts` 的 `nameValues`）。建置與測試輸出寫在骨架自己的 `.gitignore`；frame 的 `.gitignore` 只放共通的項目。
+- `rules/`：這個 stack 的規範（Markdown）。init 複製到專案的 `.claude/rules/<端>/`，並加上 `paths: <slot>/**`，碰到 slot 裡的檔案時自動載入。不寫 frontmatter，也不連結其他規範檔（複製後路徑會斷）；要提到就寫檔名。專案名稱一樣寫成變數（例如 `@{{PROJECT_NAME}}/contracts`）。不拿別的 stack 比較：各 stack 只對齊契約與資安基線。npm 以外的套件，規範要寫版本清單在哪、沒列的套件要先問使用者（npm 的部分 frame 的 `typescript.md` 已寫）。
+
+## 合格條件
+
+1. **對齊契約**：照 `specs/truth/contracts/openapi.yaml` 產生程式（例如從契約生成 DTO 或 Zod），錯誤回應是契約的 `ProblemDetails`。
+2. **通過資安基線**：runner 讀 `specs/baseline/<端>/**` 的 feature（在 frame 裡只有一份，stack 不另放 feature），步驟自己實作。基線的條文見 `stacks/frame/rules/security.md`。
+3. **自己的 lint、型別檢查與架構測試**：程式碼不能用註解關掉規則（ESLint 的 `noInlineConfig`、.NET 的 `SuppressionTests`）；要調整只能改受保護的設定檔。
+4. **版本只在一份清單**：
+   - npm 套件：`package.json` 一律寫 `"catalog:"`，範圍寫在 `stack.ts` 的 `fills.CATALOG`（併進 frame 的 `pnpm-workspace.yaml` catalog）。frame 的 catalog 已列的不要重列；兩個不同端的 stack 都要的套件，搬進 frame 的 catalog。依賴的 build script 要不要跑，寫在 `fills.ALLOW_BUILDS`（未列出者 pnpm 直接報錯）。
+   - 其他生態系：stack 自己提供 `packages`（`PackageSource`：怎麼找範圍、怎麼改寫、怎麼查版本），例如 .NET 的 `nuget.ts` 讀 Central Package Management 的 `Directory.Packages.props`，範圍寫 NuGet 浮動版本（`10.*`）。
+   - 範圍用該生態系的原生寫法（`^5.0.0`、`10.*`），限制在一個主版號內（1.0 以下限制在一個次版號：`^0.13.0`、`0.13.*`）：新的主版號才會列在 init 的 ℹ 報告裡讓使用者決定，不會直接進到新專案。init 換成範圍內最新的穩定版。/build 之後才會裝的套件也列進來，版本在建專案時一起鎖定。
+   - 跟框架綁死的套件，範圍要限在框架的主版號（例如 net10.0 用 `10.*`）。
+
+## 驗證
+
+1. `node --test "scripts/*.test.ts"` 與 `node scripts/check-registry.ts` 要綠。
+2. 實際建一次：`node skills/init/scripts/init.ts create "Stack Check" --<端> <id> --dir <空目錄>` 要整個跑完；產生的專案裡 `just check` 要綠。
+3. `node skills/init/scripts/init.ts outdated` 列出 stack 範圍外的新版本；要不要跟上，由使用者決定。
+4. 交給使用者審：附上骨架與檢查結果，使用者核可後才 commit。
+5. 找不到能真的跑 BDD 的做法，就停下來說明，不要用假的 harness 讓檢查變綠。

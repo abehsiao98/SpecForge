@@ -1,0 +1,25 @@
+ProblemDetails:
+  type: object
+  description: RFC 9457 錯誤回應；所有 4xx / 5xx response 共用此形狀。
+  required:
+    - type
+    - title
+    - status
+  properties:
+    type:
+      type: string
+    title:
+      type: string
+    status:
+      type: integer
+    detail:
+      type: string
+      nullable: true
+    errors:
+      type: object
+      nullable: true
+      description: 欄位驗證錯誤。key 是契約的欄位路徑（巢狀用 `.`、陣列用 `[i]`，例如 `address.street`、`items[0].name`），缺必填欄位時一定有；value 是該欄位的錯誤訊息，文字由框架決定。
+      additionalProperties:
+        type: array
+        items:
+          type: string
