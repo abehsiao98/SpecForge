@@ -21,7 +21,9 @@ test_command: pnpm --filter core test:bdd
 Gherkin 步驟綁在 `tests/steps/**/*.ts` 的 cucumber step definitions，寫成 `function (this: AppWorld) { … }`（arrow function 拿不到 World）：用 `this.app.request()` 發請求，用 `this.db`（Drizzle）驗 DB 權威狀態。World 欄位先以 `assert.ok(…)`（`node:assert/strict`）確認存在再用。
 
 ## Smoke（scenario≥1）
-`tests/smoke/health.feature`（GET `/health` → 200、body 含 `ok`；與 .NET 的 `Health.feature` 逐字相同），步驟在 `tests/smoke/health.steps.ts`。
+`tests/smoke/` 兩份 feature，與 .NET 的 `Tests/Smoke/` 逐字相同（registry 檢查），步驟在同名的 `.steps.ts`，共 6 個 scenario：
+- `health.feature`：GET `/health` → 200、body 含 `ok`。
+- `security-baseline.feature`：Tier 1（security.md §0）：成功與錯誤回應都帶安全標頭、未知路由回 ProblemDetails、CORS 只給允許的來源。不得為了過測試而修改（security.md G-8）。
 
 ## Feature 接線與地雷
 - `cucumber.json` 的 default profile 以 `paths` 連入 `../../specs/truth/features/core/**/*.feature`（路徑相對於 init 後的 `services/core/`）與 `tests/smoke/**/*.feature`，並以 `import` 載入 `tests/**/*.ts`。`focus` profile 不含 `paths`，只跑命令列給的路徑。
