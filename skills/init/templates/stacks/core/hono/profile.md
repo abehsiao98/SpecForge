@@ -63,7 +63,7 @@ pnpm --filter core test:bdd
 | 執行環境 | `Hono` on `Node 26`（直接執行 TS、`@hono/node-server`） | 後端執行環境與路由 |
 | Request 驗證 | `@hono/standard-validator` + `packages/contracts` 生成的 Zod | API 邊界的格式與必填驗證 |
 | 錯誤格式 | ProblemDetails（RFC 9457） | 領域錯誤 union 與 `onError`／`notFound` 轉成標準錯誤回應 |
-| 限流 | `hono-rate-limiter` | 全域粗上限（單一實例、in-process） |
+| 限流 | 骨架內建（`infrastructure/http/rate-limit.ts`） | 全域固定時間窗（單一實例、in-process） |
 | 日誌 | `console` | 未預期錯誤寫到標準錯誤輸出 |
 
 ### 資料

@@ -16,7 +16,6 @@
     "@hono/standard-validator": "{{HONO_STANDARD_VALIDATOR_VERSION}}",
     "drizzle-orm": "{{DRIZZLE_ORM_VERSION}}",
     "hono": "{{HONO_VERSION}}",
-    "hono-rate-limiter": "{{HONO_RATE_LIMITER_VERSION}}",
     "pg": "{{PG_VERSION}}",
     "zod": "{{ZOD_VERSION}}"
   },

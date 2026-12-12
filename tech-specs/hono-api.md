@@ -10,7 +10,7 @@
 
 | 類別 | 選型 |
 | :--- | :--- |
-| Framework | **Hono 4**（`@hono/node-server`）——Node 26 直接執行 TS，沒有建置步驟 |
+| Framework | **Hono 5**（`@hono/node-server`）——Node 26 直接執行 TS，沒有建置步驟 |
 | Architecture | **Vertical Slice Architecture** |
 | ORM | **Drizzle ORM + pg**（PostgreSQL）；`drizzle-kit` 建表與產生 migration |
 | DB（測試環境） | **@testcontainers/postgresql**——`new PostgreSqlContainer('postgres:17')` |
@@ -19,7 +19,7 @@
 | Request 驗證 | **`@hono/standard-validator`**——骨架包成 `validate()`，搭配契約的 Zod |
 | 錯誤格式 | **RFC 9457 ProblemDetails**——骨架的 `problem.ts`；`type`／`title` 照 ASP.NET Core 的對照表，與 .NET core 逐碼一致 |
 | CORS | **Hono 內建**（`hono/cors`） |
-| Rate limit | **`hono-rate-limiter`**——全域粗上限，in-process |
+| Rate limit | 骨架內建（`infrastructure/http/rate-limit.ts`）——全域固定時間窗，in-process |
 | Linter | **ESLint**（共用 `packages/eslint-config`）+ **Biome** |
 | Architecture Guard | **eslint-plugin-boundaries** |
 | BDD Acceptance | **cucumber-js + Hono `app.request()`** |
@@ -29,8 +29,7 @@
 ### 版本解析策略
 
 template 用 placeholder，`/specforge:init` scaffold 時以 `npm view <pkg>@<major> version` 取該主版最新版填入，一律精確版號。
-- 1.0 前的套件鎖在 minor 線（`@hono/standard-validator@0.4`、`hono-rate-limiter@0.5`、`drizzle-orm@0.45`、`drizzle-kit@0.31`）。
-- `hono` 停在 4：`hono-rate-limiter` 支援 5 之前不升，要升兩者一起升。
+- 1.0 前的套件鎖在 minor 線（`@hono/standard-validator@0.4`、`drizzle-orm@0.45`、`drizzle-kit@0.31`）。
 - `drizzle-orm` 與 `drizzle-kit` 沒有宣告 peer 依賴：各取 minor 線最新版；不相容時 Verify 的 `drizzle-kit push` 會失敗。
 
 共用工具鏈（TypeScript、ESLint、Biome、Zod 等）的版本走 frame 的 `PLACEHOLDERS.md`，與 web 同一組。
