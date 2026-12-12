@@ -8,6 +8,7 @@ const DEV_DATABASE_URL = `postgres://postgres:dev-only-postgres-password@localho
 
 export type AppConfig = {
   readonly nodeEnv: 'development' | 'test' | 'production'
+  readonly host: string
   readonly port: number
   readonly databaseUrl: string
   readonly corsOrigin: string
@@ -19,6 +20,10 @@ export type AppConfig = {
 // biome-ignore-start lint/style/useNamingConvention: environment variable names
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  // Loopback only, as Kestrel listens on localhost only; a container, or a phone on the LAN,
+  // needs HOST=0.0.0.0. 127.0.0.1 rather than `localhost`, which Node may bind to ::1 alone
+  // (then 127.0.0.1 and the Android emulator's 10.0.2.2 could not connect).
+  HOST: z.string().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(5000),
   DATABASE_URL: z.string().min(1).optional(),
   CORS_ORIGIN: z.string().min(1).default('http://localhost:3000'),
@@ -39,6 +44,7 @@ export const loadConfig = (env: Readonly<Record<string, string | undefined>>): A
   }
   return {
     nodeEnv: values.NODE_ENV,
+    host: values.HOST,
     port: values.PORT,
     databaseUrl: values.DATABASE_URL ?? DEV_DATABASE_URL,
     corsOrigin: values.CORS_ORIGIN,
