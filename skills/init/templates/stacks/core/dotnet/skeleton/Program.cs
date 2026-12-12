@@ -57,11 +57,19 @@ builder.Services.AddHsts(options =>
 });
 
 // ── CORS ──
+// A named origin only (security.md §4): "*" would let any site call the API, so refuse to start.
+var corsOrigin = builder.Configuration["CORS_ORIGIN"] ?? "http://localhost:3000";
+if (corsOrigin.Contains('*', StringComparison.Ordinal))
+{
+    throw new InvalidOperationException(
+        "CORS_ORIGIN must name an origin; \"*\" is not allowed (security.md §4).");
+}
+
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
     {
-        policy.WithOrigins(builder.Configuration["CORS_ORIGIN"] ?? "http://localhost:3000")
+        policy.WithOrigins(corsOrigin)
             .WithHeaders("Content-Type")
             .WithMethods("GET", "POST", "PUT", "DELETE", "PATCH")
             .SetPreflightMaxAge(TimeSpan.FromHours(24));

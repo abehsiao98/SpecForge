@@ -156,7 +156,7 @@ services/core/
 | **禁讀未驗證的輸入** | `eslint.rules.ts` | `src/features/**` 禁止 `c.req.json()`／`text()`／`parseBody()`／`formData()`／`arrayBuffer()`／`blob()`／`param()`／`query()`／`queries()`（含 `c.req.raw.*` 與解構出的 `req.*`）：只能讀 `c.req.valid(...)`，漏掛 `validate()` 就 lint 失敗 |
 | **Body Size 限制** | `app.ts` 的 `bodyLimit` | 預設 1MB（`BODY_LIMIT_BYTES` 可調）；超過回 413，並帶 `Connection: close`（同 .NET：不讀完超大上傳，該連線不再重用） |
 | **Rate limit** | `infrastructure/http/rate-limit.ts` | proxy-safe 全域粗上限（固定 key、不讀 IP），預設每分鐘 100（`RATE_LIMIT_PER_MINUTE` 可調）；`/health` 與 CORS preflight 不計；超過回 429 ProblemDetails＋`Retry-After`（至少 1 秒）。per-IP 分流與多實例的共享 store 屬 Tier 2（security.md §0） |
-| **CORS 收窄** | `app.ts` 的 `cors` | origin 白名單（`CORS_ORIGIN`）、headers `Content-Type`、methods GET/POST/PUT/DELETE/PATCH、maxAge 86400（security.md §4）；錯誤回應也帶 CORS header |
+| **CORS 收窄** | `app.ts` 的 `cors` | origin 白名單（`CORS_ORIGIN`，含 `*` 時 `loadConfig` 拒絕啟動）、headers `Content-Type`、methods GET/POST/PUT/DELETE/PATCH、maxAge 86400（security.md §4）；錯誤回應也帶 CORS header |
 | **監聽位址** | `config.ts`＋`server.ts` | 預設只聽 `127.0.0.1`（同 Kestrel 預設只聽 localhost；用 `localhost` 連也通，Android 模擬器的 `10.0.2.2` 對應的正是主機的 `127.0.0.1`。不寫成 `localhost`：Node 可能只綁 `::1`，`127.0.0.1` 就連不到）；`HOST` 可改：容器部署、或讓區網上的實體手機連 dev server 時設 `HOST=0.0.0.0`（.NET 對應設 `ASPNETCORE_URLS`） |
 | **設定與密鑰** | `config.ts` 的 `loadConfig` | 環境變數經 Zod 驗證，不合法就拒絕啟動並說明原因；production 缺 `DATABASE_URL` 即失敗（security.md §1） |
 | **禁 Raw SQL** | `eslint.rules.ts` | `src/**` 禁止 `sql.raw`，以及把字串直接傳給 `execute()`（``db.execute(`…`)`` 會當 raw SQL 執行；只有 `` sql`…` `` 樣板會參數化）（G-7）。lint 只抓寫在呼叫裡的字串，先存進變數的字串靠 review。測試 hooks 豁免（骨架的清表用 `sql.identifier`，本身不需豁免） |
@@ -182,6 +182,7 @@ services/core/
 | 對 GET 路由發 `HEAD` | 405 | 200（無 body） |
 | 不帶 `Origin` 的 `OPTIONS` | 405（路徑存在）／404 | 204＋CORS 方法與標頭 |
 | 不在白名單的 origin 發 preflight | 204、無 CORS 標頭 | 204、有方法與標頭；兩邊都沒有 `Access-Control-Allow-Origin`，瀏覽器同樣擋下 |
+| 帶 `Origin` 的一般回應的 `Vary` | 無（白名單只有一個 origin 時） | `Vary: Origin` |
 | 路徑大小寫不同、結尾多 `/`（`/HEALTH`、`/health/`） | 視為同一路由 | 404 |
 | 對不存在的路由送超過上限的 body | 404（不讀 body） | 413（先看 `Content-Length`） |
 | JSON 欄位型別錯、或 body 為 `null` | 400 `Bad Request`，無 `errors`（反序列化即失敗） | 400 `One or more validation errors occurred.`＋`errors` |

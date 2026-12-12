@@ -122,7 +122,7 @@ services/core/
 | **HSTS** | `Program.cs` `AddHsts`（365 天、`includeSubDomains`）＋`UseHsts()` | 僅 `!IsDevelopment()`、且只對 HTTPS 請求（排除 localhost）送出；header middleware 保留它，錯誤回應也帶。TLS 在 proxy 終結時要另配 ForwardedHeaders 才看得到 HTTPS（部署議題，骨架刻意不加） |
 | **錯誤回應格式** | `Program.cs` `AddProblemDetails`（`CustomizeProblemDetails`）＋`UseStatusCodePages()` | 所有 4xx/5xx 都是 `application/problem+json`：沒有 body 的錯誤（未知路由 404、壞 JSON 400、Content-Type 不符 415、超過上限 413）也補上；補契約必填的 `type`（.NET 預設對 413、429 沒有）；驗證錯誤 `errors` 的 key 用契約欄位名（camelCase），不是 C# 屬性名 |
 | **Body Size 限制** | `Program.cs` — `ConfigureKestrel` | `MaxRequestBodySize` 預設 1MB，可透過 `Security:BodyLimit:MaxSize` 調整 |
-| **CORS 收窄** | `Program.cs` | `WithHeaders("Content-Type")` + `WithMethods(...)` 取代 `AllowAnyHeader/Method` |
+| **CORS 收窄** | `Program.cs` | `WithOrigins(CORS_ORIGIN)`（含 `*` 就拒絕啟動，security.md §4）+ `WithHeaders("Content-Type")` + `WithMethods(...)` 取代 `AllowAnyHeader/Method` |
 
 ### `/build` 產出時必須遵守
 

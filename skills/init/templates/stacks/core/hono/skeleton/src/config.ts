@@ -42,6 +42,9 @@ export const loadConfig = (env: Readonly<Record<string, string | undefined>>): A
   if (values.NODE_ENV === 'production' && values.DATABASE_URL === undefined) {
     throw new Error('DATABASE_URL must be set in production (security.md §1).')
   }
+  if (values.CORS_ORIGIN.includes('*')) {
+    throw new Error('CORS_ORIGIN must name an origin; `*` is not allowed (security.md §4).')
+  }
   return {
     nodeEnv: values.NODE_ENV,
     host: values.HOST,

@@ -110,7 +110,7 @@ context.Response.Cookies.Append("name", value, new CookieOptions
 
 | 參數 | 值 | 說明 |
 |:---|:---|:---|
-| `origin` | 白名單（`CORS_ORIGIN` 環境變數） | **嚴禁 `*`** |
+| `origin` | 白名單（`CORS_ORIGIN` 環境變數） | **嚴禁 `*`**：兩 core 的 `CORS_ORIGIN` 含 `*` 就拒絕啟動 |
 | `allowHeaders` | `Content-Type` | 僅允許必要 header |
 | `allowMethods` | `GET`, `POST`, `PUT`, `DELETE`, `PATCH` | 僅允許必要 method |
 | `maxAge` | `86400`（24 小時） | 減少 preflight 請求 |
