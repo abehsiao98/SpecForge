@@ -92,7 +92,7 @@ specs/truth/     contracts/openapi.yaml（核心權威契約）、features/...�
 現有 dotnet + nextjs 模板不丟：它就是「`core=.NET` + `web=Next.js`、無 mobile、BFF-less」這個組態。泛化時把它併入 registry，不是重寫。程式碼品質本身沒問題（本 session 已 review + 修過 I1/I2/M-a），要動的是**結構**。
 
 ### G. 穩定框架 vs stack 內部（folder 架構原則）
-外層框架（`services/core`、`apps/web`、`apps/mobile`、`packages/*`、`specs/truth/`）**不隨技術選擇改變**。隨 stack 變的只有三樣：①填哪些端槽（web/mobile 各可選）②每個槽**內部**結構（＝該 stack 的 skeleton，scaffold 後由專案擁有）③少數設定（如 `core=Hono` 時 `pnpm-workspace` 多收 `services/*`）。原則：**框架擁有「框」，stack 擁有「框裡的內容」**。
+外層框架（`services/core`、`apps/web`、`apps/mobile`、`packages/*`、`specs/truth/`）**不隨技術選擇改變**。隨 stack 變的只有三樣：①填哪些端槽（web/mobile 各可選）②每個槽**內部**結構（＝該 stack 的 skeleton，scaffold 後由專案擁有）③少數設定（原例「`core=Hono` 時 `pnpm-workspace` 多收 `services/*`」；2026-12-12 hono-core 設計改為**一律收** `services/*`：core=.NET 時 `services/core` 沒有 `package.json`，pnpm 自動略過）。原則：**框架擁有「框」，stack 擁有「框裡的內容」**。
 
 ### H. 共用碼 vs 契約（止於語言邊界）
 - **過線的資料形狀**（ProblemDetails、DTO、enum）→ 單一來源是**契約**，兩邊 codegen（TS=openapi-ts、.NET=NSwag）。不手寫、不跨語言共用碼。現有手寫 `packages/core/problem-details.ts` 與契約重複，Phase 1 移除。
@@ -148,4 +148,8 @@ specs/truth/     contracts/openapi.yaml（核心權威契約）、features/...�
 2. ✅ **Phase 1：實作完成（命名／佈局正規化；gates 綠），live init smoke 待使用者手動驗收**（見 `docs/plans/2026-12-08-multi-stack-phase1-acceptance.md`）。
    - Phase 1 範圍僅限命名／佈局正規化；registry／選擇／onboarding 與新 stack（Expo mobile、Hono core、dual-BFF、`packages/contracts`）屬 Phase 2。
 3. ✅ **Phase 2 第一塊（registry＋init 選 stack＋`stack-onboard` 骨架）：實作完成並在 `main`**（設計 `docs/2026-12-08-phase2-stack-registry-design.md`、計畫 `docs/plans/2026-12-08-phase2-registry-brick.md`）；live smoke 驗收見 `docs/plans/2026-12-08-phase2-registry-acceptance.md`。
-4. Phase 2 後續 brick（Hono core、Expo mobile、`packages/contracts`、dual-BFF）：**第 2 次試跑（《重構計畫》§9 步驟 4）之後**再依使用者指示決定順序（2026-12-09 使用者確認先試跑）。
+4. Phase 2 後續 brick：使用者 2026-12-11「1再來2」改為**不等第 2 次試跑**、依序做（取代 2026-12-09「第 2 次試跑之後再定」）：
+   - ✅ `packages/contracts`（2026-12-11；設計 `docs/2026-12-11-packages-contracts-design.md`）
+   - ✅ Hono core（2026-12-12；設計 `docs/2026-12-12-hono-core-design.md`、計畫 `docs/plans/2026-12-12-hono-core.md`）：init 改由 profile 驅動、core 可選 .NET／Hono（不推薦），兩 core 的 Tier 1 回應逐探針一致
+   - Expo mobile：下一塊
+   - dual-BFF：尚未排定

@@ -16,7 +16,7 @@ claude --plugin-dir D:\SpecForge
 
 ## 前置需求
 
-- .NET 10 SDK
+- .NET 10 SDK（core 選 .NET 時才需要）
 - Node 26
 - pnpm
 - Docker Desktop

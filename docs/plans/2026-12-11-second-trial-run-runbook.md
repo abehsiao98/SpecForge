@@ -1,17 +1,17 @@
 # 第 2 次試跑 Runbook（init → /specify → /build → 全綠）
 
 > 對應 `docs/重構計畫.md` §9 步驟 4。這一輪要你**親自在一台 Docker 能動的機器**上跑，逐步照做、每關確認綠燈。
-> 建立日期 2026-12-11。跑完請把結果帶回來（§9 步驟 5：修回計畫 → 你核准 → 才開後續 brick）。
+> 建立日期 2026-12-11；2026-12-12 更新（init 會問 core、開發機已有 Docker）。跑完請把結果帶回來（§9 步驟 5：修回計畫 → 你核准）。
 
 ## 0. 這次到底要驗什麼
 
 本機（開發機）已驗到的：web 全 smoke 綠、core **整包 build 綠**（0W/0E）。**唯一沒驗到的是需要 Docker 或 AI 斜線指令的部分**，正是這一輪的重點：
 
-1. **core `dotnet test` 執行期**（init Step 6 會跑）——Reqnroll Health smoke 靠 Testcontainers 起 PostgreSQL，**只有 Docker 活著才驗得到**。這是卡了好幾天的那個洞。
+1. **core `dotnet test` 執行期**（init Step 6 會跑）——Reqnroll Health smoke 靠 Testcontainers 起 PostgreSQL，**只有 Docker 活著才驗得到**。這是卡了好幾天的那個洞。（2026-12-12：開發機有了 Docker，hono-core 這塊已在 throwaway 實例跑過 `dotnet test services/core` → 4/4 通過；這輪由 init Step 6 在你的機器上再確認一次。）
 2. **`/build` 第一次 live**——到目前為止 `/build` 從沒實跑過。這一輪要看它整條管線（technical-research → system-analysis → api/data → gherkin/dsl → tasks → implement → bdd → truth-delta）能不能一路到全綠。
 3. **完整一輪的體感**——每一步有沒有用、從頭到全綠花多久、停下來問幾次且值不值得、產出的程式碼品質。
 
-範圍：**.NET core + web**（mobile/Hono 等 brick 要等這輪之後）。
+範圍：**.NET core + web**（《重構計畫》§9 步驟 4）。init 現在會問 core 用哪個（.NET／Hono），**這輪選 .NET**。
 
 ## 1. 前置（Docker 機器要有）
 
@@ -37,9 +37,9 @@
 
 ### 步驟 1 — `/specforge:init`
 
-打 `/specforge:init`。它會：檢查工具鏈（§1 那幾項）→ 問你**專案名稱**（例 `My Shop`）並列出衍生值給你確認 → 自動選定 stack（v1 兩端各一個：core=.NET 10 Minimal API / web=Next.js）→ 複製骨架、即時解析版本並替換 placeholder → `pnpm install` + `playwright install chromium` + `dotnet restore services/core` → 跑 smoke。
+打 `/specforge:init`。它會：檢查工具鏈（§1 那幾項）→ 問你**專案名稱**（例 `My Shop`）並列出衍生值給你確認 → 選 stack（core 有兩個：.NET 10 Minimal API／Hono on Node 26，會問你，**選 .NET**；web 只有 Next.js，自動選定）→ 複製骨架、即時解析版本並替換 placeholder → `pnpm install` + `playwright install chromium` + `dotnet restore services/core` → 跑 smoke。
 
-- **提問**：只會問專案名稱（和名稱含非英數時要你另給英文代號）。
+- **提問**：專案名稱（名稱含非英數時要你另給英文代號）與 core 選哪個（兩個選項只附說明、不標推薦；選 .NET）。
 - 🟢 **綠燈閘（init Step 6，缺一不可）**：
   - core：`dotnet test services/core` → 看得到 **`Passed: N`（N>=1）且 `Failed: 0`**　← **這就是要驗的 Docker 執行期**
   - web：`bddgen && playwright test` → **`passed` 且數量 >= 1、無 failed**
@@ -95,8 +95,8 @@ dotnet test services/core     # 隱含 build(TreatWarningsAsErrors) + Reqnroll +
 2. 貼**完整終端輸出**（錯誤訊息、stack trace、failed scenario 名稱）。
 3. 有改到的檔案就 `git status` / `git diff` 一起貼。
 
-帶回來後我在本機 repo 對著診斷、修骨架、你再重跑。（本機無 Docker，所以凡是 core 執行期的紅燈，我只能靠你的輸出判讀。）
+帶回來後我在本機 repo 對著診斷、修骨架、你再重跑。（開發機現在也有 Docker，core 執行期的紅燈可以在本機重現；你的完整輸出仍是診斷的起點。）
 
 ## 5. 跑完之後（§9 步驟 5）
 
-把這些記錄帶回來：**每步有沒有用、一輪從頭到全綠花多久、停下來問幾次且值不值得、程式碼品質**，加上任何紅燈／驚訝。我把結果修回 `docs/重構計畫.md` 與 MVP 計畫 → **你核准** → 才開始後續 brick（Hono core、Expo mobile、`packages/contracts`、dual-BFF），依你指示逐塊進行。
+把這些記錄帶回來：**每步有沒有用、一輪從頭到全綠花多久、停下來問幾次且值不值得、程式碼品質**，加上任何紅燈／驚訝。我把結果修回 `docs/重構計畫.md` 與 MVP 計畫 → **你核准**。（後續 brick 已依使用者 2026-12-11「1再來2」提前進行，順序與現況見《重構計畫》§10。）
