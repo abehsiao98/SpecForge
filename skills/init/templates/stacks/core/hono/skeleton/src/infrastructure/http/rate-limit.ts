@@ -5,6 +5,10 @@ import { problemResponse } from './problem.ts'
 // Tier 1 (security.md §0): one coarse in-process limit for the whole instance. Keyed globally, not
 // per IP: behind a proxy every client shares the proxy's IP, and a per-IP limit would then throttle
 // everyone at once. Per-client limits across instances need a shared store (Tier 2).
+// For real per-IP limiting, first make the real client IP visible: trust X-Forwarded-For only when
+// the socket peer (getConnInfo(c).remote.address, from '@hono/node-server/conninfo') is one of your
+// known proxies (else the header is spoofable), walk it from the right past your proxies' addresses
+// to the client's, then return that IP from keyGenerator.
 export const globalRateLimit = (opts: {
   readonly limit: number
   readonly windowMs: number
