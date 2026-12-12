@@ -150,6 +150,6 @@ specs/truth/     contracts/openapi.yaml（核心權威契約）、features/...�
 3. ✅ **Phase 2 第一塊（registry＋init 選 stack＋`stack-onboard` 骨架）：實作完成並在 `main`**（設計 `docs/2026-12-08-phase2-stack-registry-design.md`、計畫 `docs/plans/2026-12-08-phase2-registry-brick.md`）；live smoke 驗收見 `docs/plans/2026-12-08-phase2-registry-acceptance.md`。
 4. Phase 2 後續 brick：使用者 2026-12-11「1再來2」改為**不等第 2 次試跑**、依序做（取代 2026-12-09「第 2 次試跑之後再定」）：
    - ✅ `packages/contracts`（2026-12-11；設計 `docs/2026-12-11-packages-contracts-design.md`）
-   - ✅ Hono core（2026-12-12；設計 `docs/2026-12-12-hono-core-design.md`、計畫 `docs/plans/2026-12-12-hono-core.md`）：init 改由 profile 驅動、core 可選 .NET／Hono（不推薦），兩 core 的 Tier 1 回應逐探針一致
+   - ✅ Hono core（2026-12-12；設計 `docs/2026-12-12-hono-core-design.md`、計畫 `docs/plans/2026-12-12-hono-core.md`）：init 改由 profile 驅動、core 可選 .NET／Hono（不推薦），兩 core 的 Tier 1 回應逐探針一致（框架預設行為的已知差異見 `tech-specs/hono-api.md`）
    - Expo mobile：下一塊
    - dual-BFF：尚未排定

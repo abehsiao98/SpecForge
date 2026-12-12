@@ -17,7 +17,7 @@
 | 主鍵 | **UUID v7**——`randomUUIDv7()`（`import { randomUUIDv7 } from 'node:crypto'`；全域的 `crypto` 是 Web Crypto，沒有這個函式） |
 | 契約 | **`packages/contracts`**——`@hey-api/openapi-ts` 生成的 TS 型別（`@<proj>/contracts`）與 Zod schema（`@<proj>/contracts/zod`） |
 | Request 驗證 | **`@hono/standard-validator`**——骨架包成 `validate()`，搭配契約的 Zod |
-| 錯誤格式 | **RFC 9457 ProblemDetails**——骨架的 `problem.ts`，與 .NET core 逐狀態碼一致 |
+| 錯誤格式 | **RFC 9457 ProblemDetails**——骨架的 `problem.ts`；`type`／`title` 照 ASP.NET Core 的對照表，與 .NET core 逐碼一致 |
 | CORS | **Hono 內建**（`hono/cors`） |
 | Rate limit | **`hono-rate-limiter`**——全域粗上限，in-process |
 | Linter | **ESLint**（共用 `packages/eslint-config`）+ **Biome** |
@@ -151,7 +151,7 @@ services/core/
 |:---|:---|:---|
 | **安全標頭** | `infrastructure/http/security-headers.ts`（`app.ts` 的第一個 middleware） | security.md §3 全套＋CSP `default-src 'none'; frame-ancestors 'none'`；在 `await next()` 之後寫入，所以 `onError`／`notFound` 產生的錯誤回應也帶齊 |
 | **HSTS** | 同上 | `max-age=31536000; includeSubDomains`。只在 `NODE_ENV=production`、且只對 HTTPS 請求（排除 localhost）送出，同 ASP.NET Core 的 `UseHsts`。TLS 在 proxy 終結時請求以 http 到達、不會送出（部署議題，骨架刻意不處理） |
-| **錯誤回應格式** | `infrastructure/http/problem.ts`＋`app.ts` 的 `onError`／`notFound` | 所有 4xx/5xx 都是 `application/problem+json`，`type`／`title`／`status` 與 .NET core 逐狀態碼一致（400／404／409／413／415／429／500）；body 的型別取自 `@<proj>/contracts` 的 `ProblemDetails` |
+| **錯誤回應格式** | `infrastructure/http/problem.ts`＋`app.ts` 的 `onError`／`notFound` | 所有 4xx/5xx 都是 `application/problem+json`；`type`／`title` 照 ASP.NET Core 的 ProblemDetails 對照表（27 個狀態碼，與 .NET core 逐碼一致），表外的碼兩邊都是 `type: about:blank`（`title` 少數不同，見〈與 .NET core 的已知差異〉）；body 的型別取自 `@<proj>/contracts` 的 `ProblemDetails` |
 | **輸入驗證** | `infrastructure/http/validate.ts` | `validate(target, schema)` 包 `@hono/standard-validator`：失敗回 400，`errors` 以欄位完整路徑為 key（`name`、`address.street`、`items[0].name`，同 .NET）；JSON body 以其他 media type 送來回 415；JSON 壞掉回 400；沒有 body（或 body 為空）時以 `undefined` 驗證：選填的 body 照常進 handler，缺必填 body 回 400（同 .NET 的 binding） |
 | **禁讀未驗證的輸入** | `eslint.rules.ts` | `src/features/**` 禁止 `c.req.json()`／`text()`／`parseBody()`／`formData()`／`arrayBuffer()`／`blob()`／`param()`／`query()`／`queries()`（含 `c.req.raw.*` 與解構出的 `req.*`）：只能讀 `c.req.valid(...)`，漏掛 `validate()` 就 lint 失敗 |
 | **Body Size 限制** | `app.ts` 的 `bodyLimit` | 預設 1MB（`BODY_LIMIT_BYTES` 可調）；超過回 413，並帶 `Connection: close`（同 .NET：不讀完超大上傳，該連線不再重用） |
@@ -170,3 +170,23 @@ services/core/
 - 設定只經 `loadConfig` 取得：新設定加進 `config.ts` 的 schema，不在其他地方直接讀 `process.env`。
 - log 不帶密鑰、token 與連線字串（G-5）。
 - 若設定 `Set-Cookie`，必須符合 security.md §2 Cookie 規範。
+
+## 與 .NET core 的已知差異
+
+兩 core 的 Tier 1 回應（安全標頭、CORS、限流、body 上限、錯誤回應的 `type`／`title`／`status`）以真實 server 逐筆比對一致。下表是兩個框架預設行為不同、骨架刻意不對齊的地方（2026-12-12 實測），都不涉及安全姿態。**驗收 scenario 與步驟定義不依賴這些行為**，換 core 重生後才不會失敗。
+
+| 情境 | .NET core | Hono core |
+|:---|:---|:---|
+| 路徑存在、方法不符（如 `DELETE /health`） | 405＋`Allow` | 404 |
+| 對 GET 路由發 `HEAD` | 405 | 200（無 body） |
+| 不帶 `Origin` 的 `OPTIONS` | 405（路徑存在）／404 | 204＋CORS 方法與標頭 |
+| 不在白名單的 origin 發 preflight | 204、無 CORS 標頭 | 204、有方法與標頭；兩邊都沒有 `Access-Control-Allow-Origin`，瀏覽器同樣擋下 |
+| 路徑大小寫不同、結尾多 `/`（`/HEALTH`、`/health/`） | 視為同一路由 | 404 |
+| 對不存在的路由送超過上限的 body | 404（不讀 body） | 413（先看 `Content-Length`） |
+| JSON 欄位型別錯、或 body 為 `null` | 400 `Bad Request`，無 `errors`（反序列化即失敗） | 400 `One or more validation errors occurred.`＋`errors` |
+| 驗證錯誤的訊息文字 | 如 `The Name field is required.` | 如 `Invalid input: expected string, received undefined` |
+| ProblemDetails 的擴充欄位 | 多帶 `traceId` | 無 |
+| JSON 成功回應的 `Content-Type` | `application/json; charset=utf-8` | `application/json` |
+| 對照表外的狀態碼的 `title` | .NET 的 reason phrase；未命名的碼不給 `title` | Node 的 reason phrase；未命名的碼為 `Error`（418 大小寫不同，419、499 只有 .NET 有名稱） |
+
+斷言欄位錯誤時，輸入用「缺必填欄位」（兩 core 都回 `errors`，key 相同），不用「型別錯」或 `null`；只斷言 `errors` 的 key（欄位名），不斷言訊息文字；斷言 `Content-Type` 時只比對 media type。

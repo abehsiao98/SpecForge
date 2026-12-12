@@ -128,3 +128,7 @@ services/core/
 
 - 每個 endpoint 實作 `IEndpointModule`（auto-discovery，**禁止手動修改 Program.cs 掛載路由**）
 - 若設定 `Set-Cookie`，必須符合 security.md §2 Cookie 規範
+
+## 與 Hono core 的已知差異
+
+兩 core 的 Tier 1 回應以真實 server 逐筆比對一致；框架預設行為不同的地方（方法不符 405／404、路徑大小寫、JSON 型別錯是否帶 `errors`、`traceId` 等），以及寫驗收 scenario 時怎麼避開，見 [hono-api.md](./hono-api.md)〈與 .NET core 的已知差異〉。

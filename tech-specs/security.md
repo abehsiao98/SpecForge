@@ -27,7 +27,7 @@
 - Tier 3 → 拉進 Tier 1：rate-limit 調參／WAF＝**出現真實流量或濫用**；審計日誌＝**合規要求**。
 
 **跨端一致性**：雙 core（.NET-minimal／Hono 可換）＋雙 BFF（web／mobile），**換一端不改變安全姿態**。安全邊界其實是「所有 HTTP 伺服器面」（兩 core＋兩 BFF）共用 Tier 1，加上各原生 client（mobile app／瀏覽器）自己那組——不是 BDD 的三個 end。
-- 兩 core **安全等價**（同一套 Tier 1，逐狀態碼的輸出一致）；錯誤形狀都是 **RFC 9457 ProblemDetails**：.NET 內建（`AddProblemDetails()`），Hono 由骨架的 `problem.ts`＋`onError`／`notFound` 產生（見 [hono-api.md](./hono-api.md)）。
+- 兩 core **安全等價**（同一套 Tier 1，真實 server 逐筆比對一致；框架預設行為的已知差異都不涉及安全姿態，列在 [hono-api.md](./hono-api.md)〈與 .NET core 的已知差異〉）；錯誤形狀都是 **RFC 9457 ProblemDetails**：.NET 內建（`AddProblemDetails()`），Hono 由骨架的 `problem.ts`＋`onError`／`notFound` 產生（見 [hono-api.md](./hono-api.md)）。
 - 錯誤／契約形狀全端共用（單一 OpenAPI、ProblemDetails）。
 - **限流的分界是部署形態、不是 core/BFF**：單實例／in-process 機制＝Tier 1 基礎（core 現用這個）；跨多實例／serverless 需要的共享 store＋具體閾值／分流 key＝Tier 2／部署層（哪端都一樣——core 若多實例，in-memory 限流同樣要改共享 store）。
 
