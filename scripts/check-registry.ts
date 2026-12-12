@@ -9,6 +9,11 @@ const BASIC_QUESTIONS = "### 三個基礎問題";
 // The three answers init copies into techstack.md (init SKILL.md Step 4): the text after each prefix.
 const BASIC_ANSWERS = ["- BDD：", "- 端：", "- 驗收 feature："];
 
+// Build and install output a skeleton may hold locally; never part of the template.
+const SKIP_DIRS = new Set(["node_modules", "bin", "obj", "dist", ".git"]);
+// The stacks of one end run the same acceptance sentences (e.g. both cores' Tier 1 smoke).
+const SAME_FEATURES = "(each end's stacks ship the same .feature files)";
+
 type Value = string | string[];
 
 function isDir(p: string): boolean {
@@ -78,6 +83,55 @@ function basicQuestionLines(region: string[]): string[] {
   return stop < 0 ? rest : rest.slice(0, stop);
 }
 
+// Every .feature under dir, as '/'-separated paths relative to it, in a stable order.
+function featureFiles(dir: string, rel = ""): string[] {
+  if (!isDir(dir)) return [];
+  const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1));
+  return entries.flatMap((e) => {
+    const path = rel === "" ? e.name : `${rel}/${e.name}`;
+    if (e.isDirectory()) return SKIP_DIRS.has(e.name) ? [] : featureFiles(join(dir, e.name), path);
+    return e.name.endsWith(".feature") ? [path] : [];
+  });
+}
+
+// Pairs one feature across stacks whatever each stack's file naming: SecurityBaseline.feature
+// (.NET) and security-baseline.feature (Node) share the key securitybaseline.feature.
+function featureKey(path: string): string {
+  return (path.split("/").pop() ?? path).toLowerCase().replace(/[-_]/g, "");
+}
+
+function readFeature(path: string): string {
+  return readFileSync(path, "utf8").replace(/\r\n/g, "\n");
+}
+
+// With two or more stacks, every stack ships each .feature, with the same text (line endings aside).
+function sameFeatures(stacksDir: string, end: string, ids: string[]): string[] {
+  if (ids.length < 2) return [];
+  const skeleton = (id: string, path: string): string => join(stacksDir, end, id, "skeleton", path);
+  const byKey = new Map<string, Map<string, string>>(); // key → stack id → path, ids in sorted order
+  for (const id of ids) {
+    for (const path of featureFiles(skeleton(id, ""))) {
+      const holders = byKey.get(featureKey(path)) ?? new Map<string, string>();
+      holders.set(id, path);
+      byKey.set(featureKey(path), holders);
+    }
+  }
+  const problems: string[] = [];
+  for (const holders of byKey.values()) {
+    const [refId, refPath] = [...holders.entries()][0] ?? ["", ""];
+    const refText = readFeature(skeleton(refId, refPath));
+    for (const id of ids) {
+      const path = holders.get(id);
+      if (path === undefined) {
+        problems.push(`${end}/${id}: no counterpart of ${end}/${refId}'s ${refPath} ${SAME_FEATURES}`);
+      } else if (id !== refId && readFeature(skeleton(id, path)) !== refText) {
+        problems.push(`${end}: ${end}/${refId}'s ${refPath} and ${end}/${id}'s ${path} differ ${SAME_FEATURES}`);
+      }
+    }
+  }
+  return problems;
+}
+
 export function validateRegistry(stacksDir: string): string[] {
   const problems: string[] = [];
   if (!isDir(stacksDir)) return [`${stacksDir}: stacks directory does not exist`];
@@ -135,6 +189,7 @@ export function validateRegistry(stacksDir: string): string[] {
         problems.push(`${where}/profile.md: slot must be a non-empty string`);
       }
     }
+    problems.push(...sameFeatures(stacksDir, end, ids));
   }
   return problems;
 }

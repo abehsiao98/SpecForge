@@ -21,8 +21,8 @@ user-invocable: false
        - `### 三個基礎問題`（必備）：三行 `- BDD：…`、`- 端：…`、`- 驗收 feature：…`。
        - `### 資料`／`### 測試與驗證`／`### 共用與工具鏈`：只放要併進該共用分類的表格列（`| 類別 | 採用技術 | 用途 |` 形狀，不含表頭）；沒有就不寫。
        - 其餘任何 `###`：該端專屬分類（例：`### 後端（services/core）`），整段含表頭，init 原樣貼進 techstack。
-2. **skeleton**：建 `skeleton/`（含 `PLACEHOLDERS.md`），並把 BDD feature glob 接到 `specs/truth/features/<end>/**`。地雷：glob 相對於 **init 後的目的 slot**，不是 template 內的深度。
-3. **結構驗證**：`node --test scripts/check-registry.test.ts` 必須維持綠（registry validator 涵蓋新的 `profile.md`［frontmatter 鍵、三個必備章節、`### 三個基礎問題` 及其下各恰一行、非空的 `- BDD：`／`- 端：`／`- 驗收 feature：`］/ `skeleton/`）。
+2. **skeleton**：建 `skeleton/`（含 `PLACEHOLDERS.md`），並把 BDD feature glob 接到 `specs/truth/features/<end>/**`。地雷：glob 相對於 **init 後的目的 slot**，不是 template 內的深度。同一端已有 stack 時，新 stack 的 skeleton 要帶與既有 stack 逐字相同的 `.feature`（例：core 的 `Health`、`SecurityBaseline`；檔名照各自慣例），步驟自己實作。
+3. **結構驗證**：`node --test scripts/check-registry.test.ts` 必須維持綠（registry validator 涵蓋新的 `profile.md`［frontmatter 鍵、三個必備章節、`### 三個基礎問題` 及其下各恰一行、非空的 `- BDD：`／`- 端：`／`- 驗收 feature：`］/ `skeleton/`／同一端各 stack 的 `.feature` 逐字相同）。
 4. **smoke**：跑該 stack 的 smoke，**scenario ≥ 1**；0 scenario 一律視為失敗。
 5. **停下**：把生成的 harness / skeleton 與 smoke 結果交給使用者（plugin 維護者）審。
 6. **核可後才 commit**：只在使用者核可後，才把新 stack commit 進 **plugin repo 的** `skills/init/templates/stacks/<end>/<id>/`。

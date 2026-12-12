@@ -7,7 +7,8 @@ import { fileURLToPath } from "node:url";
 import { validateRegistry } from "./check-registry.ts";
 
 type Fm = Record<string, string | string[]>;
-type Stack = { fm?: Fm; raw?: string; body?: string; skeleton?: boolean };
+// files: skeleton-relative path → content.
+type Stack = { fm?: Fm; raw?: string; body?: string; skeleton?: boolean; files?: Record<string, string> };
 type Spec = Record<string, Record<string, Stack>>;
 
 function validFm(end: string, id: string, runner = "Reqnroll"): Fm {
@@ -59,6 +60,11 @@ function scaffold(spec: Spec): string {
       mkdirSync(d, { recursive: true });
       writeFileSync(join(d, "profile.md"), s.raw ?? render(s.fm ?? validFm(end, id), s.body));
       if (s.skeleton !== false) mkdirSync(join(d, "skeleton"));
+      for (const [rel, content] of Object.entries(s.files ?? {})) {
+        const p = join(d, "skeleton", rel);
+        mkdirSync(dirname(p), { recursive: true });
+        writeFileSync(p, content);
+      }
     }
   }
   return root;
@@ -216,6 +222,54 @@ test("an empty, duplicated or misplaced 三個基礎問題 bullet is reported", 
   assert.ok(run({ core: { dotnet: { body: twice } } }).includes(expected), "duplicated");
   const misplaced = `${VALID_BODY.replace("- 端：y\n", "")}\n### 資料\n\n- 端：y\n`;
   assert.ok(run({ core: { dotnet: { body: misplaced } } }).includes(expected), "under another ### heading");
+});
+
+const HONO = validFm("core", "hono", "cucumber");
+const HEALTH = "Feature: Health\n\n  Scenario: ok\n    Given the server is running\n";
+const RULE = "(each end's stacks ship the same .feature files)";
+
+test("same .feature files across an end's stacks pass", () => {
+  const problems = run({
+    core: {
+      dotnet: { files: { "Tests/Smoke/Health.feature": HEALTH } },
+      hono: { fm: HONO, files: { "tests/smoke/health.feature": HEALTH } },
+    },
+  });
+  assert.deepEqual(problems, []);
+});
+
+test("a .feature missing from one stack is reported", () => {
+  const problems = run({
+    core: { dotnet: { files: { "Tests/Smoke/Health.feature": HEALTH } }, hono: { fm: HONO } },
+  });
+  const expected = `core/hono: no counterpart of core/dotnet's Tests/Smoke/Health.feature ${RULE}`;
+  assert.ok(problems.includes(expected), problems.join("\n"));
+});
+
+test("differing .feature text is reported", () => {
+  const problems = run({
+    core: {
+      dotnet: { files: { "Tests/Smoke/Health.feature": HEALTH } },
+      hono: { fm: HONO, files: { "tests/smoke/health.feature": HEALTH.replace("ok", "OK") } },
+    },
+  });
+  const expected = `core: core/dotnet's Tests/Smoke/Health.feature and core/hono's tests/smoke/health.feature differ ${RULE}`;
+  assert.ok(problems.includes(expected), problems.join("\n"));
+});
+
+test("line endings alone are not a difference", () => {
+  const problems = run({
+    core: {
+      dotnet: { files: { "Tests/Smoke/Health.feature": HEALTH.replace(/\n/g, "\r\n") } },
+      hono: { fm: HONO, files: { "tests/smoke/health.feature": HEALTH } },
+    },
+  });
+  assert.deepEqual(problems, []);
+});
+
+test(".feature files under bin, obj or node_modules are ignored", () => {
+  const leftovers = { "obj/X.feature": "a", "bin/Debug/Y.feature": "b", "node_modules/pkg/Z.feature": "c" };
+  assert.deepEqual(run({ core: { dotnet: { files: leftovers }, hono: { fm: HONO } } }), []);
 });
 
 test("real registry (skills/init/templates/stacks) is valid", () => {

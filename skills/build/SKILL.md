@@ -18,7 +18,7 @@ user-invocable: true
 4. 稽核腳本：`node ${CLAUDE_PLUGIN_ROOT}/skills/gherkin-and-dsl/scripts/audit_feature_dsl_topology.ts --root <features-root>`（plan package 時 `<features-root>` 為產品專案的 `specs/truth/features/`）。失敗（exit 1）就回到 `specforge:dsl-refine` 修正再跑，最多 3 輪；3 輪後仍失敗就停下來向使用者回報，不得默默往下走。
 5. `specforge:tasks`。
 6. `specforge:implement`，重複到 `tasks.md` 每一項都已勾選。
-7. 跑全部測試，回報 scenario 數與結果。
+7. 跑全部測試，回報 scenario 數與結果。測試紅了就修產品碼；core 的 Tier 1 smoke 不得為了過測試而修改（security.md G-8）。
 
 ## 續跑
 

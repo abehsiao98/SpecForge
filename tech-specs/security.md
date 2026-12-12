@@ -154,3 +154,4 @@ Hono：`onError` 中 `HTTPException` 用其狀態碼回 ProblemDetails，其餘�
 | **G-5** | 禁止把密鑰／token 原文寫進 log、AI prompt 或產生的程式碼（密鑰一律依 §1 由環境變數／secret store 注入） | 全部 |
 | **G-6** | 禁止在 error response 中返回 stack trace 或內部路徑 | 全部 |
 | **G-7** | 禁止 Raw SQL（.NET：`FromSqlRaw` / `ExecuteSqlRaw`；Hono：`sql.raw` 與把字串直接傳給 `db.execute()`；測試 hooks 豁免） | dotnet-api、hono-api |
+| **G-8** | 禁止為了讓測試通過而修改或刪除 core 的 Tier 1 smoke（`security-baseline.feature`／`SecurityBaseline.feature` 與其步驟）：紅了就修產品碼；只有使用者明確決定放寬某個 Tier 1 值時才隨之修改，且兩個 core 一起改 | dotnet-api、hono-api |
