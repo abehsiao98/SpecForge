@@ -11,9 +11,7 @@ const server = serve({ fetch: app.fetch, hostname: config.host, port: config.por
   console.log(`core listening on http://localhost:${info.port}`)
 })
 
-// Graceful shutdown: `docker stop` and process managers send SIGTERM, Ctrl+C sends SIGINT. Stop
-// accepting connections, let in-flight requests finish, then close the database pool. Once only:
-// a second signal (Ctrl+C, then SIGTERM) must not close the server and the pool again.
+// Once only: a second signal (Ctrl+C, then SIGTERM) must not close the server and pool again.
 let closing = false
 const shutdown = (): void => {
   if (closing) return

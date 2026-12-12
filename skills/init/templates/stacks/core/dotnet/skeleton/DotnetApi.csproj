@@ -15,23 +15,25 @@
     <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
 
+  <!-- Packages tied to the framework keep its major (net10.0 → 10): major 11 supports only net11.0,
+       and restore fails with NU1202. -->
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="{{ASPNET_VERSION}}" />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="{{NPGSQL_EF_VERSION}}" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="{{EF_CORE_VERSION}}" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="{{TEST_SDK_VERSION}}" />
-    <PackageReference Include="TngTech.ArchUnitNET.xUnit" Version="{{ARCHUNIT_VERSION}}" />
-    <PackageReference Include="Reqnroll" Version="{{REQNROLL_VERSION}}" />
-    <PackageReference Include="Reqnroll.Tools.MsBuild.Generation" Version="{{REQNROLL_VERSION}}" />
-    <PackageReference Include="Reqnroll.xUnit" Version="{{REQNROLL_VERSION}}" />
-    <PackageReference Include="Testcontainers.PostgreSql" Version="{{TESTCONTAINERS_DOTNET_VERSION}}" />
-    <PackageReference Include="xunit" Version="{{XUNIT_VERSION}}" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="{{XUNIT_RUNNER_VERSION}}">
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.*" />
+    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.*" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.*" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="*" />
+    <PackageReference Include="TngTech.ArchUnitNET.xUnit" Version="*" />
+    <PackageReference Include="Reqnroll" Version="*" />
+    <PackageReference Include="Reqnroll.Tools.MsBuild.Generation" Version="*" />
+    <PackageReference Include="Reqnroll.xUnit" Version="*" />
+    <PackageReference Include="Testcontainers.PostgreSql" Version="*" />
+    <PackageReference Include="xunit" Version="*" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="*">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <!-- Build-time only: provides $(NSwagExe_Net100) + the bundled dotnet-nswag tool. -->
-    <PackageReference Include="NSwag.MSBuild" Version="{{NSWAG_MSBUILD_VERSION}}">
+    <PackageReference Include="NSwag.MSBuild" Version="*">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
   </ItemGroup>

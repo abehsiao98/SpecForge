@@ -9,10 +9,10 @@ dist/
 # 使用者手動放的參考素材（如 aixbdd skill 原版），只供參考，不屬於 plugin。
 /ref/
 
-# .NET 建置產物：IDE（如 C# Dev Kit）會對模板骨架自動 restore 而產生 obj/，
-# 而 init 會整包複製 skeleton/，不能讓它進版控或殘留。
+# IDE（如 C# Dev Kit）會對模板骨架自動 restore 與 build，產生下列 .NET 建置產物。
 bin/
 obj/
+*.feature.cs
 
 # plugin eval 每次執行的輸出（claude plugin eval）
 evals/results/

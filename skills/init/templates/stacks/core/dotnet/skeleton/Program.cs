@@ -55,17 +55,15 @@ builder.Services.AddDbContext<AppDbContext>((sp, options) =>
 });
 
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddValidation(); // .NET 10 built-in minimal-API validation (source-gen wired via <InterceptorsNamespaces> in the csproj)
+builder.Services.AddValidation();
 
-// ── HSTS ── security.md §3 value; the default (30 days, no subdomains) is weaker. Sent only on HTTPS.
+// security.md §3: the default HSTS (30 days, no subdomains) is weaker.
 builder.Services.AddHsts(options =>
 {
     options.MaxAge = TimeSpan.FromDays(365);
     options.IncludeSubDomains = true;
 });
 
-// ── CORS ──
-// A named origin only (security.md §4): "*" would let any site call the API, so refuse to start.
 var corsOrigin = builder.Configuration["CORS_ORIGIN"] ?? "http://localhost:3000";
 if (corsOrigin.Contains('*', StringComparison.Ordinal))
 {
@@ -84,22 +82,13 @@ builder.Services.AddCors(options =>
     });
 });
 
-// ── Body Size Limit ──
 builder.WebHost.ConfigureKestrel(options =>
 {
     options.Limits.MaxRequestBodySize =
         builder.Configuration.GetValue("Security:BodyLimit:MaxSize", 1_048_576);
 });
 
-// ── Rate Limiting ──
-// §0 Tier 1 bakes the *mechanism* + the 429→ProblemDetails rejection path; the partition key and
-// real thresholds are Tier 2 (app/deployment). The baked default is a single COARSE PER-INSTANCE
-// cap — deliberately NOT per-IP: it never reads RemoteIpAddress, so behind the assumed
-// TLS-terminating proxy it can't collapse to one shared bucket and self-DoS. It's a conservative
-// per-instance ceiling, not per-user fairness — PermitLimit is a placeholder, tune it per app.
-// For real per-IP limiting, first make the real client IP visible: configure ForwardedHeaders with
-// KnownProxies/KnownNetworks (else X-Forwarded-For is spoofable), call app.UseForwardedHeaders()
-// before UseRateLimiter, then partition by httpContext.Connection.RemoteIpAddress.
+// One window for the whole instance, not per IP: behind a proxy every client shares the proxy's IP.
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -112,9 +101,7 @@ builder.Services.AddRateLimiter(options =>
                 Window = TimeSpan.FromMinutes(1),
             }));
 
-    // §139: every error — including a 429 — must be RFC 9457 ProblemDetails, consistent across
-    // boundaries. The limiter short-circuits without throwing, so it never reaches
-    // AppExceptionHandler; write the body here via the registered IProblemDetailsService.
+    // The limiter rejects without throwing, so no exception handler writes this 429's ProblemDetails.
     options.OnRejected = async (context, _) =>
     {
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
@@ -140,16 +127,12 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
-// ── Middleware Pipeline ──
 app.UseExceptionHandler();
 
-// Errors that leave no body (unknown route 404, malformed JSON 400, wrong Content-Type 415, body over
-// the limit 413) get the same RFC 9457 ProblemDetails body as every other error.
+// Errors that leave no body (unknown route, malformed JSON, 415, 413) get a ProblemDetails body too.
 app.UseStatusCodePages();
 
-// TLS termination + HTTP→HTTPS redirect are assumed handled upstream (ingress/proxy/CDN), so
-// UseHttpsRedirection is intentionally omitted. If you expose Kestrel directly, add
-// app.UseHttpsRedirection() together with ForwardedHeaders (X-Forwarded-Proto).
+// No UseHttpsRedirection: TLS ends at the proxy in front of the app.
 if (!app.Environment.IsDevelopment())
 {
     app.UseHsts();
@@ -157,9 +140,7 @@ if (!app.Environment.IsDevelopment())
 
 app.Use(async (context, next) =>
 {
-    // Set when the response starts, not now: UseExceptionHandler clears the response before writing
-    // its ProblemDetails, which would otherwise strip these from every exception-mapped 4xx/5xx.
-    // UseHsts (above) has already decided whether this response gets HSTS; keep that decision too.
+    // Set on start: UseExceptionHandler clears headers (UseHsts's too) before its ProblemDetails.
     var hsts = context.Response.Headers.StrictTransportSecurity;
     context.Response.OnStarting(() =>
     {
@@ -175,8 +156,7 @@ app.Use(async (context, next) =>
         headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
         headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
         headers["X-Permitted-Cross-Domain-Policies"] = "none";
-        // core is a pure JSON API — lock the response CSP down. If an endpoint ever serves HTML
-        // (e.g. a dev-only API explorer), give THAT endpoint its own relaxed CSP; don't inherit this.
+        // A pure JSON API: an endpoint that serves HTML needs its own CSP.
         headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
         return Task.CompletedTask;
     });
@@ -187,8 +167,7 @@ app.UseCors();
 
 app.UseRateLimiter();
 
-// Health probes are hit frequently by orchestrators/load balancers and share the global cap, so
-// exempt them — a 429 on /health would otherwise read as "unhealthy" and trigger restarts.
+// Not limited: a 429 on /health would read as unhealthy and trigger restarts.
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).DisableRateLimiting();
 
 app.MapEndpointModules();

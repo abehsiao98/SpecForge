@@ -9,14 +9,9 @@ using Microsoft.Extensions.Hosting;
 
 namespace {{PROJECT_NAMESPACE}}.Tests.Fixtures;
 
-// Content root: WebApplicationFactory searches upward for a *.sln (throws if none, so keep
-// DotnetApi.sln) and derives "<sln dir>/DotnetApi", which does not exist because the csproj sits
-// next to the sln. Point it at the test output instead; appsettings.json is copied there.
 public sealed class AppFactory : WebApplicationFactory<Program>
 {
-    // Pin what Program.cs reads before Build(): ConfigureAppConfiguration below only lands after
-    // Build(). Host configuration reaches Program.cs through args, which outrank environment
-    // variables, so a developer's .env (loaded by `just`) cannot change what the tests see.
+    // Host configuration reaches Program.cs before Build() and outranks a developer's .env.
     protected override IHost CreateHost(IHostBuilder builder)
     {
         ArgumentNullException.ThrowIfNull(builder);

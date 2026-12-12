@@ -1,8 +1,6 @@
 import { z } from 'zod'
 
-// Dev-only default: the same database and credentials as the .NET core's appsettings.Development.json.
-// Production must set DATABASE_URL (loadConfig refuses to start without it).
-// The name gets its own line so that how Biome wraps the URL does not depend on the name's length.
+// Its own line, so how Biome wraps the URL below does not depend on the project name's length.
 const DEV_DATABASE_NAME = '{{PROJECT_DB_NAME}}'
 const DEV_DATABASE_URL = `postgres://postgres:dev-only-postgres-password@localhost:5432/${DEV_DATABASE_NAME}`
 
@@ -16,13 +14,10 @@ export type AppConfig = {
   readonly rateLimitPerMinute: number
 }
 
-// Keys are the environment variable names themselves.
 // biome-ignore-start lint/style/useNamingConvention: environment variable names
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  // Loopback only, as Kestrel listens on localhost only; a container, or a phone on the LAN,
-  // needs HOST=0.0.0.0. 127.0.0.1 rather than `localhost`, which Node may bind to ::1 alone
-  // (then 127.0.0.1 and the Android emulator's 10.0.2.2 could not connect).
+  // Not `localhost`: Node may bind it to ::1 alone, which the Android emulator cannot reach.
   HOST: z.string().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(5000),
   DATABASE_URL: z.string().min(1).optional(),
@@ -32,7 +27,7 @@ const envSchema = z.object({
 })
 // biome-ignore-end lint/style/useNamingConvention: environment variable names
 
-// A bad environment is an invariant violation (typescript.md §7): refuse to start, and say why.
+// typescript.md §7: a bad environment is an invariant violation, so this throws.
 export const loadConfig = (env: Readonly<Record<string, string | undefined>>): AppConfig => {
   const parsed = envSchema.safeParse(env)
   if (!parsed.success) {

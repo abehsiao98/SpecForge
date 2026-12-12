@@ -23,9 +23,9 @@
 | Formatter | **`dotnet format`**——SDK 內建，依 `.editorconfig` 排版；不另裝工具 |
 | Logging | **Microsoft.Extensions.Logging（ILogger）** |
 
-### 版本解析策略
+### 版本
 
-template 用 placeholder，`/specforge:init` scaffold 時取最新穩定版填入。NuGet 套件使用精確版號。
+NuGet 套件一律精確版號；跟框架綁的套件，主版號規則見 `DotnetApi.csproj` 的註解。
 
 ---
 
@@ -70,7 +70,7 @@ services/core/
 │   └── Features/                        # 虛擬路徑：csproj 從 specs/truth/features/core/ Link 進來，磁碟上沒有檔案
 ├── Program.cs                           # 服務註冊 + Middleware + MapEndpointModules()（auto-discovery，不手動掛載）
 ├── DotnetApi.csproj
-├── DotnetApi.sln
+├── DotnetApi.sln                        # 不可刪：WebApplicationFactory 往上找 *.sln 決定 content root，找不到就丟例外
 ├── nswag.json
 ├── appsettings.json
 ├── appsettings.Development.json         # 開發用連線字串只在這裡

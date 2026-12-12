@@ -9,7 +9,6 @@ set dotenv-load
 set windows-shell := ["powershell.exe", "-NoProfile", "-Command"]
 
 # === Test ===
-# 由 init 依所選 stack profile 的 test_command 產生：每端一個 test-<端>，test-all 依序跑所有端。
 
 {{TEST_RECIPES}}
 

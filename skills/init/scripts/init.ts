@@ -1,0 +1,672 @@
+// The fixed part of /specforge:init. The skill asks the user the questions; this script does the rest.
+//
+//   node init.ts probe                                  tools of every stack, as JSON
+//   node init.ts names <title> [--name <kebab-name>]    the names derived from the project title
+//   node init.ts create <title> --<end> <id> … [--name <kebab-name>] [--dir <path>]
+//
+// `create` copies the frame and the chosen skeletons, fills in the project names, pins every package
+// range in them to the newest release inside it, writes the justfile recipes, specs/truth/techstack.md
+// and PREREQUISITES.md, installs, runs every stack's checks and, in a directory that was not a git
+// repository yet, makes the first commit.
+
+import { exec, spawnSync } from 'node:child_process'
+import {
+  appendFileSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, dirname, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { type Check, loadStacks, type Stack, type ToolSpec } from './stacks.ts'
+
+const TEMPLATES = fileURLToPath(new URL('../templates/', import.meta.url))
+// Build, install and test output a template directory may hold locally (compared in lower case).
+const SKIP_DIRS = new Set([
+  'bin',
+  'obj',
+  'node_modules',
+  'dist',
+  'generated',
+  '.next',
+  '.features-gen',
+  'test-results',
+  'playwright-report',
+])
+// Reqnroll writes a code-behind next to each .feature whenever the project builds, the template too.
+const SKIP_FILES = /\.feature\.cs$/i
+const PLACEHOLDER = /\{\{[A-Z][A-Z0-9_]*\}\}/
+
+// ── Tools ──────────────────────────────────────────────────────────────────────────────────────
+
+const COMMON_TOOLS: readonly ToolSpec[] = [
+  {
+    id: 'node',
+    label: 'Node.js',
+    min: '26.0.0',
+    probe: 'node --version',
+    install: '`fnm install 26`，或從 https://nodejs.org/ 下載',
+    purpose: 'TS 工具鏈與 Node 系 stack 的執行環境',
+  },
+  {
+    id: 'pnpm',
+    label: 'pnpm',
+    // From 11.0 pnpm honours a version range in devEngines.packageManager and switches to it.
+    min: '11.0.0',
+    probe: 'pnpm --version',
+    install: '`npm install -g pnpm`',
+    purpose: 'workspace 與套件管理（專案用的版本寫在 package.json 的 devEngines，pnpm 會自動切換）',
+  },
+  {
+    id: 'docker',
+    label: 'Docker',
+    probe: 'docker info --format "{{.ServerVersion}}"',
+    install: 'Docker Desktop：https://www.docker.com/products/docker-desktop/（裝好後要先啟動）',
+    purpose: '測試與開發用的 PostgreSQL',
+  },
+  {
+    id: 'git',
+    label: 'Git',
+    min: '2.0.0',
+    probe: 'git --version',
+    install: 'https://git-scm.com/downloads',
+    purpose: '版本控制',
+  },
+  {
+    id: 'just',
+    label: 'just',
+    probe: 'just --version',
+    install: '`winget install Casey.Just`（Windows）、`brew install just`（macOS），或見 https://just.systems/',
+    purpose: '專案指令入口（例如 `just test-all`）',
+  },
+]
+
+type ToolStatus = {
+  readonly id: string
+  readonly label: string
+  readonly ok: boolean
+  readonly found?: string
+  readonly need?: string
+  readonly install: string
+}
+
+const parts = (version: string): readonly number[] => version.split('.').map(Number)
+
+const compareVersions = (a: string, b: string): number => {
+  const [x, y] = [parts(a), parts(b)]
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    const diff = (x[i] ?? 0) - (y[i] ?? 0)
+    if (diff !== 0) return diff
+  }
+  return 0
+}
+
+const accepts = (spec: ToolSpec, version: string): boolean =>
+  (spec.major === undefined || parts(version)[0] === spec.major) &&
+  (spec.min === undefined || compareVersions(version, spec.min) >= 0)
+
+const needOf = (spec: ToolSpec): string | undefined => {
+  if (spec.major !== undefined) return `${spec.major}.x`
+  return spec.min === undefined ? undefined : `>= ${spec.min}`
+}
+
+const checkTool = (spec: ToolSpec): ToolStatus => {
+  const result = spawnSync(spec.probe, { shell: true, encoding: 'utf8' })
+  const versions =
+    result.status === 0
+      ? [...`${result.stdout}`.matchAll(/\d+\.\d+\.\d+/g)].map((m) => m[0]).sort(compareVersions)
+      : []
+  const usable = versions.filter((v) => accepts(spec, v))
+  const found = usable.at(-1) ?? versions.at(-1)
+  const need = needOf(spec)
+  return {
+    id: spec.id,
+    label: spec.label,
+    ok: usable.length > 0,
+    ...(found === undefined ? {} : { found }),
+    ...(need === undefined ? {} : { need }),
+    install: spec.install,
+  }
+}
+
+const uniqueTools = (tools: readonly ToolSpec[]): readonly ToolSpec[] => [
+  ...new Map(tools.map((tool) => [tool.id, tool])).values(),
+]
+
+const endsOf = (stacks: readonly Stack[]): readonly string[] => [...new Set(stacks.map((s) => s.end))].sort()
+
+// Every stack counts, chosen or not, so a name `names` accepts is never refused later by `create`.
+const reservedNames = (stacks: readonly Stack[]): readonly string[] => [
+  ...new Set([...endsOf(stacks), ...stacks.flatMap((s) => s.reservedNames ?? [])]),
+]
+
+const probe = (stacks: readonly Stack[]): void => {
+  const statuses = new Map<string, ToolStatus>()
+  const status = (tool: ToolSpec): ToolStatus => {
+    const known = statuses.get(tool.id) ?? checkTool(tool)
+    statuses.set(tool.id, known)
+    return known
+  }
+  const common = COMMON_TOOLS.map(status)
+  const ends = endsOf(stacks).map((end) => ({
+    end,
+    stacks: stacks
+      .filter((s) => s.end === end)
+      .map((s) => {
+        const missing = s.tools.map(status).filter((t) => !t.ok)
+        return { id: s.id, title: s.title, summary: s.summary, ok: missing.length === 0, missing }
+      }),
+  }))
+  console.log(JSON.stringify({ common, ends }, null, 2))
+}
+
+// ── Package versions ───────────────────────────────────────────────────────────────────────────
+// The templates write every dependency as a range in its ecosystem's own syntax: semver in package.json
+// and in the pnpm catalog, NuGet floating versions (10.*, *) in .csproj. create pins each range to the
+// newest stable release inside it. Peer ranges, workspace: and catalog: references stay as they are.
+
+type Pin = { readonly registry: 'npm' | 'nuget'; readonly name: string; readonly range: string }
+
+// Called for each range found; the version it returns replaces the range (undefined keeps it).
+type Pinner = (pin: Pin) => string | undefined
+
+const DEPENDENCY_SECTION = /"(?:dependencies|devDependencies|optionalDependencies)"\s*:\s*\{[^}]*\}/g
+const JSON_PAIR = /"([^"]+)"(\s*:\s*)"([^"]+)"/g
+// `  name: range` and `  "@scope/name": range` under the top-level `catalog:` key.
+const CATALOG_ENTRY = /^( {2}("?)([^"#\s:][^"\s:]*)\2: *"?)([^\s#"]+)/
+const PACKAGE_REFERENCE = /(<PackageReference\s+Include="([^"]+)"\s+Version=")([^"]+)"/g
+
+const isRange = (spec: string): boolean => !/^\d+(\.\d+)*$/.test(spec) && !/^(workspace|catalog):/.test(spec)
+
+const MSBUILD = /\.(csproj|props|targets)$/
+
+const holdsVersions = (path: string): boolean => {
+  const file = basename(path)
+  return file === 'package.json' || file === 'pnpm-workspace.yaml' || MSBUILD.test(file)
+}
+
+// Finds the ranges of one template file and puts back what `pin` returns for them.
+const rewriteRanges = (path: string, text: string, pin: Pinner): string => {
+  const swap = (registry: Pin['registry'], name: string, range: string): string | undefined =>
+    isRange(range) ? pin({ registry, name, range }) : undefined
+  const file = basename(path)
+  if (file === 'package.json') {
+    return text.replace(DEPENDENCY_SECTION, (section) =>
+      section.replace(JSON_PAIR, (pair, name: string, colon: string, range: string) => {
+        const version = swap('npm', name, range)
+        return version === undefined ? pair : `"${name}"${colon}"${version}"`
+      }),
+    )
+  }
+  if (file === 'pnpm-workspace.yaml') {
+    let inCatalog = false
+    return text
+      .split(/(?<=\n)/)
+      .map((line) => {
+        if (/^[^\s#]/.test(line)) inCatalog = /^catalog:\s*(#.*)?\s*$/.test(line)
+        if (!inCatalog) return line
+        return line.replace(CATALOG_ENTRY, (entry, head: string, _quote: string, name: string, range: string) => {
+          const version = swap('npm', name, range)
+          return version === undefined ? entry : `${head}${version}`
+        })
+      })
+      .join('')
+  }
+  if (file.endsWith('.csproj')) {
+    return text.replace(PACKAGE_REFERENCE, (reference, head: string, name: string, range: string) => {
+      const version = swap('nuget', name, range)
+      return version === undefined ? reference : `${head}${version}"`
+    })
+  }
+  return text
+}
+
+const execAsync = promisify(exec)
+
+type NuGetSearch = {
+  readonly problems?: readonly unknown[]
+  readonly searchResult?: readonly { readonly packages?: readonly { readonly version: string }[] }[]
+}
+
+// The highest stable release by number: registries list versions in publish order, so a patch to
+// an older line (react 19.1.10, published after 19.3.1) can come last.
+const highestRelease = (versions: readonly string[]): string | undefined =>
+  versions.filter((v) => /^\d+(\.\d+)*$/.test(v)).toSorted(compareVersions).at(-1)
+
+// Run in the project's directory, so the lookups read the same registry settings its install does.
+const releasesOf = async ({ registry, name, range }: Pin, cwd: string): Promise<readonly string[]> => {
+  if (registry === 'npm') {
+    const { stdout } = await execAsync(`npm view "${name}@${range}" version --json`, { cwd })
+    if (stdout.trim() === '') return []
+    const found: unknown = JSON.parse(stdout)
+    return (Array.isArray(found) ? found : [found]).filter((v): v is string => typeof v === 'string')
+  }
+  if (!/^(\d+\.)*\*$/.test(range)) throw new Error(`只支援 NuGet 浮動版本（例如 10.*、*），不支援「${range}」`)
+  // dotnet asks the package sources this machine is set up with, and leaves unlisted versions out.
+  const { stdout } = await execAsync(`dotnet package search ${name} --exact-match --format json`, { cwd })
+  const { problems = [], searchResult = [] } = JSON.parse(stdout) as NuGetSearch
+  const versions = searchResult.flatMap((source) => source.packages ?? []).map((found) => found.version)
+  if (versions.length === 0 && problems.length > 0) throw new Error(JSON.stringify(problems))
+  return versions.filter((v) => v.startsWith(range.slice(0, -1)))
+}
+
+const keyOf = (pin: Pin): string => `${pin.registry} ${pin.name}@${pin.range}`
+
+// Runs `task` over `items` with at most `limit` running at once; results keep the order of items.
+const mapLimited = async <T, R>(items: readonly T[], limit: number, task: (item: T) => Promise<R>): Promise<R[]> => {
+  const results: R[] = []
+  let next = 0
+  const worker = async (): Promise<void> => {
+    while (next < items.length) {
+      const index = next++
+      results[index] = await task(items[index] as T)
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
+  return results
+}
+
+const pinVersions = async (files: readonly Output[], cwd: string): Promise<readonly Output[]> => {
+  const wanted = new Map<string, Pin>()
+  for (const { path, text } of files) {
+    rewriteRanges(path, text, (pin) => {
+      wanted.set(keyOf(pin), pin)
+      return undefined
+    })
+  }
+  const pinned = await mapLimited([...wanted], 8, async ([key, pin]) => {
+    const where = `${pin.name}（${pin.range}）`
+    const releases = await releasesOf(pin, cwd).catch((error: unknown) => {
+      throw new Error(`查不到 ${where} 的版本（需要網路）：${error instanceof Error ? error.message : error}`)
+    })
+    const version = highestRelease(releases)
+    if (version === undefined) throw new Error(`${where} 沒有穩定版`)
+    return [key, version] as const
+  })
+  const exact = new Map(pinned)
+  appendFileSync(LOG, `versions ${JSON.stringify(Object.fromEntries(exact), null, 2)}\n`)
+  return files.map((file) => ({ ...file, text: rewriteRanges(file.path, file.text, (pin) => exact.get(keyOf(pin))) }))
+}
+
+type Spec = readonly [name: string, spec: string]
+
+// Entries under the top-level catalog: and catalogs: keys, whatever their indentation, quotes or
+// comments. A catalog written inline is returned whole, so it counts as a range.
+const catalogSpecs = (text: string): readonly Spec[] => {
+  let inCatalog = false
+  return text.split(/\r?\n/).flatMap((line): Spec[] => {
+    const key = line.match(/^([^\s#][^:]*):(.*)$/)
+    if (key !== null) {
+      inCatalog = /^catalogs?$/.test((key[1] ?? '').trim())
+      const inline = (key[2] ?? '').replace(/#.*/, '').trim()
+      return inCatalog && inline !== '' ? [[key[1] ?? '', inline]] : []
+    }
+    const entry = inCatalog ? line.match(/^\s+["']?([^"'#\s:]+)["']?\s*:\s*["']?([^"'#\s]+)/) : null
+    return entry === null ? [] : [[entry[1] ?? '', entry[2] ?? '']]
+  })
+}
+
+// Every Version and VersionOverride of an MSBuild file, as an attribute in either quote or as a child
+// element, named after the closest Include before it.
+const msbuildSpecs = (text: string): readonly Spec[] =>
+  [...text.matchAll(/\bVersion(?:Override)?\s*=\s*(["'])(.*?)\1|<Version(?:Override)?>\s*([^<]*?)\s*<\//g)].map(
+    (m): Spec => {
+      const includes = [...text.slice(0, m.index).matchAll(/\bInclude\s*=\s*["']([^"']+)["']/g)]
+      return [includes.at(-1)?.[1] ?? '?', m[2] ?? m[3] ?? '']
+    },
+  )
+
+// Every dependency of one file, read more loosely than rewriteRanges reads them.
+const dependencySpecs = (path: string, text: string): readonly Spec[] => {
+  const file = basename(path)
+  if (file === 'package.json') {
+    const json = JSON.parse(text) as Partial<Record<string, Record<string, string>>>
+    return ['dependencies', 'devDependencies', 'optionalDependencies'].flatMap((key) => Object.entries(json[key] ?? {}))
+  }
+  if (file === 'pnpm-workspace.yaml') return catalogSpecs(text)
+  if (MSBUILD.test(file)) return msbuildSpecs(text)
+  return []
+}
+
+// The dependencies still written as a range after pinning, as "path：name spec": a template line
+// rewriteRanges does not recognise fails init here instead of reaching the project as a range.
+const unpinned = ({ path, text }: Output): readonly string[] =>
+  dependencySpecs(path, text)
+    .filter(([, spec]) => isRange(spec))
+    .map(([name, spec]) => `${path}：${name} ${spec}`)
+
+// ── Names ──────────────────────────────────────────────────────────────────────────────────────
+
+type Names = {
+  readonly title: string
+  readonly description: string
+  readonly name: string
+  readonly namespace: string
+  readonly dbName: string
+}
+
+// The title lands in JSX, a TS string, a double-quoted YAML string and a justfile comment.
+const UNSAFE_IN_TITLE = /["'`\\{}<>\r\n]/
+const KEBAB = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+
+// `reserved`: names the project cannot take, such as an end's own package name (core, web).
+const deriveNames = (rawTitle: string, rawName?: string, reserved: readonly string[] = []): Names => {
+  const title = rawTitle.trim()
+  if (title === '') throw new Error('專案名稱不可為空。')
+  if (UNSAFE_IN_TITLE.test(title)) {
+    throw new Error('專案名稱不可含 " \' ` \\ { } < > 或換行。')
+  }
+  const name =
+    rawName ??
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+  if (!KEBAB.test(name)) {
+    throw new Error(
+      rawName === undefined
+        ? `無法從「${title}」衍生英文代號，請另給一個（小寫英文開頭，例如 my-shop），以 --name 傳入。`
+        : `英文代號「${name}」不合格：需小寫英文開頭，只含小寫英數與 -（例如 my-shop）。`,
+    )
+  }
+  if (reserved.includes(name)) {
+    throw new Error(`英文代號不可是 ${reserved.join('、')}（骨架已用這些名稱），請另給一個，以 --name 傳入。`)
+  }
+  const namespace = name
+    .split('-')
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join('')
+  return {
+    title,
+    description: `${title} Platform`,
+    name,
+    namespace,
+    dbName: `${name.replaceAll('-', '_')}_dev`,
+  }
+}
+
+const nameValues = (names: Names): Readonly<Record<string, string>> => ({
+  PROJECT_TITLE: names.title,
+  PROJECT_DESCRIPTION: names.description,
+  PROJECT_NAME: names.name,
+  PROJECT_NAMESPACE: names.namespace,
+  PROJECT_DB_NAME: names.dbName,
+})
+
+// ── Assembly ───────────────────────────────────────────────────────────────────────────────────
+
+type Output = { readonly path: string; readonly text: string }
+
+const justRecipes = (stacks: readonly Stack[]): string => {
+  const perEnd = stacks.map((s) => `# Run BDD tests of the ${s.end} end\ntest-${s.end}:\n    ${s.test}`)
+  const all = `# Run BDD tests of all ends\ntest-all: ${stacks.map((s) => `test-${s.end}`).join(' ')}`
+  return [...perEnd, all].join('\n\n')
+}
+
+// Fills the techstack template. A row placeholder stands alone on its line: with no rows the line
+// goes, and a table left with only its header goes together with its ### heading.
+const renderTechstack = (names: Names, stacks: readonly Stack[]): string => {
+  const pieces = stacks.map((s) => s.techstack)
+  const values: Record<string, string> = {
+    PROJECT_TITLE: names.title,
+    BDD_ANSWER: pieces.map((p) => p.bdd).join('；'),
+    ENDS_ANSWER: pieces.map((p) => p.end).join(' + '),
+    FEATURE_OWNERSHIP: `${pieces.map((p) => p.features).join('，')}。`,
+    END_SECTIONS: pieces.map((p) => p.section).join('\n\n'),
+  }
+  const rows: Record<string, readonly string[]> = {
+    DATA_ROWS: pieces.flatMap((p) => p.data),
+    TEST_ROWS: pieces.flatMap((p) => p.tests),
+    TOOLCHAIN_ROWS: pieces.flatMap((p) => p.toolchain),
+  }
+  const template = readFileSync(join(TEMPLATES, 'techstack.template.md'), 'utf8').replace(/\r\n/g, '\n')
+  const lines = template.split('\n').flatMap((line) => {
+    const key = line.trim().match(/^\{\{([A-Z_]+_ROWS)\}\}$/)?.[1]
+    return key === undefined ? [line] : [...(rows[key] ?? [])]
+  })
+  const blocks = lines.join('\n').split(/\n{2,}/)
+  const isEmptyTable = (block: string | undefined): boolean =>
+    block !== undefined && block.startsWith('|') && block.split('\n').length < 3
+  const kept = blocks.filter(
+    (block, i) => !isEmptyTable(block) && !(block.startsWith('### ') && isEmptyTable(blocks[i + 1])),
+  )
+  return fill(kept.join('\n\n'), values)
+}
+
+const renderPrerequisites = (tools: readonly ToolSpec[]): string =>
+  [
+    '# 開發環境前置需求',
+    '',
+    '> 由 `/specforge:init` 依本專案選用的 stack 產生。',
+    '',
+    '| 工具 | 版本 | 安裝方式 | 用途 |',
+    '| --- | --- | --- | --- |',
+    ...tools.map((t) => `| ${t.label} | ${needOf(t) ?? '最新穩定版'} | ${t.install} | ${t.purpose} |`),
+    '',
+  ].join('\n')
+
+const fill = (text: string, values: Readonly<Record<string, string>>): string =>
+  text.replace(/\{\{([A-Z][A-Z0-9_]*)\}\}/g, (match, key: string) => values[key] ?? match)
+
+// Every template file under dir, as paths relative to it.
+const filesUnder = (dir: string): readonly string[] =>
+  readdirSync(dir).flatMap((entry) => {
+    const path = join(dir, entry)
+    if (statSync(path).isDirectory()) {
+      return SKIP_DIRS.has(entry.toLowerCase()) ? [] : filesUnder(path).map((p) => join(entry, p))
+    }
+    return SKIP_FILES.test(entry) ? [] : [entry]
+  })
+
+// ── Commands ───────────────────────────────────────────────────────────────────────────────────
+
+const LOG = join(tmpdir(), `specforge-init-${Date.now()}.log`)
+
+const fail = (message: string): never => {
+  console.error(`\n✘ ${message}`)
+  process.exit(1)
+}
+
+type Env = Readonly<Record<string, string>>
+
+// Runs one command in the project; the full output goes to LOG, and on failure its tail is shown.
+const run = (command: string, cwd: string, env: Env = {}): string => {
+  appendFileSync(LOG, `\n$ ${command}\n`)
+  const result = spawnSync(command, {
+    cwd,
+    shell: true,
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+    env: { ...process.env, ...env },
+  })
+  const output = `${result.stdout ?? ''}${result.stderr ?? ''}`
+  appendFileSync(LOG, output)
+  if (result.status !== 0) {
+    const tail = output.trimEnd().split('\n').slice(-40).join('\n')
+    fail(`\`${command}\` 失敗（結束碼 ${result.status}）：\n${tail}\n\n完整輸出：${LOG}`)
+  }
+  return output
+}
+
+// Test runners colour their summaries when they think they write to a terminal.
+const plain = (text: string): string => text.replace(/\x1b\[[0-9;]*m/g, '')
+
+const passedIn = (output: string, pattern: RegExp): number => Number(plain(output).match(pattern)?.[1] ?? 0)
+
+const verify = (check: Check, cwd: string, env?: Env): string => {
+  const output = run(check.run, cwd, env)
+  if (check.count === undefined) return `${check.run}：通過`
+  const passed = passedIn(output, check.count.pattern)
+  if (Number.isNaN(passed) || passed < 1) fail(`\`${check.run}\` 沒有跑到任何 scenario 或測試（0 個算失敗）。完整輸出：${LOG}`)
+  return `${check.run}：${passed} 個通過`
+}
+
+const isGitRepo = (cwd: string): boolean =>
+  spawnSync('git rev-parse --is-inside-work-tree', { cwd, shell: true }).status === 0
+
+// A directory outside any git repository gets one, with everything init wrote as the first commit:
+// /build reads what changed in specs/ from git diff. This runs after the checks, so a failed run
+// leaves no repository behind to make the next run skip the commit.
+const initGit = (cwd: string): string => {
+  if (isGitRepo(cwd)) return '✔ 目錄原本就在 git repo 裡，未自動 commit'
+  run('git init', cwd)
+  run('git add -A', cwd)
+  const commit = spawnSync('git commit -q -m "chore: initialize project with specforge"', {
+    cwd,
+    shell: true,
+    encoding: 'utf8',
+  })
+  if (commit.status === 0) return '✔ 已建立 git repo 與第一個 commit'
+  return [
+    `⚠ 已建立 git repo，但第一個 commit 失敗：${`${commit.stderr}`.trim()}`,
+    '  常見原因是 git 還沒設定使用者。設定好後，在專案目錄執行 git commit -m "chore: initialize project with specforge"：',
+    '  git config --global user.name "<名字>"',
+    '  git config --global user.email "<email>"',
+  ].join('\n')
+}
+
+// ── create ─────────────────────────────────────────────────────────────────────────────────────
+
+const choose = (stacks: readonly Stack[], options: ReadonlyMap<string, string>): readonly Stack[] =>
+  endsOf(stacks).map((end) => {
+    const candidates = stacks.filter((s) => s.end === end)
+    const id = options.get(end) ?? (candidates.length === 1 ? candidates[0]?.id : undefined)
+    const stack = candidates.find((s) => s.id === id)
+    if (stack === undefined) fail(`請以 --${end} 指定 ${end} 的 stack：${candidates.map((s) => s.id).join('、')}`)
+    return stack as Stack
+  })
+
+const listed = (target: string, paths: readonly string[]): string =>
+  paths
+    .slice(0, 20)
+    .map((p) => `- ${relative(target, p)}`)
+    .join('\n')
+
+const create = async (all: readonly Stack[], title: string, options: ReadonlyMap<string, string>): Promise<void> => {
+  const stacks = choose(all, options)
+  const names = deriveNames(title, options.get('name'), reservedNames(all))
+  const target = resolve(options.get('dir') ?? '.')
+
+  // Where each template file goes. Nothing that exists is overwritten, and a stack's slot must not exist.
+  const frame = join(TEMPLATES, 'frame')
+  const copies = [
+    ...filesUnder(frame).map((p) => ({ from: join(frame, p), to: join(target, p) })),
+    ...stacks.flatMap((s) => filesUnder(s.skeleton).map((p) => ({ from: join(s.skeleton, p), to: join(target, s.slot, p) }))),
+  ]
+  const techstackPath = join(target, 'specs', 'truth', 'techstack.md')
+  const prerequisitesPath = join(target, 'PREREQUISITES.md')
+  const slots = stacks.map((s) => join(target, s.slot))
+  const conflicts = [...slots, ...copies.map((c) => c.to), techstackPath, prerequisitesPath].filter((p) => existsSync(p))
+  if (conflicts.length > 0) fail(`以下檔案或目錄已存在，init 不覆寫：\n${listed(target, conflicts)}`)
+
+  const tools = uniqueTools([...COMMON_TOOLS, ...stacks.flatMap((s) => s.tools)])
+  const missing = tools.map(checkTool).filter((t) => !t.ok)
+  if (missing.length > 0) {
+    const lines = missing.map((t) => `- ${t.label} ${t.need ?? ''}（目前：${t.found ?? '未安裝或未啟動'}）：${t.install}`)
+    fail(`缺少工具：\n${lines.join('\n')}`)
+  }
+
+  console.log(`→ 建立 ${names.title}（${names.name}）：${stacks.map((s) => `${s.end}=${s.title}`).join('、')}`)
+  const values = { ...nameValues(names), TEST_RECIPES: justRecipes(stacks) }
+  const sources = copies.map((c) => ({ ...c, text: readFileSync(c.from, 'utf8') }))
+  // A file with nothing to fill in or pin is copied byte for byte, so images and the like survive.
+  const verbatim = sources.filter((s) => !PLACEHOLDER.test(s.text) && !holdsVersions(s.to))
+  const filled = sources
+    .filter((s) => !verbatim.includes(s))
+    .map((s) => ({ path: s.to, text: fill(s.text, values) }))
+  console.log('→ 查詢套件版本')
+  mkdirSync(target, { recursive: true })
+  const outputs = [
+    ...(await pinVersions(filled, target)),
+    { path: techstackPath, text: renderTechstack(names, stacks) },
+    { path: prerequisitesPath, text: renderPrerequisites(tools) },
+  ]
+  const leftovers = outputs.filter((o) => PLACEHOLDER.test(o.text)).map((o) => o.path)
+  if (leftovers.length > 0) fail(`模板還有未代入的變數：\n${listed(target, leftovers)}`)
+  const ranges = outputs.flatMap(unpinned)
+  if (ranges.length > 0) fail(`以下依賴沒有換成精確版號：\n${ranges.map((r) => `- ${r}`).join('\n')}`)
+  for (const { path, text } of outputs) {
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, text)
+  }
+  for (const { from, to } of verbatim) {
+    mkdirSync(dirname(to), { recursive: true })
+    copyFileSync(from, to)
+  }
+
+  console.log('→ 安裝依賴')
+  run('pnpm install', target)
+  run(`pnpm --filter "@${names.name}/contracts" run generate`, target)
+  for (const stack of stacks) for (const command of stack.install) run(command, target, stack.env)
+
+  console.log('→ 驗證')
+  const results = stacks.flatMap((s) => s.verify.map((check) => verify(check, target, s.env)))
+  const git = initGit(target)
+
+  console.log(
+    [
+      '',
+      `✔ 專案：${names.title}（${names.name}／${names.namespace}／${names.dbName}）`,
+      `✔ stack：${stacks.map((s) => `${s.end}=${s.title}`).join('、')}`,
+      ...results.map((r) => `✔ ${r}`),
+      git,
+      `完整輸出：${LOG}`,
+    ].join('\n'),
+  )
+}
+
+// ── CLI ────────────────────────────────────────────────────────────────────────────────────────
+
+const parseOptions = (args: readonly string[]): { positional: string[]; options: Map<string, string> } => {
+  const positional: string[] = []
+  const options = new Map<string, string>()
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i] ?? ''
+    if (!arg.startsWith('--')) {
+      positional.push(arg)
+      continue
+    }
+    const value = args[i + 1]
+    if (value === undefined) fail(`${arg} 需要一個值`)
+    options.set(arg.slice(2), value as string)
+    i++
+  }
+  return { positional, options }
+}
+
+const main = async (): Promise<void> => {
+  const [command, ...rest] = process.argv.slice(2)
+  const { positional, options } = parseOptions(rest)
+  try {
+    const stacks = await loadStacks(join(TEMPLATES, 'stacks'))
+    if (command === 'names') {
+      console.log(JSON.stringify(deriveNames(positional[0] ?? '', options.get('name'), reservedNames(stacks)), null, 2))
+      return
+    }
+    if (command === 'probe') return probe(stacks)
+    if (command === 'create') return await create(stacks, positional[0] ?? '', options)
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error))
+  }
+  fail('用法：node init.ts probe | names <title> [--name <kebab>] | create <title> --<end> <id> [--name <kebab>] [--dir <path>]')
+}
+
+if (import.meta.main) await main()
+
+export {
+  dependencySpecs,
+  deriveNames,
+  filesUnder,
+  highestRelease,
+  justRecipes,
+  passedIn,
+  renderTechstack,
+  rewriteRanges,
+  unpinned,
+}

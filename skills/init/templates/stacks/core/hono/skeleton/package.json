@@ -12,25 +12,25 @@
   "dependencies": {
     "@{{PROJECT_NAME}}/contracts": "workspace:*",
     "@{{PROJECT_NAME}}/shared": "workspace:*",
-    "@hono/node-server": "{{HONO_NODE_SERVER_VERSION}}",
-    "@hono/standard-validator": "{{HONO_STANDARD_VALIDATOR_VERSION}}",
-    "drizzle-orm": "{{DRIZZLE_ORM_VERSION}}",
-    "hono": "{{HONO_VERSION}}",
-    "pg": "{{PG_VERSION}}",
-    "zod": "{{ZOD_VERSION}}"
+    "@hono/node-server": "^2.0.0",
+    "@hono/standard-validator": "^0.4.0",
+    "drizzle-orm": "^0.45.0",
+    "hono": "^5.0.0",
+    "pg": "^8.0.0",
+    "zod": "catalog:"
   },
   "devDependencies": {
-    "@biomejs/biome": "{{BIOME_VERSION}}",
-    "@cucumber/cucumber": "{{CUCUMBER_VERSION}}",
+    "@biomejs/biome": "catalog:",
+    "@cucumber/cucumber": "^13.0.0",
     "@{{PROJECT_NAME}}/eslint-config": "workspace:*",
     "@{{PROJECT_NAME}}/tsconfig": "workspace:*",
-    "@testcontainers/postgresql": "{{TESTCONTAINERS_NODE_VERSION}}",
-    "@types/node": "{{TYPES_NODE_VERSION}}",
-    "@types/pg": "{{TYPES_PG_VERSION}}",
-    "drizzle-kit": "{{DRIZZLE_KIT_VERSION}}",
-    "eslint": "{{ESLINT_VERSION}}",
-    "eslint-import-resolver-typescript": "{{ESLINT_IMPORT_RESOLVER_TS_VERSION}}",
-    "eslint-plugin-boundaries": "{{ESLINT_BOUNDARIES_VERSION}}",
-    "typescript": "{{TYPESCRIPT_VERSION}}"
+    "@testcontainers/postgresql": "^12.0.0",
+    "@types/node": "catalog:",
+    "@types/pg": "^8.0.0",
+    "drizzle-kit": "^0.31.0",
+    "eslint": "catalog:",
+    "eslint-import-resolver-typescript": "catalog:",
+    "eslint-plugin-boundaries": "catalog:",
+    "typescript": "catalog:"
   }
 }

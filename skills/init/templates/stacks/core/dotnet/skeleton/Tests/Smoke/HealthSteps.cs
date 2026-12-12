@@ -5,9 +5,6 @@ using Xunit;
 
 namespace {{PROJECT_NAMESPACE}}.Tests.Smoke;
 
-/// <summary>
-/// Smoke test step definitions for health endpoint validation.
-/// </summary>
 [Binding]
 public sealed class HealthSteps(AppFactory factory, ResponseContext context)
 {
@@ -17,8 +14,7 @@ public sealed class HealthSteps(AppFactory factory, ResponseContext context)
         // No-op: AppFactory boots the server via WebApplicationFactory
     }
 
-    // A quoted argument is ""([^""]*)"", never ""(.*)"": a greedy group would also match the longer
-    // sentence of SecurityBaselineSteps (… "/x" from origin "…") and make the step ambiguous.
+    // ""([^""]*)"", not ""(.*)"": a greedy group also matches a longer SecurityBaselineSteps sentence.
     [When(@"I send a GET request to ""([^""]*)""")]
     public async Task WhenISendAGetRequestTo(string path)
     {

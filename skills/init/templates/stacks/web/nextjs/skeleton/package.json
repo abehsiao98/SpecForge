@@ -13,25 +13,25 @@
   "dependencies": {
     "@{{PROJECT_NAME}}/contracts": "workspace:*",
     "@{{PROJECT_NAME}}/shared": "workspace:*",
-    "next": "{{NEXT_VERSION}}",
-    "react": "{{REACT_VERSION}}",
-    "react-dom": "{{REACT_VERSION}}",
-    "server-only": "{{SERVER_ONLY_VERSION}}",
-    "zod": "{{ZOD_VERSION}}",
-    "zustand": "{{ZUSTAND_VERSION}}"
+    "next": "^16.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "server-only": "latest",
+    "zod": "catalog:",
+    "zustand": "^5.0.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "{{BIOME_VERSION}}",
+    "@biomejs/biome": "catalog:",
     "@{{PROJECT_NAME}}/eslint-config": "workspace:*",
     "@{{PROJECT_NAME}}/tsconfig": "workspace:*",
-    "@playwright/test": "{{PLAYWRIGHT_VERSION}}",
-    "@types/node": "{{TYPES_NODE_VERSION}}",
-    "@types/react": "{{TYPES_REACT_VERSION}}",
-    "@types/react-dom": "{{TYPES_REACT_DOM_VERSION}}",
-    "eslint": "{{ESLINT_VERSION}}",
-    "eslint-import-resolver-typescript": "{{ESLINT_IMPORT_RESOLVER_TS_VERSION}}",
-    "eslint-plugin-boundaries": "{{ESLINT_BOUNDARIES_VERSION}}",
-    "playwright-bdd": "{{PLAYWRIGHT_BDD_VERSION}}",
-    "typescript": "{{TYPESCRIPT_VERSION}}"
+    "@playwright/test": "^1.0.0",
+    "@types/node": "catalog:",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "eslint": "catalog:",
+    "eslint-import-resolver-typescript": "catalog:",
+    "eslint-plugin-boundaries": "catalog:",
+    "playwright-bdd": "latest",
+    "typescript": "catalog:"
   }
 }

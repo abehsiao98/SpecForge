@@ -10,8 +10,7 @@ const ROUTE_FILE = /^[^/]+\/[^/]+\/route\.ts$/
 const hasRouteFactory = (mod: unknown): mod is { readonly route: RouteFactory } =>
   typeof mod === 'object' && mod !== null && 'route' in mod && typeof mod.route === 'function'
 
-// Mounts every feature route at startup, like the .NET core's IEndpointModule scan: adding a
-// feature never edits app.ts, so slices built in parallel never contend for one file.
+// Auto-mounted, so adding a feature never edits app.ts and parallel slices never collide.
 export const registerFeatureRoutes = async (
   app: Hono,
   deps: AppDeps,

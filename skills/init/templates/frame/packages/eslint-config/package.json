@@ -6,7 +6,7 @@
     ".": "./index.ts"
   },
   "dependencies": {
-    "typescript-eslint": "{{TYPESCRIPT_ESLINT_VERSION}}"
+    "typescript-eslint": "catalog:"
   },
   "peerDependencies": {
     "eslint": ">=9.0.0"

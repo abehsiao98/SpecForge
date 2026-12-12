@@ -8,12 +8,11 @@ const HEADERS: Readonly<Record<string, string>> = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   'X-Permitted-Cross-Domain-Policies': 'none',
-  // If an endpoint ever serves HTML, give THAT endpoint its own relaxed CSP; don't inherit this.
+  // A pure JSON API: an endpoint that serves HTML needs its own CSP.
   'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
 }
 const HSTS = 'max-age=31536000; includeSubDomains'
-// ASP.NET Core's UseHsts behaviour: only over HTTPS (browsers ignore it otherwise), never localhost.
-// Behind a TLS-terminating proxy the request arrives as http, so no HSTS (a deployment concern).
+// As ASP.NET Core's UseHsts: only over HTTPS (browsers ignore it otherwise), never on localhost.
 const HSTS_EXCLUDED_HOSTS: ReadonlySet<string> = new Set(['localhost', '127.0.0.1', '[::1]'])
 
 const wantsHsts = (url: string): boolean => {

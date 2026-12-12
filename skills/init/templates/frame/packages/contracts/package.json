@@ -16,11 +16,11 @@
     "generate": "openapi-ts && tsc -p tsconfig.build.json"
   },
   "dependencies": {
-    "zod": "{{ZOD_VERSION}}"
+    "zod": "catalog:"
   },
   "devDependencies": {
-    "@hey-api/openapi-ts": "{{OPENAPI_TS_VERSION}}",
+    "@hey-api/openapi-ts": "catalog:",
     "@{{PROJECT_NAME}}/tsconfig": "workspace:*",
-    "typescript": "{{TYPESCRIPT_VERSION}}"
+    "typescript": "catalog:"
   }
 }

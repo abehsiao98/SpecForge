@@ -16,8 +16,7 @@ const JSON_MEDIA_TYPE = /^application\/([\w.-]+\+)?json$/i
 const isJson = (contentType: string | undefined): boolean =>
   JSON_MEDIA_TYPE.test((contentType ?? '').split(';')[0]?.trim() ?? '')
 
-// An issue path as the .NET core names the field: `name`, `address.street`, `items[0].name`;
-// an issue about the whole input gets the key ''.
+// Field keys as the .NET core names them: `name`, `address.street`, `items[0].name`.
 const fieldKey = (path: Issue['path']): string =>
   (path ?? []).reduce<string>((key, segment) => {
     const part = typeof segment === 'object' ? segment.key : segment
@@ -34,10 +33,7 @@ export const toFieldErrors = (issues: readonly Issue[]): Record<string, string[]
   return errors
 }
 
-// The only way a feature route reads request input (lint enforces it under src/features). Invalid
-// input → 400 ProblemDetails with `errors` per field; a JSON body sent as another media type → 415.
-// A JSON route given no body (or an empty one) validates `undefined`, as the .NET core binds it:
-// an optional body passes, a missing required body is a plain 400.
+// A JSON route given no body validates `undefined`, as .NET binds it: an optional body passes.
 export const validate = <Target extends keyof ValidationTargets, S extends Schema>(
   target: Target,
   schema: S,

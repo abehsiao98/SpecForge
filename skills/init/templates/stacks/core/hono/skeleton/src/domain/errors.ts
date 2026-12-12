@@ -1,5 +1,3 @@
-// Expected business failures. A route returns one through appErrorResponse instead of throwing;
-// only unexpected faults throw (they become a generic 500).
 export type AppError =
   | { readonly kind: 'not_found'; readonly message: string }
   | { readonly kind: 'conflict'; readonly message: string }

@@ -16,7 +16,11 @@ claude --plugin-dir D:\SpecForge
 
 ## 前置需求
 
-- .NET 10 SDK（core 選 .NET 時才需要）
+`/specforge:init` 一開始會檢查，缺什麼會告訴你怎麼裝。
+
 - Node 26
-- pnpm
+- pnpm 11 以上
 - Docker Desktop
+- Git
+- just
+- .NET 10 SDK（core 選 .NET 時才需要）

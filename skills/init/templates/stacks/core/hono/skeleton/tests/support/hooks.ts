@@ -7,7 +7,6 @@ import { createDatabase } from '../../src/infrastructure/db/client.ts'
 import { pushSchema, truncateAllTables } from './database.ts'
 import type { AppWorld } from './world.ts'
 
-// One postgres:17 container (Docker must be running) and one connection pool for the whole run.
 let container: StartedPostgreSqlContainer | undefined
 let database: ReturnType<typeof createDatabase> | undefined
 
@@ -18,7 +17,6 @@ BeforeAll({ timeout: 120_000 }, async () => {
   database = createDatabase(container.getConnectionUri())
 })
 
-// Every scenario starts from empty tables and a fresh app, as in the .NET core.
 Before(async function (this: AppWorld) {
   assert.ok(container, 'No container: BeforeAll did not finish')
   assert.ok(database, 'No database: BeforeAll did not finish')

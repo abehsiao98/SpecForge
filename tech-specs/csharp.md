@@ -12,6 +12,8 @@
 4. **顯式 nullable**：Nullable reference types 全面開啟，`!` 視為例外需註解原因。
 5. **Lambda / 表達式優先**：簡單成員用 expression-bodied，集合用 LINQ method syntax + lambda。
 6. **型別安全**：禁止 `dynamic`；型別未知用 `object` + 型別檢查縮窄。
+7. **註解只寫為什麼**：只在不寫原因就容易被改壞的地方留一行。
+8. **淺巢狀、提早 return、一個函式只做一件事。**
 
 > 語法以 Context7 查到的最新文件為準。
 

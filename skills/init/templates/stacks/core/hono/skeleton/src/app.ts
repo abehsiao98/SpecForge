@@ -18,8 +18,7 @@ export const createApp = async (deps: AppDeps): Promise<Hono> => {
     if (error instanceof HTTPException) return problemResponse(c, error.status)
     // Unexpected: log it, answer a generic 500 with no detail and no stack (security.md §6).
     console.error(error)
-    // As ASP.NET Core's exception handler does: drop what the route set before it threw (cookies,
-    // caching, validators), keep CORS so the browser can read the 500, and forbid caching it.
+    // As ASP.NET Core does: drop the route's headers but CORS (the browser must read the 500).
     for (const name of [...c.res.headers.keys()]) {
       if (!name.startsWith('access-control-')) c.res.headers.delete(name)
     }
@@ -44,8 +43,7 @@ export const createApp = async (deps: AppDeps): Promise<Hono> => {
     bodyLimit({
       maxSize: config.bodyLimitBytes,
       onError: (c) => {
-        // Refused before the body was read: close the connection instead of draining an oversized
-        // upload, as the .NET core does, so no client reuses a connection that still carries it.
+        // Close instead of draining the oversized upload, as the .NET core does.
         c.header('Connection', 'close')
         return problemResponse(c, 413)
       },

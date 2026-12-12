@@ -2,10 +2,7 @@ import assert from 'node:assert/strict'
 import { Given, Then, When } from '@cucumber/cucumber'
 import type { AppWorld } from '../support/world.ts'
 
-// Same sentences as the .NET core's HealthSteps.cs, so tests/smoke/health.feature reads the same.
-
 Given('the server is running', function (this: AppWorld) {
-  // The Before hook (tests/support/hooks.ts) builds a fresh app for every scenario.
   assert.ok(this.app, 'No app: the Before hook did not run')
 })
 

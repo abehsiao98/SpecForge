@@ -4,6 +4,13 @@
   "engines": {
     "node": ">=26.0.0"
   },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "version": "^12.10.0",
+      "onFail": "download"
+    }
+  },
   "scripts": {
     "dev": "pnpm -r dev",
     "build": "pnpm -r build",

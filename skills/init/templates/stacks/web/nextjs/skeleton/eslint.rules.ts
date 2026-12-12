@@ -1,10 +1,7 @@
 import sharedConfig from '@{{PROJECT_NAME}}/eslint-config'
 import boundaries from 'eslint-plugin-boundaries'
 
-// Loaded through eslint.config.mjs, a one-line re-export (§7). Node runs this file directly (type
-// stripping), so keep it erasable TS. Left unannotated on purpose: typescript-eslint's config type
-// does not fit ESLint's `Linter.Config` under exactOptionalPropertyTypes, and ESLint validates the
-// config shape itself when it loads it.
+// Unannotated: typescript-eslint's type misfits Linter.Config under exactOptionalPropertyTypes.
 export default [
   ...sharedConfig,
   {
@@ -42,8 +39,7 @@ export default [
         { type: 'lib', pattern: 'lib', partialMatch: false },
         { type: 'store', pattern: 'store', partialMatch: false },
       ],
-      // boundaries delegates import resolution to import/resolver; without the TS resolver it
-      // can't resolve extensionless .ts/.tsx imports and silently skips the check (dead rule).
+      // Without the TS resolver, boundaries cannot resolve the imports and silently checks nothing.
       'import/resolver': {
         typescript: {
           alwaysTryTypes: true,

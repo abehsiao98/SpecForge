@@ -5,9 +5,6 @@ export type Result<T, E> = Ok<T> | Err<E>
 export const ok = <T>(value: T): Ok<T> => ({ ok: true, value })
 export const err = <E>(error: E): Err<E> => ({ ok: false, error })
 
-/**
- * Wraps a throwing async operation into a Result.
- */
 export const tryCatchAsync = async <T, E>(
   fn: () => Promise<T>,
   mapErr: (cause: unknown) => E,

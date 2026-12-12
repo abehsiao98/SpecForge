@@ -4,10 +4,6 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.ErrorHandling;
 
-/// <summary>
-/// Maps domain exceptions to RFC 9457 ProblemDetails responses.
-/// Non-AppException errors fall through to AddProblemDetails() default 500 handling.
-/// </summary>
 public sealed class AppExceptionHandler(IProblemDetailsService problemDetailsService) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(
@@ -19,6 +15,7 @@ public sealed class AppExceptionHandler(IProblemDetailsService problemDetailsSer
 
         if (exception is not AppException appException)
         {
+            // Unexpected: the default handler answers a generic 500 that leaks no detail.
             return false;
         }
 

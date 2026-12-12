@@ -6,10 +6,7 @@ import type { AppError } from '../../domain/errors.ts'
 
 type ProblemMeta = { readonly type: string; readonly title: string }
 
-// RFC 9457 `type` and `title` per status: ASP.NET Core's ProblemDetails table, entry for entry, so
-// for these statuses a client cannot tell the two cores apart. Any other status falls back to
-// `about:blank` and Node's reason phrase, as .NET falls back to its own (a few phrases differ:
-// hono-api.md, 與 .NET core 的已知差異).
+// ASP.NET Core's table, entry for entry; other statuses fall back to about:blank and Node's phrase.
 export const PROBLEM_META: Readonly<Record<number, ProblemMeta>> = {
   400: { type: 'https://tools.ietf.org/html/rfc9110#section-15.5.1', title: 'Bad Request' },
   401: { type: 'https://tools.ietf.org/html/rfc9110#section-15.5.2', title: 'Unauthorized' },
@@ -72,7 +69,6 @@ const copyErrors = (
 ): Record<string, string[]> =>
   Object.fromEntries(Object.entries(errors).map(([field, messages]) => [field, [...messages]]))
 
-// Every error response leaves through here: `application/problem+json`, shaped by the contract.
 export const problemResponse = (
   c: Context,
   status: ContentfulStatusCode,

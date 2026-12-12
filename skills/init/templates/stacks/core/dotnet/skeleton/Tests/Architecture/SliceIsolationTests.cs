@@ -6,10 +6,6 @@ using static ArchUnitNET.Fluent.Slices.SliceRuleDefinition;
 
 namespace {{PROJECT_NAMESPACE}}.Tests.Architecture;
 
-/// <summary>
-/// Enforces Vertical Slice Architecture boundaries via ArchUnitNET.
-/// Backend counterpart of eslint-plugin-boundaries on the web side.
-/// </summary>
 public sealed class SliceIsolationTests
 {
     private static readonly ArchUnitNET.Domain.Architecture Architecture =
@@ -20,10 +16,7 @@ public sealed class SliceIsolationTests
     [Fact]
     public void FeatureSlicesShouldNotDependOnEachOther()
     {
-        // Slices API groups types by the first captured segment (*),
-        // then NotDependOnEachOther checks cross-slice deps only — intra-slice deps are allowed.
-        // Pattern "Features.(*).**" matches types at depth >= 2 (e.g., Features.Orders.Create),
-        // which is all types in our convention (each action lives in its own sub-namespace).
+        // (*) groups types by slice: only dependencies between two slices fail, not within one.
         Slices()
             .Matching("{{PROJECT_NAMESPACE}}.Features.(*).**")
             .Should().NotDependOnEachOther()

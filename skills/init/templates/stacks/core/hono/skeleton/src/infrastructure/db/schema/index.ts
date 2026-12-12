@@ -1,3 +1,2 @@
-// drizzle table definitions, one export per table; drizzle-kit push builds the database from this
-// module. Empty until /build adds the first table.
+// One export per drizzle table; empty until /build adds the first.
 export {}

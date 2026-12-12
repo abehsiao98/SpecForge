@@ -26,13 +26,9 @@
 | Formatter | **Biome** |
 | Logging | **`console`** |
 
-### 版本解析策略
+### 版本
 
-template 用 placeholder，`/specforge:init` scaffold 時以 `npm view <pkg>@<major> version` 取該主版最新版填入，一律精確版號。
-- 1.0 前的套件鎖在 minor 線（`@hono/standard-validator@0.4`、`drizzle-orm@0.45`、`drizzle-kit@0.31`）。
-- `drizzle-orm` 與 `drizzle-kit` 沒有宣告 peer 依賴：各取 minor 線最新版；不相容時 Verify 的 `drizzle-kit push` 會失敗。
-
-共用工具鏈（TypeScript、ESLint、Biome、Zod 等）的版本走 frame 的 `PLACEHOLDERS.md`，與 web 同一組。
+規則見 [typescript.md](./typescript.md) §15。`drizzle-orm` 與 `drizzle-kit` 沒有宣告彼此的相容範圍，要一起升級；不相容時測試的 `drizzle-kit push` 會失敗。
 
 ---
 

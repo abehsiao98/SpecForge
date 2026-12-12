@@ -299,3 +299,10 @@ export const createItemService =
 - **型別一律 `import type`**（`verbatimModuleSyntax`）：混在值 import 裡的型別，Node 會當成執行期匯出去找而失敗。
 - **不用 tsconfig `paths`**：Node 不讀 tsconfig。要別名用 `package.json` 的 `imports`（`#` 開頭），tsc 與 Node 都認得。
 - 這類套件的 `package.json` 標 `"type": "module"`（frame 的 `packages/*` 與 web 都已標），Node 才直接當 ESM 載入，不會先當 CommonJS 失敗、再重解析並印 `MODULE_TYPELESS_PACKAGE_JSON` 警告。
+
+---
+
+## 15. 依賴版本
+
+- 一律精確版號：`pnpm-workspace.yaml` 設了 `savePrefix: ""`，`pnpm add` 會自動寫成精確版號。
+- 各端共用的工具鏈（TypeScript、ESLint、Biome、`@types/node`、Zod、`@hey-api/openapi-ts`）只在 `pnpm-workspace.yaml` 的 `catalog` 寫版本，`package.json` 寫 `"catalog:"`；升級只改 catalog。

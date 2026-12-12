@@ -5,12 +5,7 @@ using Xunit;
 
 namespace {{PROJECT_NAMESPACE}}.Tests.Smoke;
 
-/// <summary>
-/// Tier 1 smoke (security.md §0). Same sentences as the Hono core's security-baseline.steps.ts, so
-/// SecurityBaseline.feature reads the same on every core. Do not edit this class or the feature to
-/// make a test pass (security.md G-8): a red scenario means Program.cs regressed. "the server is
-/// running", the plain GET and the status step live in HealthSteps.
-/// </summary>
+// security.md G-8: never edit this class or SecurityBaseline.feature to make a test pass.
 [Binding]
 public sealed class SecurityBaselineSteps(AppFactory factory, ResponseContext context)
 {
@@ -69,8 +64,7 @@ public sealed class SecurityBaselineSteps(AppFactory factory, ResponseContext co
         Assert.True(actual == expected, $"Header {name}: expected \"{expected}\", got \"{actual ?? "(none)"}\"");
     }
 
-    // Response headers and content headers (Content-Type, …) live in separate collections; a header
-    // sent as one comma-separated line may come back as several values, so join them again.
+    // Content headers live in their own collection, and a comma-joined header may come back split.
     private static string? HeaderValue(HttpResponseMessage response, string name) =>
         response.Headers.TryGetValues(name, out var values) || response.Content.Headers.TryGetValues(name, out values)
             ? string.Join(", ", values)
