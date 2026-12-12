@@ -1,0 +1,16 @@
+{
+  "extends": "@{{PROJECT_NAME}}/tsconfig/base.json",
+  "compilerOptions": {
+    // Node 26 直接執行 .ts（type stripping），只認得可抹除的語法。
+    // erasableSyntaxOnly：enum、namespace、parameter properties 在 typecheck 就失敗。base 也有開，這裡再寫一次，免得 base 被改掉沒人發現。
+    "erasableSyntaxOnly": true,
+    // NodeNext＋allowImportingTsExtensions：相對 import 要寫 .ts 副檔名，漏寫就 typecheck 失敗。
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules"]
+}

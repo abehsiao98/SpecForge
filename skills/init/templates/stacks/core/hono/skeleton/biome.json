@@ -1,0 +1,22 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  "assist": { "actions": { "source": { "organizeImports": "on" } } },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 },
+  "javascript": {
+    "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "complexity": { "useLiteralKeys": "off" },
+      "style": {
+        "useConst": "error",
+        "useNamingConvention": { "level": "warn", "options": { "strictCase": false } }
+      },
+      "correctness": { "noUnusedVariables": "error" }
+    }
+  },
+  "files": {
+    "includes": ["**", "!**/node_modules", "!**/drizzle"]
+  }
+}

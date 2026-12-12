@@ -27,7 +27,7 @@
 - Tier 3 → 拉進 Tier 1：rate-limit 調參／WAF＝**出現真實流量或濫用**；審計日誌＝**合規要求**。
 
 **跨端一致性**：雙 core（.NET-minimal／Hono 可換）＋雙 BFF（web／mobile），**換一端不改變安全姿態**。安全邊界其實是「所有 HTTP 伺服器面」（兩 core＋兩 BFF）共用 Tier 1，加上各原生 client（mobile app／瀏覽器）自己那組——不是 BDD 的三個 end。
-- 兩 core **安全等價**（同一套 Tier 1）；Hono 須自備 **RFC 9457 等價的錯誤形狀**（.NET 有 ProblemDetails 內建，Hono 用 middleware 補）。
+- 兩 core **安全等價**（同一套 Tier 1，逐狀態碼的輸出一致）；錯誤形狀都是 **RFC 9457 ProblemDetails**：.NET 內建（`AddProblemDetails()`），Hono 由骨架的 `problem.ts`＋`onError`／`notFound` 產生（見 [hono-api.md](./hono-api.md)）。
 - 錯誤／契約形狀全端共用（單一 OpenAPI、ProblemDetails）。
 - **限流的分界是部署形態、不是 core/BFF**：單實例／in-process 機制＝Tier 1 基礎（core 現用這個）；跨多實例／serverless 需要的共享 store＋具體閾值／分流 key＝Tier 2／部署層（哪端都一樣——core 若多實例，in-memory 限流同樣要改共享 store）。
 
@@ -101,6 +101,7 @@ context.Response.Cookies.Append("name", value, new CookieOptions
 | Boundary | 機制 | 備註 |
 |:---|:---|:---|
 | **dotnet-api** | inline middleware（`Response.OnStarting`，例外轉成的錯誤回應也帶）+ `AddHsts`（365 天、`includeSubDomains`）+ `UseHsts()` | HSTS 僅在 `!IsDevelopment()` 且 HTTPS 請求時送出；TLS 在 proxy 終結時需配 ForwardedHeaders（部署議題，刻意不加） |
+| **hono-api** | inline middleware（`securityHeaders`，`await next()` 之後寫入，錯誤回應也帶） | HSTS 僅在 `NODE_ENV=production` 且 HTTPS 請求（排除 localhost）時送出；TLS 在 proxy 終結時同 dotnet-api（部署議題，刻意不處理） |
 | **nextjs-web** | `next.config.ts` `headers()` + `poweredByHeader: false` | HSTS 由反向代理處理 |
 
 ---
@@ -122,9 +123,9 @@ CSP 高度依賴應用內容，故 scaffold **只預設與內容無關的指令*
 
 | 邊界 | 規則 |
 |:---|:---|
-| HTTP Body（後端） | OpenAPI 生成的 schema 驗證（.NET Validation），framework 層攔截 |
+| HTTP Body（後端） | OpenAPI 生成的 schema 驗證。.NET：NSwag DTO＋`AddValidation()`，framework 層攔截；Hono：`validate()`＋contracts 生成的 Zod，並以 ESLint 禁止 features 讀原始 body |
 | Body Size（後端） | 限制 1MB |
-| Path/Query Param | Framework 自動 binding + 驗證 |
+| Path/Query Param | .NET：framework 自動 binding＋驗證；Hono：`validate('param' \| 'query', …)`，非字串值需轉型（見 hono-api.md） |
 | 前端 Route Handler | 必須用 Zod validate request body |
 
 ---
@@ -138,6 +139,8 @@ CSP 高度依賴應用內容，故 scaffold **只預設與內容無關的指令*
 
 `AppExceptionHandler` 只處理 `AppException` 子類別；非 `AppException` 落入 `AddProblemDetails()` 預設 500（自動隱藏 stack trace）。framework 直接回的錯誤（未知路由 404、壞 JSON 400、Content-Type 不符 415、超過 body 上限 413）由 `UseStatusCodePages()` 補成 ProblemDetails；`CustomizeProblemDetails` 補上契約必填的 `type`。
 
+Hono：`onError` 中 `HTTPException` 用其狀態碼回 ProblemDetails，其餘一律回 500 通用 ProblemDetails，不帶 detail 與 stack（例外只寫進 log；不分環境，開發時看 console）；`notFound` 回 404 ProblemDetails。
+
 ---
 
 ## 7. 禁止清單（AI Guardrail）
@@ -150,4 +153,4 @@ CSP 高度依賴應用內容，故 scaffold **只預設與內容無關的指令*
 | **G-4** | Cookie 設定必須符合 §2 規範 | 後端 |
 | **G-5** | 禁止把密鑰／token 原文寫進 log、AI prompt 或產生的程式碼（密鑰一律依 §1 由環境變數／secret store 注入） | 全部 |
 | **G-6** | 禁止在 error response 中返回 stack trace 或內部路徑 | 全部 |
-| **G-7** | 禁止 Raw SQL（`FromSqlRaw` / `ExecuteSqlRaw`；測試 hooks 豁免） | dotnet-api |
+| **G-7** | 禁止 Raw SQL（.NET：`FromSqlRaw` / `ExecuteSqlRaw`；Hono：`sql.raw`；測試 hooks 豁免） | dotnet-api、hono-api |

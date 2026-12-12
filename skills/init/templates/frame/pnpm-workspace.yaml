@@ -7,3 +7,8 @@ packages:
 allowBuilds:
   sharp: true
   "@biomejs/biome": false # postinstall 只檢查平台 binary 是否存在，不需執行
+  # 以下是 core=hono 需要（core=.NET 時沒有這些套件，條目無作用）；功能都不依賴它們的 build script。
+  cpu-features: false # 來自 @testcontainers/postgresql → dockerode → ssh2：可選的原生加速
+  esbuild: false # 來自 drizzle-kit（含其 @esbuild-kit/esm-loader）：平台 binary 由 optional 依賴提供
+  protobufjs: false # 來自 @testcontainers/postgresql → dockerode → @grpc/proto-loader：postinstall 只做版本檢查
+  ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH 連遠端 Docker 時用到，原生加速可選

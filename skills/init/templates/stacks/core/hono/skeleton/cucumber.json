@@ -1,0 +1,11 @@
+{
+  "default": {
+    "paths": ["../../specs/truth/features/core/**/*.feature", "tests/smoke/**/*.feature"],
+    "import": ["tests/**/*.ts"],
+    "strict": true
+  },
+  "focus": {
+    "import": ["tests/**/*.ts"],
+    "strict": true
+  }
+}

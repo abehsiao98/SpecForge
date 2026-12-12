@@ -1,6 +1,6 @@
 # TypeScript 程式碼約束
 
-> 適用：`apps/web`、`packages/*`
+> 適用：`apps/web`、`packages/*`、`services/core`（core 選 Hono 時；細節見 [hono-api.md](./hono-api.md)）
 > 語法以 Context7 查到的最新文件為準。
 
 ---
@@ -113,6 +113,7 @@ export const UserCard = ({ user }: { user: User }) => <div>{user.name}</div>
 
 例外（必須用 `function`）：
 - Function overload（無法改寫為呼叫簽章 type 時）
+- cucumber 的 step definition 與 hook：用 `function` 表達式（`function (this: AppWorld) { … }`）取得 World 的 `this`；箭頭函式沒有自己的 `this`
 
 ### `class` 使用邊界
 
@@ -166,7 +167,7 @@ export const tryCatchAsync = async <T, E>(
 }
 ```
 
-後端錯誤回應為 RFC 9457 `ProblemDetails`（.NET `AddProblemDetails()`），前端依其 `status` / `detail` 轉成 `Result` 錯誤。
+後端錯誤回應為 RFC 9457 `ProblemDetails`，兩個 core 輸出一致：.NET 由 `AddProblemDetails()` 產生，Hono 由骨架的 `problem.ts` 產生。前端依其 `status` / `detail` 轉成 `Result` 錯誤。
 
 ### 分層規則
 
