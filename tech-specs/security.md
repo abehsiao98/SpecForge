@@ -125,7 +125,7 @@ CSP 高度依賴應用內容，故 scaffold **只預設與內容無關的指令*
 |:---|:---|
 | HTTP Body（後端） | OpenAPI 生成的 schema 驗證。.NET：NSwag DTO＋`AddValidation()`，framework 層攔截；Hono：`validate()`＋contracts 生成的 Zod，並以 ESLint 禁止 features 讀原始 body |
 | Body Size（後端） | 限制 1MB |
-| Path/Query Param | .NET：framework 自動 binding＋驗證；Hono：`validate('param' \| 'query', …)`，非字串值需轉型（見 hono-api.md） |
+| Path/Query Param | .NET：framework 自動 binding＋驗證；Hono：`validate('param' \| 'query', …)`，非字串值需轉型（見 hono-api.md），並以 ESLint 禁止 features 直接讀 `c.req.param()`／`query()` |
 | 前端 Route Handler | 必須用 Zod validate request body |
 
 ---
@@ -153,4 +153,4 @@ Hono：`onError` 中 `HTTPException` 用其狀態碼回 ProblemDetails，其餘�
 | **G-4** | Cookie 設定必須符合 §2 規範 | 後端 |
 | **G-5** | 禁止把密鑰／token 原文寫進 log、AI prompt 或產生的程式碼（密鑰一律依 §1 由環境變數／secret store 注入） | 全部 |
 | **G-6** | 禁止在 error response 中返回 stack trace 或內部路徑 | 全部 |
-| **G-7** | 禁止 Raw SQL（.NET：`FromSqlRaw` / `ExecuteSqlRaw`；Hono：`sql.raw`；測試 hooks 豁免） | dotnet-api、hono-api |
+| **G-7** | 禁止 Raw SQL（.NET：`FromSqlRaw` / `ExecuteSqlRaw`；Hono：`sql.raw` 與把字串直接傳給 `db.execute()`；測試 hooks 豁免） | dotnet-api、hono-api |

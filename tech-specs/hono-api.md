@@ -75,7 +75,7 @@ services/core/
 ├── cucumber.json                         # default：truth features＋smoke；focus：只跑命令列給的路徑
 ├── drizzle.config.ts
 ├── eslint.config.mjs                     # 一行，轉出 eslint.rules.ts
-├── eslint.rules.ts                       # 共用規則＋禁讀原始 body＋禁 sql.raw＋boundaries
+├── eslint.rules.ts                       # 共用規則＋禁讀未驗證的輸入＋slice 不掛 middleware＋禁 raw SQL＋boundaries
 ├── biome.json
 ├── tsconfig.json
 └── package.json
@@ -87,6 +87,7 @@ services/core/
 - `createApp` 啟動時掃描 `src/features/`，只認恰好兩層深的 `route.ts`（更淺、更深的都不掛），依路徑排序後以 `app.route('/', …)` 掛上。**新增 feature 時只需加檔案，不需修改 `app.ts`**；平行實作的 slice 也不會搶改同一個檔。
 - 掃到的 `route.ts` 沒有 export 名為 `route` 的函式時啟動失敗，訊息指出是哪個檔：``<Feature>/<Action>/route.ts: expected `export const route: RouteFactory` ``。
 - 依賴（`config`、`db`）經 `deps` 傳入（typescript.md §9 的 factory 注入）；slice 不 import `server.ts`，也不自建連線。
+- **子路由不呼叫 `.use()`／`.onError()`／`.notFound()`**：每個子路由都掛在 `/`，子路由註冊的 middleware 會套到之後掛上的每個 slice 與 404，錯誤處理也會繞過 app 的 ProblemDetails（lint 擋）。只給某條路由的 middleware 直接寫在該路由上：`.post('/items', mw, validate('json', …), handler)`。handler 內的 `c.notFound()` 照常可用（回 app 的 404）。
 
 ---
 
@@ -151,20 +152,21 @@ services/core/
 | **安全標頭** | `infrastructure/http/security-headers.ts`（`app.ts` 的第一個 middleware） | security.md §3 全套＋CSP `default-src 'none'; frame-ancestors 'none'`；在 `await next()` 之後寫入，所以 `onError`／`notFound` 產生的錯誤回應也帶齊 |
 | **HSTS** | 同上 | `max-age=31536000; includeSubDomains`。只在 `NODE_ENV=production`、且只對 HTTPS 請求（排除 localhost）送出，同 ASP.NET Core 的 `UseHsts`。TLS 在 proxy 終結時請求以 http 到達、不會送出（部署議題，骨架刻意不處理） |
 | **錯誤回應格式** | `infrastructure/http/problem.ts`＋`app.ts` 的 `onError`／`notFound` | 所有 4xx/5xx 都是 `application/problem+json`，`type`／`title`／`status` 與 .NET core 逐狀態碼一致（400／404／409／413／415／429／500）；body 的型別取自 `@<proj>/contracts` 的 `ProblemDetails` |
-| **輸入驗證** | `infrastructure/http/validate.ts` | `validate(target, schema)` 包 `@hono/standard-validator`：失敗回 400，`errors` 以欄位完整路徑為 key（`name`、`address.street`、`items[0].name`，同 .NET）；JSON body 以其他 media type 送來回 415；JSON 壞掉回 400 |
-| **禁讀原始 body** | `eslint.rules.ts` | `src/features/**` 禁止 `c.req.json()`／`text()`／`parseBody()`／`formData()`／`arrayBuffer()`／`blob()`（含 `c.req.raw.*` 與解構出的 `req.*`）：只能讀 `c.req.valid(...)`，漏掛 `validate()` 就 lint 失敗 |
+| **輸入驗證** | `infrastructure/http/validate.ts` | `validate(target, schema)` 包 `@hono/standard-validator`：失敗回 400，`errors` 以欄位完整路徑為 key（`name`、`address.street`、`items[0].name`，同 .NET）；JSON body 以其他 media type 送來回 415；JSON 壞掉回 400；沒有 body（或 body 為空）時以 `undefined` 驗證：選填的 body 照常進 handler，缺必填 body 回 400（同 .NET 的 binding） |
+| **禁讀未驗證的輸入** | `eslint.rules.ts` | `src/features/**` 禁止 `c.req.json()`／`text()`／`parseBody()`／`formData()`／`arrayBuffer()`／`blob()`／`param()`／`query()`／`queries()`（含 `c.req.raw.*` 與解構出的 `req.*`）：只能讀 `c.req.valid(...)`，漏掛 `validate()` 就 lint 失敗 |
 | **Body Size 限制** | `app.ts` 的 `bodyLimit` | 預設 1MB（`BODY_LIMIT_BYTES` 可調）；超過回 413，並帶 `Connection: close`（同 .NET：不讀完超大上傳，該連線不再重用） |
 | **Rate limit** | `infrastructure/http/rate-limit.ts` | proxy-safe 全域粗上限（固定 key、不讀 IP），預設每分鐘 100（`RATE_LIMIT_PER_MINUTE` 可調）；`/health` 與 CORS preflight 不計；超過回 429 ProblemDetails＋`Retry-After`（至少 1 秒）。per-IP 分流與多實例的共享 store 屬 Tier 2（security.md §0） |
 | **CORS 收窄** | `app.ts` 的 `cors` | origin 白名單（`CORS_ORIGIN`）、headers `Content-Type`、methods GET/POST/PUT/DELETE/PATCH、maxAge 86400（security.md §4）；錯誤回應也帶 CORS header |
 | **設定與密鑰** | `config.ts` 的 `loadConfig` | 環境變數經 Zod 驗證，不合法就拒絕啟動並說明原因；production 缺 `DATABASE_URL` 即失敗（security.md §1） |
-| **禁 Raw SQL** | `eslint.rules.ts` | `src/**` 禁止 `sql.raw`（G-7）；測試 hooks 豁免（骨架的清表用 `sql.identifier`，本身不需豁免） |
+| **禁 Raw SQL** | `eslint.rules.ts` | `src/**` 禁止 `sql.raw`，以及把字串直接傳給 `execute()`（``db.execute(`…`)`` 會當 raw SQL 執行；只有 `` sql`…` `` 樣板會參數化）（G-7）。lint 只抓寫在呼叫裡的字串，先存進變數的字串靠 review。測試 hooks 豁免（骨架的清表用 `sql.identifier`，本身不需豁免） |
 
 ### `/build` 產出時必須遵守
 
 - 每個 action 一個 `src/features/<Feature>/<Action>/route.ts`（auto-discovery，**禁止修改 `app.ts` 掛載路由**）。
 - 所有 request 輸入（body、path、query）都經 `validate()`，只讀 `c.req.valid(...)`；schema 取自 `@<proj>/contracts/zod`（非字串的 path／query 參數照上方地雷轉型）。
 - 可預期的失敗是值，不是例外：service 回 `Result<T, AppError>`（`@<proj>/shared/result`＋`src/domain/errors.ts`），路由以 `appErrorResponse(c, error)` 轉成 ProblemDetails；只有未預期的錯誤才 throw（由 `onError` 回 500）。
-- 不用 `sql.raw`（G-7）；查詢走 Drizzle 的 query builder 或 `sql` 樣板（值自動參數化）。
+- 子路由不呼叫 `.use()`／`.onError()`／`.notFound()`；只給某條路由的 middleware 寫在該路由上（見〈Route Auto-Discovery〉）。
+- 不用 `sql.raw`（G-7）；查詢走 Drizzle 的 query builder 或 `sql` 樣板（值自動參數化）。`db.execute()` 只接 `` sql`…` `` 樣板，不接字串。
 - 設定只經 `loadConfig` 取得：新設定加進 `config.ts` 的 schema，不在其他地方直接讀 `process.env`。
 - log 不帶密鑰、token 與連線字串（G-5）。
 - 若設定 `Set-Cookie`，必須符合 security.md §2 Cookie 規範。

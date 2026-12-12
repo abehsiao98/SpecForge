@@ -36,11 +36,14 @@ export const toFieldErrors = (issues: readonly Issue[]): Record<string, string[]
 
 // The only way a feature route reads request input (lint enforces it under src/features). Invalid
 // input → 400 ProblemDetails with `errors` per field; a JSON body sent as another media type → 415.
+// A JSON route given no body (or an empty one) validates `undefined`, as the .NET core binds it:
+// an optional body passes, a missing required body is a plain 400.
 export const validate = <Target extends keyof ValidationTargets, S extends Schema>(
   target: Target,
   schema: S,
-) =>
-  sValidator(target, schema, (result, c) => {
+) => {
+  // An async hook makes sValidator declare an async handler, the type jsonValidator below matches.
+  const validator = sValidator(target, schema, async (result, c) => {
     if (target === 'json' && !isJson(c.req.header('Content-Type'))) {
       return problemResponse(c, 415)
     }
@@ -52,3 +55,15 @@ export const validate = <Target extends keyof ValidationTargets, S extends Schem
     }
     return undefined
   })
+  if (target !== 'json') return validator
+  const jsonValidator: typeof validator = async (c, next) => {
+    // Hono caches the body read here, so the validator's own c.req.json() does not read it again.
+    if ((await c.req.text()) !== '') return validator(c, next)
+    const result = await schema['~standard'].validate(undefined)
+    if (result.issues !== undefined) return problemResponse(c, 400)
+    c.req.addValidatedData('json', result.value as object)
+    await next()
+    return c.res
+  }
+  return jsonValidator
+}
