@@ -63,8 +63,9 @@ services/core/
 │   │   ├── ContainerHooks.cs            # [BeforeTestRun]：啟動 postgres:17 container
 │   │   └── ScenarioHooks.cs             # [BeforeScenario]：EnsureCreated + 清空資料表
 │   ├── Fixtures/
-│   │   └── AppFactory.cs                # WebApplicationFactory：override config + DbContext
-│   ├── Smoke/                           # init 的 smoke：Health.feature + HealthSteps.cs
+│   │   ├── AppFactory.cs                # WebApplicationFactory：固定環境與 CORS_ORIGIN、override config + DbContext
+│   │   └── ResponseContext.cs           # 每個 scenario 共用的最後一個回應
+│   ├── Smoke/                           # init 的 smoke：Health、SecurityBaseline（.feature＋Steps.cs，與 Hono 逐字相同）
 │   ├── StepDefinitions/
 │   └── Features/                        # 虛擬路徑：csproj 從 specs/truth/features/core/ Link 進來，磁碟上沒有檔案
 ├── Program.cs                           # 服務註冊 + Middleware + MapEndpointModules()（auto-discovery，不手動掛載）
@@ -72,6 +73,8 @@ services/core/
 ├── DotnetApi.sln
 ├── nswag.json
 ├── appsettings.json
+├── appsettings.Development.json         # 開發用連線字串只在這裡
+├── Properties/launchSettings.json       # `dotnet run` 以 Development 啟動
 └── .editorconfig
 ```
 
@@ -85,7 +88,7 @@ services/core/
 
 以下都已在骨架實作。寫法以 `services/core` 內的實際檔案為準；本文只記原則與地雷，不重抄程式碼。
 
-- **DbContext 延遲取得 connection string**（`Program.cs`）：`WebApplicationFactory.ConfigureWebHost` 在 builder 完成**之後**才被呼叫。`Program.cs` 不可在 builder 階段就讀 connection string 並 throw，否則測試的 config override 無法生效；一律用 `AddDbContext((sp, options) => …)` 的 lambda 延遲解析。
+- **DbContext 延遲取得 connection string**（`Program.cs`）：`WebApplicationFactory.ConfigureWebHost` 在 builder 完成**之後**才被呼叫。`Program.cs` 不可在 builder 階段就讀 connection string 並 throw，否則測試的 config override 無法生效；一律用 `AddDbContext((sp, options) => …)` 的 lambda 延遲解析。非 Development 環境例外：啟動時就檢查、缺了直接失敗（security.md §1）；測試主機固定為 Development（`AppFactory.CreateHost`），不受影響。`Program.cs` 在 `Build()` 前要讀的新設定值，也要在 `AppFactory.CreateHost` 固定。
 - **Feature 連結（Reqnroll）**：`DotnetApi.csproj` 必須用 `<ReqnrollFeatureFiles>` 連入 `../../specs/truth/features/core/**/*.feature`（路徑相對於 `services/core/`）。用 `<SpecFlowFeature>` 會 build 成功但跑出 0 個測試。
 - **NSwag 只產 DTO**（`nswag.json`）：來源 `specs/truth/contracts/openapi.yaml`，輸出 `Generated/Contracts.g.cs`（namespace `<RootNamespace>.Generated`）。只開 `generateDtoTypes` 與 `generateDataAnnotations`，不產 client、介面與例外類別。
 - **契約 codegen 接進 build**（`DotnetApi.csproj`）：`NSwag.MSBuild`（`PrivateAssets=all`、build-time only）提供 `$(NSwagExe_Net100)`；`NSwagGenerateContracts` target 在 `CoreCompile` 前跑 `nswag run nswag.json`，以 `Inputs`（`nswag.json`＋契約）/`Outputs`（`Generated/Contracts.g.cs`）做增量——契約一改，`dotnet build`／`dotnet test` 自動重產 DTO，沒改就略過。`Generated/` 已 gitignore、屬 build 產物（禁止手改），SDK 預設 globbing 會在檔案存在後納入編譯，全新 checkout 於首次 `dotnet build` 產生它。`just generate` 只重產 TS 端 client（`pnpm -r generate`），.NET DTO 走 build-time、不在 `just generate` 內。

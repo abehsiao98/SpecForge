@@ -38,6 +38,14 @@ builder.Services.AddProblemDetails(options =>
 });
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 
+// security.md §1: the dev connection string lives only in appsettings.Development.json.
+if (!builder.Environment.IsDevelopment()
+    && string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("DefaultConnection")))
+{
+    throw new InvalidOperationException(
+        "ConnectionStrings:DefaultConnection must be set outside Development (security.md §1).");
+}
+
 builder.Services.AddDbContext<AppDbContext>((sp, options) =>
 {
     var config = sp.GetRequiredService<IConfiguration>();
