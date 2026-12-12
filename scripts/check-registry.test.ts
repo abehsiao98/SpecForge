@@ -257,6 +257,21 @@ test("differing .feature text is reported", () => {
   assert.ok(problems.includes(expected), problems.join("\n"));
 });
 
+test("two .feature files of one stack with one name are reported", () => {
+  // The reviewer's case: an untouched copy must not hide an edited smoke file.
+  const problems = run({
+    core: {
+      dotnet: { files: { "Tests/Smoke/Health.feature": HEALTH } },
+      hono: {
+        fm: HONO,
+        files: { "tests/smoke/health.feature": HEALTH.replace("ok", "OK"), "tests/zz-copy/health.feature": HEALTH },
+      },
+    },
+  });
+  const expected = `core/hono: tests/smoke/health.feature and tests/zz-copy/health.feature share a file name ${RULE}`;
+  assert.ok(problems.includes(expected), problems.join("\n"));
+});
+
 test("line endings alone are not a difference", () => {
   const problems = run({
     core: {

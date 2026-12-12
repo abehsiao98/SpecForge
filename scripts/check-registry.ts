@@ -109,14 +109,20 @@ function sameFeatures(stacksDir: string, end: string, ids: string[]): string[] {
   if (ids.length < 2) return [];
   const skeleton = (id: string, path: string): string => join(stacksDir, end, id, "skeleton", path);
   const byKey = new Map<string, Map<string, string>>(); // key → stack id → path, ids in sorted order
+  const problems: string[] = [];
   for (const id of ids) {
     for (const path of featureFiles(skeleton(id, ""))) {
       const holders = byKey.get(featureKey(path)) ?? new Map<string, string>();
+      const earlier = holders.get(id);
+      // Two files of one stack with one key: only one of them could be compared.
+      if (earlier !== undefined) {
+        problems.push(`${end}/${id}: ${earlier} and ${path} share a file name ${SAME_FEATURES}`);
+        continue;
+      }
       holders.set(id, path);
       byKey.set(featureKey(path), holders);
     }
   }
-  const problems: string[] = [];
   for (const holders of byKey.values()) {
     const [refId, refPath] = [...holders.entries()][0] ?? ["", ""];
     const refText = readFeature(skeleton(refId, refPath));

@@ -13,20 +13,27 @@ export const globalRateLimit = (opts: {
   readonly limit: number
   readonly windowMs: number
 }): MiddlewareHandler => {
-  let windowStart = 0
+  let windowStart = Number.NEGATIVE_INFINITY
   let count = 0
   return async (c, next) => {
-    if (c.req.path === '/health') return next()
-    const now = Date.now()
-    // A window opens with the first counted request after the previous window expired.
-    if (now - windowStart >= opts.windowMs) {
-      windowStart = now
-      count = 0
+    if (c.req.path !== '/health') {
+      // Monotonic, unlike Date.now(): a wall-clock step back (NTP, VM resume) cannot freeze a window.
+      const now = performance.now()
+      // A window opens with the first counted request after the previous window expired.
+      if (now - windowStart >= opts.windowMs) {
+        windowStart = now
+        count = 0
+      }
+      count += 1
+      if (count > opts.limit) {
+        const seconds = Math.ceil((windowStart + opts.windowMs - now) / 1000)
+        c.header('Retry-After', String(Math.max(1, seconds)))
+        return problemResponse(c, 429, { detail: 'Rate limit exceeded. Retry later.' })
+      }
     }
-    count += 1
-    if (count <= opts.limit) return next()
-    const seconds = Math.ceil((windowStart + opts.windowMs - now) / 1000)
-    c.header('Retry-After', String(Math.max(1, seconds)))
-    return problemResponse(c, 429, { detail: 'Rate limit exceeded. Retry later.' })
+    // Not `return next()`: next() resolves to the Context, which Hono would take for the response
+    // when a route returns none, hiding its "Context is not finalized" error.
+    await next()
+    return undefined
   }
 }

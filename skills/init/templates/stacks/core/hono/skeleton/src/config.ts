@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-// Dev-only default: the same database and credentials as the .NET core's appsettings.json.
+// Dev-only default: the same database and credentials as the .NET core's appsettings.Development.json.
 // Production must set DATABASE_URL (loadConfig refuses to start without it).
 // The name gets its own line so that how Biome wraps the URL does not depend on the name's length.
 const DEV_DATABASE_NAME = '{{PROJECT_DB_NAME}}'

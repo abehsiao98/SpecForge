@@ -117,7 +117,7 @@ Feature: Security baseline
 
 - 開發用連線字串從 `appsettings.json`（每個環境都載入，未設環境時預設 Production）移到 `appsettings.Development.json`。
 - `Program.cs`：環境不是 Development 且沒有 `ConnectionStrings:DefaultConnection` 時，啟動即失敗並指出缺什麼（同 Hono `config.ts` 的檢查）。Development 照舊延遲解析，測試的覆寫不受影響。
-- 新增 `Properties/launchSettings.json`（`ASPNETCORE_ENVIRONMENT=Development`、`http://localhost:5000`），讓本機 `dotnet run` 走 Development。
+- 新增 `Properties/launchSettings.json`（只設 `ASPNETCORE_ENVIRONMENT=Development`），讓本機 `dotnet run` 走 Development。不設 `applicationUrl`：Kestrel 預設就聽 `http://localhost:5000`，設了反而會蓋掉呼叫端的 `ASPNETCORE_URLS`（例如實體手機連線時要設的位址）。
 
 ### F. 精簡
 
