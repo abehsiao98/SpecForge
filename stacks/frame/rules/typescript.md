@@ -310,4 +310,4 @@ export const createItemService =
 ## 15. 依賴版本
 
 - 所有 npm 套件的版本只寫在 `pnpm-workspace.yaml` 的 `catalog`，建專案時已鎖成精確版號；`package.json` 一律寫 `"catalog:"`（workspace 套件寫 `"workspace:*"`）。
-- catalog 已列的套件用 `pnpm --filter <套件> add <名稱>` 加，`package.json` 會寫成 `"catalog:"`。catalog 沒有的套件、或要換版本，先問使用者：版本由使用者決定。`catalogMode: strict` 只擋已列套件的其他版本；沒列的套件，`pnpm add` 會直接把它加進 catalog，不會失敗。
+- 加套件用 `pnpm --filter <套件> add <名稱>`；加套件、升套件的指令會跳確認，執行前說明加哪個套件、為什麼。catalog 已列的套件用它的版本，`package.json` 寫成 `"catalog:"`。catalog 沒有的套件（`pnpm add` 會直接把它加進 catalog）、或要換版本，先問使用者：版本由使用者決定。

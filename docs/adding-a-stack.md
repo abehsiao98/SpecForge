@@ -8,7 +8,8 @@
   - `slot`、需要的工具、安裝與檢查指令、techstack.md 的片段（不寫版號；npm 以外的套件要寫版本清單在哪個檔案）。
   - `verify`：lint、型別檢查、架構測試、BDD 測試；init 建專案時逐一執行，`just check` 也是跑這些。跑 scenario 的檢查要寫 `count`：`pattern` 的第 1 組抓通過數，`sample` 放一行 runner 實際印出的摘要（靜態測試用它驗 pattern）。0 個算失敗。
   - 指令需要固定的環境變數時寫在 `env`。
-  - `protected`：從 slot 起算的 glob。init 寫進專案的 `.claude/settings.json`，Claude Code 改這些檔案前會先問使用者。至少包含資安管線、執行資安基線的步驟、測試 harness，以及 lint、型別、架構測試的設定；不要包含 /build 日常要改的檔案（例如加資料表時要補的清表程式、step 共用的狀態）；/build 每個功能都要做的事（例如註冊新的 handler）要讓骨架自動處理。以 `**/` 開頭的 glob 連還不存在的檔案也保護：能關掉 lint 或 analyzer 的設定檔（例如 .NET 的 `**/.editorconfig`）用這種寫法。frame 已保護任何深度的 ESLint、Biome 與 tsconfig 設定。
+  - `protected`：從 slot 起算的 glob。init 寫進專案的 `.claude/settings.json`，Claude Code 改這些檔案前會先問使用者。至少包含資安管線、執行資安基線的步驟、測試 harness，以及 lint、型別、架構測試的設定；不要包含 /build 日常要改的檔案（例如加資料表時要補的清表程式、step 共用的狀態）；/build 每個功能都要做的事（例如註冊新的 handler）要讓骨架自動處理。以 `**/` 開頭的 glob 連還不存在的檔案也保護：能關掉 lint 或 analyzer 的設定檔（例如 .NET 的 `**/.editorconfig`）用這種寫法。frame 已保護任何深度的 ESLint、Biome、tsconfig 設定與 `package.json`。
+  - `packageCommands`：這個 stack 自己的套件工具裡，會加套件或升版本的指令，寫法同 Claude Code 的 Bash 權限規則（`*` 比對任意文字）。init 寫成 Bash 與 PowerShell 兩種 `ask` 規則（Windows 上 Claude 也用 PowerShell 跑指令），執行前先問使用者。只有一個 `*`、而且是結尾的 ` *` 時，也會比對到不帶參數的指令：不想擋不帶參數的就寫兩個 `*`（例如 `pnpm* install *`）。pnpm 與 npm 的 frame 已列。
   - `ignore`：骨架在本機可能有的建置與測試輸出（例如 `bin`、`obj`），init 不複製。不含 `/` 的比對任何深度的名稱，含 `/` 的比對從骨架根目錄起算的路徑。
 - `skeleton/`：init 複製到 slot。專案名稱寫成變數（清單見 `skills/init/scripts/init.ts` 的 `nameValues`）。建置與測試輸出寫在骨架自己的 `.gitignore`；frame 的 `.gitignore` 只放共通的項目。
 - `rules/`：這個 stack 的規範（Markdown）。init 複製到專案的 `.claude/rules/<端>/`，並加上 `paths: <slot>/**`，碰到 slot 裡的檔案時自動載入。不寫 frontmatter，也不連結其他規範檔（複製後路徑會斷）；要提到就寫檔名。專案名稱一樣寫成變數（例如 `@{{PROJECT_NAME}}/contracts`）。不拿別的 stack 比較：各 stack 只對齊契約與資安基線。npm 以外的套件，規範要寫版本清單在哪、沒列的套件要先問使用者（npm 的部分 frame 的 `typescript.md` 已寫）。

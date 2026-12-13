@@ -31,7 +31,6 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
     'tests/smoke/**',
     'tests/support/hooks.ts',
     'tests/support/database.ts',
-    'package.json',
     'cucumber.json',
     'eslint.rules.ts',
   ],

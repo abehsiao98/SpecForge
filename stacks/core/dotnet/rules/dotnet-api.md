@@ -24,7 +24,7 @@
 
 ### 版本
 
-所有 NuGet 版本只寫在 `Directory.Packages.props`（Central Package Management），建專案時已鎖成精確版號；csproj 的 `PackageReference` 不寫版本。已列的套件直接引用；沒列的套件、或要換版本，先問使用者：版本由使用者決定。
+所有 NuGet 版本只寫在 `Directory.Packages.props`（Central Package Management），建專案時已鎖成精確版號；csproj 的 `PackageReference` 不寫版本。已列的套件直接引用；沒列的套件、或要換版本，先問使用者：版本由使用者決定。`dotnet add package` 這類加套件、升套件的指令會跳確認。
 
 ---
 

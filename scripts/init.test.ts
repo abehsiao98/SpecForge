@@ -211,8 +211,15 @@ test("a project gets its norms, protected paths, checks and every stack's catalo
   assert.ok(ask.includes("Edit(/apps/web/next.config.ts)"));
   assert.ok(ask.includes("Edit(/**/eslint.config.*)"));
   assert.ok(!ask.some((rule) => rule.includes("Program.cs")));
+  assert.ok(ask.includes("Edit(/**/package.json)"));
+  assert.ok(ask.includes("Bash(pnpm* add *)"));
+  assert.ok(ask.includes("PowerShell(pnpm* add *)"));
+  assert.ok(ask.includes("Bash(npx *shadcn*)"));
+  assert.ok(!ask.some((rule) => rule.includes("(dotnet")));
   const dotnetSettings = dotnet.find((o) => o.path.replaceAll("\\", "/") === "/p/.claude/settings.json")?.text ?? "";
   assert.ok(dotnetSettings.includes('"Edit(/services/core/**/.editorconfig)"'));
+  assert.ok(dotnetSettings.includes('"Bash(dotnet add *package *)"'));
+  assert.ok(dotnetSettings.includes('"PowerShell(dotnet add *package *)"'));
 
   assert.match(text(".claude/rules/core/hono-api.md"), /^---\npaths:\n {2}- "services\/core\/\*\*"\n---\n\n# /);
   assert.match(text(".claude/rules/web/nextjs-web.md"), /^---\npaths:\n {2}- "apps\/web\/\*\*"\n/);

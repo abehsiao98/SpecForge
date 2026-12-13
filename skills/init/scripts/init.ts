@@ -328,10 +328,14 @@ const renderPrerequisites = (tools: readonly ToolSpec[]): string =>
     '',
   ].join('\n')
 
-// Claude Code asks the user before it changes a protected file, so the guards stay as the user set them.
+// Claude Code asks the user before it changes a protected file or runs a command that adds or
+// upgrades a package, so the guards and the version list stay as the user set them. A Bash rule does
+// not cover the PowerShell tool, which Claude uses on Windows.
 const renderSettings = (frame: Frame, stacks: readonly Stack[]): string => {
   const globs = [...frame.protected, ...stacks.flatMap((s) => s.protected.map((glob) => `${s.slot}/${glob}`))]
-  return `${JSON.stringify({ permissions: { ask: globs.map((glob) => `Edit(/${glob})`) } }, null, 2)}\n`
+  const commands = [...frame.packageCommands, ...stacks.flatMap((s) => s.packageCommands ?? [])]
+  const ask = [...globs.map((glob) => `Edit(/${glob})`), ...commands.flatMap((command) => [`Bash(${command})`, `PowerShell(${command})`])]
+  return `${JSON.stringify({ permissions: { ask } }, null, 2)}\n`
 }
 
 const RULES = join('.claude', 'rules')

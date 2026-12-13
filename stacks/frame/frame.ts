@@ -54,7 +54,8 @@ export default {
     'specs/baseline/**',
     'packages/eslint-config/**',
     'packages/tsconfig/**',
-    'package.json',
+    // Every manifest: a dependency written into one by hand would skip the package-command prompt.
+    '**/package.json',
     'pnpm-workspace.yaml',
     'justfile',
     'redocly.yaml',
@@ -65,6 +66,19 @@ export default {
     '**/.biome.json',
     '**/.biome.jsonc',
     '**/tsconfig*.json',
+  ],
+  // `pnpm*` also matches the filtered forms. A rule whose only wildcard is a trailing ` *` matches
+  // the bare command too, so with two a plain `pnpm install` or `pnpm i` runs unasked. self-update
+  // rewrites the pnpm pin in package.json; audit --fix writes overrides.
+  packageCommands: [
+    'pnpm* add *',
+    'pnpm* install *',
+    'pnpm* i *',
+    'pnpm* up*',
+    'pnpm self-update*',
+    'pnpm* audit *--fix*',
+    'npm install*',
+    'npm i *',
   ],
   ignore: ['node_modules', 'packages/contracts/generated', 'packages/contracts/dist'],
 } satisfies FrameDefinition

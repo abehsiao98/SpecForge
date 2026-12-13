@@ -40,6 +40,8 @@ export default {
     '**/.editorconfig',
     '**/.globalconfig',
   ],
+  // Each writes the version into Directory.Packages.props.
+  packageCommands: ['dotnet add *package *', 'dotnet package add *', 'dotnet package update*'],
   ignore: ['bin', 'obj', '/Generated', 'TestResults', '*.feature.cs'],
   test: 'dotnet test services/core',
   install: ['dotnet restore services/core'],

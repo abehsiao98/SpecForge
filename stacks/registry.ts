@@ -58,6 +58,10 @@ export type FrameDefinition = {
   // Globs from the project root that Claude Code may change only after the user agrees. One that
   // starts with **/ also guards files that do not exist yet.
   readonly protected: readonly string[]
+  // Commands that add or upgrade packages, and so change the version list: Claude Code asks the user
+  // before it runs one. Written as Claude Code's Bash permission rules (* is any text); init writes
+  // each for the PowerShell tool too.
+  readonly packageCommands: readonly string[]
   // Build and test output any skeleton may hold locally, which init does not copy (see isIgnored).
   readonly ignore: readonly string[]
 }
@@ -79,6 +83,8 @@ export type StackDefinition = {
   // Globs from the slot that Claude Code may change only after the user agrees. One that starts
   // with **/ also guards files that do not exist yet.
   readonly protected: readonly string[]
+  // Like FrameDefinition.packageCommands, for this stack's own package tools.
+  readonly packageCommands?: readonly string[]
   // Build and test output this skeleton may hold locally, beyond the frame's (see isIgnored).
   readonly ignore?: readonly string[]
   readonly test: string
@@ -145,6 +151,7 @@ const frameProblems = (frame: Partial<FrameDefinition> | undefined): readonly st
     install: isTextList(frame?.install),
     verify: isChecks(frame?.verify),
     protected: isTextList(frame?.protected),
+    packageCommands: isTextList(frame?.packageCommands),
     ignore: isTextList(frame?.ignore),
   })
 
@@ -160,6 +167,7 @@ const stackProblems = (stack: Partial<StackDefinition> | undefined, fills: reado
     packages: stack?.packages === undefined || isPackageSource(stack.packages),
     fills: stack?.fills === undefined || (isTextMap(stack.fills) && Object.keys(stack.fills).every((k) => fills.includes(k))),
     protected: isTextList(stack?.protected),
+    packageCommands: stack?.packageCommands === undefined || isTextList(stack.packageCommands),
     ignore: stack?.ignore === undefined || isTextList(stack.ignore),
     test: isText(stack?.test),
     install: isTextList(stack?.install),
