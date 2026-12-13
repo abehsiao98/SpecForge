@@ -43,6 +43,7 @@
   - 模板註解只留「不寫會被改壞」的一行原因；B 會改寫的檔案留給 B（`Program.cs`、測試 hooks、限流、web 的 fetch 與 Playwright 設定）。`typescript.md` 補兩條原則（`csharp.md` 已有）。CLAUDE.md 已縮。
   - 已刪：`docs/plans/`（含舊的第 2 次試跑 runbook，寫的是 C 之前的流程；E 的 runbook 另寫，見 `重構計畫.md` §10）、四份 brick 設計（registry、contracts、Hono core、Tier 1）、`skill-slim-design.md`。母設計 `2026-12-08-multi-stack-design.md` 保留，〈下一步〉改成現況。
   - 審查補回被刪文件裡還沒記到別處的兩項：.NET 不設 `applicationUrl`（寫進 `dotnet-api.md`）；justfile 的 `lint`、`build` 不含 .NET core（記進 B）。母設計註明與之後的文件衝突時以後者為準。
+  - 審查發現 F 的一個誤解：`catalogMode: strict` 只擋已列套件的其他版本，沒列的套件 `pnpm add` 會直接加進 catalog；Bash 指令也不受 `Edit(...)` 的確認管。規範與 `重構計畫.md` 已改正。要不要讓加套件的指令也跳確認，待使用者決定。
 
 ## A. init 改成 script
 
