@@ -1,7 +1,7 @@
 # 多 stack 支援設計（SpecForge）
 
 - 日期：2026-12-08
-- 狀態：**已核可**（2026-12-08）。Phase 1、Phase 2 第一塊（registry）已實作並在 `main`；後續 brick 見文末〈下一步〉。
+- 狀態：**已核可**（2026-12-08）。Phase 1、Phase 2 第一塊（registry）已實作並在 `main`；後續 brick 見文末〈下一步〉。之後的決定記在 `重構計畫.md` 與 `2026-12-12-slim-and-real-design.md`，與本文衝突時以它們為準。
 - 來源對話：brainstorming（superpowers:brainstorming）
 
 ## 意圖與為什麼
@@ -127,7 +127,7 @@ specs/truth/     contracts/openapi.yaml（核心權威契約）、features/...�
 
 **分期**
 - **Phase 1（已完成）= 命名／佈局正規化**：端名 canonical 化成 `core`/`web`（`mobile` 預留）、feature 目錄泛化為 `features/<end>/`、佈局搬成 `services/core` + `apps/web` + `packages/shared`。純機械式 rename／restructure；**不**建 registry、**不**加新 stack、**不**插 BFF。
-- **Phase 2+（擴充，之後依指示）**：registry ＋ 選 stack 機制、monorepo 殼泛化成可組合片段、onboarding 新 stack（Expo、Hono）、dual-BFF、`packages/contracts`。registry 設計見 `docs/2026-12-08-phase2-stack-registry-design.md`。Hono 的 BDD 工具、Expo 的驗收工具（Maestro/Detox…）、mobile emulator 能否在環境內跑 → 留到該步決定/驗證。
+- **Phase 2+（擴充，之後依指示）**：registry ＋ 選 stack 機制、monorepo 殼泛化成可組合片段、onboarding 新 stack（Expo、Hono）、dual-BFF、`packages/contracts`。registry 已實作，見 `stacks/`。Hono 的 BDD 工具、Expo 的驗收工具（Maestro/Detox…）、mobile emulator 能否在環境內跑 → 留到該步決定/驗證。
 
 **定案（對應 reviewer 八問）**
 1. **BFF 可選、非強制**。只有 web 的專案可直連 core（＝現有模板，不變）；BFF 在「多客戶端 / 需客戶端專屬調整」時才加。→ Phase 1 純結構泛化，**不插入 BFF**。
@@ -136,7 +136,7 @@ specs/truth/     contracts/openapi.yaml（核心權威契約）、features/...�
 4. **polyglot 版型**：TS 共用套件改名 `packages/shared`（避免與 `services/core` 衝突）；root `justfile`/prereq 橫跨 workspace；`core=.NET` 時 .NET solution 以 sibling 存在，橋接只靠「核心 OpenAPI 生成的 typed client」（獨立成 `packages/contracts`，BFF/UI 共用）；`packages/shared` 只留純 TS util（`Result`/`assert`/`ValueOf`），**ProblemDetails 等過線形狀改走契約 codegen、不再手寫**（見 H）。
 5. **profile vs 共用規則界線**：跨切面**框架規則**（ProblemDetails/RFC9457、UUID v7、no-auth、truth 單一契約、slice-isolation arch test）維持**共用**、在 profile 之上；**profile 只裝該 stack 的執行機制**（runner、容器策略、DSL→step 綁法、該 stack 的 codegen 如 .NET=NSwag / TS=openapi-ts、smoke 定義、骨架、地雷）。`tech-specs/` 維持每 stack 一份（之後加 Hono/Expo）；profile 與 tech-spec 分開但可同資料夾並置。
 6. **registry = plugin 內建；onboarding 是維護者/開發期工作**（在本 plugin repo 產出新 stack 的 template/profile/tech-spec 並 commit）。理由：init 一律從 `${CLAUDE_PLUGIN_ROOT}` 複製，新 stack 必須在 plugin 內才 init 得到。**不做**「使用者在自己專案 runtime 動態擴充 stack」。
-7. **驗證**：plugin 無 CI；smoke 由 init 對真實 toolchain 跑。Phase 1 驗證＝對 .NET+Next 跑 init 到底（Docker + Node/pnpm）。**mobile E2E 需模擬器，很可能無法在自動環境跑 → Expo 的 live smoke 走使用者手動（比照 MVP Task 10），留 Phase 2。**
+7. **驗證**：plugin 無 CI；smoke 由 init 對真實 toolchain 跑。Phase 1 驗證＝對 .NET+Next 跑 init 到底（Docker + Node/pnpm）。**mobile E2E 需模擬器，很可能無法在自動環境跑 → Expo 的 live smoke 走使用者手動，留 Phase 2。**
 8. **遷移無向後相容**：既有 `api`/`web`、`backend`/`frontend` 直接 `git mv` 到新版型，不留舊路徑。
 
 **本次範圍外（之後再談）**
@@ -144,12 +144,5 @@ specs/truth/     contracts/openapi.yaml（核心權威契約）、features/...�
 
 ## 下一步（流程）
 
-1. ✅ 使用者已核可架構 + 關鍵決定；✅ builder-check 完成、上述定案已回填。
-2. ✅ **Phase 1：實作完成（命名／佈局正規化；gates 綠），live init smoke 待使用者手動驗收**（見 `docs/plans/2026-12-08-multi-stack-phase1-acceptance.md`）。
-   - Phase 1 範圍僅限命名／佈局正規化；registry／選擇／onboarding 與新 stack（Expo mobile、Hono core、dual-BFF、`packages/contracts`）屬 Phase 2。
-3. ✅ **Phase 2 第一塊（registry＋init 選 stack＋`stack-onboard` 骨架）：實作完成並在 `main`**（設計 `docs/2026-12-08-phase2-stack-registry-design.md`、計畫 `docs/plans/2026-12-08-phase2-registry-brick.md`）；live smoke 驗收見 `docs/plans/2026-12-08-phase2-registry-acceptance.md`。
-4. Phase 2 後續 brick：使用者 2026-12-11「1再來2」改為**不等第 2 次試跑**、依序做（取代 2026-12-09「第 2 次試跑之後再定」）：
-   - ✅ `packages/contracts`（2026-12-11；設計 `docs/2026-12-11-packages-contracts-design.md`）
-   - ✅ Hono core（2026-12-12；設計 `docs/2026-12-12-hono-core-design.md`、計畫 `docs/plans/2026-12-12-hono-core.md`）：init 改由 profile 驅動、core 可選 .NET／Hono（不推薦），兩 core 的 Tier 1 回應逐探針一致（框架預設行為的已知差異見 `tech-specs/hono-api.md`）
-   - Expo mobile：下一塊
-   - dual-BFF：尚未排定
+- Phase 1、Phase 2 的 registry、`packages/contracts` 與 Hono core 都已完成；各自的計畫與設計文件已刪（見 git 歷史）。之後的改造見 `docs/2026-12-12-slim-and-real-design.md`。
+- Expo mobile 與 dual-BFF 尚未排定，時機依使用者指示（`重構計畫.md` §10）。

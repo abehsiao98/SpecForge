@@ -1,20 +1,17 @@
 <Project>
 
-  <!-- Central Package Management: every package version of services/core is here. init pins each
-       floating version to the newest release inside it; each stays within one major (within one minor
-       below 1.0), so a new major shows up as a proposal instead of reaching new projects. -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
 
-  <!-- Packages tied to the framework keep its major (net10.0 → 10): major 11 supports only net11.0,
-       and restore fails with NU1202. Reqnroll and its two companions ship together: keep one version. -->
   <ItemGroup>
+    <!-- These three keep the target framework's major: a newer major fails restore (NU1202). -->
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.*" />
     <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.*" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="10.*" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.*" />
     <PackageVersion Include="TngTech.ArchUnitNET.xUnit" Version="0.13.*" />
+    <!-- Reqnroll ships with its two companions: one version for all three. -->
     <PackageVersion Include="Reqnroll" Version="3.*" />
     <PackageVersion Include="Reqnroll.Tools.MsBuild.Generation" Version="3.*" />
     <PackageVersion Include="Reqnroll.xUnit" Version="3.*" />

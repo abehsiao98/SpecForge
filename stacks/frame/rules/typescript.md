@@ -16,6 +16,8 @@ paths:
 4. **顯式優於隱式**：嚴禁 `!`（non-null assertion）。用 `??` / `?.` / narrowing / `assertDefined` 處理。
 5. **錯誤即型別**：可預期的失敗是回傳值（`Result<T, E>`），不是例外；`throw` 限定三處。
 6. **資料驅動**：型別盡量從 Zod schema / OpenAPI 推導（`z.infer`），不手寫重複定義。
+7. **註解只寫為什麼**：只在不寫原因就容易被改壞的地方留一行。
+8. **淺巢狀、提早 return、一個函式只做一件事。**
 
 ---
 

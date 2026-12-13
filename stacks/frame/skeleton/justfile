@@ -1,14 +1,5 @@
-# === {{PROJECT_TITLE}} Task Runner ===
-# Usage: just <recipe> [args...]
-# List all recipes: just --list
-#
-# 規劃與實作流程由 Claude Code skills 驅動（/specify、/build），見 specs/truth/techstack.md。
-# 這裡只放建置、測試與檢查指令。
-
 set dotenv-load
 set windows-shell := ["powershell.exe", "-NoProfile", "-Command"]
-
-# === Check ===
 
 # Every check of every end: contract lint, lint, type check, architecture and BDD tests
 check:
@@ -18,17 +9,11 @@ check:
 lint-contracts:
     pnpm exec redocly lint specs/truth/contracts/openapi.yaml
 
-# === Test ===
-
 {{TEST_RECIPES}}
-
-# === Codegen ===
 
 # Regenerate clients / schemas from specs/truth/contracts/openapi.yaml
 generate:
     pnpm -r generate
-
-# === Build & Lint ===
 
 build package:
     pnpm --filter {{package}} build
@@ -38,8 +23,6 @@ build-all:
 
 lint:
     pnpm -r lint
-
-# === Dev ===
 
 dev package:
     pnpm --filter {{package}} dev

@@ -201,7 +201,7 @@ type Names = {
   readonly dbName: string
 }
 
-// The title lands in JSX, a TS string, a double-quoted YAML string and a justfile comment.
+// The title lands in JSX, a TS string and a double-quoted YAML string.
 const UNSAFE_IN_TITLE = /["'`\\{}<>\r\n]/
 const KEBAB = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 

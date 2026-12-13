@@ -3,12 +3,11 @@ packages:
   - "packages/*"
   # 有 package.json 的 slot 才是 pnpm 套件，其餘 pnpm 會忽略。
   - "services/*"
-# pnpm add 一律寫精確版號，並且只能用 catalog 的版本。
+# 版本由使用者決定：pnpm add 只用已列的版本；沒列的套件會被直接加進 catalog，加之前先問使用者。
 savePrefix: ""
 catalogMode: strict
 # --filter 對不到任何套件時要失敗，不能什麼都沒跑就算通過。
 failIfNoMatch: true
-# 所有套件的版本只寫在這裡，package.json 以 "catalog:" 引用。
 catalog:
   # typescript-eslint 8 的 peer 範圍只到 typescript <6.1。
   typescript: ~6.0.0
@@ -26,5 +25,5 @@ catalog:
   {{CATALOG}}
 # 依賴的 build script 預設被擋；未列出者 pnpm 11 起直接報 ERR_PNPM_IGNORED_BUILDS。
 allowBuilds:
-  "@biomejs/biome": false # postinstall 只檢查平台 binary 是否存在，不需執行
+  "@biomejs/biome": false
   {{ALLOW_BUILDS}}

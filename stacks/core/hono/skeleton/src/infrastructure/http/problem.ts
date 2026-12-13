@@ -6,7 +6,6 @@ import type { AppError } from '../../domain/errors.ts'
 
 type ProblemMeta = { readonly type: string; readonly title: string }
 
-// Statuses outside this table fall back to about:blank and Node's phrase.
 export const PROBLEM_META: Readonly<Record<number, ProblemMeta>> = {
   400: { type: 'https://tools.ietf.org/html/rfc9110#section-15.5.1', title: 'Bad Request' },
   401: { type: 'https://tools.ietf.org/html/rfc9110#section-15.5.2', title: 'Unauthorized' },

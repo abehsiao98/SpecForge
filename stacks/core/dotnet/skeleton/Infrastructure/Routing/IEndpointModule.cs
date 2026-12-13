@@ -1,7 +1,6 @@
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Routing;
 
-// A slice registers its own services (its handlers) and maps its endpoints here, so a new feature
-// only adds files and Program.cs stays as it is.
+// Each slice registers its services and maps its endpoints here, so Program.cs never changes.
 public interface IEndpointModule
 {
     void AddServices(IServiceCollection services)

@@ -39,10 +39,10 @@
   - 提前做完：B 的 Redocly 鎖版（`just lint-contracts`，hook 也改呼叫它）；D 的 `onError` 標頭說明搬進 `hono-api.md`。
   - 留給 B：.NET `ScenarioHooks.cs` 改成動態清表後列入受保護路徑；測試用的 Postgres 映像標籤（`postgres:17`）沒有鎖版，B 加 `compose.yaml` 時讓開發與測試共用同一個版本來源。留給 C：`skills/tasks/templates/tasks.example.md` 的 TS 範例隨 tasks.md 改寫。
   - 實機：Hono＋web、.NET＋web 全新專案全綠，`just check` 綠；hook、`outdated`、用註解關規則會被擋，都實測過。測試目錄放在 %TEMP% 時，Windows 的自動清理（SilentCleanup）會刪掉 node_modules 裡的空檔案（pnpm 硬連結讓它們看起來很舊），跑檢查前要重新 `pnpm install --force`。
-- D 的清理：A 沒動到的模板檔註解已清（B 會改寫的檔案留給 B），CLAUDE.md 已縮。待做：
-  - A 動過的模板檔註解（csproj、`pnpm-workspace.yaml`、justfile、frame `.gitignore`）；`typescript.md` 補兩條原則。
-  - 刪除已執行完的計畫與設計文件（`docs/plans/`、四份 2026-12-08～12 的 brick 設計、`skill-slim-design.md`）。要搬的「Hono `onError` 會丟掉 `HTTPException` 自帶標頭」F 已寫進 `hono-api.md`（「不做兩 core 比對工具」已寫進 `重構計畫.md` §7）。
-  - 這些做完後：全新專案實機驗證、subagent 審查、commit。
+- D 的清理：完成（2026-12-13）。
+  - 模板註解只留「不寫會被改壞」的一行原因；B 會改寫的檔案留給 B（`Program.cs`、測試 hooks、限流、web 的 fetch 與 Playwright 設定）。`typescript.md` 補兩條原則（`csharp.md` 已有）。CLAUDE.md 已縮。
+  - 已刪：`docs/plans/`（含舊的第 2 次試跑 runbook，寫的是 C 之前的流程；E 的 runbook 另寫，見 `重構計畫.md` §10）、四份 brick 設計（registry、contracts、Hono core、Tier 1）、`skill-slim-design.md`。母設計 `2026-12-08-multi-stack-design.md` 保留，〈下一步〉改成現況。
+  - 審查補回被刪文件裡還沒記到別處的兩項：.NET 不設 `applicationUrl`（寫進 `dotnet-api.md`）；justfile 的 `lint`、`build` 不含 .NET core（記進 B）。母設計註明與之後的文件衝突時以後者為準。
 
 ## A. init 改成 script
 
@@ -107,6 +107,7 @@
 - **限流預設**：兩個 core 都改成「整個實例每秒 100 次」的洪水保護，可用環境變數調整；同時修正 Program.cs 裡錯誤的說明。
 - **shadcn 元件不套 house style**：Tailwind 與 shadcn 照原決定由 /build 按功能安裝。骨架先讓 `components/ui/**`（shadcn 產生的元件）不套 house style 的兩條規則，並實測加入 shadcn 元件後 lint 與型別檢查仍會過。
 - **小修**：.NET 的 `CORS_ORIGIN` 為空字串時拒絕啟動，與 Hono 一致。
+- **justfile 的其他 recipe**（D 審查）：`lint`、`build`、`build-all` 只跑 pnpm 套件，選 .NET 時不含 core。和 `just dev` 一起改成由 stack 提供，或刪掉（`just check` 已涵蓋 lint）。
 - **.NET 工具鏈鎖版**（F 審查）：建專案時寫 `global.json`（`rollForward: latestFeature`），`AnalysisLevel` 固定在主版號（例如 `10.0-recommended`），拿掉 `LangVersion latest`；否則裝了較新 SDK 的機器會啟用新的 analyzer 規則，`just check` 無故變紅。`global.json` 要放在 dotnet 指令的工作目錄，和「拆成兩個專案」一起決定指令從哪裡執行。
 - **body 上限的 baseline scenario**（F 審查）：baseline 加「超過上限回 413」，兩個 core 一起驗。.NET 的上限設在 Kestrel，測試用的 TestServer 不經過 Kestrel，要先找到測得到的做法。
 
@@ -145,3 +146,5 @@
 第 2 次試跑：init → /specify → /build → 全綠，並實際用 `just dev` 操作成品；另跑 2 個 eval。
 
 另外觀察：實作途中有沒有繞過 data-plan 直接改資料結構（DBML 與程式對不上）；受保護骨架的確認會不會太常跳出來。
+
+版本提案（2026-12-13 使用者決定先不升）：TypeScript 7 等 typescript-eslint 支援；.NET 11 要整個 .NET stack 一起換。E 試跑完再評估。
