@@ -1,3 +1,12 @@
+Health:
+  type: object
+  description: 健康檢查的回應。
+  required:
+    - status
+  properties:
+    status:
+      type: string
+      description: 服務在運作時是 `ok`。
 ProblemDetails:
   type: object
   description: RFC 9457 錯誤回應；所有 4xx / 5xx response 共用此形狀。

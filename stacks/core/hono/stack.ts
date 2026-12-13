@@ -12,8 +12,6 @@ export default {
 # drizzle-orm 與 drizzle-kit 沒有宣告彼此的相容範圍，要一起升級：drizzle-kit 寫的 migration 由 drizzle-orm 套用。
 drizzle-orm: ^0.45.0
 drizzle-kit: ^0.31.0
-pg: ^8.0.0
-"@types/pg": ^8.0.0
 "@cucumber/cucumber": ^13.0.0
 "@testcontainers/postgresql": ^12.0.0`,
     ALLOW_BUILDS: `cpu-features: false # 來自 @testcontainers/postgresql → dockerode → ssh2：可選的原生加速
@@ -40,6 +38,16 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
   test: 'pnpm --filter core test:bdd',
   dev: 'pnpm --filter core dev',
   migration: 'pnpm --filter core exec drizzle-kit generate --name {{name}}',
+  testServer: {
+    run: 'pnpm --filter core start',
+    env: {
+      // In development the core applies the migrations when it starts.
+      NODE_ENV: 'development',
+      PORT: '5100',
+      DATABASE_URL: 'postgres://postgres:dev-only-postgres-password@localhost:5433/{{PROJECT_DB_NAME}}',
+      CORS_ORIGIN: 'http://localhost:3100',
+    },
+  },
   install: [],
   verify: [
     { run: 'pnpm --filter core lint' },

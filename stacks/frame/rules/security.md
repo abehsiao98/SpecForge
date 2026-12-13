@@ -37,7 +37,7 @@ paths:
 
 **各端 Tier-1 之上的 delta**：
 - **core**：純 JSON API；回應 CSP 用 `default-src 'none'`（§4；若某端點改供 HTML，該端點要自己放寬、別繼承）。
-- **web（BFF）**：server 密鑰不漏到 client；BFF 收到的輸入一律驗證；呼叫後端只走該端規範指定的包裝（G-1、G-3 擋 SSRF）；有 session 時 cookie 照 §2。
+- **web（BFF）**：server 密鑰不漏到 client；BFF 收到的輸入一律驗證；呼叫後端只用契約生成的 client（G-1、G-3 擋 SSRF）；有 session 時 cookie 照 §2。
 - **mobile**：
   - app 內**不放私鑰／API secret／簽章金鑰**等機密憑證（binary 可反解）；公開識別碼（如 PKCE 的 OAuth `client_id`）可放；密鑰留 mobile-BFF。
   - token 存系統的安全儲存（Keychain／Keystore），不放明文。
@@ -128,7 +128,7 @@ CSP 高度依賴應用內容，故骨架**只預設與內容無關的指令**：
 
 | 編號 | 規則 | 適用端 |
 |:---|:---|:---|
-| **G-1** | 前端呼叫後端只走該端規範指定的包裝，不直接用原生 `fetch()` | web、mobile |
+| **G-1** | 前端呼叫後端只用由契約生成的 client（位置見該端規範），後端位址只在該端規範指定的一處由環境變數設定；不直接用原生 `fetch()` 等自己發請求的方式 | web、mobile |
 | **G-2** | 禁止 `eval()` / `new Function()` | 全部 |
 | **G-3** | Server-side 對外請求的 base URL 必須來自環境變數，禁止拼接 user input（SSRF） | web、mobile 的 BFF |
 | **G-4** | Cookie 設定必須符合 §2 規範 | 全部 |

@@ -68,6 +68,17 @@
     - 版本來源的寬鬆讀法（compose 映像、工具清單）改得比改寫寬，才接得住漏網的範圍。`just dev` 的說明註明新的 migration 要重開才套用。
   - `db-test`（web 測試用）延到 B ③，那時才有人用。
   - 實機：.NET＋web 與 Hono＋web 全新專案全綠，`just check` 綠。加一張表、跑 `just migration` 後 `just check` 綠。`just dev` 下 core `/health` 與 web 都回 200，開發資料庫有新表、migration 已套用（只開給本機的 port 也連得上），停掉後兩個都關。改模型不產 migration，core 測試紅（.NET 是 EF Core 的 PendingModelChangesWarning）；Hono 的欄位改名也是紅，沒有停下來問。
+- B ③（web 接真後端、呼叫後端只有一條路）：完成（2026-12-13）。
+  - `compose.yaml` 加 `db-test`（和 `db` 共用一段設定；port 5433，資料放 tmpfs）。core 的 stack 宣告 `testServer`，init 寫成 `just core-for-tests`：core 聽 5100、連 `db-test`（每次重建）、允許 `http://localhost:3100` 呼叫，啟動時套用 migration。`pg` 移到 frame 的 catalog（web 的測試也用）。
+  - web 測試：Playwright 起 `just core-for-tests` 與 port 3100 的 `next dev`，不攔截請求；每個 scenario 前清空所有表（名稱以 `__` 開頭的 migration 歷史除外），只用一個 worker；跑完由 `e2e/teardown.ts` 移除 `db-test`（每個專案都用 port 5433）。core 的 stdout 不顯示（.NET 的 EF Core 在新資料庫上第一次 migrate 會記一筆預期中的查詢失敗，混進測試輸出會誤導；建置錯誤在先跑的 core 測試就看得到）。step 直接用契約的 client，`e2e/fixtures.ts` 已把它指向測試 core。
+  - Next 16 不讓同一個輸出目錄跑兩個 dev server：測試的輸出目錄改成 `.next/e2e`，`just dev` 開著也能跑。`next-env.d.ts` 不進版控，`typecheck` 先跑 `next typegen`。
+  - 呼叫後端只經 `lib/api.ts`：契約套件也匯出 client（hey-api 的 `includeInEntry`），`lib/api.ts` 用 `NEXT_PUBLIC_API_BASE_URL` 設定位址、拒絕送往其他主機的呼叫，再匯出全部；`serverFetch`／`clientFetch` 與 `server-only` 刪除。ESLint 擋 `fetch`（含 `window`、`globalThis`、`self`、`global` 上的）、`XMLHttpRequest`、`EventSource`、`navigator.sendBeacon`、Node 的 http 模組，以及在 `lib/api.ts` 與測試以外引用契約套件的值（型別可以）。頁面只認 `.tsx`／`.ts`（`pageExtensions`）。G-1 改寫；`.env.development` 提供開發用的位址。
+  - 契約加 `/health`（`getHealth`）。web 的 `/backend-status` 從瀏覽器呼叫它，smoke 多一條 scenario 驗整條路；這頁受保護。`/health` 不會回 4xx，Redocly 的 `operation-4xx-response` 用 `.redocly.lint-ignore.yaml` 放行這一處（受保護）。
+  - 實機發現：.NET 的 `just dev` 執行中鎖住 `bin/` 的檔案，同時跑 `just check` 會建置失敗（MSB3027）。`dev` 改用自己的建置輸出（`--artifacts-path Api/bin/watch`）；`adding-a-stack.md` 補上「`dev` 不和檢查共用建置輸出」。
+  - 審查補強：測試資料庫用完移除；`lib/api.ts` 在執行時擋其他主機（原本只靠 lint，呼叫時自帶 `baseUrl` 擋不到）；多擋幾種自己發請求的方式與 `.js` 頁面（見上）；smoke 的定位限在 `main` 裡（Next 的 dev 指示器也是 `role=status`）；單元測試確認測試資料庫、core 與 web 的位址一致，清表只碰得到測試資料庫；Hono 的連線池加 error listener，資料庫重啟（或測試移除資料庫）時 process 不會當掉。
+  - 不處理：用動態 `import()` 引用契約套件，lint 擋不到，但這樣拿到的 client 沒有位址，呼叫不會成功；`next build` 會清掉 `.next/e2e`，只在測試進行中同時 build 才有影響。
+  - 留給 B ④：web 測試和 core 共用限流額度（現在每分鐘 100 次，改成每秒 100 次後才不會撞到）；新 clone 要先 `just generate`（`lib/api.ts` 在執行時引用契約套件），由 `postinstall` 解決。
+  - 實機：.NET＋web 與 Hono＋web 全新專案全綠、`just check` 綠，跑完不留 `db-test`。lint 擋下 `fetch`、`window.fetch`、`global.fetch`、`XMLHttpRequest`、`navigator.sendBeacon`、`node:http` 與在 `components/` 引用契約套件的值，型別與測試的引用照過；`lib/api.ts` 擋下自帶 `baseUrl` 與改 `setConfig` 的呼叫。加一張表、跑 `just migration` 後，web scenario 證明每個 scenario 前已清空、migration 歷史還在。`just dev` 開著時 `just check` 綠（.NET 改用自己的建置輸出之後）；`.jsx` 頁面是 404；開發中的 `/backend-status` 在瀏覽器顯示 ok。最終版（不顯示 core 的 stdout）再建兩個全新專案，`just check` 綠。
 
 ## A. init 改成 script
 

@@ -63,6 +63,7 @@ export default {
     'justfile',
     'compose.yaml',
     'redocly.yaml',
+    '.redocly.lint-ignore.yaml',
     // At any depth: ESLint uses the config nearest to each file, so a new one would override these.
     '**/eslint.config.*',
     '**/biome.json',

@@ -8,7 +8,8 @@
   - `slot`、需要的工具、安裝與檢查指令、techstack.md 的片段（不寫版號；npm 以外的套件要寫版本清單在哪個檔案）。
   - `verify`：lint、型別檢查、架構測試、BDD 測試；init 建專案時逐一執行，`just check` 也是跑這些。跑 scenario 的檢查要寫 `count`：`pattern` 的第 1 組抓通過數，`sample` 放一行 runner 實際印出的摘要（靜態測試用它驗 pattern）。0 個算失敗。
   - 指令需要固定的環境變數時寫在 `env`。
-  - `dev`：這一端的開發伺服器，`just dev` 先起開發用資料庫（frame 的 `compose.yaml`），再同時跑各端的 `dev`。core 另寫 `migration`（core 擁有資料庫）：`just migration <名稱>` 跑它，`{{name}}` 是 migration 名稱。開發環境啟動時要自動套用 migration，測試也從 migration 建資料庫，不另外建表；PostgreSQL 映像讀 `compose.yaml`。
+  - `dev`：這一端的開發伺服器，`just dev` 先起開發用資料庫（frame 的 `compose.yaml`），再同時跑各端的 `dev`。core 另寫 `migration`（core 擁有資料庫）：`just migration <名稱>` 跑它，`{{name}}` 是 migration 名稱。開發環境啟動時要自動套用 migration，測試也從 migration 建資料庫，不另外建表；PostgreSQL 映像讀 `compose.yaml`。`dev` 不和 `test`、`verify`、`testServer` 共用建置輸出：執行中的程式可能鎖住自己的檔案，而 `just dev` 開著時 `just check` 也要能跑。
+  - core 也寫 `testServer`，前端的測試用 `just core-for-tests` 起它：`run` 在專案根目錄執行，`env` 讓它聽 port 5100、連 `compose.yaml` 的 `db-test`（localhost:5433，每次重建）、允許 `http://localhost:3100` 呼叫，並在啟動時套用 migration。前端的測試在每個 scenario 前清空 `public` 裡的表，只留名稱以 `__` 開頭的，所以 migration 歷史表要放在 `public` 以外，或名稱以 `__` 開頭。
   - `protected`：從 slot 起算的 glob；以 `/` 開頭的從專案根目錄起算，用來保護 `root/` 的檔案。init 寫進專案的 `.claude/settings.json`，Claude Code 改這些檔案前會先問使用者。至少包含資安管線、執行資安基線的步驟、測試 harness，以及 lint、型別、架構測試的設定；不要包含 /build 日常要改的檔案（例如資料表定義、step 共用的狀態）；/build 每個功能都要做的事（例如註冊新的 handler）要讓骨架自動處理。以 `**/` 開頭的 glob 連還不存在的檔案也保護：能關掉 lint 或 analyzer 的設定檔（例如 .NET 的 `**/.editorconfig`）用這種寫法。frame 已保護任何深度的 ESLint、Biome、tsconfig 設定與 `package.json`。
   - `packageCommands`：這個 stack 自己的套件工具裡，會加套件或升版本的指令，寫法同 Claude Code 的 Bash 權限規則（`*` 比對任意文字）。init 寫成 Bash 與 PowerShell 兩種 `ask` 規則（Windows 上 Claude 也用 PowerShell 跑指令），執行前先問使用者。只有一個 `*`、而且是結尾的 ` *` 時，也會比對到不帶參數的指令：不想擋不帶參數的就寫兩個 `*`（例如 `pnpm* install *`）。pnpm 與 npm 的 frame 已列。
   - `ignore`：骨架在本機可能有的建置與測試輸出（例如 `bin`、`obj`），init 不複製。不含 `/` 的比對任何深度的名稱，含 `/` 的比對從骨架根目錄起算的路徑。
@@ -27,6 +28,7 @@
    - Docker 映像：frame 的 `compose.yaml` 寫主版號（`postgres:17`），由 frame 的 `docker.ts` 換成該主版號最新的 `主.次` 標籤；core 的測試讀這裡的映像，不另寫版本。
    - 範圍用該生態系的原生寫法（`^5.0.0`、`10.*`），限制在一個主版號內（1.0 以下限制在一個次版號：`^0.13.0`、`0.13.*`）：新的主版號才會列在 init 的 ℹ 報告裡讓使用者決定，不會直接進到新專案。init 換成範圍內最新的穩定版。/build 之後才會裝的套件也列進來，版本在建專案時一起鎖定。
    - 跟框架綁死的套件，範圍要限在框架的主版號（例如 net10.0 用 `10.*`）。
+5. **前端的測試打真的 core**：測試自己起 `just core-for-tests` 與前端（web 用 port 3100），不攔截、不假造後端回應；每個 scenario 前清空測試資料庫，一次只跑一個 scenario，跑完以 `just db-test-stop` 移除它（每個專案的測試資料庫都用 port 5433）；`just dev` 開著時也要能跑。呼叫後端只用由契約生成的 client（security.md G-1）。
 
 ## 驗證
 

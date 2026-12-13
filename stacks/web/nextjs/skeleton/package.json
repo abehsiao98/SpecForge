@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint . && biome check .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test:bdd": "bddgen && playwright test"
   },
   "dependencies": {
@@ -16,7 +16,6 @@
     "next": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "server-only": "catalog:",
     "zod": "catalog:",
     "zustand": "catalog:"
   },
@@ -26,11 +25,13 @@
     "@{{PROJECT_NAME}}/tsconfig": "workspace:*",
     "@playwright/test": "catalog:",
     "@types/node": "catalog:",
+    "@types/pg": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "eslint": "catalog:",
     "eslint-import-resolver-typescript": "catalog:",
     "eslint-plugin-boundaries": "catalog:",
+    "pg": "catalog:",
     "playwright-bdd": "catalog:",
     "typescript": "catalog:"
   }

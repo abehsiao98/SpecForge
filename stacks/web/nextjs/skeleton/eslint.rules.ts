@@ -1,6 +1,10 @@
 import sharedConfig from '@{{PROJECT_NAME}}/eslint-config'
 import boundaries from 'eslint-plugin-boundaries'
 
+const NO_FETCH = 'Call the backend through lib/api.ts, not fetch (security.md G-1).'
+const OWN_REQUEST = 'Call the backend through lib/api.ts (security.md G-1).'
+const NODE_HTTP = ['http', 'https', 'http2'].flatMap((name) => [name, `node:${name}`])
+
 // Unannotated: typescript-eslint's type misfits Linter.Config under exactOptionalPropertyTypes.
 export default [
   ...sharedConfig,
@@ -12,16 +16,40 @@ export default [
     rules: {
       'no-restricted-globals': [
         'error',
-        {
-          name: 'fetch',
-          message: 'Use serverFetch / clientFetch, not native fetch (security.md G-1).',
-        },
+        { name: 'fetch', message: NO_FETCH },
+        { name: 'XMLHttpRequest', message: OWN_REQUEST },
+        { name: 'EventSource', message: OWN_REQUEST },
+      ],
+      'no-restricted-properties': [
+        'error',
+        { object: 'window', property: 'fetch', message: NO_FETCH },
+        { object: 'globalThis', property: 'fetch', message: NO_FETCH },
+        { object: 'self', property: 'fetch', message: NO_FETCH },
+        { object: 'global', property: 'fetch', message: NO_FETCH },
+        { object: 'navigator', property: 'sendBeacon', message: OWN_REQUEST },
       ],
     },
   },
   {
-    files: ['lib/server-fetch.ts', 'lib/client-fetch.ts'],
-    rules: { 'no-restricted-globals': 'off' },
+    // lib/api.ts sets the backend's address before the app calls it; the tests set the test core's.
+    // Types may come from anywhere.
+    files: ['**/*.ts', '**/*.tsx'],
+    ignores: ['lib/api.ts', 'e2e/**'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@{{PROJECT_NAME}}/contracts',
+              allowTypeImports: true,
+              message: 'Import it from lib/api.ts, which sets the address (security.md G-1).',
+            },
+            ...NODE_HTTP.map((name) => ({ name, allowTypeImports: true, message: OWN_REQUEST })),
+          ],
+        },
+      ],
+    },
   },
   {
     files: ['e2e/**/*.ts'],
@@ -70,40 +98,6 @@ export default [
             {
               from: { element: { type: 'store' } },
               allow: { to: { element: { type: 'lib' } } },
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    files: ['app/**/page.tsx', 'app/**/layout.tsx', 'app/api/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['**/client-fetch*', '**/clientFetch*'],
-              message:
-                'RSC/Route Handlers must use serverFetch, not clientFetch (security.md G-1).',
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    files: ['components/**/*.tsx'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: ['**/server-fetch*', '**/serverFetch*', 'next/headers'],
-              message:
-                'Client Components must use clientFetch, not serverFetch/cookies() (security.md G-1).',
             },
           ],
         },

@@ -11,7 +11,6 @@ react: ^19.0.0
 react-dom: ^19.0.0
 "@types/react": ^19.0.0
 "@types/react-dom": ^19.0.0
-server-only: ^0.0.1
 zustand: ^5.0.0
 "@playwright/test": ^1.0.0
 playwright-bdd: ^9.0.0
@@ -28,13 +27,15 @@ lucide-react: ^1.0.0
 tw-animate-css: ^1.0.0`,
     ALLOW_BUILDS: 'sharp: true',
   },
-  // The security headers, the only ways to call the backend, the baseline steps and the lint, type
-  // and test settings.
+  // The security headers, the one way to call the backend, the baseline steps and the page they call
+  // the core from, the test database's reset and teardown, and the lint, type and test settings.
   protected: [
     'next.config.ts',
-    'lib/server-fetch.ts',
-    'lib/client-fetch.ts',
+    'lib/api.ts',
     'e2e/steps/smoke.steps.ts',
+    'app/backend-status/**',
+    'e2e/hooks.ts',
+    'e2e/teardown.ts',
     'playwright.config.ts',
     'eslint.rules.ts',
   ],
@@ -62,10 +63,10 @@ tw-animate-css: ^1.0.0`,
 | Client 狀態 | \`Zustand\` | client 端 UI 狀態 |
 | 伺服器資料 | \`TanStack Query\` | Client Component 的資料抓取與快取；由 \`/build\` 按功能安裝 |
 | API client | \`@hey-api/openapi-ts\`（client plugin：\`@hey-api/client-fetch\`，內建） | 消費 \`packages/contracts\` 由 \`specs/truth/contracts/openapi.yaml\` 生成的型別安全 client（web／mobile 共用） |
-| 呼叫後端 | \`serverFetch\` / \`clientFetch\`（\`lib/\`） | 禁止原生 \`fetch()\`；base URL 只來自 \`NEXT_PUBLIC_API_BASE_URL\` |`,
+| 呼叫後端 | \`lib/api.ts\`（契約生成的 client） | 禁止原生 \`fetch()\`；後端位址只在這裡由 \`NEXT_PUBLIC_API_BASE_URL\` 設定 |`,
     data: [],
     tests: [
-      '| 前端 BDD techstack | `playwright-bdd`（`Playwright` + Gherkin） | web E2E：`bddgen` 由 `specs/truth/features/web/` Gherkin 產生測試後以 `playwright test` 執行，操作畫面並對到後端權威狀態 |',
+      '| 前端 BDD techstack | `playwright-bdd`（`Playwright` + Gherkin） | web E2E：`bddgen` 由 `specs/truth/features/web/` Gherkin 產生測試後以 `playwright test` 執行，操作畫面、打真的 core（測試資料庫在每個 scenario 前清空） |',
       '| 架構守門（web） | `eslint-plugin-boundaries` | 切片與層級隔離 |',
       '| Lint / Format（web） | `ESLint` + `Biome` | 型別安全規則與排版 |',
     ],

@@ -281,6 +281,19 @@ const justRecipes = (stacks: readonly Stack[]): string => {
 const devRecipes = (stacks: readonly Stack[]): string =>
   stacks.map((s) => `# Run the ${s.end} end's dev server\ndev-${s.end}:\n    ${s.dev}`).join('\n\n')
 
+// The core's test server for `just core-for-tests`. Each variable is a parameter with a default,
+// which just exports to the command. The values hold the project's names, which fill does not reach
+// inside the values it puts in.
+const coreForTests = (stacks: readonly Stack[], names: Names): Readonly<Record<string, string>> => {
+  const server = stacks.find((s) => s.testServer !== undefined)?.testServer
+  return {
+    CORE_TEST_ENV: Object.entries(server?.env ?? {})
+      .map(([name, value]) => `$${name}='${fill(value, nameValues(names))}'`)
+      .join(' '),
+    CORE_TEST_RUN: fill(server?.run ?? '', nameValues(names)),
+  }
+}
+
 // `just check` runs what init runs to verify a new project.
 const checks = (frame: Frame, stacks: readonly Stack[]): readonly Check[] => [
   ...frame.verify,
@@ -481,6 +494,7 @@ const assemble = (
     DEV_SERVERS: stacks.map((s) => `dev-${s.end}`).join(' '),
     DEV_RECIPES: devRecipes(stacks),
     MIGRATION_COMMAND: stacks.flatMap((s) => s.migration ?? []).join('\n'),
+    ...coreForTests(stacks, names),
     CHECK_COMMANDS: checks(frame, stacks)
       .map((check) => check.run)
       .join('\n'),

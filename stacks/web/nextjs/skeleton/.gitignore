@@ -3,3 +3,5 @@ out/
 .features-gen/
 playwright-report/
 test-results/
+# Next 每次 dev、build 都會改寫它；typecheck 先用 next typegen 產生
+next-env.d.ts

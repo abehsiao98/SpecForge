@@ -9,16 +9,27 @@ const testDir = defineBddConfig({
     '../../specs/baseline/web/**/*.feature',
   ],
   // fixtures.ts must be listed: bddgen imports the custom `test` from it ("Can't guess test instance" otherwise).
-  steps: ['e2e/fixtures.ts', 'e2e/steps/**/*.ts'],
+  steps: ['e2e/fixtures.ts', 'e2e/hooks.ts', 'e2e/steps/**/*.ts'],
 })
+
+// A core and a web of their own, on other ports than `just dev`, which may be running.
+const CORE = 'http://localhost:5100'
+const WEB = 'http://localhost:3100'
 
 export default defineConfig({
   testDir,
-  use: { baseURL: process.env['BASE_URL'] ?? 'http://localhost:3000' },
+  globalTeardown: './e2e/teardown.ts',
+  // Every scenario empties the test database, so no two may run at once.
+  workers: 1,
+  use: { baseURL: WEB },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  webServer: {
-    command: 'pnpm dev',
-    url: process.env['BASE_URL'] ?? 'http://localhost:3000',
-    reuseExistingServer: !process.env['CI'],
-  },
+  webServer: [
+    { command: 'just core-for-tests', url: `${CORE}/health`, timeout: 180_000 },
+    {
+      command: 'pnpm exec next dev --port 3100',
+      url: WEB,
+      // Its own build directory: Next refuses a second dev server on one.
+      env: { NEXT_PUBLIC_API_BASE_URL: CORE, NEXT_DIST_DIR: '.next/e2e' },
+    },
+  ],
 })

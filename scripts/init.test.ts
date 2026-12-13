@@ -272,6 +272,13 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.ok(ask.includes("Edit(/compose.yaml)"));
   const dotnetJustfile = dotnet.find((o) => o.path.replaceAll("\\", "/") === "/p/justfile")?.text ?? "";
   assert.match(dotnetJustfile, /\nmigration name:\n {4}dotnet ef migrations add \{\{name\}\} --project services\/core\/Api /);
+  // The project's names are filled into the core's test server too.
+  assert.match(
+    dotnetJustfile,
+    /\ncore-for-tests \$ASPNETCORE_ENVIRONMENT='Development' [^\n]*\$ConnectionStrings__DefaultConnection='Host=localhost;Port=5433;Database=my_shop_dev;[^']*' [^\n]*: db-test\n {4}dotnet run --project services\/core\/Api --no-launch-profile\n/,
+  );
+  const dotnetWorkspace = dotnet.find((o) => o.path.replaceAll("\\", "/") === "/p/pnpm-workspace.yaml")?.text ?? "";
+  assert.match(dotnetWorkspace, /\n {2}pg: \^8\.0\.0\n/);
 
   assert.match(text(".claude/rules/core/hono-api.md"), /^---\npaths:\n {2}- "services\/core\/\*\*"\n---\n\n# /);
   assert.match(text(".claude/rules/web/nextjs-web.md"), /^---\npaths:\n {2}- "apps\/web\/\*\*"\n/);
@@ -281,12 +288,62 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.match(text("justfile"), /\n\[parallel\]\n\[private\]\nservers: dev-core dev-web\n/);
   assert.match(text("justfile"), /\ndev-core:\n {4}pnpm --filter core dev\n\n# .*\ndev-web:\n {4}pnpm --filter web dev\n/);
   assert.match(text("justfile"), /\nmigration name:\n {4}pnpm --filter core exec drizzle-kit generate --name \{\{name\}\}\n/);
-  assert.match(text("compose.yaml"), /\nname: my-shop\n[^]*\n {6}POSTGRES_DB: my_shop_dev\n/);
+  assert.match(
+    text("justfile"),
+    /\n\[private\]\ncore-for-tests \$NODE_ENV='development' \$PORT='5100' \$DATABASE_URL='postgres:\/\/postgres:dev-only-postgres-password@localhost:5433\/my_shop_dev' \$CORS_ORIGIN='http:\/\/localhost:3100': db-test\n {4}pnpm --filter core start\n/,
+  );
+  assert.match(text("compose.yaml"), /\nname: my-shop\n[^]*\n {4}POSTGRES_DB: my_shop_dev\n/);
+  assert.match(text("compose.yaml"), /\n {2}db-test:\n {4}<<: \*postgres\n {4}ports:\n {6}- "127\.0\.0\.1:5433:5432"\n/);
+  assert.ok(ask.includes("Edit(/apps/web/lib/api.ts)"));
+  assert.ok(ask.includes("Edit(/apps/web/e2e/hooks.ts)"));
+  assert.ok(ask.includes("Edit(/apps/web/e2e/teardown.ts)"));
+  assert.ok(ask.includes("Edit(/apps/web/app/backend-status/**)"));
+  assert.ok(ask.includes("Edit(/.redocly.lint-ignore.yaml)"));
+  assert.match(text("apps/web/e2e/hooks.ts"), /\n {2}database: 'my_shop_dev',\n/);
   const workspace = text("pnpm-workspace.yaml");
   assert.match(workspace, /\n {2}hono: \^5\.0\.0\n/);
+  // pg is in the frame's catalog once: the web tests need it whatever the core.
+  assert.equal(workspace.match(/\n {2}pg: /g)?.length, 1);
   assert.match(workspace, /\n {2}next: \^16\.0\.0\n/);
   assert.match(workspace, /\n {2}sharp: true\n/);
   assert.match(text("specs/truth/techstack.md"), /cucumber-js/);
+});
+
+test("the web tests, the core they start and the test database agree, apart from the dev database", async () => {
+  const frame = await loadFrame(STACKS);
+  const all = await loadStacks(STACKS, frame);
+  for (const core of ["dotnet", "hono"]) {
+    const chosen = all.filter((s) => s.end !== "core" || s.id === core);
+    const { outputs, verbatim } = assemble(frame, chosen, [npm, docker, nuget], deriveNames("My Shop"), "/p");
+    // A file with no names to fill is copied as it is.
+    const text = (path: string): string =>
+      [...outputs.map((o) => ({ at: o.path, text: o.text })), ...verbatim.map((c) => ({ at: c.to, text: c.text }))].find(
+        (f) => f.at.replaceAll("\\", "/") === `/p/${path}`,
+      )?.text ?? "";
+    const compose = text("compose.yaml");
+    const hostPort = (service: string): string =>
+      compose.match(new RegExp(`\\n {2}${service}:\\n[^]*?- "127\\.0\\.0\\.1:(\\d+):5432"`))?.[1] ?? "";
+    const [devPort, testPort] = [hostPort("db"), hostPort("db-test")];
+    assert.ok(devPort !== "" && testPort !== "" && devPort !== testPort, `${core}: ${devPort} ${testPort}`);
+    // The reset before each scenario empties every table: it must reach the test database alone.
+    const hooks = text("apps/web/e2e/hooks.ts");
+    assert.match(hooks, new RegExp(`\\n {2}port: ${testPort},\\n`), core);
+    assert.match(hooks, /\n {2}database: 'my_shop_dev',\n/, core);
+    const playwright = text("apps/web/playwright.config.ts");
+    const coreUrl = playwright.match(/\nconst CORE = '(http:\/\/localhost:(\d+))'\n/);
+    const webUrl = playwright.match(/\nconst WEB = '(http:\/\/localhost:(\d+))'\n/);
+    assert.ok(coreUrl && webUrl, core);
+    assert.ok(playwright.includes(`next dev --port ${webUrl[2]}'`), core);
+    assert.ok(text("apps/web/e2e/fixtures.ts").includes(`baseUrl: '${coreUrl[1]}'`), core);
+    const justfile = text("justfile");
+    const recipe = justfile.match(/\ncore-for-tests ([^\n]*): db-test\n/)?.[1] ?? "";
+    for (const part of [testPort, "my_shop_dev", coreUrl[2], webUrl[1]]) assert.ok(recipe.includes(part), `${core}: ${part}`);
+    assert.ok(!recipe.includes(devPort), core);
+    // Every project's test database takes the same port, so the tests remove it when they end.
+    assert.ok(playwright.includes("globalTeardown: './e2e/teardown.ts'"), core);
+    const stop = text("apps/web/e2e/teardown.ts").match(/execSync\('just ([\w-]+)'/)?.[1] ?? "";
+    assert.match(justfile, new RegExp(`\\n${stop}:\\n {4}docker compose rm --stop --force db-test\\n`), core);
+  }
 });
 
 test("create neither overwrites a file nor writes into an existing slot", () => {

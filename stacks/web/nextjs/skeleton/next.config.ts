@@ -16,6 +16,10 @@ const securityHeaders = [
 ]
 
 const nextConfig: NextConfig = {
+  // The web tests run a dev server of their own beside `just dev`'s (playwright.config.ts).
+  distDir: process.env['NEXT_DIST_DIR'] ?? '.next',
+  // Only TypeScript becomes a page or route: the lint and the type checks read nothing else.
+  pageExtensions: ['tsx', 'ts'],
   poweredByHeader: false,
   headers: async () => [{ source: '/(.*)', headers: securityHeaders }],
 }

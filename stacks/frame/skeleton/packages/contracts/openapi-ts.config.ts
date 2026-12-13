@@ -7,7 +7,8 @@ export default defineConfig({
   plugins: [
     '@hey-api/typescript',
     '@hey-api/sdk',
-    '@hey-api/client-fetch',
+    // Exported too, so each end sets the backend's address once, where the end's rules say.
+    { name: '@hey-api/client-fetch', includeInEntry: true },
     // Request schemas too, not only responses: a Node core validates incoming bodies with them.
     { name: 'zod', requests: true },
   ],

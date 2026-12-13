@@ -1,0 +1,4 @@
+# 健康檢查沒有會回 4xx 的情況：不收輸入，也不限流（被限流會讓部署平台以為服務掛了）。
+specs/truth/contracts/openapi.yaml:
+  operation-4xx-response:
+    - '#/paths/~1health/get/responses'

@@ -50,7 +50,7 @@ test("npm versions live only in the catalog, each name once", async () => {
     const manifest = join(root, "web", "nextjs", "skeleton", "package.json");
     replace(manifest, '"next": "catalog:"', '"next": "^16.0.0"');
     replace(manifest, '"zustand": "catalog:"', '"zustand": "catalog:",\n    "left-pad": "catalog:"');
-    replace(join(root, "core", "hono", "stack.ts"), "pg: ^8.0.0", "pg: ^8.0.0\nzod: ^4.0.0\nzustand: ^5.0.0");
+    replace(join(root, "core", "hono", "stack.ts"), "drizzle-kit: ^0.31.0", "drizzle-kit: ^0.31.0\nzod: ^4.0.0\nzustand: ^5.0.0");
   });
   assert.deepEqual(problems, [
     'web/nextjs: package.json: next is "^16.0.0"; write "catalog:" and put the range in the catalog',
@@ -64,6 +64,17 @@ test("a core stack makes migrations, named by {{name}}", async () => {
   await assert.rejects(
     run((root) => replace(join(root, "core", "hono", "stack.ts"), " --name {{name}}'", "'")),
     /stacks\/core\/hono\/stack\.ts 的欄位缺少或寫錯：migration/,
+  );
+});
+
+test("a core stack says how the web tests start it, in values just can quote", async () => {
+  await assert.rejects(
+    run((root) => replace(join(root, "core", "hono", "stack.ts"), "  testServer: {", "  testServers: {")),
+    /stacks\/core\/hono\/stack\.ts 的欄位缺少或寫錯：testServer/,
+  );
+  await assert.rejects(
+    run((root) => replace(join(root, "core", "dotnet", "stack.ts"), "Username=postgres;", "Username=\\'postgres\\';")),
+    /stacks\/core\/dotnet\/stack\.ts 的欄位缺少或寫錯：testServer/,
   );
 });
 

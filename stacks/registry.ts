@@ -29,6 +29,11 @@ export type Check = {
   readonly count?: { readonly pattern: RegExp; readonly sample: string }
 }
 
+// How the web tests start a core (`just core-for-tests`): `run` from the project root, with `env`.
+// It serves port 5100 on the test database (compose.yaml's db-test, localhost:5433) and lets
+// http://localhost:3100 call it. Name placeholders such as {{PROJECT_DB_NAME}} are filled in.
+export type TestServer = { readonly run: string; readonly env: Readonly<Record<string, string>> }
+
 export type Spec = readonly [name: string, spec: string]
 
 export type Releases = { readonly all: readonly string[]; readonly inRange: readonly string[] }
@@ -95,6 +100,8 @@ export type StackDefinition = {
   // Adds a migration for the data model's changes (`just migration <name>`), `{{name}}` being its
   // name. Every core has one: the core holds the database.
   readonly migration?: string
+  // Every core has one, for the web tests.
+  readonly testServer?: TestServer
   readonly install: readonly string[]
   readonly verify: readonly Check[]
   // Pieces of specs/truth/techstack.md (frame/techstack.template.md).
@@ -165,6 +172,18 @@ const frameProblems = (frame: Partial<FrameDefinition> | undefined): readonly st
   })
 
 const isMigration = (value: unknown): boolean => isText(value) && value.includes('{{name}}')
+// just gets each variable as a parameter with a single-quoted default, so no quote and no new line.
+const isTestServer = (value: unknown): boolean => {
+  const server = value as Partial<TestServer> | undefined
+  const env = server?.env
+  return (
+    isText(server?.run) &&
+    !server.run.includes('\n') &&
+    env !== null &&
+    typeof env === 'object' &&
+    Object.entries(env).every(([name, v]) => /^[A-Za-z_]\w*$/.test(name) && typeof v === 'string' && !/['\r\n]/.test(v))
+  )
+}
 
 const stackProblems = (
   stack: Partial<StackDefinition> | undefined,
@@ -187,6 +206,7 @@ const stackProblems = (
     test: isText(stack?.test),
     dev: isText(stack?.dev),
     migration: end === 'core' ? isMigration(stack?.migration) : stack?.migration === undefined || isMigration(stack.migration),
+    testServer: end === 'core' ? isTestServer(stack?.testServer) : stack?.testServer === undefined,
     install: isTextList(stack?.install),
     verify: isChecks(stack?.verify),
     'techstack.bdd': isText(techstack?.bdd),

@@ -3,8 +3,22 @@ info:
   title: "{{PROJECT_TITLE}} API"
   version: 0.1.0
   description: "{{PROJECT_TITLE}} 系統目前唯一的 API 契約。"
-paths: {}
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: 服務是否在運作
+      security: []
+      responses:
+        "200":
+          description: 服務在運作
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
 components:
   schemas:
+    Health:
+      $ref: ./components/schemas/shared.yaml#/Health
     ProblemDetails:
       $ref: ./components/schemas/shared.yaml#/ProblemDetails

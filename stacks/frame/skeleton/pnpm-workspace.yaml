@@ -22,6 +22,9 @@ catalog:
   zod: ^4.0.0
   # 1.0 前，每次升版都可能改變生成的 client：升完要重跑 generate 與各端檢查。
   "@hey-api/openapi-ts": ^0.99.0
+  # 不只 core 用：web 的測試也用它在每個 scenario 前清空測試資料庫。
+  pg: ^8.0.0
+  "@types/pg": ^8.0.0
   {{CATALOG}}
 # 依賴的 build script 預設被擋；未列出者 pnpm 11 起直接報 ERR_PNPM_IGNORED_BUILDS。
 allowBuilds:

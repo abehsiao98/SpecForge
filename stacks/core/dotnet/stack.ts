@@ -50,8 +50,20 @@ export default {
   packageCommands: ['dotnet add *package *', 'dotnet package add *', 'dotnet package update*', 'dotnet tool install*', 'dotnet tool update*'],
   ignore: ['bin', 'obj', '/Api/Generated', 'TestResults', '*.feature.cs'],
   test: 'dotnet test services/core',
-  dev: 'dotnet watch --non-interactive --project services/core/Api',
+  // Its own build output: the running app locks its files, and `just check` may build beside it.
+  dev: 'dotnet watch --non-interactive --project services/core/Api --artifacts-path services/core/Api/bin/watch',
   migration: 'dotnet ef migrations add {{name}} --project services/core/Api --output-dir Infrastructure/Data/Migrations',
+  testServer: {
+    run: 'dotnet run --project services/core/Api --no-launch-profile',
+    env: {
+      // In Development the core applies the migrations when it starts.
+      ASPNETCORE_ENVIRONMENT: 'Development',
+      ASPNETCORE_URLS: 'http://localhost:5100',
+      ConnectionStrings__DefaultConnection:
+        'Host=localhost;Port=5433;Database={{PROJECT_DB_NAME}};Username=postgres;Password=dev-only-postgres-password',
+      CORS_ORIGIN: 'http://localhost:3100',
+    },
+  },
   install: ['dotnet restore services/core', 'dotnet tool restore'],
   // Counted apart, so the architecture tests cannot stand in for zero scenarios.
   verify: [
