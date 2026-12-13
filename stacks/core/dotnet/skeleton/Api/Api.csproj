@@ -13,7 +13,11 @@
 
   <ItemGroup>
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore" />
+    <!-- Design brings the newest Relational to Api; without this, Tests gets the older one Npgsql asks for. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
     <PackageReference Include="NSwag.MSBuild">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>

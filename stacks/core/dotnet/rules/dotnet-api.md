@@ -50,7 +50,7 @@ services/core/
 │   │   │   ├── AppDbContext.cs          # NoTracking 預設 + ApplyConfigurationsFromAssembly；延遲取得 connection string
 │   │   │   ├── Configurations/          # IEntityTypeConfiguration<T>（由 /build 新增，自動註冊）
 │   │   │   ├── Entities/
-│   │   │   └── Migrations/
+│   │   │   └── Migrations/              # `just migration <名稱>` 產生，不手改
 │   │   ├── ErrorHandling/
 │   │   │   └── AppExceptionHandler.cs   # IExceptionHandler：AppException → ProblemDetails
 │   │   └── Routing/
@@ -67,8 +67,8 @@ services/core/
 │   │   ├── SliceIsolationTests.cs       # ArchUnitNET：Slice 隔離守門
 │   │   └── SuppressionTests.cs          # 程式碼不得關掉警告
 │   ├── Hooks/
-│   │   ├── ContainerHooks.cs            # [BeforeTestRun]：啟動 postgres:17 container
-│   │   └── ScenarioHooks.cs             # [BeforeScenario]：EnsureCreated + 清空資料表
+│   │   ├── ContainerHooks.cs            # [BeforeTestRun]：啟動 PostgreSQL container（映像讀 compose.yaml）
+│   │   └── ScenarioHooks.cs             # [BeforeScenario]：清空所有資料表（migration 歷史表除外）
 │   ├── Fixtures/
 │   │   ├── AppFactory.cs                # WebApplicationFactory：固定環境與 CORS_ORIGIN、override config + DbContext
 │   │   └── ResponseContext.cs           # 每個 scenario 共用的最後一個回應
@@ -98,8 +98,9 @@ services/core/
 - **Feature 連結（Reqnroll）**：`Tests/Tests.csproj` 必須用 `<ReqnrollFeatureFiles>` 連入 `specs/truth/features/core/**/*.feature` 與資安基線 `specs/baseline/core/**/*.feature`（csproj 裡寫成相對於 `services/core/Tests/` 的 `../../../specs/…`）。用 `<SpecFlowFeature>` 會 build 成功但跑出 0 個測試。code-behind 產生在 `obj/`（`ReqnrollUseIntermediateOutputPathForCodeBehind`）：專案目錄外的 feature 只有這樣才支援，`specs/` 裡也不會多出 `.feature.cs`。
 - **NSwag 只產 DTO**（`nswag.json`）：來源 `specs/truth/contracts/openapi.yaml`，輸出 `Api/Generated/Contracts.g.cs`（namespace `<RootNamespace>.Generated`）。只開 `generateDtoTypes` 與 `generateDataAnnotations`，不產 client、介面與例外類別。JSON 屬性用 System.Text.Json（`jsonLibrary: SystemTextJson`）：ASP.NET Core 用它序列化，Newtonsoft 的屬性它不看。
 - **契約 codegen 接進 build**（`Api/Api.csproj`）：`NSwag.MSBuild`（`PrivateAssets=all`、build-time only）提供 `$(NSwagExe_Net100)`；`NSwagGenerateContracts` target 在 `CoreCompile` 前跑 `nswag run nswag.json`。`Inputs` 是 `nswag.json` 與整個 `specs/truth/contracts/`（含 `components/`），`Outputs` 是 `Generated/Contracts.g.cs`：契約一改，`dotnet build`／`dotnet test` 自動重產 DTO，沒改就略過。`Generated/` 不進版控、禁止手改；新 clone 還沒有這個檔案，csproj 先把它列進編譯，第一次 build 就能用。`just generate` 只重產 TS 端 client（`pnpm -r generate`），.NET DTO 走 build-time、不在 `just generate` 內。
-- **測試 DB**：`Tests/Hooks/ContainerHooks.cs` 在 `[BeforeTestRun]` 啟動一個 `postgres:17` container，整個 test run 共用。`Tests/Fixtures/AppFactory.cs` 以 `ConfigureAppConfiguration` 注入 `ConnectionStrings:DefaultConnection`（in-memory collection），讓上面的 lambda 讀到 container 的連線字串。
-- **每個 scenario 前清空資料**：`Tests/Hooks/ScenarioHooks.cs` 在 `[BeforeScenario]` 執行 `EnsureCreatedAsync()`；`/build` 每新增一個資料表，就補一行 `TRUNCATE ... RESTART IDENTITY CASCADE`。PascalCase 的資料表名稱必須加雙引號（例：`TRUNCATE "TableName" RESTART IDENTITY CASCADE`）。測試 hooks 豁免 Raw SQL 禁令（security.md G-7）。
+- **測試 DB**：`Tests/Hooks/ContainerHooks.cs` 在 `[BeforeTestRun]` 啟動一個 PostgreSQL container（映像讀專案根目錄的 `compose.yaml`，和 `just dev` 同一版），整個 test run 共用。`Tests/Fixtures/AppFactory.cs` 以 `ConfigureAppConfiguration` 注入 `ConnectionStrings:DefaultConnection`（in-memory collection），讓上面的 lambda 讀到 container 的連線字串。
+- **資料庫結構只由 migration 建立**：改了資料模型就跑 `just migration <名稱>`（`dotnet ef`，版本在專案根目錄的 `.config/dotnet-tools.json`），產生 `Api/Infrastructure/Data/Migrations/`。Development 環境啟動時自動套用（`Program.cs`），測試主機也是 Development。改了模型卻沒產 migration，EF Core 套用時會丟例外，測試全紅。名稱用 PascalCase（`AddItems`）：EF 拿它當類別名稱，`add-items`、`items` 會編譯失敗。產錯了用 `dotnet ef migrations remove --project services/core/Api`；只刪 migration 檔會留下已更新的 `AppDbContextModelSnapshot.cs`，下一個 migration 就少了這次的變更。
+- **每個 scenario 前清空資料**：`Tests/Hooks/ScenarioHooks.cs` 在 `[BeforeScenario]` 清空 public schema 的所有資料表（`__EFMigrationsHistory` 除外），`/build` 加表不必補。測試 hooks 豁免 Raw SQL 禁令（security.md G-7）。
 
 #### 聚焦執行（`dotnet test --filter`）
 

@@ -1,4 +1,5 @@
 import type { FrameDefinition } from '../registry.ts'
+import { docker } from './docker.ts'
 import { npm } from './npm.ts'
 
 export default {
@@ -38,12 +39,14 @@ export default {
     {
       id: 'just',
       label: 'just',
+      // `just dev` starts the dev servers together with [parallel], from just 1.42.
+      min: '1.42.0',
       probe: 'just --version',
       install: '`winget install Casey.Just`（Windows）、`brew install just`（macOS），或見 https://just.systems/',
       purpose: '專案指令入口（例如 `just check`）',
     },
   ],
-  packages: npm,
+  packages: [npm, docker],
   fills: ['CATALOG', 'ALLOW_BUILDS'],
   install: ['pnpm install', 'pnpm --filter "@{{PROJECT_NAME}}/contracts" run generate'],
   verify: [{ run: 'just lint-contracts' }],
@@ -58,6 +61,7 @@ export default {
     '**/package.json',
     'pnpm-workspace.yaml',
     'justfile',
+    'compose.yaml',
     'redocly.yaml',
     // At any depth: ESLint uses the config nearest to each file, so a new one would override these.
     '**/eslint.config.*',

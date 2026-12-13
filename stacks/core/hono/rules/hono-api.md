@@ -11,8 +11,8 @@
 | :--- | :--- |
 | Framework | **Hono**（`@hono/node-server`）——Node 直接執行 TS，沒有建置步驟 |
 | Architecture | **Vertical Slice Architecture** |
-| ORM | **Drizzle ORM + pg**（PostgreSQL）；`drizzle-kit` 建表與產生 migration |
-| DB（測試環境） | **@testcontainers/postgresql**——`new PostgreSqlContainer('postgres:17')` |
+| ORM | **Drizzle ORM + pg**（PostgreSQL）；`drizzle-kit` 產生 migration（`just migration`） |
+| DB（測試環境） | **@testcontainers/postgresql**——映像讀專案根目錄的 `compose.yaml` |
 | 主鍵 | **UUID v7**——`randomUUIDv7()`（`import { randomUUIDv7 } from 'node:crypto'`；全域的 `crypto` 是 Web Crypto，沒有這個函式） |
 | 契約 | **`packages/contracts`**——`@hey-api/openapi-ts` 生成的 TS 型別（`@{{PROJECT_NAME}}/contracts`）與 Zod schema（`@{{PROJECT_NAME}}/contracts/zod`） |
 | Request 驗證 | **`@hono/standard-validator`**——骨架包成 `validate()`，搭配契約的 Zod |
@@ -41,6 +41,7 @@ services/core/
 │   ├── infrastructure/
 │   │   ├── db/
 │   │   │   ├── client.ts                 # createDatabase(url)：pg Pool＋Drizzle；Database 型別
+│   │   │   ├── migrate.ts                # applyMigrations(db)：套用 drizzle/ 裡還沒套用的 migration
 │   │   │   └── schema/
 │   │   │       └── index.ts              # Drizzle 資料表定義（由 /build 新增，一表一 export）
 │   │   ├── http/
@@ -57,11 +58,11 @@ services/core/
 ├── tests/
 │   ├── support/
 │   │   ├── world.ts                      # AppWorld：app、db、response
-│   │   ├── hooks.ts                      # BeforeAll：postgres:17＋建表；Before：清表＋新 app；AfterAll：關閉
-│   │   └── database.ts                   # pushSchema（drizzle-kit push）、truncateAllTables
+│   │   ├── hooks.ts                      # BeforeAll：確認沒漏產 migration、PostgreSQL container＋套用 migration；Before：清表＋新 app；AfterAll：關閉
+│   │   └── database.ts                   # schemaIsMigrated、postgresImage（讀 compose.yaml）、truncateAllTables
 │   ├── smoke/                            # 資安基線（specs/baseline/core）的步驟
 │   └── steps/                            # /build 的 step definitions
-├── drizzle/                              # drizzle-kit generate 產出的 migration（有正式 migration 時才出現）
+├── drizzle/                              # migration（`just migration <名稱>` 產生，不手改）
 ├── cucumber.json                         # default：truth features＋資安基線；focus：只跑命令列給的路徑
 ├── drizzle.config.ts
 ├── eslint.config.mjs                     # 一行，轉出 eslint.rules.ts
@@ -101,7 +102,7 @@ services/core/
 
   型別（`Item`、`ProblemDetails`…）以 `import type` 從 `@{{PROJECT_NAME}}/contracts` 取。
 - **path／query 的非字串參數要轉型**：URL 上的值都是字串，但生成的 `z…Path`／`z…Query` 對 `integer`／`number`／`boolean` 產生的是 `z.number()`／`z.boolean()`，不轉型（`?verbose=true` 會被判 400）。在 slice 內以生成的 schema 為底，只覆寫這些欄位：`zGetItemQuery.extend({ verbose: z.stringbool().optional() })`，數字用 `z.coerce.number()`。字串參數（含 `uuid`）直接用生成的。
-- **建表只在測試用**：BDD 的 `BeforeAll` 以 `drizzle-kit push --force` 依 `src/infrastructure/db/schema/` 直接建表。正式環境的 migration 用 `drizzle-kit generate` 產生 SQL 檔（`drizzle/`）＋ `migrate()` 套用，不在 BDD 迴圈內。
+- **資料庫結構只由 migration 建立**：改了 `src/infrastructure/db/schema/` 就跑 `just migration <名稱>`，產生 `drizzle/` 裡的 SQL。測試的 `BeforeAll` 先比對 schema 與最後一個 migration，有還沒產 migration 的變更就失敗，再套用 migration；開發環境啟動時（`server.ts`，`NODE_ENV=development`）也套用。測試的 PostgreSQL 映像讀 `compose.yaml`，和 `just dev` 同一版。drizzle-kit 分不出改名還是刪了再加時會停下來問；沒有終端機時只印錯誤、不寫檔，結束碼仍是 0。這種變更分兩次做（先刪、產 migration，再加、產 migration）；要保留資料的改名，請使用者在終端機執行 `just migration`。
 - **每個 scenario 一個新 app**：`Before` 先清空 public schema 的所有資料表（通用查詢，`/build` 加表不必補 TRUNCATE），再用 `createApp` 建新 app，以 `app.request()` 在程式內打 API。限流計數因此不跨 scenario 累積。
 - **World**：step 透過 `this.app` 發請求、`this.db`（Drizzle）驗 DB 權威狀態、`this.response` 取最後一個回應。欄位型別含 `undefined`，先用 `assert.ok(…)`（`node:assert/strict`）確認再用。step 與 hook 寫成 `function (this: AppWorld) { … }`（typescript.md §4 的例外）；step 檔放 `tests/steps/`。
 - **`NODE_ENV` 未設時等於 `development`**：dev 預設值（DB 連線字串、CORS origin）只供本機。部署必須設 `NODE_ENV=production` 與 `DATABASE_URL`（production 缺 `DATABASE_URL` 時啟動即失敗）；HSTS 也只在 production 送出。

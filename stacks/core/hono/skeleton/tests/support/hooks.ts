@@ -4,7 +4,8 @@ import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testconta
 import { createApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { createDatabase } from '../../src/infrastructure/db/client.ts'
-import { pushSchema, truncateAllTables } from './database.ts'
+import { applyMigrations } from '../../src/infrastructure/db/migrate.ts'
+import { postgresImage, schemaIsMigrated, truncateAllTables } from './database.ts'
 import type { AppWorld } from './world.ts'
 
 let container: StartedPostgreSqlContainer | undefined
@@ -12,9 +13,13 @@ let database: ReturnType<typeof createDatabase> | undefined
 
 // Pulling the image on a first run can take a while.
 BeforeAll({ timeout: 120_000 }, async () => {
-  container = await new PostgreSqlContainer('postgres:17').start()
-  pushSchema(container.getConnectionUri())
+  assert.ok(
+    schemaIsMigrated(),
+    'The schema changed without a migration: run just migration <name>.',
+  )
+  container = await new PostgreSqlContainer(postgresImage()).start()
   database = createDatabase(container.getConnectionUri())
+  await applyMigrations(database.db)
 })
 
 Before(async function (this: AppWorld) {

@@ -15,17 +15,22 @@ lint-contracts:
 generate:
     pnpm -r generate
 
-build package:
-    pnpm --filter {{package}} build
+# Start the development database, then every end's dev server (restart to apply a new migration)
+dev: db servers
 
-build-all:
-    pnpm -r build
+[parallel]
+[private]
+servers: {{DEV_SERVERS}}
 
-lint:
-    pnpm -r lint
+{{DEV_RECIPES}}
 
-dev package:
-    pnpm --filter {{package}} dev
+# Start the development database; its data survives restarts
+db:
+    docker compose up -d --wait db
+
+# Add a migration for the data model's changes since the last one
+migration name:
+    {{MIGRATION_COMMAND}}
 
 install:
     pnpm install

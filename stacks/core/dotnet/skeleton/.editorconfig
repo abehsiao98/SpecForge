@@ -50,5 +50,9 @@ csharp_style_namespace_declarations = file_scoped:error
 [Api/**.cs]
 dotnet_diagnostic.CA1062.severity = warning
 
+# just migration 產生的 EF Core migration：和其他產生的程式一樣，分析器不檢查
+[Api/Infrastructure/Data/Migrations/**.cs]
+generated_code = true
+
 [*.{json,yml,yaml}]
 indent_size = 2

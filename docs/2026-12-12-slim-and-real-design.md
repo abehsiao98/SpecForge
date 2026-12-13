@@ -53,6 +53,21 @@
   - NSwag：`Inputs` 涵蓋整個 `specs/truth/contracts/`；新 clone 第一次 build 就把產生的 DTO 編進去。
   - 審查補強：SuppressionTests 也抓專案子資料夾裡的 `.globalconfig` 與 `.editorconfig`（Roslyn 會讀原始碼旁邊的），不再略過 `.feature.cs`（code-behind 已在 obj/）；受保護清單加上 .NET 10 也會讀的 `Api.settings*.json`；init 組裝時同一路徑（不分大小寫）有兩個來源就失敗，check-registry 對每種 stack 組合跑一次；frame 的受保護 glob 不可以 `/` 開頭。B ② 加 migration 時，SuppressionTests 要放行 EF 產生的檔案。
   - 實機：.NET＋web 全新專案全綠（架構測試 5、scenario 6、web 1），`just check` 綠，SDK 由 `global.json` 選到 10.0.x；新 clone 第一次 build 就能引用產生的型別（拿掉修正則 CS0246），只改 `components/` 也會重產 DTO。
+- B ②（開發環境與 migration）：完成（2026-12-13）。
+  - frame 的 `compose.yaml` 提供開發用的 `db`（資料存在 volume）。映像寫主版號（`postgres:17`），新的版本來源 `stacks/frame/docker.ts` 在 init 時換成 Docker Hub 上該主版號最新的標籤，有新主版號就列進 ℹ 報告；frame 的 `packages` 改成清單。core 的測試讀這裡的映像，測試與 `just dev` 跑同一版 PostgreSQL。
+  - justfile：`just dev` 先起資料庫，再以 `[parallel]` 同時跑各端的 `dev`（just 最低版本改成 1.42）；另有 `just db`；`just migration <名稱>` 跑 stack 的 `migration`。`lint`、`build`、`build-all`、`dev <套件>` 刪除（`just check` 已涵蓋 lint）。
+  - Hono：migration 放 `drizzle/`（骨架帶空的 journal）。drizzle 的 `migrate()` 不檢查漏產的 migration，測試的 `BeforeAll` 先用 drizzle-kit 的 API 比對 schema 與最後一個 snapshot（和 `just migration` 同一套比對），有變更就失敗，再套用 migration；`server.ts` 在 development 套用。
+  - .NET：EF Core migration 放 `Api/Infrastructure/Data/Migrations/`，`dotnet-ef` 的版本在 `.config/dotnet-tools.json`（nuget.ts 一併鎖版；install 跑 `dotnet tool restore`；`dotnet tool install／update` 也跳確認）。`Program.cs` 在 Development 套用（測試主機也是 Development），模型改了沒產 migration 時 EF Core 拒絕套用。清表改成動態（保留 migration 歷史表）。EF 的 migration 範本違反風格規則與 CA1062，資料夾在 `.editorconfig` 標成產生的程式；SuppressionTests 只在這個資料夾放行 EF 的標記，並檢查裡面只有 EF 寫的檔案。
+  - 實機發現：Design 帶給 Api 最新的 `EntityFrameworkCore.Relational`，測試專案卻拿到 Npgsql 要求的舊版（MSB3277）；Api 改成直接引用 Relational。
+  - 審查補強：
+    - .NET 的 scenario 改成一次跑一個：xUnit 預設讓不同 feature 同時跑，而每個 scenario 都清空所有表。
+    - Hono 的檢查改成比對 snapshot：drizzle-kit 的 diff 遇到可能的改名會停下來問，沒有終端機就失敗。檢查讀 `drizzle.config.ts` 的 casing，這個檔也改成受保護。規範補上：沒有終端機時 drizzle-kit 不寫改名的 migration（結束碼仍是 0），要分兩次做或請使用者在終端機執行。
+    - 開發資料庫只開給本機（每個專案的密碼都一樣）。
+    - SuppressionTests 也擋 EF Core 的 `ConfigureWarnings`，因為它關得掉漏產 migration 的檢查。
+    - .NET 的 migration 名稱用 PascalCase（EF 拿它當類別名稱）。core 的 stack 必須宣告帶 `{{name}}` 的 `migration`。
+    - 版本來源的寬鬆讀法（compose 映像、工具清單）改得比改寫寬，才接得住漏網的範圍。`just dev` 的說明註明新的 migration 要重開才套用。
+  - `db-test`（web 測試用）延到 B ③，那時才有人用。
+  - 實機：.NET＋web 與 Hono＋web 全新專案全綠，`just check` 綠。加一張表、跑 `just migration` 後 `just check` 綠。`just dev` 下 core `/health` 與 web 都回 200，開發資料庫有新表、migration 已套用（只開給本機的 port 也連得上），停掉後兩個都關。改模型不產 migration，core 測試紅（.NET 是 EF Core 的 PendingModelChangesWarning）；Hono 的欄位改名也是紅，沒有停下來問。
 
 ## A. init 改成 script
 

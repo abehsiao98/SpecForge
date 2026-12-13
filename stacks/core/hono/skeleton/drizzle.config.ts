@@ -1,6 +1,6 @@
 import { defineConfig } from 'drizzle-kit'
 
-// Read by drizzle-kit (the BDD hooks run `drizzle-kit push` against the test container).
+// Read by drizzle-kit: `just migration <name>` writes a migration to ./drizzle from the schema.
 export default defineConfig({
   dialect: 'postgresql',
   schema: './src/infrastructure/db/schema/index.ts',

@@ -42,6 +42,7 @@ tw-animate-css: ^1.0.0`,
   packageCommands: ['npx *shadcn*', 'pnpm *shadcn*'],
   ignore: ['.next', '.features-gen', 'test-results', 'playwright-report'],
   test: 'pnpm --filter web test:bdd',
+  dev: 'pnpm --filter web dev',
   install: ['pnpm --filter web exec playwright install chromium'],
   verify: [
     { run: 'pnpm --filter web lint' },

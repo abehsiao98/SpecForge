@@ -2,9 +2,12 @@ import { serve } from '@hono/node-server'
 import { createApp } from './app.ts'
 import { loadConfig } from './config.ts'
 import { createDatabase } from './infrastructure/db/client.ts'
+import { applyMigrations } from './infrastructure/db/migrate.ts'
 
 const config = loadConfig(process.env)
 const { db, close } = createDatabase(config.databaseUrl)
+// So `just dev` runs the current schema.
+if (config.nodeEnv === 'development') await applyMigrations(db)
 const app = await createApp({ config, db })
 
 const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, (info) => {

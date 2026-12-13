@@ -9,7 +9,7 @@ export default {
     CATALOG: `hono: ^5.0.0
 "@hono/node-server": ^2.0.0
 "@hono/standard-validator": ^0.4.0
-# drizzle-orm 與 drizzle-kit 沒有宣告彼此的相容範圍，要一起升級；不相容時測試的 drizzle-kit push 會失敗。
+# drizzle-orm 與 drizzle-kit 沒有宣告彼此的相容範圍，要一起升級：drizzle-kit 寫的 migration 由 drizzle-orm 套用。
 drizzle-orm: ^0.45.0
 drizzle-kit: ^0.31.0
 pg: ^8.0.0
@@ -26,6 +26,9 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
     'src/app.ts',
     'src/server.ts',
     'src/config.ts',
+    'src/infrastructure/db/migrate.ts',
+    // Where migrations go and how names are cased: the migration check reads it too.
+    'drizzle.config.ts',
     'src/infrastructure/http/**',
     'src/infrastructure/routing/**',
     'tests/smoke/**',
@@ -35,6 +38,8 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
     'eslint.rules.ts',
   ],
   test: 'pnpm --filter core test:bdd',
+  dev: 'pnpm --filter core dev',
+  migration: 'pnpm --filter core exec drizzle-kit generate --name {{name}}',
   install: [],
   verify: [
     { run: 'pnpm --filter core lint' },

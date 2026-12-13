@@ -128,6 +128,14 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
+// So `just dev` and the tests, whose host is Development too, run the current schema. EF Core
+// refuses to migrate a model changed without a migration.
+if (app.Environment.IsDevelopment())
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+}
+
 app.UseExceptionHandler();
 
 // Errors that leave no body (unknown route, malformed JSON, 415, 413) get a ProblemDetails body too.

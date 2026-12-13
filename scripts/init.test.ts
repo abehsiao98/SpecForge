@@ -16,6 +16,7 @@ import {
   unpinned,
 } from "../skills/init/scripts/init.ts";
 import { loadFrame, loadStacks, type PackageSource } from "../stacks/registry.ts";
+import { docker } from "../stacks/frame/docker.ts";
 import { npm } from "../stacks/frame/npm.ts";
 import { nuget } from "../stacks/core/dotnet/nuget.ts";
 
@@ -154,6 +155,46 @@ test("NuGet: the loose reading finds ranges the rewrite does not", () => {
   ]);
 });
 
+test("NuGet: the local tool manifest's versions are pinned too", () => {
+  const manifest = [
+    "{",
+    '  "version": 1,',
+    '  "isRoot": true,',
+    '  "tools": {',
+    '    "dotnet-ef": {',
+    '      "version": "10.*",',
+    '      "commands": ["dotnet-ef"]',
+    "    }",
+    "  }",
+    "}",
+  ].join("\n");
+  assert.ok(nuget.holds("/p/.config/dotnet-tools.json"));
+  assert.deepEqual(rangesIn(nuget, ".config/dotnet-tools.json", manifest), [{ name: "dotnet-ef", range: "10.*" }]);
+  const pinned = nuget.rewrite(".config/dotnet-tools.json", manifest, () => "10.0.1");
+  assert.equal(pinned, manifest.replace('"10.*"', '"10.0.1"'));
+  assert.deepEqual(nuget.ranges(".config/dotnet-tools.json", pinned), []);
+  // The loose reading parses the JSON, so a shape the rewrite misses is still reported.
+  const nested = '{"tools": {"dotnet-ef": {"extra": {}, "version": "10.*"}, "other": {"commands": []}}}';
+  assert.deepEqual(rangesIn(nuget, ".config/dotnet-tools.json", nested), []);
+  assert.deepEqual(nuget.ranges(".config/dotnet-tools.json", nested), [["dotnet-ef", "10.*"], ["other", ""]]);
+});
+
+test("Docker: compose.yaml's major tags are pinned to a major.minor; any other tag floats", async () => {
+  const compose = "services:\n  db:\n    image: postgres:17\n\n  cache:\n    image: redis\n";
+  assert.ok(docker.holds("/p/compose.yaml"));
+  assert.ok(!docker.holds("/p/docker-compose.yml"));
+  assert.deepEqual(rangesIn(docker, "compose.yaml", compose), [{ name: "postgres", range: "17" }]);
+  const pinned = docker.rewrite("compose.yaml", compose, () => "17.12");
+  assert.equal(pinned, compose.replace("postgres:17", "postgres:17.12"));
+  assert.deepEqual(docker.ranges("compose.yaml", pinned), [["redis", "latest"]]);
+  await assert.rejects(docker.releases("postgres", "17-alpine", "/p"), /主版號/);
+  // A comment or quotes keep the rewrite away, but the loose reading still reports the tag.
+  assert.deepEqual(docker.ranges("compose.yaml", "    image: postgres:16  # old\n    image: \"redis:7\"\n"), [
+    ["postgres", "16"],
+    ["redis", "7"],
+  ]);
+});
+
 test("a placeholder alone on its line indents each line of its value; an empty value removes the line", () => {
   const text = "catalog:\n  zod: ^4.0.0\n  {{CATALOG}}\nallowBuilds:\n  {{ALLOW_BUILDS}}\ncheck:\n    {{CHECK}}\nname: {{NAME}}\n";
   const values = { CATALOG: "hono: ^5.0.0\n# why\npg: ^8.0.0", ALLOW_BUILDS: "", CHECK: "a\nb", NAME: "shop" };
@@ -192,11 +233,13 @@ test("a project gets its norms, protected paths, checks, root files and every st
   const all = await loadStacks(STACKS, frame);
   assert.deepEqual(all.map((s) => `${s.end}/${s.id}`), ["core/dotnet", "core/hono", "web/nextjs"]);
   const build = (core: string) =>
-    assemble(frame, all.filter((s) => s.end !== "core" || s.id === core), [npm, nuget], deriveNames("My Shop"), "/p");
+    assemble(frame, all.filter((s) => s.end !== "core" || s.id === core), [npm, docker, nuget], deriveNames("My Shop"), "/p");
   const dotnetProject = build("dotnet");
   const dotnet = dotnetProject.outputs;
   const outputs = build("hono").outputs;
   assert.ok(dotnetProject.verbatim.some((c) => c.to.replaceAll("\\", "/") === "/p/global.json"));
+  // Its versions are pinned, so it is no plain copy.
+  assert.ok(dotnet.some((o) => o.path.replaceAll("\\", "/") === "/p/.config/dotnet-tools.json"));
   for (const { path, text: body } of [...dotnet, ...outputs]) assert.doesNotMatch(body, /\{\{[A-Z]/, path);
   const csharp = dotnet.find((o) => o.path.replaceAll("\\", "/") === "/p/.claude/rules/core/csharp.md");
   assert.match(csharp?.text ?? "", /namespace MyShop\.Features\./);
@@ -224,12 +267,21 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.ok(dotnetSettings.includes('"Edit(/services/core/Api/Program.cs)"'));
   assert.ok(dotnetSettings.includes('"Bash(dotnet add *package *)"'));
   assert.ok(dotnetSettings.includes('"PowerShell(dotnet add *package *)"'));
+  assert.ok(dotnetSettings.includes('"Bash(dotnet tool install*)"'));
+  assert.ok(dotnetSettings.includes('"Edit(/.config/dotnet-tools.json)"'));
+  assert.ok(ask.includes("Edit(/compose.yaml)"));
+  const dotnetJustfile = dotnet.find((o) => o.path.replaceAll("\\", "/") === "/p/justfile")?.text ?? "";
+  assert.match(dotnetJustfile, /\nmigration name:\n {4}dotnet ef migrations add \{\{name\}\} --project services\/core\/Api /);
 
   assert.match(text(".claude/rules/core/hono-api.md"), /^---\npaths:\n {2}- "services\/core\/\*\*"\n---\n\n# /);
   assert.match(text(".claude/rules/web/nextjs-web.md"), /^---\npaths:\n {2}- "apps\/web\/\*\*"\n/);
   assert.match(text(".claude/rules/security.md"), /^---\npaths:\n/);
 
   assert.match(text("justfile"), /\ncheck:\n {4}just lint-contracts\n {4}pnpm --filter core lint\n/);
+  assert.match(text("justfile"), /\n\[parallel\]\n\[private\]\nservers: dev-core dev-web\n/);
+  assert.match(text("justfile"), /\ndev-core:\n {4}pnpm --filter core dev\n\n# .*\ndev-web:\n {4}pnpm --filter web dev\n/);
+  assert.match(text("justfile"), /\nmigration name:\n {4}pnpm --filter core exec drizzle-kit generate --name \{\{name\}\}\n/);
+  assert.match(text("compose.yaml"), /\nname: my-shop\n[^]*\n {6}POSTGRES_DB: my_shop_dev\n/);
   const workspace = text("pnpm-workspace.yaml");
   assert.match(workspace, /\n {2}hono: \^5\.0\.0\n/);
   assert.match(workspace, /\n {2}next: \^16\.0\.0\n/);

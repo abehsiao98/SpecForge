@@ -1,20 +1,44 @@
-import { execSync } from 'node:child_process'
-import { fileURLToPath } from 'node:url'
+import { readdirSync, readFileSync } from 'node:fs'
+import { isDeepStrictEqual } from 'node:util'
+import { generateDrizzleJson } from 'drizzle-kit/api'
 import { sql } from 'drizzle-orm'
+import config from '../../drizzle.config.ts'
 import type { Database } from '../../src/infrastructure/db/client.ts'
+import * as schema from '../../src/infrastructure/db/schema/index.ts'
 
-// drizzle.config.ts sits in the package root; run drizzle-kit there wherever cucumber-js started.
-const PACKAGE_ROOT = fileURLToPath(new URL('../../', import.meta.url))
+const SNAPSHOTS = new URL('../../drizzle/meta/', import.meta.url)
+const IDS = new Set(['id', 'prevId', '_meta'])
 
-// Creates the tables of src/infrastructure/db/schema in a fresh database. `push` compares the
-// schema with the database directly (no migration files); --force skips the confirmation prompt.
-// An empty schema is fine: drizzle-kit reports "No changes detected".
-export const pushSchema = (databaseUrl: string): void => {
-  execSync('pnpm exec drizzle-kit push --force', {
-    cwd: PACKAGE_ROOT,
-    env: { ...process.env, DATABASE_URL: databaseUrl },
-    stdio: 'pipe',
-  })
+// A snapshot as plain JSON, without the ids that tell snapshots apart.
+const shapeOf = (snapshot: object): Record<string, unknown> =>
+  Object.fromEntries(
+    Object.entries(JSON.parse(JSON.stringify(snapshot)) as Record<string, unknown>).filter(
+      ([key]) => !IDS.has(key),
+    ),
+  )
+
+// Whether the schema is what the last migration left. drizzle-orm's migrate() does not check this
+// (EF Core's does). Unlike drizzle-kit's diff, comparing snapshots never stops to ask about renames.
+export const schemaIsMigrated = (): boolean => {
+  const snapshotOf = (exports: Record<string, unknown>): object =>
+    generateDrizzleJson(exports, undefined, undefined, config.casing)
+  const last = readdirSync(SNAPSHOTS)
+    .filter((name) => name.endsWith('_snapshot.json'))
+    .toSorted()
+    .at(-1)
+  const migrated: object =
+    last === undefined
+      ? snapshotOf({})
+      : (JSON.parse(readFileSync(new URL(last, SNAPSHOTS), 'utf8')) as object)
+  return isDeepStrictEqual(shapeOf(migrated), shapeOf(snapshotOf(schema)))
+}
+
+// The development database's image (compose.yaml), so the tests and `just dev` run one PostgreSQL.
+export const postgresImage = (): string => {
+  const compose = readFileSync(new URL('../../../../compose.yaml', import.meta.url), 'utf8')
+  const image = /^\s*image:\s*(postgres:\S+)\s*$/m.exec(compose)?.[1]
+  if (image === undefined) throw new Error('compose.yaml names no postgres image')
+  return image
 }
 
 // Empties every table in the public schema, so each scenario starts from a clean database.

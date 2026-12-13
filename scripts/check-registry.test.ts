@@ -60,6 +60,13 @@ test("npm versions live only in the catalog, each name once", async () => {
   ]);
 });
 
+test("a core stack makes migrations, named by {{name}}", async () => {
+  await assert.rejects(
+    run((root) => replace(join(root, "core", "hono", "stack.ts"), " --name {{name}}'", "'")),
+    /stacks\/core\/hono\/stack\.ts 的欄位缺少或寫錯：migration/,
+  );
+});
+
 test("a protected glob that matches no file is reported", async () => {
   const problems = await run((root) => {
     replace(join(root, "core", "dotnet", "stack.ts"), "'Api/Program.cs',", "'Api/Programs.cs',");

@@ -1,0 +1,23 @@
+# 開發用資料庫（just db、just dev）。core 的測試讀這裡的映像，兩邊跑同一版 PostgreSQL。
+name: {{PROJECT_NAME}}
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: dev-only-postgres-password
+      POSTGRES_DB: {{PROJECT_DB_NAME}}
+    # 只開給本機：每個專案的密碼都一樣
+    ports:
+      - "127.0.0.1:5432:5432"
+    # 18 起資料目錄改到 /var/lib/postgresql/18/docker：升級時掛載點要改成 /var/lib/postgresql
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      # 走 TCP：第一次啟動時的初始化 server 只開 socket，之後會重啟
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  db-data:

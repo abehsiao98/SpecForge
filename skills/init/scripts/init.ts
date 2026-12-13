@@ -122,7 +122,7 @@ type Pinned = { readonly files: readonly Output[]; readonly newer: readonly stri
 // Every source the frame and the stacks know, chosen or not: a version file no source reads would
 // reach the project with its ranges unpinned and unchecked.
 const sourcesOf = (frame: Frame, stacks: readonly Stack[]): readonly PackageSource[] => [
-  ...new Set([frame.packages, ...stacks.flatMap((s) => (s.packages === undefined ? [] : [s.packages]))]),
+  ...new Set([...frame.packages, ...stacks.flatMap((s) => (s.packages === undefined ? [] : [s.packages]))]),
 ]
 
 // The highest stable release by number: registries list versions in publish order, so a patch to
@@ -277,6 +277,9 @@ const justRecipes = (stacks: readonly Stack[]): string => {
   const all = `# Run BDD tests of all ends\ntest-all: ${stacks.map((s) => `test-${s.end}`).join(' ')}`
   return [...perEnd, all].join('\n\n')
 }
+
+const devRecipes = (stacks: readonly Stack[]): string =>
+  stacks.map((s) => `# Run the ${s.end} end's dev server\ndev-${s.end}:\n    ${s.dev}`).join('\n\n')
 
 // `just check` runs what init runs to verify a new project.
 const checks = (frame: Frame, stacks: readonly Stack[]): readonly Check[] => [
@@ -475,6 +478,9 @@ const assemble = (
     ...nameValues(names),
     ...fillValues(frame, stacks),
     TEST_RECIPES: justRecipes(stacks),
+    DEV_SERVERS: stacks.map((s) => `dev-${s.end}`).join(' '),
+    DEV_RECIPES: devRecipes(stacks),
+    MIGRATION_COMMAND: stacks.flatMap((s) => s.migration ?? []).join('\n'),
     CHECK_COMMANDS: checks(frame, stacks)
       .map((check) => check.run)
       .join('\n'),

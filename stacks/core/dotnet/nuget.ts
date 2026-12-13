@@ -1,5 +1,6 @@
 // NuGet's version files. With Central Package Management every version is a PackageVersion of
-// Directory.Packages.props, written as a floating version (10.*, *); project files hold none.
+// Directory.Packages.props, written as a floating version (10.*, *); project files hold none. The
+// local tool manifest (.config/dotnet-tools.json) writes one per tool.
 
 import { exec } from 'node:child_process'
 import { basename } from 'node:path'
@@ -10,6 +11,8 @@ const execAsync = promisify(exec)
 
 const MSBUILD = /\.(csproj|props|targets)$/
 const VERSIONED = /(<Package(?:Version|Reference)\s+Include="([^"]+)"\s+Version=")([^"]+)"/g
+const TOOL_MANIFEST = 'dotnet-tools.json'
+const TOOL_VERSION = /("([^"]+)"\s*:\s*\{[^{}]*?"version"\s*:\s*")([^"]*)"/g
 
 type Search = {
   readonly problems?: readonly unknown[]
@@ -28,14 +31,21 @@ const msbuildSpecs = (text: string): readonly Spec[] =>
     },
   )
 
+// Every tool of the manifest, read as JSON: the safety net for what TOOL_VERSION misses.
+const toolSpecs = (text: string): readonly Spec[] =>
+  Object.entries((JSON.parse(text) as { tools?: Record<string, { version?: string }> }).tools ?? {}).map(
+    ([name, tool]): Spec => [name, tool.version ?? ''],
+  )
+
 export const nuget: PackageSource = {
-  holds: (path) => MSBUILD.test(basename(path)),
-  rewrite: (_path, text, pin) =>
-    text.replace(VERSIONED, (whole, head: string, name: string, range: string) => {
+  holds: (path) => MSBUILD.test(basename(path)) || basename(path) === TOOL_MANIFEST,
+  rewrite: (path, text, pin) =>
+    text.replace(basename(path) === TOOL_MANIFEST ? TOOL_VERSION : VERSIONED, (whole, head: string, name: string, range: string) => {
       const version = isRange(range) ? pin(name, range) : undefined
       return version === undefined ? whole : `${head}${version}"`
     }),
-  ranges: (_path, text) => msbuildSpecs(text).filter(([, spec]) => isRange(spec)),
+  ranges: (path, text) =>
+    (basename(path) === TOOL_MANIFEST ? toolSpecs(text) : msbuildSpecs(text)).filter(([, spec]) => isRange(spec)),
   releases: async (name, range, cwd) => {
     if (!/^(\d+\.)*\*$/.test(range)) throw new Error(`只支援 NuGet 浮動版本（例如 10.*、*），不支援「${range}」`)
     // dotnet asks the package sources this machine is set up with, and leaves unlisted versions out.

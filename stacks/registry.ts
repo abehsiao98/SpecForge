@@ -50,7 +50,7 @@ export type PackageSource = {
 export type FrameDefinition = {
   // Tools every project needs.
   readonly tools: readonly ToolSpec[]
-  readonly packages: PackageSource
+  readonly packages: readonly PackageSource[]
   // Placeholders in the frame's files that the stacks fill (StackDefinition.fills).
   readonly fills: readonly string[]
   // Run in the project root after the files are written, before the stacks' own install.
@@ -90,6 +90,11 @@ export type StackDefinition = {
   // Build and test output this skeleton may hold locally, beyond the frame's (see isIgnored).
   readonly ignore?: readonly string[]
   readonly test: string
+  // This end's dev server, for `just dev`, which starts the development database first.
+  readonly dev: string
+  // Adds a migration for the data model's changes (`just migration <name>`), `{{name}}` being its
+  // name. Every core has one: the core holds the database.
+  readonly migration?: string
   readonly install: readonly string[]
   readonly verify: readonly Check[]
   // Pieces of specs/truth/techstack.md (frame/techstack.template.md).
@@ -149,7 +154,7 @@ const failed = (fields: Record<string, boolean>): readonly string[] =>
 const frameProblems = (frame: Partial<FrameDefinition> | undefined): readonly string[] =>
   failed({
     tools: Array.isArray(frame?.tools),
-    packages: isPackageSource(frame?.packages),
+    packages: Array.isArray(frame?.packages) && frame.packages.every(isPackageSource),
     fills: isTextList(frame?.fills),
     install: isTextList(frame?.install),
     verify: isChecks(frame?.verify),
@@ -159,7 +164,13 @@ const frameProblems = (frame: Partial<FrameDefinition> | undefined): readonly st
     ignore: isTextList(frame?.ignore),
   })
 
-const stackProblems = (stack: Partial<StackDefinition> | undefined, fills: readonly string[]): readonly string[] => {
+const isMigration = (value: unknown): boolean => isText(value) && value.includes('{{name}}')
+
+const stackProblems = (
+  stack: Partial<StackDefinition> | undefined,
+  fills: readonly string[],
+  end: string,
+): readonly string[] => {
   const { techstack } = stack ?? {}
   return failed({
     title: isText(stack?.title),
@@ -174,6 +185,8 @@ const stackProblems = (stack: Partial<StackDefinition> | undefined, fills: reado
     packageCommands: stack?.packageCommands === undefined || isTextList(stack.packageCommands),
     ignore: stack?.ignore === undefined || isTextList(stack.ignore),
     test: isText(stack?.test),
+    dev: isText(stack?.dev),
+    migration: end === 'core' ? isMigration(stack?.migration) : stack?.migration === undefined || isMigration(stack.migration),
     install: isTextList(stack?.install),
     verify: isChecks(stack?.verify),
     'techstack.bdd': isText(techstack?.bdd),
@@ -218,7 +231,7 @@ export const loadStacks = async (stacksDir: string, frame: Frame): Promise<reado
     dirs.map(async ({ end, id }) => {
       const dir = join(stacksDir, end, id)
       const stack = (await definitionOf(join(dir, 'stack.ts'))) as StackDefinition
-      const problems = stackProblems(stack, frame.fills)
+      const problems = stackProblems(stack, frame.fills, end)
       if (problems.length > 0) {
         throw new Error(`stacks/${end}/${id}/stack.ts 的欄位缺少或寫錯：${problems.join('、')}`)
       }

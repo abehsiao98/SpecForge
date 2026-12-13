@@ -31,10 +31,12 @@ export default {
     'Tests/Smoke/**',
     'Tests/Architecture/**',
     'Tests/Hooks/ContainerHooks.cs',
+    'Tests/Hooks/ScenarioHooks.cs',
     'Tests/Fixtures/AppFactory.cs',
     // The solution file decides which projects `dotnet test` runs; global.json, which SDK builds.
     'Core.slnx',
     '/global.json',
+    '/.config/dotnet-tools.json',
     // At any depth: build and analyzer settings (SuppressionTests also checks the folders above the
     // slot) and the version list.
     '**/*.csproj',
@@ -44,11 +46,13 @@ export default {
     '**/.editorconfig',
     '**/.globalconfig',
   ],
-  // Each writes the version into Directory.Packages.props.
-  packageCommands: ['dotnet add *package *', 'dotnet package add *', 'dotnet package update*'],
+  // Each writes a version into Directory.Packages.props or the tool manifest.
+  packageCommands: ['dotnet add *package *', 'dotnet package add *', 'dotnet package update*', 'dotnet tool install*', 'dotnet tool update*'],
   ignore: ['bin', 'obj', '/Api/Generated', 'TestResults', '*.feature.cs'],
   test: 'dotnet test services/core',
-  install: ['dotnet restore services/core'],
+  dev: 'dotnet watch --non-interactive --project services/core/Api',
+  migration: 'dotnet ef migrations add {{name}} --project services/core/Api --output-dir Infrastructure/Data/Migrations',
+  install: ['dotnet restore services/core', 'dotnet tool restore'],
   // Counted apart, so the architecture tests cannot stand in for zero scenarios.
   verify: [
     {
