@@ -289,5 +289,5 @@ public sealed class AppExceptionHandler(IProblemDetailsService problemDetailsSer
 
 | 對象 | 例外 |
 | :--- | :--- |
-| `Generated/Contracts.g.cs` | 不受本規範限制（NSwag 產出，禁止手改） |
+| `Api/Generated/Contracts.g.cs` | 不受本規範限制（NSwag 產出，禁止手改） |
 | `Tests/StepDefinitions/*` | 不強制 `sealed`（Reqnroll binding 機制） |

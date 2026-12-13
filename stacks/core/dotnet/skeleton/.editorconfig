@@ -14,7 +14,6 @@ csharp_indent_case_contents = true
 csharp_indent_switch_labels = true
 
 dotnet_diagnostic.CA1852.severity = warning
-dotnet_diagnostic.CA1062.severity = warning
 # ASP.NET Core 不需要 ConfigureAwait
 dotnet_diagnostic.CA2007.severity = none
 # 字串字面值不做 localization
@@ -46,6 +45,10 @@ csharp_style_prefer_primary_constructors = true:suggestion
 csharp_style_prefer_collection_expression = true:suggestion
 
 csharp_style_namespace_declarations = file_scoped:error
+
+# 只管正式程式：測試的參數由 xUnit 與 Reqnroll 傳入，不會是 null
+[Api/**.cs]
+dotnet_diagnostic.CA1062.severity = warning
 
 [*.{json,yml,yaml}]
 indent_size = 2

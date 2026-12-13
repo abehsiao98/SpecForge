@@ -1,8 +1,9 @@
 // The stack registry is this directory tree. frame/ is what every project gets: frame.ts (a
 // default-exported FrameDefinition), skeleton/ (copied to the project root) and rules/ (norms that
 // carry their own `paths:`). Every other <end>/<id>/ is a stack: stack.ts (a default-exported
-// StackDefinition), skeleton/ (copied to the stack's slot) and rules/ (norms that load for files in
-// the slot). Adding a stack adds a directory; nothing here, in init.ts or in the skills changes.
+// StackDefinition), skeleton/ (copied to the stack's slot), an optional root/ (copied to the project
+// root, for files a tool looks for there) and rules/ (norms that load for files in the slot). Adding
+// a stack adds a directory; nothing here, in init.ts or in the skills changes.
 
 import { existsSync, readdirSync } from 'node:fs'
 import { join, matchesGlob } from 'node:path'
@@ -80,8 +81,9 @@ export type StackDefinition = {
   readonly packages?: PackageSource
   // Lines for the frame's placeholders (FrameDefinition.fills), such as this stack's catalog entries.
   readonly fills?: Readonly<Record<string, string>>
-  // Globs from the slot that Claude Code may change only after the user agrees. One that starts
-  // with **/ also guards files that do not exist yet.
+  // Globs from the slot that Claude Code may change only after the user agrees; one that starts
+  // with / is from the project root, for a file of root/. One that starts with **/ also guards files
+  // that do not exist yet.
   readonly protected: readonly string[]
   // Like FrameDefinition.packageCommands, for this stack's own package tools.
   readonly packageCommands?: readonly string[]
@@ -108,6 +110,7 @@ export type Stack = StackDefinition & {
   readonly end: string
   readonly id: string
   readonly skeleton: string
+  readonly root: string
   readonly rules: string
 }
 
@@ -150,7 +153,8 @@ const frameProblems = (frame: Partial<FrameDefinition> | undefined): readonly st
     fills: isTextList(frame?.fills),
     install: isTextList(frame?.install),
     verify: isChecks(frame?.verify),
-    protected: isTextList(frame?.protected),
+    // Already from the project root: a leading / would make an absolute path of the rule.
+    protected: isTextList(frame?.protected) && !(frame?.protected ?? []).some((glob) => glob.startsWith('/')),
     packageCommands: isTextList(frame?.packageCommands),
     ignore: isTextList(frame?.ignore),
   })
@@ -218,7 +222,7 @@ export const loadStacks = async (stacksDir: string, frame: Frame): Promise<reado
       if (problems.length > 0) {
         throw new Error(`stacks/${end}/${id}/stack.ts 的欄位缺少或寫錯：${problems.join('、')}`)
       }
-      return { ...stack, end, id, skeleton: join(dir, 'skeleton'), rules: join(dir, 'rules') }
+      return { ...stack, end, id, skeleton: join(dir, 'skeleton'), root: join(dir, 'root'), rules: join(dir, 'rules') }
     }),
   )
 }

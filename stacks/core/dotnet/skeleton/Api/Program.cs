@@ -174,5 +174,3 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok" })).DisableRateLimiti
 app.MapEndpointModules();
 
 app.Run();
-
-public partial class Program { }

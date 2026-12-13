@@ -23,14 +23,18 @@ export default {
   // The Tier 1 pipeline, the baseline steps, the test harness, the architecture tests and the
   // analyzer, warning and package settings.
   protected: [
-    'Program.cs',
-    'Infrastructure/ErrorHandling/**',
-    'Infrastructure/Routing/**',
+    'Api/Program.cs',
+    'Api/Infrastructure/ErrorHandling/**',
+    'Api/Infrastructure/Routing/**',
+    // appsettings*.json, and Api.settings*.json, which .NET 10 also reads.
+    'Api/*settings*.json',
     'Tests/Smoke/**',
     'Tests/Architecture/**',
     'Tests/Hooks/ContainerHooks.cs',
     'Tests/Fixtures/AppFactory.cs',
-    'appsettings*.json',
+    // The solution file decides which projects `dotnet test` runs; global.json, which SDK builds.
+    'Core.slnx',
+    '/global.json',
     // At any depth: build and analyzer settings (SuppressionTests also checks the folders above the
     // slot) and the version list.
     '**/*.csproj',
@@ -42,7 +46,7 @@ export default {
   ],
   // Each writes the version into Directory.Packages.props.
   packageCommands: ['dotnet add *package *', 'dotnet package add *', 'dotnet package update*'],
-  ignore: ['bin', 'obj', '/Generated', 'TestResults', '*.feature.cs'],
+  ignore: ['bin', 'obj', '/Api/Generated', 'TestResults', '*.feature.cs'],
   test: 'dotnet test services/core',
   install: ['dotnet restore services/core'],
   // Counted apart, so the architecture tests cannot stand in for zero scenarios.

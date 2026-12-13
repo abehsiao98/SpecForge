@@ -133,7 +133,7 @@ test("NuGet: Directory.Packages.props versions are pinned; project files hold no
   const pinned = nuget.rewrite("Directory.Packages.props", props, (name) => (name === "NSwag.MSBuild" ? "14.8.0" : "10.0.16"));
   assert.equal(pinned, props.replace('"10.*"', '"10.0.16"').replace('Version="*"', 'Version="14.8.0"'));
   assert.deepEqual(nuget.ranges("Directory.Packages.props", pinned), []);
-  assert.deepEqual(rangesIn(nuget, "DotnetApi.csproj", '<PackageReference Include="xunit" />'), []);
+  assert.deepEqual(rangesIn(nuget, "Tests/Tests.csproj", '<PackageReference Include="xunit" />'), []);
 });
 
 test("NuGet: the loose reading finds ranges the rewrite does not", () => {
@@ -187,14 +187,16 @@ test("every check that counts reads its own sample summary", async () => {
   }
 });
 
-test("a project gets its norms, protected paths, checks and every stack's catalog entries", async () => {
+test("a project gets its norms, protected paths, checks, root files and every stack's catalog entries", async () => {
   const frame = await loadFrame(STACKS);
   const all = await loadStacks(STACKS, frame);
   assert.deepEqual(all.map((s) => `${s.end}/${s.id}`), ["core/dotnet", "core/hono", "web/nextjs"]);
   const build = (core: string) =>
-    assemble(frame, all.filter((s) => s.end !== "core" || s.id === core), [npm, nuget], deriveNames("My Shop"), "/p").outputs;
-  const dotnet = build("dotnet");
-  const outputs = build("hono");
+    assemble(frame, all.filter((s) => s.end !== "core" || s.id === core), [npm, nuget], deriveNames("My Shop"), "/p");
+  const dotnetProject = build("dotnet");
+  const dotnet = dotnetProject.outputs;
+  const outputs = build("hono").outputs;
+  assert.ok(dotnetProject.verbatim.some((c) => c.to.replaceAll("\\", "/") === "/p/global.json"));
   for (const { path, text: body } of [...dotnet, ...outputs]) assert.doesNotMatch(body, /\{\{[A-Z]/, path);
   const csharp = dotnet.find((o) => o.path.replaceAll("\\", "/") === "/p/.claude/rules/core/csharp.md");
   assert.match(csharp?.text ?? "", /namespace MyShop\.Features\./);
@@ -218,6 +220,8 @@ test("a project gets its norms, protected paths, checks and every stack's catalo
   assert.ok(!ask.some((rule) => rule.includes("(dotnet")));
   const dotnetSettings = dotnet.find((o) => o.path.replaceAll("\\", "/") === "/p/.claude/settings.json")?.text ?? "";
   assert.ok(dotnetSettings.includes('"Edit(/services/core/**/.editorconfig)"'));
+  assert.ok(dotnetSettings.includes('"Edit(/global.json)"'));
+  assert.ok(dotnetSettings.includes('"Edit(/services/core/Api/Program.cs)"'));
   assert.ok(dotnetSettings.includes('"Bash(dotnet add *package *)"'));
   assert.ok(dotnetSettings.includes('"PowerShell(dotnet add *package *)"'));
 

@@ -14,7 +14,6 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     // Host configuration reaches Program.cs before Build() and outranks a developer's .env.
     protected override IHost CreateHost(IHostBuilder builder)
     {
-        ArgumentNullException.ThrowIfNull(builder);
         builder.ConfigureHostConfiguration(config => config.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
@@ -26,9 +25,6 @@ public sealed class AppFactory : WebApplicationFactory<Program>
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        ArgumentNullException.ThrowIfNull(builder);
-        builder.UseContentRoot(AppContext.BaseDirectory);
-
         builder.ConfigureAppConfiguration((_, config) =>
         {
             config.AddInMemoryCollection(new Dictionary<string, string?>

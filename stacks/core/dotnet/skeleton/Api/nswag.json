@@ -2,7 +2,7 @@
   "runtime": "Net100",
   "documentGenerator": {
     "fromDocument": {
-      "url": "../../specs/truth/contracts/openapi.yaml",
+      "url": "../../../specs/truth/contracts/openapi.yaml",
       "newLineBehavior": "Auto"
     }
   },
@@ -13,6 +13,7 @@
       "generateExceptionClasses": false,
       "generateDtoTypes": true,
       "generateDataAnnotations": true,
+      "jsonLibrary": "SystemTextJson",
       "injectHttpClient": false,
       "disposeHttpClient": false,
       "useBaseUrl": false,

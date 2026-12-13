@@ -31,15 +31,4 @@ public sealed class SliceIsolationTests
             .Because("Domain layer must not reference infrastructure concerns")
             .Check(Architecture);
     }
-
-    [Fact]
-    public void FeatureSlicesShouldNotDependOnTests()
-    {
-        // Features/ stays empty until /build adds the first slice, so an empty selection must pass.
-        Types().That().ResideInNamespaceOrBelow("{{PROJECT_NAMESPACE}}.Features")
-            .Should().NotDependOnAny(Types().That().ResideInNamespaceOrBelow("{{PROJECT_NAMESPACE}}.Tests"))
-            .Because("Production code must not reference test code")
-            .WithoutRequiringPositiveResults()
-            .Check(Architecture);
-    }
 }

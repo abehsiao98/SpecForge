@@ -62,10 +62,26 @@ test("npm versions live only in the catalog, each name once", async () => {
 
 test("a protected glob that matches no file is reported", async () => {
   const problems = await run((root) => {
-    replace(join(root, "core", "dotnet", "stack.ts"), "'Program.cs',", "'Programs.cs',");
+    replace(join(root, "core", "dotnet", "stack.ts"), "'Api/Program.cs',", "'Api/Programs.cs',");
+    replace(join(root, "core", "dotnet", "stack.ts"), "'/global.json',", "'/globals.json',");
     replace(join(root, "frame", "frame.ts"), "'justfile',", "'Justfile',");
   });
-  assert.deepEqual(problems, ["frame: protected Justfile matches no file", "core/dotnet: protected Programs.cs matches no file"]);
+  assert.deepEqual(problems, [
+    "frame: protected Justfile matches no file",
+    "core/dotnet: protected Api/Programs.cs matches no file",
+    "core/dotnet: protected /globals.json matches no file",
+  ]);
+});
+
+test("no project gets two files on one path, case ignored", async () => {
+  const problems = await run((root) => {
+    write(join(root, "core", "dotnet", "root", "Justfile"), "");
+    write(join(root, "core", "hono", "root", ".claude", "settings.json"), "{}");
+  });
+  assert.deepEqual(problems, [
+    "core/dotnet + web/nextjs: 兩個來源都寫到 justfile",
+    "core/hono + web/nextjs: 兩個來源都寫到 .claude/settings.json",
+  ]);
 });
 
 test("norms do not link to each other; only the frame's carry paths:", async () => {

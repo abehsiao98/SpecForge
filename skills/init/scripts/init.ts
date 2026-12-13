@@ -332,7 +332,8 @@ const renderPrerequisites = (tools: readonly ToolSpec[]): string =>
 // upgrades a package, so the guards and the version list stay as the user set them. A Bash rule does
 // not cover the PowerShell tool, which Claude uses on Windows.
 const renderSettings = (frame: Frame, stacks: readonly Stack[]): string => {
-  const globs = [...frame.protected, ...stacks.flatMap((s) => s.protected.map((glob) => `${s.slot}/${glob}`))]
+  const fromRoot = (s: Stack, glob: string): string => (glob.startsWith('/') ? glob.slice(1) : `${s.slot}/${glob}`)
+  const globs = [...frame.protected, ...stacks.flatMap((s) => s.protected.map((glob) => fromRoot(s, glob)))]
   const commands = [...frame.packageCommands, ...stacks.flatMap((s) => s.packageCommands ?? [])]
   const ask = [...globs.map((glob) => `Edit(/${glob})`), ...commands.flatMap((command) => [`Bash(${command})`, `PowerShell(${command})`])]
   return `${JSON.stringify({ permissions: { ask } }, null, 2)}\n`
@@ -363,12 +364,13 @@ const filesUnder = (dir: string, ignore: readonly string[] = [], rel = ''): read
 
 type Copy = { readonly from: string; readonly to: string }
 
-// Where each file of the frame and the stacks' skeletons goes.
+// Where each file of the frame, the stacks' skeletons and their root/ goes.
 const copiesOf = (frame: Frame, stacks: readonly Stack[], target: string): readonly Copy[] => [
   ...filesUnder(frame.skeleton, frame.ignore).map((p) => ({ from: join(frame.skeleton, p), to: join(target, p) })),
-  ...stacks.flatMap((s) =>
-    filesUnder(s.skeleton, [...frame.ignore, ...(s.ignore ?? [])]).map((p) => ({ from: join(s.skeleton, p), to: join(target, s.slot, p) })),
-  ),
+  ...stacks.flatMap((s) => [
+    ...filesUnder(s.skeleton, [...frame.ignore, ...(s.ignore ?? [])]).map((p) => ({ from: join(s.skeleton, p), to: join(target, s.slot, p) })),
+    ...filesUnder(s.root, frame.ignore).map((p) => ({ from: join(s.root, p), to: join(target, p) })),
+  ]),
 ]
 
 // ── Commands ───────────────────────────────────────────────────────────────────────────────────
@@ -480,16 +482,21 @@ const assemble = (
   const copies = copiesOf(frame, stacks, target).map((c) => ({ ...c, text: readFileSync(c.from, 'utf8') }))
   const verbatim = copies.filter((c) => !PLACEHOLDER.test(c.text) && !sources.some((s) => s.holds(c.to)))
   const template = readFileSync(join(dirname(frame.skeleton), 'techstack.template.md'), 'utf8')
-  return {
-    verbatim,
-    outputs: [
+  const outputs = [
       ...copies.filter((c) => !verbatim.includes(c)).map((c) => ({ path: c.to, text: fill(c.text, values) })),
       ...renderRules(frame, stacks, target).map((r) => ({ ...r, text: fill(r.text, nameValues(names)) })),
       { path: join(target, 'specs', 'truth', 'techstack.md'), text: renderTechstack(template, names, stacks) },
       { path: join(target, 'PREREQUISITES.md'), text: renderPrerequisites(uniqueTools([...frame.tools, ...stacks.flatMap((s) => s.tools)])) },
       { path: join(target, '.claude', 'settings.json'), text: renderSettings(frame, stacks) },
-    ],
+  ]
+  // Two sources for one path would leave whichever init writes last. Windows and macOS ignore case.
+  const seen = new Set<string>()
+  for (const path of [...verbatim.map((c) => c.to), ...outputs.map((o) => o.path)]) {
+    const key = path.toLowerCase()
+    if (seen.has(key)) throw new Error(`兩個來源都寫到 ${relative(target, path).replaceAll('\\', '/')}`)
+    seen.add(key)
   }
+  return { verbatim, outputs }
 }
 
 const create = async (frame: Frame, all: readonly Stack[], title: string, options: ReadonlyMap<string, string>): Promise<void> => {
@@ -608,6 +615,7 @@ if (import.meta.main) await main()
 export {
   assemble,
   deriveNames,
+  sourcesOf,
   filesUnder,
   fill,
   highestRelease,

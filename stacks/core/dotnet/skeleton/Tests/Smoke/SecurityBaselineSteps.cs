@@ -22,7 +22,6 @@ public sealed class SecurityBaselineSteps(AppFactory factory, ResponseContext co
     [Then(@"the response should carry these headers:")]
     public void ThenTheResponseShouldCarryTheseHeaders(DataTable table)
     {
-        ArgumentNullException.ThrowIfNull(table);
         var response = context.Response ?? throw new InvalidOperationException("No response captured");
         foreach (var row in table.Rows)
         {

@@ -32,30 +32,37 @@
 
 ```text
 services/core/
-├── Features/
-│   └── [FeatureName]/
-│       └── [Action]/
-│           └── [Action]Endpoint.cs      # Minimal API endpoint + handler 合一
-├── Generated/                           # NSwag 產出 — 禁止手動修改
-│   └── Contracts.g.cs
-├── Domain/
-│   └── Exceptions/                      # 一檔一型別
-│       ├── AppException.cs              # abstract 基底例外
-│       ├── NotFoundException.cs         # 404
-│       ├── ConflictException.cs         # 409
-│       └── AppValidationException.cs    # 400 + Errors 欄位
-├── Infrastructure/
-│   ├── Data/
-│   │   ├── AppDbContext.cs              # NoTracking 預設 + ApplyConfigurationsFromAssembly；延遲取得 connection string
-│   │   ├── Configurations/              # IEntityTypeConfiguration<T>（由 /build 新增，自動註冊）
-│   │   ├── Entities/
-│   │   └── Migrations/
-│   ├── ErrorHandling/
-│   │   └── AppExceptionHandler.cs       # IExceptionHandler：AppException → ProblemDetails
-│   └── Routing/
-│       ├── IEndpointModule.cs           # 每個 Slice 實作此介面：AddServices 註冊 Handler、MapEndpoints 掛 route
-│       └── EndpointModuleExtensions.cs  # Assembly 掃描自動發現所有 IEndpointModule——新增 feature 不需改 Program.cs
-├── Tests/
+├── Api/                                 # 正式程式（Api.csproj）
+│   ├── Features/
+│   │   └── [FeatureName]/
+│   │       └── [Action]/
+│   │           └── [Action]Endpoint.cs  # Minimal API endpoint + handler 合一
+│   ├── Generated/                       # NSwag 產出（build 時產生、不進版控）— 禁止手動修改
+│   │   └── Contracts.g.cs
+│   ├── Domain/
+│   │   └── Exceptions/                  # 一檔一型別
+│   │       ├── AppException.cs          # abstract 基底例外
+│   │       ├── NotFoundException.cs     # 404
+│   │       ├── ConflictException.cs     # 409
+│   │       └── AppValidationException.cs  # 400 + Errors 欄位
+│   ├── Infrastructure/
+│   │   ├── Data/
+│   │   │   ├── AppDbContext.cs          # NoTracking 預設 + ApplyConfigurationsFromAssembly；延遲取得 connection string
+│   │   │   ├── Configurations/          # IEntityTypeConfiguration<T>（由 /build 新增，自動註冊）
+│   │   │   ├── Entities/
+│   │   │   └── Migrations/
+│   │   ├── ErrorHandling/
+│   │   │   └── AppExceptionHandler.cs   # IExceptionHandler：AppException → ProblemDetails
+│   │   └── Routing/
+│   │       ├── IEndpointModule.cs       # 每個 Slice 實作此介面：AddServices 註冊 Handler、MapEndpoints 掛 route
+│   │       └── EndpointModuleExtensions.cs  # Assembly 掃描自動發現所有 IEndpointModule——新增 feature 不需改 Program.cs
+│   ├── Program.cs                       # 共用服務 + Middleware + AddEndpointModules()／MapEndpointModules()（auto-discovery）
+│   ├── Api.csproj
+│   ├── nswag.json
+│   ├── appsettings.json
+│   ├── appsettings.Development.json     # 開發用連線字串只在這裡
+│   └── Properties/launchSettings.json   # `dotnet run` 以 Development 啟動
+├── Tests/                               # 測試（Tests.csproj，引用 Api）
 │   ├── Architecture/
 │   │   ├── SliceIsolationTests.cs       # ArchUnitNET：Slice 隔離守門
 │   │   └── SuppressionTests.cs          # 程式碼不得關掉警告
@@ -68,15 +75,11 @@ services/core/
 │   ├── Smoke/                           # 資安基線（specs/baseline/core）的步驟
 │   ├── StepDefinitions/
 │   ├── Features/                        # 虛擬路徑：csproj 從 specs/truth/features/core/ Link 進來，磁碟上沒有檔案
-│   └── Baseline/                        # 虛擬路徑：資安基線 specs/baseline/core/
-├── Program.cs                           # 共用服務 + Middleware + AddEndpointModules()／MapEndpointModules()（auto-discovery）
-├── DotnetApi.csproj
-├── DotnetApi.sln                        # 不可刪：WebApplicationFactory 往上找 *.sln 決定 content root，找不到就丟例外
-├── nswag.json
-├── appsettings.json
-├── appsettings.Development.json         # 開發用連線字串只在這裡
-├── Properties/launchSettings.json       # `dotnet run` 以 Development 啟動
-└── .editorconfig
+│   ├── Baseline/                        # 虛擬路徑：資安基線 specs/baseline/core/
+│   └── Tests.csproj
+├── Core.slnx                            # `dotnet test services/core` 跑的就是它列的兩個專案
+├── Directory.Packages.props             # 所有 NuGet 版本
+└── .editorconfig                        # 兩個專案共用
 ```
 
 ### Endpoint Auto-Discovery（IEndpointModule）
@@ -90,10 +93,11 @@ services/core/
 以下都已在骨架實作。寫法以 `services/core` 內的實際檔案為準；本文只記原則與地雷，不重抄程式碼。
 
 - **DbContext 延遲取得 connection string**（`Program.cs`）：`WebApplicationFactory.ConfigureWebHost` 在 builder 完成**之後**才被呼叫。`Program.cs` 不可在 builder 階段就讀 connection string 並 throw，否則測試的 config override 無法生效；一律用 `AddDbContext((sp, options) => …)` 的 lambda 延遲解析。非 Development 環境例外：啟動時就檢查、缺了直接失敗（security.md §1）；測試主機固定為 Development（`AppFactory.CreateHost`），不受影響。`Program.cs` 在 `Build()` 前要讀的新設定值，也要在 `AppFactory.CreateHost` 固定。
-- **不設 `applicationUrl`**（`Properties/launchSettings.json`）：設了會蓋掉呼叫端的 `ASPNETCORE_URLS`。讓區網上的實體手機連 dev server 時設 `ASPNETCORE_URLS`（例如 `http://0.0.0.0:5000`）。
-- **Feature 連結（Reqnroll）**：`DotnetApi.csproj` 必須用 `<ReqnrollFeatureFiles>` 連入 `../../specs/truth/features/core/**/*.feature` 與資安基線 `../../specs/baseline/core/**/*.feature`（路徑相對於 `services/core/`）。用 `<SpecFlowFeature>` 會 build 成功但跑出 0 個測試。code-behind 產生在 `obj/`（`ReqnrollUseIntermediateOutputPathForCodeBehind`）：專案目錄外的 feature 只有這樣才支援，`specs/` 裡也不會多出 `.feature.cs`。
-- **NSwag 只產 DTO**（`nswag.json`）：來源 `specs/truth/contracts/openapi.yaml`，輸出 `Generated/Contracts.g.cs`（namespace `<RootNamespace>.Generated`）。只開 `generateDtoTypes` 與 `generateDataAnnotations`，不產 client、介面與例外類別。
-- **契約 codegen 接進 build**（`DotnetApi.csproj`）：`NSwag.MSBuild`（`PrivateAssets=all`、build-time only）提供 `$(NSwagExe_Net100)`；`NSwagGenerateContracts` target 在 `CoreCompile` 前跑 `nswag run nswag.json`，以 `Inputs`（`nswag.json`＋契約）/`Outputs`（`Generated/Contracts.g.cs`）做增量——契約一改，`dotnet build`／`dotnet test` 自動重產 DTO，沒改就略過。`Generated/` 已 gitignore、屬 build 產物（禁止手改），SDK 預設 globbing 會在檔案存在後納入編譯，全新 checkout 於首次 `dotnet build` 產生它。`just generate` 只重產 TS 端 client（`pnpm -r generate`），.NET DTO 走 build-time、不在 `just generate` 內。
+- **SDK 版本**：專案根目錄的 `global.json` 把 SDK 限定在 10.0.x（`rollForward: latestFeature`、不用預覽版），`AnalysisLevel` 也固定在 10.0：裝了較新 SDK 的機器，analyzer 規則和其他機器一樣。dotnet 從執行指令的目錄往上找 `global.json`，所以它放在專案根目錄，不放 `services/core`。
+- **不設 `applicationUrl`**（`Api/Properties/launchSettings.json`）：設了會蓋掉呼叫端的 `ASPNETCORE_URLS`。讓區網上的實體手機連 dev server 時設 `ASPNETCORE_URLS`（例如 `http://0.0.0.0:5000`）。
+- **Feature 連結（Reqnroll）**：`Tests/Tests.csproj` 必須用 `<ReqnrollFeatureFiles>` 連入 `specs/truth/features/core/**/*.feature` 與資安基線 `specs/baseline/core/**/*.feature`（csproj 裡寫成相對於 `services/core/Tests/` 的 `../../../specs/…`）。用 `<SpecFlowFeature>` 會 build 成功但跑出 0 個測試。code-behind 產生在 `obj/`（`ReqnrollUseIntermediateOutputPathForCodeBehind`）：專案目錄外的 feature 只有這樣才支援，`specs/` 裡也不會多出 `.feature.cs`。
+- **NSwag 只產 DTO**（`nswag.json`）：來源 `specs/truth/contracts/openapi.yaml`，輸出 `Api/Generated/Contracts.g.cs`（namespace `<RootNamespace>.Generated`）。只開 `generateDtoTypes` 與 `generateDataAnnotations`，不產 client、介面與例外類別。JSON 屬性用 System.Text.Json（`jsonLibrary: SystemTextJson`）：ASP.NET Core 用它序列化，Newtonsoft 的屬性它不看。
+- **契約 codegen 接進 build**（`Api/Api.csproj`）：`NSwag.MSBuild`（`PrivateAssets=all`、build-time only）提供 `$(NSwagExe_Net100)`；`NSwagGenerateContracts` target 在 `CoreCompile` 前跑 `nswag run nswag.json`。`Inputs` 是 `nswag.json` 與整個 `specs/truth/contracts/`（含 `components/`），`Outputs` 是 `Generated/Contracts.g.cs`：契約一改，`dotnet build`／`dotnet test` 自動重產 DTO，沒改就略過。`Generated/` 不進版控、禁止手改；新 clone 還沒有這個檔案，csproj 先把它列進編譯，第一次 build 就能用。`just generate` 只重產 TS 端 client（`pnpm -r generate`），.NET DTO 走 build-time、不在 `just generate` 內。
 - **測試 DB**：`Tests/Hooks/ContainerHooks.cs` 在 `[BeforeTestRun]` 啟動一個 `postgres:17` container，整個 test run 共用。`Tests/Fixtures/AppFactory.cs` 以 `ConfigureAppConfiguration` 注入 `ConnectionStrings:DefaultConnection`（in-memory collection），讓上面的 lambda 讀到 container 的連線字串。
 - **每個 scenario 前清空資料**：`Tests/Hooks/ScenarioHooks.cs` 在 `[BeforeScenario]` 執行 `EnsureCreatedAsync()`；`/build` 每新增一個資料表，就補一行 `TRUNCATE ... RESTART IDENTITY CASCADE`。PascalCase 的資料表名稱必須加雙引號（例：`TRUNCATE "TableName" RESTART IDENTITY CASCADE`）。測試 hooks 豁免 Raw SQL 禁令（security.md G-7）。
 

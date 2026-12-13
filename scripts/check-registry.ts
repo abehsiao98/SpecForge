@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
-import { isIgnored, loadFrame, loadStacks } from "../stacks/registry.ts";
+import { isIgnored, loadFrame, loadStacks, type Stack } from "../stacks/registry.ts";
+import { assemble, deriveNames, sourcesOf } from "../skills/init/scripts/init.ts";
 import { catalogSpecs, manifestSpecs } from "../stacks/frame/npm.ts";
 
 // What init cannot see when it builds one project from the stacks/ tree:
@@ -8,7 +9,8 @@ import { catalogSpecs, manifestSpecs } from "../stacks/frame/npm.ts";
 // - every npm dependency is written "catalog:" or "workspace:", and each catalog name has one entry:
 //   in the frame's catalog or in the CATALOG fill of the stack that uses it;
 // - every protected glob names at least one skeleton file, but one that starts with **/ and so also
-//   guards files that do not exist yet;
+//   guards files that do not exist yet (one that starts with / names a file of the stack's root/);
+// - no project, whichever stack it takes for each end, gets two files on one path;
 // - norms carry no links to other norms, the frame's say where they load and the stacks' leave
 //   that to init.
 
@@ -26,6 +28,15 @@ function filesUnder(dir: string, ignore: readonly string[] = [], rel = ""): stri
   });
 }
 
+// Every choice of one stack per end.
+function everyProject(stacks: readonly Stack[]): Stack[][] {
+  const ends = [...new Set(stacks.map((s) => s.end))];
+  return ends.reduce<Stack[][]>(
+    (projects, end) => projects.flatMap((p) => stacks.filter((s) => s.end === end).map((s) => [...p, s])),
+    [[]],
+  );
+}
+
 function readText(path: string): string {
   return readFileSync(path, "utf8").replace(/\r\n/g, "\n");
 }
@@ -40,6 +51,7 @@ export async function validateStacks(stacksDir: string): Promise<string[]> {
   const problems: string[] = [];
   const frameFiles = filesUnder(frame.skeleton, frame.ignore);
   const skeletonFiles = new Map(stacks.map((s) => [s, filesUnder(s.skeleton, [...frame.ignore, ...(s.ignore ?? [])])]));
+  const rootFiles = new Map(stacks.map((s) => [s, filesUnder(s.root, frame.ignore)]));
 
   // Baseline features: one directory per end in the frame, none in the stacks.
   for (const end of new Set(stacks.map((s) => s.end))) {
@@ -92,8 +104,20 @@ export async function validateStacks(stacksDir: string): Promise<string[]> {
     globs.filter((glob) => !glob.startsWith("**/") && !files.some((file) => matchesGlob(file, glob)));
   for (const glob of unmatched(frame.protected, frameFiles)) problems.push(`frame: protected ${glob} matches no file`);
   for (const stack of stacks) {
-    for (const glob of unmatched(stack.protected, skeletonFiles.get(stack) ?? [])) {
-      problems.push(`${stack.end}/${stack.id}: protected ${glob} matches no file`);
+    const fromRoot = stack.protected.filter((glob) => glob.startsWith("/")).map((glob) => glob.slice(1));
+    const fromSlot = stack.protected.filter((glob) => !glob.startsWith("/"));
+    const missing = [
+      ...unmatched(fromSlot, skeletonFiles.get(stack) ?? []),
+      ...unmatched(fromRoot, rootFiles.get(stack) ?? []).map((glob) => `/${glob}`),
+    ];
+    for (const glob of missing) problems.push(`${stack.end}/${stack.id}: protected ${glob} matches no file`);
+  }
+
+  for (const chosen of everyProject(stacks)) {
+    try {
+      assemble(frame, chosen, sourcesOf(frame, stacks), deriveNames("Registry Check"), "/p");
+    } catch (error) {
+      problems.push(`${chosen.map((s) => `${s.end}/${s.id}`).join(" + ")}: ${(error as Error).message}`);
     }
   }
 

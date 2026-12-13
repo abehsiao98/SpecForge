@@ -44,6 +44,15 @@
   - 已刪：`docs/plans/`（含舊的第 2 次試跑 runbook，寫的是 C 之前的流程；E 的 runbook 另寫，見 `重構計畫.md` §10）、四份 brick 設計（registry、contracts、Hono core、Tier 1）、`skill-slim-design.md`。母設計 `2026-12-08-multi-stack-design.md` 保留，〈下一步〉改成現況。
   - 審查補回被刪文件裡還沒記到別處的兩項：.NET 不設 `applicationUrl`（寫進 `dotnet-api.md`）；justfile 的 `lint`、`build` 不含 .NET core（記進 B）。母設計註明與之後的文件衝突時以後者為準。
   - 審查發現 F 的一個誤解：`catalogMode: strict` 只擋已列套件的其他版本，沒列的套件 `pnpm add` 會直接加進 catalog；Bash 指令也不受 `Edit(...)` 的確認管。規範與 `重構計畫.md` 已改正。使用者決定加套件、升套件的指令也跳確認：frame 與各 stack 在 `packageCommands` 宣告，init 寫成 Bash 與 PowerShell 兩種 `ask` 規則；任何深度的 `package.json` 也改由 frame 保護。
+- B 分四段做，每段實機綠了再往下：① .NET 結構 ② 開發環境與 migration ③ web 接真後端、呼叫後端只有一條路 ④ 兩個 core 共通的項目（限流、413、契約自動重產等）。
+- B ①（.NET 結構）：完成（2026-12-13）。
+  - `services/core` 拆成 `Api/`（`Api.csproj`）與 `Tests/`（`Tests.csproj`，引用 Api），由 `Core.slnx` 串起來，`dotnet test services/core` 照樣跑全部。拆開後拿掉的繞道：`GenerateProgramFile`、`public partial class Program`（.NET 10 自動產生）、AppFactory 指定 content root、「正式程式不引用測試」的架構測試（編譯器已擋）。測試專案用 `AnalysisLevel 10.0-default`；CA1062 只管 Api，測試裡的 `ThrowIfNull` 拿掉。
+  - InvariantGlobalization 不加回（技術決定）：測試要載入 zh-TW feature 的文化資料，正式程式與測試的文化設定不同，會出現測試綠、上線壞。
+  - 拆開後發現：NSwag 產的 DTO 一直用 Newtonsoft 的屬性（靠測試套件間接帶進 Newtonsoft 才編得過），ASP.NET Core 的 System.Text.Json 不看這些屬性。改成 `jsonLibrary: SystemTextJson`。
+  - 工具鏈鎖版：stack 可帶 `root/`，init 放到專案根目錄，check-registry 檢查不和 frame 或其他端撞名；.NET 的 `global.json`（10.0.100、`latestFeature`、不用預覽版）放這裡並受保護（`protected` 以 `/` 開頭的從專案根目錄算）。`AnalysisLevel` 固定 `10.0-recommended`，拿掉 `LangVersion latest`。
+  - NSwag：`Inputs` 涵蓋整個 `specs/truth/contracts/`；新 clone 第一次 build 就把產生的 DTO 編進去。
+  - 審查補強：SuppressionTests 也抓專案子資料夾裡的 `.globalconfig` 與 `.editorconfig`（Roslyn 會讀原始碼旁邊的），不再略過 `.feature.cs`（code-behind 已在 obj/）；受保護清單加上 .NET 10 也會讀的 `Api.settings*.json`；init 組裝時同一路徑（不分大小寫）有兩個來源就失敗，check-registry 對每種 stack 組合跑一次；frame 的受保護 glob 不可以 `/` 開頭。B ② 加 migration 時，SuppressionTests 要放行 EF 產生的檔案。
+  - 實機：.NET＋web 全新專案全綠（架構測試 5、scenario 6、web 1），`just check` 綠，SDK 由 `global.json` 選到 10.0.x；新 clone 第一次 build 就能引用產生的型別（拿掉修正則 CS0246），只改 `components/` 也會重產 DTO。
 
 ## A. init 改成 script
 
