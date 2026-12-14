@@ -5,7 +5,7 @@ Claude-only BDD 框架（Claude Code plugin）。你只需要 `/specify` 與 `/b
 ## 安裝
 
 ```
-claude --plugin-dir D:\SpecForge
+claude --plugin-dir C:\SpecForge
 ```
 
 ## 指令
@@ -16,11 +16,11 @@ claude --plugin-dir D:\SpecForge
 
 ## 前置需求
 
-`/specforge:init` 一開始會檢查，缺什麼會告訴你怎麼裝。
+`/specforge:init` 一開始就會一次檢查下面全部的工具，缺什麼會告訴你怎麼裝。
 
-- Node 26
+- Node.js 26 以上
 - pnpm 11 以上
-- Docker Desktop
+- Docker Desktop（要先啟動）
 - Git
-- just
-- .NET 10 SDK（core 選 .NET 時才需要）
+- just 1.42 以上
+- .NET 10 SDK

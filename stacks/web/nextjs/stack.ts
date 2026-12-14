@@ -57,7 +57,7 @@ tw-animate-css: ^1.0.0`,
 
 | 類別 | 採用技術 | 用途 |
 | --- | --- | --- |
-| Web 框架 | \`Next.js\`（App Router） | 需要 SEO 的 webapp |
+| Web 框架 | \`Next.js\`（App Router） | webapp；頁面可在伺服器端產生，之後要做 SEO 不必換框架 |
 | UI | \`Tailwind CSS\` + \`shadcn/ui\` | 樣式與元件；由 \`/build\` 按功能安裝 |
 | Client 狀態 | \`Zustand\` | client 端 UI 狀態 |
 | 伺服器資料 | \`TanStack Query\` | Client Component 的資料抓取與快取；由 \`/build\` 按功能安裝 |

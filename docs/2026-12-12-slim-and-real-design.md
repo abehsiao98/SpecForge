@@ -9,11 +9,12 @@
 - lint 或骨架已經擋下的規則，stack 規範不再寫成長文。
 - 模板用高槓桿的現代寫法：優先用平台原生的新機制（例如 pnpm catalog、`devEngines`、原生版本範圍），不自造機制（使用者 2026-12-12）。
 
-執行順序：A → F → D 的清理（多餘註解、過期文件；使用者 2026-12-12 要求提前）→ B → C → D 其餘 → E。A 先做，因為之後每批都用它建全新專案來驗證；F 緊接在 A 之後，因為它要搬動 A 剛做好的模板與 init。每批合併前派 subagent 審查該批改動。
+執行順序：A → F → D 的清理（多餘註解、過期文件；使用者 2026-12-12 要求提前）→ B → G → C → D 其餘 → E。A 先做，因為之後每批都用它建全新專案來驗證；F 緊接在 A 之後，因為它要搬動 A 剛做好的模板與 init。G 排在 C 之前（使用者 2026-12-14 決定）：先把固定基線與插槽收進模板，C 改 skill 時正好納入模板帶來的測試句子。每批合併前派 subagent 審查該批改動。
 
 ## 進度（2026-12-14）
 
-- 2026-12-13 使用者對照意圖（`重構計畫.md` §1.1）檢查後定案：新增 F，並補進 B、C、E（見各節）。
+- 2026-12-13 使用者對照意圖（當時 `重構計畫.md` §1.1 的 12-13 版）檢查後定案：新增 F，並補進 B、C、E（見各節）。
+- 2026-12-14 使用者給了新的意圖原文（`重構計畫.md` §1.1），對照後定案：新增 G（模板的企業基線），排在 C 之前；C 補上規格結構變更的確認與 skill 的新寫法；登入要不要放進模板待決定（`重構計畫.md` §10）。
 - A：完成（2026-12-13）。兩輪審查的問題都已修：
   - .NET 測試摘要固定用英文（`DOTNET_CLI_UI_LANGUAGE=en`，寫在 stack 的 `env`）；.NET 檢查拆成架構測試與 scenario 兩項，各自至少 1 個。
   - `git init` 移到所有檢查之後，第一個 commit 失敗時顯示 ⚠ 與修法。
@@ -91,6 +92,8 @@
 
 ## A. init 改成 script
 
+（這節是 A 當時的計畫。之後改掉的：stack 目錄搬到 plugin 根目錄的 `stacks/`，型別在 `stacks/registry.ts`；check-registry 不再逐字比對 smoke feature；NuGet 的範圍改寫在 Central Package Management 的 `Directory.Packages.props`（以上見 F）；`DotnetApi.sln` 改成 `Core.slnx`（B ①）。）
+
 - `skills/init/scripts/init.ts`：
   - `probe`：一次檢查所有 stack 需要的工具（node、pnpm、docker、git、just，以及各 core 自己的，例如 .NET SDK 10），回報每個 stack 能不能用、缺什麼、怎麼裝。.NET 要有主版號 10 的 SDK：只裝 SDK 11 跑不了 net10.0 的測試。
   - `names`：由專案名稱衍生英文代號、C# namespace、開發資料庫名稱；衍生不出英文代號時由使用者另給。
@@ -156,12 +159,93 @@
 - **.NET 工具鏈鎖版**（F 審查）：建專案時寫 `global.json`（`rollForward: latestFeature`），`AnalysisLevel` 固定在主版號（例如 `10.0-recommended`），拿掉 `LangVersion latest`；否則裝了較新 SDK 的機器會啟用新的 analyzer 規則，`just check` 無故變紅。`global.json` 要放在 dotnet 指令的工作目錄，和「拆成兩個專案」一起決定指令從哪裡執行。
 - **body 上限的 baseline scenario**（F 審查）：baseline 加「超過上限回 413」，兩個 core 一起驗。.NET 的上限設在 Kestrel，測試用的 TestServer 不經過 Kestrel，要先找到測得到的做法。
 
+## G. 模板的企業基線（2026-12-14 使用者決定）
+
+目標：每個系統都會用到的固定做法直接寫進 stack 模板，用測試或 lint 把關；AI 只填會隨業務變動的部分（`重構計畫.md` §3.6）。
+
+- **做法**：分段做，每段用 `scripts/real-run.ts` 建兩個 core＋web 的全新專案，跑到全綠再派 subagent 審查。要新增的套件，動手前先列給使用者確認。規則搬進模板後，同時從 stack 規範刪掉。
+- **插槽**：意圖說的「明確邊界標記的擴充插槽」用結構做到，不靠註解（使用者選的「結構化插槽」）：endpoint 與服務註冊放在各 slice 的資料夾、自動掛上；資料表的對應見 ③（.NET 每張表一個設定類別、自動登記）；組裝檔受保護。背景事件處理器先不放（使用者決定），第一個需要的功能出現時由 /build 提出選項。
+- **設計階段要知道的慣例**（分頁格式、長度上限、時間／日期／列舉的寫法、表的種類、不可重複靠唯一索引）寫進 frame 的 `techstack.md` 模板，和 PostgreSQL、UUID v7 放在一起（`重構計畫.md` §4.1）。data-plan 每次寫 DBML 都會讀的範例（`skills/data-plan/templates/data-model.example.dbml`）在 ③④ 一起改成照這些慣例寫：它現在的列舉用 DBML 的 `Enum`、時間欄位不帶時區、多數實體表沒有 `created_at`／`updated_at`、長度不在階梯上。
+- **已經有的，不重做**：所有錯誤都是同一種 ProblemDetails；Hono 啟動時用 Zod 驗證設定；.NET 查詢預設不追蹤、沒開延遲載入；測試資料庫隔離（真的 PostgreSQL、套用 migration、每個 scenario 前 `TRUNCATE … RESTART IDENTITY CASCADE`。在之前清，前一個失敗時資料還留著方便查）。
+- **新增的套件**（動手前再確認）：.NET 的 EFCore.NamingConventions（snake_case）與 Microsoft.Extensions.TimeProvider.Testing（測試控制時間）；web 的表單套件（G ⑤）。TanStack Query 已在 catalog，改成一開始就裝。
+- **不放進模板**（要用時由 /build 提出選項）：背景工作、OpenTelemetry 匯出、冪等鍵、樂觀鎖的實際使用、API 版本、功能旗標、多租戶、操作紀錄、多語系、軟刪除、金額、cursor 分頁的程式、CI、Dockerfile、PostgreSQL 映像的漏洞掃描。登入待決定（`重構計畫.md` §10）。
+
+### G ⓪ 一鍵實機
+
+- `scripts/real-run.ts`（維護者用，不進產品專案）一次跑兩個 core：在短路徑建全新專案、跑 `just check`、確認 git 狀態乾淨、收掉 Docker，最後印出摘要。CLAUDE.md 的「驗證」改指向它。各段特有的探測（例如 413、限流）仍是一次性的。
+
+### G ① 錯誤、追蹤與維運
+
+- **ProblemDetails 固定六個欄位**：`type`、`title`、`status`、`detail`、`traceId`、`errors`，契約與兩個 core 一致。
+- **追蹤編號只由 core 產生**：回應的 `X-Request-Id`、ProblemDetails 的 `traceId` 與 log 是同一個值。瀏覽器不送，CORS 不變。部署在會自己產生編號的 proxy 後面時要不要沿用它，和「取得真實 client IP」（security.md §0）一起在處理部署時決定。
+- **每個請求一行 JSON log**：路由、狀態碼、耗時、追蹤編號；不記 body 與登入資訊。Hono 用內建的 console，不加套件。
+- **健康檢查分兩種**：`/health` 只看程式活著，`/health/ready` 檢查資料庫。兩個都寫進契約，回應用契約的型別（現在的 `/health` 回的是臨時拼出來的物件）。
+- **逾時與連線池**：每個請求都有逾時上限。Hono 的連線池加連線與查詢逾時，連線數上限可用環境變數調；.NET 的連線池設定寫在連線字串。
+- **預設不快取**：回應預設帶 `Cache-Control: no-store`，能快取的 endpoint 由 AI 自己打開。
+- **資料衝突回 409**：唯一鍵與外鍵衝突、.NET 的並行衝突例外都轉成 409。`detail` 只寫通用說明，不帶索引名稱與資料值（security.md §6）；細節寫進 log，用 `traceId` 查。兩個 core 各用一個不依賴業務資料表的測試把關。
+  - 新增時引用了不存在的資料，外鍵衝突一樣回 409。驗收要求回 404 時，AI 可以先查是否存在再新增；兩個請求撞在一起時，資料庫一樣保證不會寫壞。
+- **`just audit`**：用工具內建的漏洞查詢（npm 用 pnpm 的 audit，.NET 用 `dotnet list package --vulnerable`，各 stack 宣告自己的指令）列出有已知漏洞的套件，由使用者決定要不要升級。不自動升級、不讓檢查變紅、只在本機跑，不是 CI 掃描。
+- **資安基線加三條**，兩個 core 都跑：回應帶 `no-store`；`X-Request-Id` 與 `traceId` 相同；資料庫正常時 `/health/ready` 回 200。JSON log 與逾時從回應驗不到，只在實機驗；程式寫在受保護的檔案裡。
+
+### G ② 設定與時間
+
+- **啟動時驗證設定**：.NET 改用 Options 驗證、一啟動就驗（Hono 已有），不合法就拒絕啟動。
+- **只有設定模組讀環境變數**：Hono 用 lint 擋 `process.env`；.NET 用架構測試擋 Features 使用 `Environment` 或 `IConfiguration`；web 只有 `lib/` 與設定檔能讀。
+- **可控時鐘**：業務程式只能從注入的時鐘拿時間，直接讀系統時間由 lint 或測試擋下。兩個 core 實作現成的測試句子「現在時間是…」；它的 DSL 放哪、稽核怎麼認得，在 C 決定。web 測試調不到 core 的時間，跟時間有關的規則只在 core 驗。
+- **業務時區**：預設 `Asia/Taipei`，可用環境變數改。core 提供算「今天」的共用程式（注入的時鐘＋業務時區），AI 不自己算。
+
+### G ③ 資料存取
+
+- **snake_case**：資料庫命名一律 snake_case，和 DBML 一致（.NET 加 EFCore.NamingConventions，Hono 用 drizzle 的 casing 設定）。
+- **型別慣例**：
+  - 時間存 UTC（Npgsql 本身就拒絕寫入非 UTC 的時間）。
+  - 只有日期的值（到期日、生日）用日期型別：.NET 用 `DateOnly`，TS 保持 `2026-01-31` 這種字串，不轉成 `Date`。
+  - 列舉存成文字：.NET 用全域設定轉成文字，Hono 用 lint 擋 PostgreSQL 的 enum 型別。
+  - 金額先不定，第一個需要的功能出現時再定。
+- **時間欄位與表的種類**：業務實體表都有 `created_at`、`updated_at`，由基礎設施從注入的時鐘自動填，AI 不寫；資料庫不設 `now()` 預設值，漏填就直接失敗，不會悄悄改用資料庫的時間。關聯表與唯讀紀錄表在 DBML 與程式各標一處：唯讀紀錄表只有 `created_at`，關聯表至少有兩個外鍵。架構測試檢查。
+- **外鍵都有索引**：測試套完 migration 後查資料庫，有外鍵沒索引就失敗（EF Core 會自動建，主要守 Hono）。
+- **`AppDbContext` 結構化**：每張表用自己的設定類別、自動登記；`AppDbContext` 改成受保護。
+- **交易**：不另外包一層，ORM 的交易就是唯一入口，「跨表寫入要在同一個交易裡」照舊。Hono 用 lint 擋在交易的 callback 裡用 `db`（該用 `tx`），也擋在 SQL 裡寫 BEGIN／COMMIT／ROLLBACK；.NET 的 raw SQL 改由測試擋（現在只寫在規範）。lint 用 ESLint 內建規則的設定，不是自訂規則（`重構計畫.md` §6）。
+- **破壞性 migration**（刪表、刪欄位、改型別、改名）只列出來，不讓檢查變紅：經使用者同意的破壞性變更是合法的，變紅反而會誘導 AI 把它改回去。
+  - `just migration` 產生時醒目列出（各 stack 宣告怎麼辨認）。
+  - 另外掃描這一輪（/build 記下的起點之後）新增或修改的 migration；修改舊的 migration 本身就列為危險。
+  - migration 資料夾受保護：用指令產生不跳確認，手改要使用者確認。
+- **ORM 筆記**寫進兩個 core 的規範：
+  - 只取需要的欄位。
+  - 不先撈回來再篩選或分頁（EF Core 的 `ToList`／`ToListAsync`／`AsEnumerable` 之後、Drizzle 整批 select 之後都不再篩）。
+  - 篩選條件不在欄位上包函式，以免索引失效。
+  - 多筆資料用一個查詢一次讀寫，不逐筆查。
+  - 不可重複的規則用唯一索引保證，不先查再新增。
+  - 交易只包資料庫的變更；呼叫外部服務、寄通知、耗時的計算放在交易外面。
+  - 同一筆資料可能被同時修改時，用條件式更新或版本控制。
+
+### G ④ 契約慣例
+
+- **分頁**：預設 offset 格式（傳 `limit`＋`offset`，回 `items`＋`total`），每頁最多 100 筆。兩個 core 提供分頁的共用輸入型別（轉型與上限都寫好）與回應格式，排序最後一律加上 id；AI 只決定排序與篩選。cursor 格式（傳 `limit`＋`cursor`，回 `items`＋`nextCursor`）只寫格式說明，第一個需要的功能出現時再加程式。
+- **長度上限**：代碼與短名稱 64、單行文字 255、多行文字 2000、陣列 100，契約與 DBML 共用。uuid、日期時間這類有固定格式的字串免填；要用其他值，在欄位旁寫原因。數字直接寫在欄位上（OpenAPI 3.0.3 的 `$ref` 旁不能加屬性），由 Redocly 規則擋。
+- **時間、日期、列舉在契約的寫法**：時間是 `format: date-time`（UTC），只有日期是 `format: date`，列舉是字串。
+- **請求與回應都用契約產生的型別**：
+  - .NET：測試讀 endpoint 的中繼資料，request body 與宣告的回應型別都必須是契約產生的；沒宣告回應型別也算失敗。
+  - Hono：lint 擋 feature 直接引用 `zod`，schema 只能從契約套件拿；回應寫明用契約的哪個型別，由型別檢查把關。
+- **實機**：兩個 core 收到超長字串與 `limit=101` 都回 400；hey-api 與 NSwag 產生的型別要乾淨。分頁回應用 `allOf` 的產出太囉嗦，就改成每個 API 各寫完整形狀，再用 Redocly 規則檢查格式一致。
+
+### G ⑤ web
+
+開始前先決定登入（`重構計畫.md` §10）：放進模板的話排在這段之前，因為它會改掉 web 呼叫 core 的路線。
+
+- **錯誤頁與錯誤編號**：`error.tsx`、`global-error.tsx`、`not-found.tsx`；錯誤畫面顯示錯誤編號（`traceId`），使用者回報問題時說得出來。連不上 core 時沒有回應，也就沒有編號。
+- **資料一律經 TanStack Query 取**：查詢與 mutation 的設定由 hey-api 從契約產生。不用登入就看得到的頁面（目前是全部頁面）預設在伺服器先用同一份設定取一次，HTML 帶著內容送出，再由瀏覽器接手；之後做 SEO 只要加上標題、sitemap 這類新東西，不必改既有頁面（`重構計畫.md` §2）。伺服器那次失敗時，瀏覽器會再取一次，錯誤畫面一樣顯示得到錯誤編號（Next 在正式環境會藏起伺服器端丟出的錯誤細節）。要登入的頁面怎麼取，跟登入一起定。預設 4xx 不重試，5xx 與斷線重試。讓快取失效時用產生的 key 函式、不帶參數（TanStack Query 的 key 是部分比對，一次清掉所有分頁與篩選的組合），lint 擋手寫的 `queryKey` 陣列。
+- **錯誤解析**：ProblemDetails 轉成固定的錯誤種類（欄位錯誤、401、403、404、409、429、5xx／斷線）；401／403 先有固定出口，之後加登入只改這一處。
+- **表單的固定寫法**：送出前用契約產生的 Zod schema 驗證；伺服器回的欄位錯誤，key 就是契約的欄位路徑，直接顯示在對應欄位。表單套件在這段動手前列給使用者確認（推薦 TanStack Form：直接接受 Zod schema，欄位路徑寫法和錯誤回應的 key 一樣；React Hook Form 要多裝轉接套件，路徑寫法也不同）。
+- **時間顯示**：共用元件依瀏覽器的時區顯示；web 測試把瀏覽器時區固定成 `Asia/Taipei`。只有日期的值維持字串。
+
 ## C. pipeline（1B）
 
 - **修衝突**：
   - 稽核每一端各跑一次（`specs/truth/features/<端>/`）。
   - ui-plan 只在 /specify 跑，輸入是 spec、驗收 Gherkin 與既有 truth。/build 發現缺雛形時當成 ③ 處理，停下來問使用者。
-  - 誰決定：在 `_shared` 放一張共用表。需求與業務規則問使用者；技術問題由 AI 決定並揭露，包括介面數、模組、API 與資料設計、隨已審驗收而來的修改與刪除、refactor 範圍。使用者審過的驗收 Gherkin 就是確認依據。例外（2026-12-13）：會改到 `techstack.md` 的（新的框架、資料庫或外部服務、任何版本變更、需求跟骨架架構衝突）停下來用選擇題問使用者。各 skill 裡其餘要停下來問技術問題的條文全部刪除。
+  - 誰決定：在 `_shared` 放一張共用表。需求與業務規則問使用者；技術問題由 AI 決定並揭露，包括介面數、模組、API 與資料設計、隨已審驗收而來的修改與刪除、refactor 範圍。使用者審過的驗收 Gherkin 就是確認依據。例外（2026-12-13）：會改到 `techstack.md` 的（新的框架、資料庫或外部服務、任何版本變更、需求跟骨架架構衝突）停下來用選擇題問使用者。例外二（2026-12-14）：規格結構變更先給使用者確認（見下一條）。各 skill 裡其餘要停下來問技術問題的條文全部刪除。
+  - 規格結構變更的確認（2026-12-14 使用者決定，觸發條件見 `重構計畫.md` §5）：API 與資料設計做完、寫介面 Gherkin 前，有新增資料表、破壞性資料變更或契約結構變更，就停下來列出白話摘要與實際 diff 給使用者確認；實作途中碰到也停。/build 收尾時用白話列出這一輪改了哪些規格。
   - techstack.md 只有一份格式（init 產生的那份），technical-research 只在需要新技術時提出選項，使用者決定後才增修。
   - 實作途中發現資料結構要改，一律回 data-plan 先改 DBML（併入 ② 交回上游）。
   - green 的規則換成一句：「最小程式是實作規則本身，不是讓這一筆範例通過。不寫死、不放寬斷言、不 mock 自己的程式或資料庫、不加用不到的抽象層。」
@@ -176,7 +260,9 @@
     3. 轉綠後 refactor。
   - 拿掉每條 DSL 各開一個 subagent、每類產物各一道 quality gate，以及 Foundational 的「只做／不做」。
   - 合併：implement、bdd、tasks 併成 implement；gherkin-and-dsl 併入 dsl-refine；clarify 改成 `_shared` 文件；刪除 truth-delta skill；stack-onboard 移出 plugin。合併後共 13 支 skill。
-  - spec 模板縮成三塊：故事、規則與邊界、關鍵實體。範例只留電商一套；規則裡其他領域的例子改成通用寫法或電商。
+  - spec 模板縮成三塊：故事、規則與邊界、關鍵實體。範例只留電商一套，兩套電商範例樹各留一個精簡的小範例（`重構計畫.md` §11 C3）；規則裡其他領域的例子改成通用寫法或電商。現有範例的 NFR-002「時間戳採用終端本機時間」不要帶過去：時間怎麼存照 G ②③（存 UTC、依使用者時區顯示、「今天」依業務時區算），spec 只寫業務上的時間規則。
+- **skill 的新寫法**（2026-12-14 使用者決定，`重構計畫.md` §5）：C 改到的 skill 改成先判斷關卡、再載入那一關的資料，主檔只留觸發時機、嚴格規則、邊界案例、標準產出四塊；沒改到的跟著實戰收斂。
+- **框架附的測試句子**：G ② 的「現在時間是…」要有對應的 DSL，否則稽核腳本會當成漏寫。DSL 放哪、稽核怎麼認得，在這裡決定。
 - constitution 統一為「存在才讀」。
 
 ## D. 註解與文件
@@ -190,6 +276,6 @@
 
 第 2 次試跑：init → /specify → /build → 全綠，並實際用 `just dev` 操作成品；另跑 2 個 eval。
 
-另外觀察：實作途中有沒有繞過 data-plan 直接改資料結構（DBML 與程式對不上）；受保護骨架與加套件的確認會不會太常跳出來。
+另外觀察：實作途中有沒有繞過 data-plan 直接改資料結構（DBML 與程式對不上）；受保護骨架、加套件與規格結構變更的確認會不會太常跳出來。
 
 版本提案（2026-12-13 使用者決定先不升）：TypeScript 7 等 typescript-eslint 支援；.NET 11 要整個 .NET stack 一起換。E 試跑完再評估。
