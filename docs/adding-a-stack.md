@@ -5,7 +5,7 @@
 ## 目錄內容
 
 - `stack.ts`：`export default { … } satisfies StackDefinition`（型別在 `stacks/registry.ts`）。
-  - `slot`、需要的工具、安裝與檢查指令、techstack.md 的片段（不寫版號；npm 以外的套件要寫版本清單在哪個檔案）。
+  - `slot`、需要的工具（init 一開始就檢查每個 stack 的工具，缺一項就停，不論使用者選哪個：這裡列的每個使用者都要裝）、安裝與檢查指令、techstack.md 的片段（不寫版號；npm 以外的套件要寫版本清單在哪個檔案）。
   - `verify`：lint、型別檢查、架構測試、BDD 測試；init 建專案時逐一執行，`just check` 也是跑這些。跑 scenario 的檢查要寫 `count`：`pattern` 的第 1 組抓通過數，`sample` 放一行 runner 實際印出的摘要（靜態測試用它驗 pattern）。0 個算失敗。
   - 指令需要固定的環境變數時寫在 `env`。
   - `dev`：這一端的開發伺服器，`just dev` 先起開發用資料庫（frame 的 `compose.yaml`），再同時跑各端的 `dev`。core 另寫 `migration`（core 擁有資料庫）：`just migration <名稱>` 跑它，`{{name}}` 是 migration 名稱。開發環境啟動時要自動套用 migration，測試也從 migration 建資料庫，不另外建表；PostgreSQL 映像讀 `compose.yaml`。`dev` 不和 `test`、`verify`、`testServer` 共用建置輸出：執行中的程式可能鎖住自己的檔案，而 `just dev` 開著時 `just check` 也要能跑。

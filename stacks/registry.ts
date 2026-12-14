@@ -76,7 +76,8 @@ export type StackDefinition = {
   readonly title: string
   readonly summary: string
   readonly slot: string
-  // Tools beyond the frame's.
+  // Tools beyond the frame's. init checks every stack's at the start and stops if one is missing,
+  // whichever stack the user picks.
   readonly tools: readonly ToolSpec[]
   // Environment for the commands init runs for this stack.
   readonly env?: Readonly<Record<string, string>>

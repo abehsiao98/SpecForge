@@ -1,6 +1,6 @@
 // The fixed part of /specforge:init. The skill asks the user the questions; this script does the rest.
 //
-//   node init.ts probe                                  tools of every stack, as JSON
+//   node init.ts probe                                  the tools of every stack and the stacks, as JSON
 //   node init.ts names <title> [--name <kebab-name>]    the names derived from the project title
 //   node init.ts create <title> --<end> <id> … [--name <kebab-name>] [--dir <path>]
 //   node init.ts outdated                               for maintainers: releases newer than the stacks allow
@@ -80,8 +80,8 @@ const checkTool = (spec: ToolSpec): ToolStatus => {
   }
 }
 
-const uniqueTools = (tools: readonly ToolSpec[]): readonly ToolSpec[] => [
-  ...new Map(tools.map((tool) => [tool.id, tool])).values(),
+const toolsOf = (frame: Frame, stacks: readonly Stack[]): readonly ToolSpec[] => [
+  ...new Map([...frame.tools, ...stacks.flatMap((s) => s.tools)].map((tool) => [tool.id, tool])).values(),
 ]
 
 const endsOf = (stacks: readonly Stack[]): readonly string[] => [...new Set(stacks.map((s) => s.end))].sort()
@@ -91,24 +91,14 @@ const reservedNames = (stacks: readonly Stack[]): readonly string[] => [
   ...new Set([...endsOf(stacks), ...stacks.flatMap((s) => s.reservedNames ?? [])]),
 ]
 
+// init needs the tools of every stack, chosen or not, so a missing one stops it before the user picks.
 const probe = (frame: Frame, stacks: readonly Stack[]): void => {
-  const statuses = new Map<string, ToolStatus>()
-  const status = (tool: ToolSpec): ToolStatus => {
-    const known = statuses.get(tool.id) ?? checkTool(tool)
-    statuses.set(tool.id, known)
-    return known
-  }
-  const common = frame.tools.map(status)
+  const tools = toolsOf(frame, stacks).map(checkTool)
   const ends = endsOf(stacks).map((end) => ({
     end,
-    stacks: stacks
-      .filter((s) => s.end === end)
-      .map((s) => {
-        const missing = s.tools.map(status).filter((t) => !t.ok)
-        return { id: s.id, title: s.title, summary: s.summary, ok: missing.length === 0, missing }
-      }),
+    stacks: stacks.filter((s) => s.end === end).map((s) => ({ id: s.id, title: s.title, summary: s.summary })),
   }))
-  console.log(JSON.stringify({ common, ends }, null, 2))
+  console.log(JSON.stringify({ tools, ends }, null, 2))
 }
 
 // ── Package versions ───────────────────────────────────────────────────────────────────────────
@@ -506,7 +496,7 @@ const assemble = (
       ...copies.filter((c) => !verbatim.includes(c)).map((c) => ({ path: c.to, text: fill(c.text, values) })),
       ...renderRules(frame, stacks, target).map((r) => ({ ...r, text: fill(r.text, nameValues(names)) })),
       { path: join(target, 'specs', 'truth', 'techstack.md'), text: renderTechstack(template, names, stacks) },
-      { path: join(target, 'PREREQUISITES.md'), text: renderPrerequisites(uniqueTools([...frame.tools, ...stacks.flatMap((s) => s.tools)])) },
+      { path: join(target, 'PREREQUISITES.md'), text: renderPrerequisites(toolsOf(frame, stacks)) },
       { path: join(target, '.claude', 'settings.json'), text: renderSettings(frame, stacks) },
   ]
   // Two sources for one path would leave whichever init writes last. Windows and macOS ignore case.
@@ -531,7 +521,7 @@ const create = async (frame: Frame, all: readonly Stack[], title: string, option
   const conflicts = paths.filter((p) => existsSync(p))
   if (conflicts.length > 0) fail(`以下檔案或目錄已存在，init 不覆寫：\n${listed(target, conflicts)}`)
 
-  const missing = uniqueTools([...frame.tools, ...stacks.flatMap((s) => s.tools)])
+  const missing = toolsOf(frame, all)
     .map(checkTool)
     .filter((t) => !t.ok)
   if (missing.length > 0) {

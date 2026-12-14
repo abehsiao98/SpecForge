@@ -11,10 +11,11 @@
 
 執行順序：A → F → D 的清理（多餘註解、過期文件；使用者 2026-12-12 要求提前）→ B → G → C → D 其餘 → E。A 先做，因為之後每批都用它建全新專案來驗證；F 緊接在 A 之後，因為它要搬動 A 剛做好的模板與 init。G 排在 C 之前（使用者 2026-12-14 決定）：先把固定基線與插槽收進模板，C 改 skill 時正好納入模板帶來的測試句子。每批合併前派 subagent 審查該批改動。
 
-## 進度（2026-12-14）
+## 進度（2026-12-15）
 
 - 2026-12-13 使用者對照意圖（當時 `重構計畫.md` §1.1 的 12-13 版）檢查後定案：新增 F，並補進 B、C、E（見各節）。
 - 2026-12-14 使用者給了新的意圖原文（`重構計畫.md` §1.1），對照後定案：新增 G（模板的企業基線），排在 C 之前；C 補上規格結構變更的確認與 skill 的新寫法；登入要不要放進模板待決定（`重構計畫.md` §10）。
+- 2026-12-15 使用者決定：init 一開始就擋缺少的工具，包括各 stack 自己的（例如 .NET SDK），不等選了 core 才擋（`重構計畫.md` §8）。已改。
 - A：完成（2026-12-13）。兩輪審查的問題都已修：
   - .NET 測試摘要固定用英文（`DOTNET_CLI_UI_LANGUAGE=en`，寫在 stack 的 `env`）；.NET 檢查拆成架構測試與 scenario 兩項，各自至少 1 個。
   - `git init` 移到所有檢查之後，第一個 commit 失敗時顯示 ⚠ 與修法。
@@ -92,7 +93,7 @@
 
 ## A. init 改成 script
 
-（這節是 A 當時的計畫。之後改掉的：stack 目錄搬到 plugin 根目錄的 `stacks/`，型別在 `stacks/registry.ts`；check-registry 不再逐字比對 smoke feature；NuGet 的範圍改寫在 Central Package Management 的 `Directory.Packages.props`（以上見 F）；`DotnetApi.sln` 改成 `Core.slnx`（B ①）。）
+（這節是 A 當時的計畫。之後改掉的：stack 目錄搬到 plugin 根目錄的 `stacks/`，型別在 `stacks/registry.ts`；check-registry 不再逐字比對 smoke feature；NuGet 的範圍改寫在 Central Package Management 的 `Directory.Packages.props`（以上見 F）；`DotnetApi.sln` 改成 `Core.slnx`（B ①）；init 第一步缺任何工具就停，包括各 stack 自己的，選 core 時不再標本機能不能用（2026-12-15 使用者決定，`重構計畫.md` §8）。）
 
 - `skills/init/scripts/init.ts`：
   - `probe`：一次檢查所有 stack 需要的工具（node、pnpm、docker、git、just，以及各 core 自己的，例如 .NET SDK 10），回報每個 stack 能不能用、缺什麼、怎麼裝。.NET 要有主版號 10 的 SDK：只裝 SDK 11 跑不了 net10.0 的測試。

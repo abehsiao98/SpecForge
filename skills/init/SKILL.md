@@ -12,14 +12,14 @@ disable-model-invocation: true
 ## Step 1 -- 檢查環境
 
 執行 `node INIT probe`。輸出的 JSON 有兩部分：
-- `common`：每個專案都要的工具。
-- `ends`：每一端可選的 stack。`ok` 表示本機可用；`missing` 列出缺的工具。
+- `tools`：init 需要的所有工具，包括每個 stack 自己的，不論之後選哪個。
+- `ends`：每一端可選的 stack。
 
-`common` 有任何一項 `ok: false` 就停止。列出缺的工具、需要的版本（`need`）、目前找到的版本（`found`）與安裝方式（`install`），請使用者裝好後重跑 `/specforge:init`。
+`tools` 有任何一項 `ok: false` 就停止。列出缺的工具、需要的版本（`need`）、目前找到的版本（`found`）與安裝方式（`install`），請使用者裝好後重跑 `/specforge:init`。
 
 ## Step 2 -- 選 stack
 
-只有一個 stack 的端直接用它。有多個 stack 的端（目前只有 core）用選擇題問使用者：每個選項寫 `title` 與 `summary`，並標「本機可用」或「缺 <工具>」。**不標推薦**，core 用哪個由使用者決定。使用者選了缺工具的 stack，就停止並給安裝方式。
+只有一個 stack 的端直接用它。有多個 stack 的端（目前只有 core）用選擇題問使用者：每個選項寫 `title` 與 `summary`。**不標推薦**，core 用哪個由使用者決定。
 
 ## Step 3 -- 專案名稱
 

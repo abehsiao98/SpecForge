@@ -3,7 +3,7 @@ import { nuget } from './nuget.ts'
 
 export default {
   title: '.NET 10 Minimal API (Reqnroll)',
-  summary: 'C# / .NET 10 Minimal API；編譯期分析器與內建輸入驗證；需安裝 .NET SDK 10',
+  summary: 'C# / .NET 10 Minimal API；編譯期分析器與內建輸入驗證',
   slot: 'services/core',
   tools: [
     {
