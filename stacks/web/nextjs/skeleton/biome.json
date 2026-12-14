@@ -5,13 +5,25 @@
   "javascript": {
     "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" }
   },
+  "css": { "parser": { "tailwindDirectives": true } },
   "linter": {
     "enabled": true,
     "rules": {
       "complexity": { "useLiteralKeys": "off" },
       "style": {
         "useConst": "error",
-        "useNamingConvention": { "level": "warn", "options": { "strictCase": false } }
+        "useNamingConvention": {
+          "level": "warn",
+          "options": {
+            "strictCase": false,
+            "conventions": [
+              {
+                "selector": { "kind": "objectLiteralProperty" },
+                "formats": ["camelCase", "CONSTANT_CASE"]
+              }
+            ]
+          }
+        }
       },
       "correctness": { "noUnusedVariables": "error" }
     }

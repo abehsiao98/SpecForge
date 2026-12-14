@@ -21,6 +21,12 @@ builder.Services.AddProblemDetails(options =>
             StatusCodes.Status429TooManyRequests => "https://tools.ietf.org/html/rfc6585#section-4",
             _ => "about:blank",
         };
+        // RFC 9110's name for 413, as the type above names it; .NET still says "Payload Too Large".
+        if (problem.Status == StatusCodes.Status413PayloadTooLarge)
+        {
+            problem.Title = "Content Too Large";
+        }
+
         // `errors` keys are the contract's field names (JSON camelCase), not C# property names.
         if (problem is HttpValidationProblemDetails validation)
         {
@@ -66,10 +72,10 @@ builder.Services.AddHsts(options =>
 });
 
 var corsOrigin = builder.Configuration["CORS_ORIGIN"] ?? "http://localhost:3000";
-if (corsOrigin.Contains('*', StringComparison.Ordinal))
+if (string.IsNullOrWhiteSpace(corsOrigin) || corsOrigin.Contains('*', StringComparison.Ordinal))
 {
     throw new InvalidOperationException(
-        "CORS_ORIGIN must name an origin; \"*\" is not allowed (security.md §4).");
+        "CORS_ORIGIN must name an origin; empty and \"*\" are not allowed (security.md §4).");
 }
 
 builder.Services.AddCors(options =>
@@ -83,11 +89,14 @@ builder.Services.AddCors(options =>
     });
 });
 
-builder.WebHost.ConfigureKestrel(options =>
+var bodyLimit = builder.Configuration.GetValue("Security:BodyLimit:MaxSize", 1_048_576L);
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = bodyLimit);
+
+var rateLimit = builder.Configuration.GetValue("RATE_LIMIT_PER_SECOND", 100);
+if (rateLimit < 1)
 {
-    options.Limits.MaxRequestBodySize =
-        builder.Configuration.GetValue("Security:BodyLimit:MaxSize", 1_048_576);
-});
+    throw new InvalidOperationException("RATE_LIMIT_PER_SECOND must be a whole number above 0.");
+}
 
 // One window for the whole instance, not per IP: behind a proxy every client shares the proxy's IP.
 builder.Services.AddRateLimiter(options =>
@@ -98,8 +107,8 @@ builder.Services.AddRateLimiter(options =>
             partitionKey: "instance",
             factory: _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 100,
-                Window = TimeSpan.FromMinutes(1),
+                PermitLimit = rateLimit,
+                Window = TimeSpan.FromSeconds(1),
             }));
 
     // The limiter rejects without throwing, so no exception handler writes this 429's ProblemDetails.
@@ -175,6 +184,20 @@ app.Use(async (context, next) =>
 app.UseCors();
 
 app.UseRateLimiter();
+
+// Kestrel limits only a body that is read, and the test server none: check the declared size here.
+app.Use(async (context, next) =>
+{
+    if (context.Request.ContentLength > bodyLimit)
+    {
+        // Close instead of draining the oversized upload.
+        context.Response.Headers.Connection = "close";
+        context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
+        return;
+    }
+
+    await next();
+});
 
 // Not limited: a 429 on /health would read as unhealthy and trigger restarts.
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).DisableRateLimiting();

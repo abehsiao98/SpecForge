@@ -52,6 +52,14 @@ export default [
     },
   },
   {
+    // shadcn writes these and may rewrite them: they keep its function declarations and interfaces.
+    files: ['components/ui/**', 'hooks/**'],
+    rules: {
+      'func-style': 'off',
+      '@typescript-eslint/consistent-type-definitions': 'off',
+    },
+  },
+  {
     files: ['e2e/**/*.ts'],
     rules: {
       'func-style': 'off',

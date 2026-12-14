@@ -11,7 +11,7 @@
 
 執行順序：A → F → D 的清理（多餘註解、過期文件；使用者 2026-12-12 要求提前）→ B → C → D 其餘 → E。A 先做，因為之後每批都用它建全新專案來驗證；F 緊接在 A 之後，因為它要搬動 A 剛做好的模板與 init。每批合併前派 subagent 審查該批改動。
 
-## 進度（2026-12-13）
+## 進度（2026-12-14）
 
 - 2026-12-13 使用者對照意圖（`重構計畫.md` §1.1）檢查後定案：新增 F，並補進 B、C、E（見各節）。
 - A：完成（2026-12-13）。兩輪審查的問題都已修：
@@ -79,6 +79,15 @@
   - 不處理：用動態 `import()` 引用契約套件，lint 擋不到，但這樣拿到的 client 沒有位址，呼叫不會成功；`next build` 會清掉 `.next/e2e`，只在測試進行中同時 build 才有影響。
   - 留給 B ④：web 測試和 core 共用限流額度（現在每分鐘 100 次，改成每秒 100 次後才不會撞到）；新 clone 要先 `just generate`（`lib/api.ts` 在執行時引用契約套件），由 `postinstall` 解決。
   - 實機：.NET＋web 與 Hono＋web 全新專案全綠、`just check` 綠，跑完不留 `db-test`。lint 擋下 `fetch`、`window.fetch`、`global.fetch`、`XMLHttpRequest`、`navigator.sendBeacon`、`node:http` 與在 `components/` 引用契約套件的值，型別與測試的引用照過；`lib/api.ts` 擋下自帶 `baseUrl` 與改 `setConfig` 的呼叫。加一張表、跑 `just migration` 後，web scenario 證明每個 scenario 前已清空、migration 歷史還在。`just dev` 開著時 `just check` 綠（.NET 改用自己的建置輸出之後）；`.jsx` 頁面是 404；開發中的 `/backend-status` 在瀏覽器顯示 ok。最終版（不顯示 core 的 stdout）再建兩個全新專案，`just check` 綠。
+- B ④（兩個 core 共通的項目）：完成（2026-12-14）。
+  - 限流：兩個 core 都是整個實例每秒 100 次的洪水保護（`RATE_LIMIT_PER_SECOND`，不是正整數就拒絕啟動），`/health` 不計；web 測試不再和 core 搶每分鐘 100 次的額度。.NET 的 `CORS_ORIGIN` 是空字串也拒絕啟動，和 Hono 一致。
+  - 413：資安基線加「宣告的 body 超過 1 MiB 回 413」，兩個 core 一起驗。Kestrel 只在讀 body 時才擋，測試主機完全不擋：.NET 的 `Program.cs` 在 endpoint 執行前檢查宣告的長度（並帶 `Connection: close`），沒宣告長度的 body 仍由 Kestrel 在讀取時擋下。413 的 `title` 用 RFC 9110 的 `Content Too Large`。
+  - 契約自動重產：hook 改名 `hooks/contracts.ts`，契約 lint 通過後跑 `just generate`；根目錄的 `postinstall` 也跑，新 clone 只要 `pnpm install`。`just check` 先跑 `just lint-contracts` 再跑 `just generate`。init 的安裝只剩 `pnpm install`。
+  - shadcn：規範寫成實測過的步驟：先裝 Tailwind，`shadcn init --defaults --base radix --no-monorepo` 不會停下來問，之後 `shadcn add`，再用 Biome 排版。骨架補上 `@/*` 別名與 Biome 讀 Tailwind 的 CSS；`components/ui/**` 與 `hooks/**`（shadcn 產生的 hook）不套 `func-style` 與 `consistent-type-definitions`。shadcn 4 用 `cn` 套件取代 `clsx`、`tailwind-merge`，catalog 跟著改。
+  - 文件：`重構計畫.md` 補上 B 的定案（呼叫後端只有一條路、開發環境與 migration、web 測試打真的 core、shadcn 的例外、hook 重產）；`adding-a-stack.md` 補「契約一改就重產」。
+  - 審查補強：shadcn 的 hook 也放行（見上）。基線原本寫成任何超過 1 MiB 的 body 都在路由前擋下，其實兩個 core 都只對宣告的長度這樣做（沒宣告的在 endpoint 讀取時擋，沒有資安缺口），文字改成「宣告的」，行為不變。`just check` 原本可能拿舊的契約產物通過，改成先重產（見上）。
+  - 實機發現：全新 web 專案的 lint 有兩個警告（`playwright.config.ts` 的環境變數名稱），web 的 Biome 和 Hono 一樣改成允許物件屬性用 CONSTANT_CASE。shadcn 的 sidebar 直接寫 `document.cookie`，會留一個 Biome 警告，不影響檢查。
+  - 實機：Hono＋web 與 .NET＋web 全新專案全綠、`just check` 綠。新 clone 只跑 `pnpm install` 就有契約產物，web typecheck 綠。hook：改了契約，產物馬上更新；契約壞了回 exit 2 並附 Redocly 的錯誤。`just dev` 的真實伺服器上：宣告 1 MiB＋1 byte 回 413 ProblemDetails（`Content Too Large`），剛好 1 MiB 照常進路由；同時送 150 個請求，100 個通過、50 個 429（帶 `Retry-After`），`/health` 的 150 個全是 200，一秒後恢復。設定不合法時在啟動時拒絕並說明原因：Hono 試了 `CORS_ORIGIN` 空字串與 `RATE_LIMIT_PER_SECOND=0`，.NET 試了空字串、`*`、`0`、`abc`。照規範加入 shadcn 的 button、card、input、dialog、dropdown-menu、sidebar 後，web 的 lint 與 typecheck 綠，catalog 沒多出沒列過的套件。不經過 hook 手改契約的欄位名稱後，`just check` 先重產，在還讀舊欄位的頁面轉紅。
 
 ## A. init 改成 script
 

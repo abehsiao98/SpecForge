@@ -21,8 +21,7 @@ tailwindcss: ^4.0.0
 shadcn: ^4.0.0
 radix-ui: ^1.0.0
 class-variance-authority: ^0.7.0
-clsx: ^2.0.0
-tailwind-merge: ^3.0.0
+cn: ^0.5.0
 lucide-react: ^1.0.0
 tw-animate-css: ^1.0.0`,
     ALLOW_BUILDS: 'sharp: true',

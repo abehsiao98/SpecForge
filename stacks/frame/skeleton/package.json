@@ -19,6 +19,7 @@
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
     "generate": "pnpm -r generate",
+    "postinstall": "pnpm -r generate",
     "test:bdd": "pnpm -r test:bdd"
   }
 }

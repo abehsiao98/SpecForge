@@ -12,6 +12,19 @@ When(
   },
 )
 
+When(
+  'I send a POST request to {string} with a body of {int} bytes',
+  async function (this: AppWorld, path: string, size: number) {
+    assert.ok(this.app, 'No app: the Before hook did not run')
+    // Declared, as an HTTP client declares it: the limit is checked before the body is read.
+    this.response = await this.app.request(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(size) },
+      body: new Uint8Array(size),
+    })
+  },
+)
+
 Then('the response should carry these headers:', function (this: AppWorld, table: DataTable) {
   assert.ok(this.response, 'No response captured')
   for (const { name, value } of table.hashes()) {

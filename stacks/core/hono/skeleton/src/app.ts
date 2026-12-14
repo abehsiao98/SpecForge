@@ -38,7 +38,7 @@ export const createApp = async (deps: AppDeps): Promise<Hono> => {
       maxAge: 86_400,
     }),
   )
-  app.use(globalRateLimit({ limit: config.rateLimitPerMinute, windowMs: 60_000 }))
+  app.use(globalRateLimit({ limit: config.rateLimitPerSecond, windowMs: 1000 }))
   app.use(
     bodyLimit({
       maxSize: config.bodyLimitBytes,

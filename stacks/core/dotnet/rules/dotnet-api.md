@@ -131,10 +131,11 @@ services/core/
 |:---|:---|:---|
 | **安全標頭** | `Program.cs` inline middleware（`Response.OnStarting`） | security.md §3 全套＋CSP `default-src 'none'; frame-ancestors 'none'`；在回應開始時才寫入，所以例外轉成的錯誤回應（`UseExceptionHandler` 會先清空 response）也帶齊 |
 | **HSTS** | `Program.cs` `AddHsts`（365 天、`includeSubDomains`）＋`UseHsts()` | 僅 `!IsDevelopment()`、且只對 HTTPS 請求（排除 localhost）送出；header middleware 保留它，錯誤回應也帶。TLS 在 proxy 終結時要另配 ForwardedHeaders 才看得到 HTTPS（部署議題，骨架刻意不加） |
-| **錯誤回應格式** | `Program.cs` `AddProblemDetails`（`CustomizeProblemDetails`）＋`UseStatusCodePages()` | 所有 4xx/5xx 都是 `application/problem+json`：沒有 body 的錯誤（未知路由 404、壞 JSON 400、Content-Type 不符 415、超過上限 413）也補上；補契約必填的 `type`（.NET 預設對 413、429 沒有）；驗證錯誤 `errors` 的 key 用契約欄位名（camelCase），不是 C# 屬性名。`AppExceptionHandler` 只處理 `AppException` 子類別；其他例外落入 `AddProblemDetails()` 的預設 500，production 不帶 stack trace |
+| **錯誤回應格式** | `Program.cs` `AddProblemDetails`（`CustomizeProblemDetails`）＋`UseStatusCodePages()` | 所有 4xx/5xx 都是 `application/problem+json`：沒有 body 的錯誤（未知路由 404、壞 JSON 400、Content-Type 不符 415、超過上限 413）也補上；補契約必填的 `type`（.NET 預設對 413、429 沒有）；413 的 `title` 用 RFC 9110 的 `Content Too Large`（.NET 仍是舊稱）；驗證錯誤 `errors` 的 key 用契約欄位名（camelCase），不是 C# 屬性名。`AppExceptionHandler` 只處理 `AppException` 子類別；其他例外落入 `AddProblemDetails()` 的預設 500，production 不帶 stack trace |
 | **輸入驗證** | NSwag DTO（由契約生成）＋`AddValidation()` | body 在框架層驗證；path／query 由 binding 轉型並驗證 |
-| **Body Size 限制** | `Program.cs` — `ConfigureKestrel` | `MaxRequestBodySize` 預設 1MB，可透過 `Security:BodyLimit:MaxSize` 調整 |
-| **CORS 收窄** | `Program.cs` | `WithOrigins(CORS_ORIGIN)`（含 `*` 就拒絕啟動，security.md §4）+ `WithHeaders("Content-Type")` + `WithMethods(...)` 取代 `AllowAnyHeader/Method` |
+| **Body Size 限制** | `Program.cs` | 預設 1MB（`Security:BodyLimit:MaxSize` 可調）：宣告的長度超過就在 endpoint 執行前回 413，並帶 `Connection: close`；沒宣告長度的 body 由 Kestrel 的 `MaxRequestBodySize` 在讀取時擋下 |
+| **Rate limit** | `Program.cs` 的 `AddRateLimiter` | 洪水保護：整個實例一個固定時間窗（不讀 IP），預設每秒 100（`RATE_LIMIT_PER_SECOND` 可調，不是正整數就拒絕啟動）；`/health` 不計（`DisableRateLimiting`），CORS preflight 在限流之前就回應；超過回 429 ProblemDetails＋`Retry-After`。per-IP 分流與多實例的共享 store 屬 Tier 2；改 per-IP 前要先取得真實 client IP（security.md §0） |
+| **CORS 收窄** | `Program.cs` | `WithOrigins(CORS_ORIGIN)`（空字串或含 `*` 就拒絕啟動，security.md §4）+ `WithHeaders("Content-Type")` + `WithMethods(...)` 取代 `AllowAnyHeader/Method` |
 
 ### `/build` 產出時必須遵守
 

@@ -94,7 +94,7 @@ services/core/
 
   違反前三條的都由 typecheck 擋下，不會到執行期才爆。
 - **開發執行**：`pnpm --filter core dev`（`node --watch`）。`.env` 由 Node 內建的 `--env-file-if-exists` 載入，不用 dotenv。
-- **契約改了要重跑 generate**：`just generate`（或 `pnpm --filter "@{{PROJECT_NAME}}/contracts" generate`）重新生成並編譯 `packages/contracts/dist`。core 讀的是 `dist`，不重跑就拿到舊的型別與 Zod。
+- **契約改了，`packages/contracts/dist` 自動重產**：改到 `specs/truth/contracts/` 後，plugin 的 hook 在契約 lint 通過時跑 `just generate`；`pnpm install`（根目錄的 `postinstall`）與 `just check` 也會跑。core 讀的是 `dist`：hook 沒跑（例如手動改檔、`git pull`）又只跑單項檢查時，先跑 `just generate`，否則拿到舊的型別與 Zod。
 - **Zod schema 從 `@{{PROJECT_NAME}}/contracts/zod` 取，不另寫**（typescript.md §10）。命名：
   - components 的 schema：`z<Schema>`（例：`zItem`、`zProblemDetails`）；
   - operation 的請求：`z<OperationId>Body`／`z<OperationId>Path`／`z<OperationId>Query`（例：`zCreateItemBody`、`zGetItemPath`、`zGetItemQuery`）；
@@ -146,8 +146,8 @@ services/core/
 | **輸入驗證** | `infrastructure/http/validate.ts` | `validate(target, schema)` 包 `@hono/standard-validator`：失敗回 400，`errors` 以欄位完整路徑為 key（`name`、`address.street`、`items[0].name`）；JSON body 以其他 media type 送來回 415；JSON 壞掉回 400；沒有 body（或 body 為空）時以 `undefined` 驗證：選填的 body 照常進 handler，缺必填 body 回 400 |
 | **禁讀未驗證的輸入** | `eslint.rules.ts` | `src/features/**` 禁止 `c.req.json()`／`text()`／`parseBody()`／`formData()`／`arrayBuffer()`／`blob()`／`param()`／`query()`／`queries()`（含 `c.req.raw.*` 與解構出的 `req.*`）：只能讀 `c.req.valid(...)`，漏掛 `validate()` 就 lint 失敗 |
 | **Body Size 限制** | `app.ts` 的 `bodyLimit` | 預設 1MB（`BODY_LIMIT_BYTES` 可調）；超過回 413，並帶 `Connection: close`（不讀完超大上傳，該連線不再重用） |
-| **Rate limit** | `infrastructure/http/rate-limit.ts` | proxy-safe 全域粗上限（固定 key、不讀 IP），預設每分鐘 100（`RATE_LIMIT_PER_MINUTE` 可調）；`/health` 與 CORS preflight 不計；超過回 429 ProblemDetails＋`Retry-After`（至少 1 秒）。per-IP 分流與多實例的共享 store 屬 Tier 2（security.md §0）；要改 per-IP 時，取得真實 client IP 的做法寫在 `rate-limit.ts` 的註解 |
-| **CORS 收窄** | `app.ts` 的 `cors` | origin 白名單（`CORS_ORIGIN`，含 `*` 時 `loadConfig` 拒絕啟動）、headers `Content-Type`、methods GET/POST/PUT/DELETE/PATCH、maxAge 86400（security.md §4）；錯誤回應也帶 CORS header |
+| **Rate limit** | `infrastructure/http/rate-limit.ts` | 洪水保護：整個實例一個固定時間窗（不讀 IP），預設每秒 100（`RATE_LIMIT_PER_SECOND` 可調）；`/health` 與 CORS preflight 不計；超過回 429 ProblemDetails＋`Retry-After`（至少 1 秒）。per-IP 分流與多實例的共享 store 屬 Tier 2；改 per-IP 前要先取得真實 client IP（security.md §0） |
+| **CORS 收窄** | `app.ts` 的 `cors` | origin 白名單（`CORS_ORIGIN`，空字串或含 `*` 時 `loadConfig` 拒絕啟動）、headers `Content-Type`、methods GET/POST/PUT/DELETE/PATCH、maxAge 86400（security.md §4）；錯誤回應也帶 CORS header |
 | **監聽位址** | `config.ts`＋`server.ts` | 預設只聽 `127.0.0.1`（用 `localhost` 連也通，Android 模擬器的 `10.0.2.2` 對應的正是主機的 `127.0.0.1`。不寫成 `localhost`：Node 可能只綁 `::1`，`127.0.0.1` 就連不到）；`HOST` 可改：容器部署、或讓區網上的實體手機連 dev server 時設 `HOST=0.0.0.0` |
 | **設定與密鑰** | `config.ts` 的 `loadConfig` | 環境變數經 Zod 驗證，不合法就拒絕啟動並說明原因；production 缺 `DATABASE_URL` 即失敗（security.md §1） |
 | **禁 Raw SQL** | `eslint.rules.ts` | `src/**` 禁止 `sql.raw`，以及把字串直接傳給 `execute()`（``db.execute(`…`)`` 會當 raw SQL 執行；只有 `` sql`…` `` 樣板會參數化）（G-7）。lint 只抓寫在呼叫裡的字串，先存進變數的字串靠 review。測試 hooks 豁免（骨架的清表用 `sql.identifier`，本身不需豁免） |

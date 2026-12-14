@@ -1,3 +1,4 @@
+using System.Net.Http.Headers;
 using System.Text.Json;
 using {{PROJECT_NAMESPACE}}.Tests.Fixtures;
 using Reqnroll;
@@ -16,6 +17,17 @@ public sealed class SecurityBaselineSteps(AppFactory factory, ResponseContext co
         request.Headers.Add("Origin", origin);
         var client = factory.CreateClient();
         context.Response = await client.SendAsync(request);
+        context.Body = await context.Response.Content.ReadAsStringAsync();
+    }
+
+    [When(@"I send a POST request to ""([^""]*)"" with a body of (\d+) bytes")]
+    public async Task WhenISendAPostRequestWithABodyOf(string path, int size)
+    {
+        using var content = new ByteArrayContent(new byte[size]);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        content.Headers.ContentLength = size;
+        var client = factory.CreateClient();
+        context.Response = await client.PostAsync(path, content);
         context.Body = await context.Response.Content.ReadAsStringAsync();
     }
 

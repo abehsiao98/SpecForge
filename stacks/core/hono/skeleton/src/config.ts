@@ -11,7 +11,7 @@ export type AppConfig = {
   readonly databaseUrl: string
   readonly corsOrigin: string
   readonly bodyLimitBytes: number
-  readonly rateLimitPerMinute: number
+  readonly rateLimitPerSecond: number
 }
 
 const envSchema = z.object({
@@ -22,7 +22,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1).optional(),
   CORS_ORIGIN: z.string().min(1).default('http://localhost:3000'),
   BODY_LIMIT_BYTES: z.coerce.number().int().positive().default(1_048_576),
-  RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(100),
+  RATE_LIMIT_PER_SECOND: z.coerce.number().int().positive().default(100),
 })
 
 // typescript.md §7: a bad environment is an invariant violation, so this throws.
@@ -45,6 +45,6 @@ export const loadConfig = (env: Readonly<Record<string, string | undefined>>): A
     databaseUrl: values.DATABASE_URL ?? DEV_DATABASE_URL,
     corsOrigin: values.CORS_ORIGIN,
     bodyLimitBytes: values.BODY_LIMIT_BYTES,
-    rateLimitPerMinute: values.RATE_LIMIT_PER_MINUTE,
+    rateLimitPerSecond: values.RATE_LIMIT_PER_SECOND,
   }
 }

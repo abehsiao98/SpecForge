@@ -1,8 +1,9 @@
 Feature: Security baseline
 
   Every core answers with the same Tier 1 protections (security.md §0): the security headers on
-  success and error responses, an RFC 9457 ProblemDetails body for an unknown route, and CORS for
-  the allowed origin only. The same sentences run on every core stack.
+  success and error responses, an RFC 9457 ProblemDetails body for an unknown route, CORS for the
+  allowed origin only, and a 413 for a body declared larger than 1 MiB. The same sentences run on
+  every core stack.
 
   Scenario Outline: Responses carry the security headers
     Given the server is running
@@ -28,6 +29,12 @@ Feature: Security baseline
     When I send a GET request to "/no-such-route"
     Then the response status should be 404
     And the response should be a problem with type "https://tools.ietf.org/html/rfc9110#section-15.5.5" and title "Not Found"
+
+  Scenario: A body declared larger than 1 MiB is refused, whatever the route
+    Given the server is running
+    When I send a POST request to "/no-such-route" with a body of 1048577 bytes
+    Then the response status should be 413
+    And the response should be a problem with type "https://tools.ietf.org/html/rfc9110#section-15.5.14" and title "Content Too Large"
 
   Scenario Outline: Only the allowed origin may read responses
     Given the server is running

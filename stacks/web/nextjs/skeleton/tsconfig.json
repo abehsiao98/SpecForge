@@ -6,6 +6,7 @@
     "lib": ["DOM", "DOM.Iterable", "ES2024"],
     "jsx": "preserve",
     "noEmit": true,
+    "paths": { "@/*": ["./*"] },
     "plugins": [{ "name": "next" }]
   },
   "include": ["**/*.ts", "**/*.tsx", ".next/types/**/*.ts"],

@@ -19,7 +19,7 @@
 
 ## 合格條件
 
-1. **對齊契約**：照 `specs/truth/contracts/openapi.yaml` 產生程式（例如從契約生成 DTO 或 Zod），錯誤回應是契約的 `ProblemDetails`。
+1. **對齊契約**：照 `specs/truth/contracts/openapi.yaml` 產生程式（例如從契約生成 DTO 或 Zod），錯誤回應是契約的 `ProblemDetails`。契約一改，plugin 的 hook 跑 `just generate`（各 pnpm 套件的 `generate`；`pnpm install` 與 `just check` 也會跑）：自己從契約產生程式的 stack 要接在這裡，或像 .NET 在建置時重產，不靠人記得手動跑。
 2. **通過資安基線**：runner 讀 `specs/baseline/<端>/**` 的 feature（在 frame 裡只有一份，stack 不另放 feature），步驟自己實作。基線的條文見 `stacks/frame/rules/security.md`。
 3. **自己的 lint、型別檢查與架構測試**：程式碼不能用註解關掉規則（ESLint 的 `noInlineConfig`、.NET 的 `SuppressionTests`）；要調整只能改受保護的設定檔。
 4. **版本只在一份清單**：

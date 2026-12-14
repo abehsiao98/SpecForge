@@ -1,7 +1,7 @@
 set dotenv-load
 set windows-shell := ["powershell.exe", "-NoProfile", "-Command"]
 
-# Every check of every end: contract lint, lint, type check, architecture and BDD tests
+# Every check of every end: contract lint and code, lint, type check, architecture and BDD tests
 check:
     {{CHECK_COMMANDS}}
 

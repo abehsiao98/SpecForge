@@ -48,8 +48,10 @@ export default {
   ],
   packages: [npm, docker],
   fills: ['CATALOG', 'ALLOW_BUILDS'],
-  install: ['pnpm install', 'pnpm --filter "@{{PROJECT_NAME}}/contracts" run generate'],
-  verify: [{ run: 'just lint-contracts' }],
+  // pnpm install also generates the contract's code: the root package.json's postinstall.
+  install: ['pnpm install'],
+  // The checks read the contract's generated code: regenerate it in case the hook didn't run.
+  verify: [{ run: 'just lint-contracts' }, { run: 'just generate' }],
   // The guards every stack is held to: baseline features, lint and type settings, versions, the
   // checks themselves and Claude Code's own settings and rules.
   protected: [

@@ -284,7 +284,7 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.match(text(".claude/rules/web/nextjs-web.md"), /^---\npaths:\n {2}- "apps\/web\/\*\*"\n/);
   assert.match(text(".claude/rules/security.md"), /^---\npaths:\n/);
 
-  assert.match(text("justfile"), /\ncheck:\n {4}just lint-contracts\n {4}pnpm --filter core lint\n/);
+  assert.match(text("justfile"), /\ncheck:\n {4}just lint-contracts\n {4}just generate\n {4}pnpm --filter core lint\n/);
   assert.match(text("justfile"), /\n\[parallel\]\n\[private\]\nservers: dev-core dev-web\n/);
   assert.match(text("justfile"), /\ndev-core:\n {4}pnpm --filter core dev\n\n# .*\ndev-web:\n {4}pnpm --filter web dev\n/);
   assert.match(text("justfile"), /\nmigration name:\n {4}pnpm --filter core exec drizzle-kit generate --name \{\{name\}\}\n/);

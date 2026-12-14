@@ -292,6 +292,7 @@ export const createItemService =
 | :--- | :--- |
 | `packages/contracts/{generated,dist}/**` | `@hey-api/openapi-ts` 生成碼（型別、sdk、client，以及 Zod schema `zod.gen`）+ `tsc` 編譯產物；相對 specifier 一律帶 `.js`（`output.module.extension`），`dist` 才能被 Node 直接 import；web 消費 `dist` 的 `.d.ts`（`skipLibCheck` 跳過），不經 web 嚴格 type-check，不手改 |
 | `page.tsx` / `layout.tsx` / `route.ts` | 允許 `export default` |
+| 該端規範標為生成的目錄（例如 web 的 `components/ui/**`、`hooks/**`） | 保留生成的寫法（`function` 宣告、`interface`），lint 已放行 |
 
 ---
 
