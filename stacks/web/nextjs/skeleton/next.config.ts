@@ -22,6 +22,10 @@ const nextConfig: NextConfig = {
   pageExtensions: ['tsx', 'ts'],
   poweredByHeader: false,
   headers: async () => [{ source: '/(.*)', headers: securityHeaders }],
+  // Otherwise next dev writes an AGENTS.md of its own that tells agents to follow Next's upgrade
+  // reminders: versions change only when the user decides.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
 }
 
 export default nextConfig
