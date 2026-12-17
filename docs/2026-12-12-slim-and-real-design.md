@@ -182,7 +182,8 @@
 - **插槽**：意圖說的「明確邊界標記的擴充插槽」用結構做到，不靠註解（使用者選的「結構化插槽」）：endpoint 與服務註冊放在各 slice 的資料夾、自動掛上；資料表的對應見 ③（.NET 每張表一個設定類別、自動登記；Hono 每張表一個 schema 檔，`schema/index.ts` 加一行匯出）；組裝檔受保護。背景事件處理器先不放（使用者決定），第一個需要的功能出現時由 /build 提出選項。
 - **設計階段要知道的慣例**（分頁格式與預設筆數；字串的長度上限與不收空字串、空白；數字的上下限；id、時間、日期、列舉的寫法；body 欄位的寫法；更新方式、版本與成功時回整筆；刪除被引用的資料預設擋下；拒絕用哪些狀態碼，給使用者看的錯誤文字寫在 `detail`；不可重複靠唯一索引；列表的篩選與排序欄位要有索引；業務時區，畫面上的時間與輸入都依它；介面語言）寫進 frame 的 `techstack.md` 模板，和 PostgreSQL、UUID v7 放在一起（`重構計畫.md` §4.1）；各項內容見 ①～⑤。data-plan 每次寫 DBML 都會讀的範例（`skills/data-plan/templates/data-model.example.dbml`）在 ③④ 一起改成照這些慣例寫：它現在的列舉用 DBML 的 `Enum`、時間欄位不帶時區、多數表沒有 `created_at`／`updated_at`（之後還要加 `version`）、長度不在階梯上。
 - **已經有的，不重做**：所有錯誤都是同一種 ProblemDetails；Hono 啟動時用 Zod 驗證設定；.NET 查詢預設不追蹤、沒開延遲載入；測試資料庫隔離（真的 PostgreSQL、套用 migration、每個 scenario 前 `TRUNCATE … RESTART IDENTITY CASCADE`。在之前清，前一個失敗時資料還留著方便查）。
-- **新增的套件**（動手前再確認）：.NET 的 EFCore.NamingConventions（snake_case）與 Microsoft.Extensions.TimeProvider.Testing（測試控制時間）；web 的表單套件（G ⑤）。TanStack Query 已在 catalog，改成一開始就裝。
+- **新增的套件**（動手前再確認）：.NET 的 EFCore.NamingConventions（snake_case）、Microsoft.Extensions.TimeProvider.Testing（測試控制時間）與 Microsoft.CodeAnalysis.BannedApiAnalyzers（§24 翻案一，`BannedSymbols.txt` 宣告禁用 API，取代自寫正則掃描）；web 的表單套件（G ⑤）。TanStack Query 已在 catalog，改成一開始就裝。
+- **.NET 擋用法的機制**（2026-12-17，§24 翻案一；調和下面各段）：下面寫「.NET 用架構測試／由測試擋 <某 API>」的（讀本機時區＋`DateTime.Now`／`Today`〔②〕、裸 `Results.*`〔④〕、直呼 `ExecuteUpdate`〔③〕、raw SQL〔③〕、Features 讀 `Environment`／`IConfiguration`〔②〕等），機制改用 `Microsoft.CodeAnalysis.BannedApiAnalyzers`（`BannedSymbols.txt`）宣告禁用 API、取代自寫正則掃描；`#pragma`／`SuppressMessage` 蓋不到的那塊由 `SuppressionTests` 保留。哪些搬得過去、哪些仍是讀中繼資料的架構測試（例如 ④ 檢查 request／response 用契約型別、沒宣告回應型別也算失敗），落實時確認。
 - **不放進模板**（要用時由 /build 提出選項）：背景工作、OpenTelemetry 匯出、冪等鍵、API 版本、功能旗標、多租戶、操作紀錄、多語系、軟刪除、金額、cursor 分頁的程式。每個系統都要、但要先由使用者決定的，先不放：登入（`重構計畫.md` §10，G ⑤ 之前決定）與部署（CI、Dockerfile、正式環境怎麼跑等，`重構計畫.md` §10）。
 
 ### G ⓪ 一鍵實機
