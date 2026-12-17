@@ -229,7 +229,7 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.ok(dotnet.some((o) => o.path.replaceAll('\\', '/') === '/p/.config/dotnet-tools.json'))
   for (const { path, text: body } of [...dotnet, ...outputs]) assert.doesNotMatch(body, /\{\{[A-Z]/, path)
   const csharp = dotnet.find((o) => o.path.replaceAll('\\', '/') === '/p/.claude/rules/core/csharp.md')
-  assert.match(csharp?.text ?? '', /namespace MyShop\.Features\./)
+  assert.match(csharp?.text ?? '', /^---\npaths:\n {2}- "services\/core\/\*\*"\n---\n\n# /)
 
   const text = (path: string): string => {
     const found = outputs.find((o) => o.path.replaceAll('\\', '/') === `/p/${path}`)
@@ -271,6 +271,8 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.match(text('.claude/rules/core/hono-api.md'), /^---\npaths:\n {2}- "services\/core\/\*\*"\n---\n\n# /)
   assert.match(text('.claude/rules/web/nextjs-web.md'), /^---\npaths:\n {2}- "apps\/web\/\*\*"\n/)
   assert.match(text('.claude/rules/security.md'), /^---\npaths:\n/)
+  // A norm's placeholders are filled in, as any other file's are.
+  assert.match(text('.claude/rules/typescript.md'), /`@my-shop\/contracts\/zod`/)
 
   assert.match(text('justfile'), /\ncheck:\n {4}just lint-contracts\n {4}just generate\n {4}pnpm --filter core lint\n/)
   assert.match(text('justfile'), /\n\[parallel\]\n\[private\]\nservers: dev-core dev-web\n/)

@@ -10,7 +10,6 @@ using Microsoft.AspNetCore.Mvc;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddProblemDetails(options =>
-{
     options.CustomizeProblemDetails = context =>
     {
         var problem = context.ProblemDetails;
@@ -40,8 +39,7 @@ builder.Services.AddProblemDetails(options =>
                 validation.Errors[key] = messages;
             }
         }
-    };
-});
+    });
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddEndpointModules();
 
@@ -79,15 +77,11 @@ if (string.IsNullOrWhiteSpace(corsOrigin) || corsOrigin.Contains('*', StringComp
 }
 
 builder.Services.AddCors(options =>
-{
     options.AddDefaultPolicy(policy =>
-    {
         policy.WithOrigins(corsOrigin)
             .WithHeaders("Content-Type")
             .WithMethods("GET", "POST", "PUT", "DELETE", "PATCH")
-            .SetPreflightMaxAge(TimeSpan.FromHours(24));
-    });
-});
+            .SetPreflightMaxAge(TimeSpan.FromHours(24))));
 
 var bodyLimit = builder.Configuration.GetValue("Security:BodyLimit:MaxSize", 1_048_576L);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = bodyLimit);

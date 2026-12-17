@@ -26,12 +26,10 @@ public sealed class AppFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureAppConfiguration((_, config) =>
-        {
             config.AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:DefaultConnection"] = ContainerHooks.ConnectionString,
-            });
-        });
+            }));
 
         builder.ConfigureServices(services =>
         {

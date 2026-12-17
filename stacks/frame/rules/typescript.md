@@ -6,57 +6,33 @@ paths:
 
 # TypeScript 程式碼約束
 
----
-
-## 0. 核心原則
-
-1. **安全性極大化**：嚴禁 `any`。型別不確定時用 `unknown` + Type Guard 收窄。
-2. **組合優於繼承**：嚴禁超過一層的 implementation inheritance；型別組合用 `&` / union。
-3. **不可變優先**：資料結構預設 `readonly`；狀態變化用 immutable update，禁止原地 mutate 參數。
-4. **顯式優於隱式**：嚴禁 `!`（non-null assertion）。用 `??` / `?.` / narrowing / `assertDefined` 處理。
-5. **錯誤即型別**：可預期的失敗是回傳值（`Result<T, E>`），不是例外；`throw` 限定三處。
-6. **資料驅動**：型別盡量從 Zod schema / OpenAPI 推導（`z.infer`），不手寫重複定義。
-7. **註解只寫為什麼**：只在不寫原因就容易被改壞的地方留一行。
-8. **淺巢狀、提早 return、一個函式只做一件事。**
+**lint 已擋**（各端的程式碼，測試資料夾放寬幾條；違反時 `just check` 會紅，照訊息改）：`any`（用 `unknown` 加型別收窄）、`interface`（用 `type`）、`enum`（用 `as const` 物件加 union，例如 `{ Pending: 'PENDING' } as const` 配 `packages/shared` 的 `ValueOf`）、`!`（用 `?.`、`??`、narrowing 或 `assertDefined`）、`var` 與沒重新賦值的 `let`、`function` 宣告（用箭頭函式）、型別沒用 `import type`、沒排序的 import、沒處理的 Promise、沒窮盡的 `switch`、名稱的大小寫（型別要 PascalCase，變數、函式與參數不能用 snake_case；物件的鍵與型別的屬性可以照外部資料的格式寫）、不是 kebab-case 的檔名、沒用到的變數。規則不能用註解關掉：`eslint-disable` 沒有作用，`biome-ignore` 與 `@ts-ignore` 本身就會被擋。
 
 ---
 
-## 1. 型別安全
+## 核心原則
 
-### `type` 全面優先於 `interface`
+1. **組合優於繼承**：implementation inheritance 最多一層；型別組合用 `&`／union；業務邏輯寫成純函式加模組，依賴用 factory function 注入。
+2. **不可變優先**：資料結構預設 `readonly`；狀態變化用 immutable update，不原地修改參數。
+3. **錯誤即型別**：可預期的失敗是回傳值（`Result<T, E>`），不是例外；`throw` 限定三處。
+4. **資料驅動**：型別盡量從 Zod schema／OpenAPI 推導（`z.infer`），不手寫重複定義。
+5. **註解只寫為什麼**：只在不寫原因就容易被改壞的地方留一行。
+6. **淺巢狀、提早 return、一個函式只做一件事。**
 
-```ts
-// ❌
-interface User extends BaseEntity { name: string }
+---
 
-// ✅
-type User = BaseEntity & { readonly name: string }
-```
+## 型別
 
-例外：`*.d.ts` 中的 `declare module` / `declare global`（TS declaration merging 僅 `interface` 支援）。
-
-### 禁止 `enum`，改用 `const` 物件 + union type
-
-```ts
-// ✅
-const OrderStatus = { Pending: 'PENDING', Paid: 'PAID' } as const
-type OrderStatus = ValueOf<typeof OrderStatus>
-```
-
-### `satisfies` 優先於 `as`
+- **`satisfies` 優先於 `as`**：`satisfies` 保留 literal 推論，同時驗證形狀。非用 `as` 不可時，同一行附 `// CAST: <理由>`。
 
 ```ts
-// ✅ satisfies 保留 literal 推論，同時驗證符合 Config
 const config = { retries: 3 } satisfies Config
-
-// 必要的 as 必須附 // CAST: <理由>
 const payload = JSON.parse(raw) as unknown as ApiPayload // CAST: 第三方 webhook，下方立即 Zod 驗證
 ```
 
-### Discriminated Union 取代 optional 欄位地獄
+- **Discriminated union 取代一堆 optional 欄位**，每個分支的欄位都明確；配 `switch` 處理時，新增分支而沒處理的地方會被 lint 擋。
 
 ```ts
-// ✅ 每個分支欄位明確
 type FetchState =
   | { readonly status: 'idle' }
   | { readonly status: 'loading' }
@@ -64,87 +40,46 @@ type FetchState =
   | { readonly status: 'error'; readonly error: string }
 ```
 
-搭配 `switch` + `switch-exhaustiveness-check`：新增分支時，未處理的 `switch` 編譯錯誤。
-
 ---
 
-## 2. Null / Undefined
+## Null / Undefined
 
-- `?.` 與 `??` 優先，但**禁止用 `??` 假預設值掩蓋本應是錯誤的空值**。
-- **禁止 `!`**（non-null assertion）。用 `assertDefined` 取代：
+- `?.` 與 `??` 優先，但**不可用 `??` 的假預設值掩蓋本應是錯誤的空值**。
+- 確定該有值的地方用 `assertDefined`（`packages/shared`）：
 
 ```ts
-if (cache.has(key)) {
-  const value = cache.get(key)
-  assertDefined(value, `cache claimed to have ${key} but get() returned undefined`)
-  return value
-}
+const value = cache.get(key)
+assertDefined(value, `cache claimed to have ${key} but get() returned undefined`)
 ```
 
 - `?:` → 欄位可以不存在；`| undefined` → 欄位必須存在但值可為 `undefined`。依資料庫 nullable 規則擇一。
 
 ---
 
-## 3. 不可變性
+## 不可變
 
-- `const` 優先；`let` 僅限迴圈計數器；`var` 全面禁止。
-- 所有屬性、陣列、回傳值優先標 `readonly`；需要可變時才拿掉且要有明確理由。
-- `as const` 用於深層唯讀 + literal 型別推論。
-- 避免 `.push` / `.splice`；用 spread、`.map` / `.filter`。
+- `let` 只用在迴圈計數器。
+- 屬性、陣列、回傳值預設標 `readonly`；要可變時才拿掉，並寫明理由。`as const` 用於深層唯讀＋literal 推論。
+- 不用 `.push`／`.splice` 改既有的陣列；用 spread、`.map`／`.filter`：
 
 ```ts
-type User = {
-  readonly id: string
-  readonly roles: readonly string[]
-}
-
-// ✅
 const updated: User = { ...user, roles: [...user.roles, 'admin'] }
 ```
 
-純函式內部允許對「自己建立」的區域變數做暫時性 mutation，只要參數與回傳值維持 `readonly`。
+- 純函式內部可以暫時修改**自己建立**的區域變數，只要參數與回傳值維持 `readonly`。
 
 ---
 
-## 4. 函式風格
+## 函式、模組與非同步
 
-### 全面使用箭頭函式
-
-```ts
-export const createItem = (input: CreateItemInput) => { ... }
-export const formatCurrency = (amount: number): string => `$${amount.toFixed(2)}`
-export const UserCard = ({ user }: { user: User }) => <div>{user.name}</div>
-```
-
-例外（必須用 `function`）：
-- Function overload（無法改寫為呼叫簽章 type 時）
-- cucumber 的 step definition 與 hook：用 `function` 表達式（`function (this: AppWorld) { … }`）取得 World 的 `this`；箭頭函式沒有自己的 `this`
-
-### `class` 使用邊界
-
-繼承層數**不得超過一層**。型別組合一律用 `&` / union。業務邏輯一律用純函式 + 模組，依賴透過 factory function 注入。
+- 需要 `this` 的地方用 `function` 表達式：cucumber 的 step 與 hook 寫成 `function (this: AppWorld) { … }`，因為箭頭函式沒有自己的 `this`。
+- 用 named export；只有框架規定要 default export 的檔案例外（見例外清單）。
+- 非同步一律 `async`／`await`，不寫 `.then()`／`.catch()` 串接。刻意不等的 Promise 用 `void` 標記，並加註解說明為什麼不等。
+- 命名：變數與函式 camelCase，React 元件 PascalCase，真常數 UPPER_SNAKE_CASE（`MAX_RETRY_COUNT`），Boolean 用 `is`／`has`／`should` 開頭（`isLoading`）。
 
 ---
 
-## 5. Import / Export
-
-- Named export 全面優先（唯一例外：框架規定要 default export 的檔案，見該端的規範）。
-- `import type` 強制分離（`verbatimModuleSyntax`）。
-- Import 排序交給 Biome 自動處理。
-
----
-
-## 6. 非同步
-
-- 全面 `async/await`，禁止 `.then()/.catch()` chain。
-- 所有 Promise 必須 `await`、`return`，或明確 `void promise`。
-- Fire-and-forget 需明確用 `void` 標記並加註解。
-
----
-
-## 7. 錯誤處理：分層 Result
-
-### 核心原則
+## 錯誤處理：分層 Result
 
 第三方呼叫在 **Adapter 層**一次性收斂成 `Result`；業務邏輯往內**不再出現 `throw`**。`throw` 只允許三處：
 
@@ -212,7 +147,7 @@ switch (result.error.kind) {
 
 ---
 
-## 8. Side Effect 邊界
+## Side Effect 邊界
 
 純函式不得直接觸碰外部世界；以下一律封裝在 service / adapter 層，透過 factory function 注入：
 
@@ -231,7 +166,7 @@ export const isExpired = (token: { expiresAt: Date }, now: Date): boolean => tok
 
 ---
 
-## 9. 依賴注入：Factory Function
+## 依賴注入：Factory Function
 
 ```ts
 type Deps = { readonly api: ApiClient; readonly logger: Logger }
@@ -248,7 +183,7 @@ export const createItemService =
 
 ---
 
-## 10. 輸入驗證
+## 輸入驗證
 
 | 層級 | 機制 |
 | :--- | :--- |
@@ -258,35 +193,7 @@ export const createItemService =
 
 ---
 
-## 11. 命名慣例
-
-| 對象 | 慣例 | 範例 |
-| :--- | :--- | :--- |
-| Type / React Component | PascalCase | `UserProfile`, `UserCard` |
-| 變數 / 函式 | camelCase | `userId`, `fetchUser()` |
-| 真常數 | UPPER_SNAKE_CASE | `MAX_RETRY_COUNT` |
-| 檔案 | kebab-case | `user-card.tsx` |
-| Boolean | `is` / `has` / `should` 前綴 | `isLoading` |
-
----
-
-## 12. 約束速查表
-
-| 禁止 | 替代方案 |
-| :--- | :--- |
-| `any` | `unknown` + Type Guard |
-| `enum` | `const` 物件 + `as const` + union |
-| `!` | `assertDefined` / `?.` / `??` / early return |
-| `??` 假預設值掩蓋錯誤 | `Result` |
-| 純函式內直接 I/O | 透過 adapter 注入 |
-| 無理由的 `as` | `satisfies`；必要時 `as` + `// CAST:` |
-| 業務邏輯內 `throw` | `Result`；`throw` 僅限三處 |
-| `interface` | `type`（declaration merging 例外） |
-| `class` 多層繼承 | 單層 `class` 或 `&` 型別組合 |
-
----
-
-## 13. 例外清單
+## 例外清單
 
 | 路徑 | 例外 |
 | :--- | :--- |
@@ -296,7 +203,7 @@ export const createItemService =
 
 ---
 
-## 14. Node 直接執行的 TS
+## Node 直接執行的 TS
 
 不經編譯、由 Node 內建 type stripping 直接執行的 `.ts`：`packages/shared`、`packages/eslint-config/index.ts`、各端的 `eslint.rules.ts`，以及該端規範指明由 Node 直接執行的程式與測試。Node 只抹掉型別語法、不做型別分析，所以：
 
@@ -308,7 +215,7 @@ export const createItemService =
 
 ---
 
-## 15. 依賴版本
+## 依賴版本
 
 - 所有 npm 套件的版本只寫在 `pnpm-workspace.yaml` 的 `catalog`，建專案時已鎖成精確版號；`package.json` 一律寫 `"catalog:"`（workspace 套件寫 `"workspace:*"`）。
 - 加套件用 `pnpm --filter <套件> add <名稱>`；加套件、升套件的指令會跳確認，執行前說明加哪個套件、為什麼。catalog 已列的套件用它的版本，`package.json` 寫成 `"catalog:"`。catalog 沒有的套件（`pnpm add` 會直接把它加進 catalog）、或要換版本，先問使用者：版本由使用者決定。

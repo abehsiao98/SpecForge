@@ -77,7 +77,7 @@ services/core/
 - 每個 action 一個檔 `src/features/<Feature>/<Action>/route.ts`，`export const route: RouteFactory`，即 `(deps: AppDeps) => Hono`：回傳只掛這個 action 的 Hono 子路由，完整路徑寫在子路由上（例：`new Hono().post('/items', …)`）。
 - `createApp` 啟動時掃描 `src/features/`，只認恰好兩層深的 `route.ts`（更淺、更深的都不掛），依路徑排序後以 `app.route('/', …)` 掛上。**新增 feature 時只需加檔案，不需修改 `app.ts`**；平行實作的 slice 也不會搶改同一個檔。
 - 掃到的 `route.ts` 沒有 export 名為 `route` 的函式時啟動失敗，訊息指出是哪個檔：``<Feature>/<Action>/route.ts: expected `export const route: RouteFactory` ``。
-- 依賴（`config`、`db`）經 `deps` 傳入（typescript.md §9 的 factory 注入）；slice 不 import `server.ts`，也不自建連線。
+- 依賴（`config`、`db`）經 `deps` 傳入（typescript.md「依賴注入」的 factory 注入）；slice 不 import `server.ts`，也不自建連線。
 - **子路由不呼叫 `.use()`／`.onError()`／`.notFound()`**：每個子路由都掛在 `/`，子路由註冊的 middleware 會套到之後掛上的每個 slice 與 404，錯誤處理也會繞過 app 的 ProblemDetails（lint 擋）。只給某條路由的 middleware 直接寫在該路由上：`.post('/items', mw, validate('json', …), handler)`。handler 內的 `c.notFound()` 照常可用（回 app 的 404）。
 
 ---
@@ -86,7 +86,7 @@ services/core/
 
 以下都已在骨架實作。寫法以 `services/core` 內的實際檔案為準；本文只記原則與地雷，不重抄程式碼。
 
-- **Node 直接執行 TS**（typescript.md §14）：`node src/server.ts` 直接跑，沒有建置步驟。四條規則：
+- **Node 直接執行 TS**（typescript.md「Node 直接執行的 TS」）：`node src/server.ts` 直接跑，沒有建置步驟。四條規則：
   1. 只用可抹除的語法（`erasableSyntaxOnly`：`enum`、`namespace`、parameter properties 在 typecheck 就失敗）；
   2. 相對 import 寫 `.ts` 副檔名；
   3. 只當型別用的 import 寫 `import type`；
@@ -95,7 +95,7 @@ services/core/
   違反前三條的都由 typecheck 擋下，不會到執行期才爆。
 - **開發執行**：`pnpm --filter core dev`（`node --watch`）。`.env` 由 Node 內建的 `--env-file-if-exists` 載入，不用 dotenv。
 - **契約改了，`packages/contracts/dist` 自動重產**：改到 `specs/truth/contracts/` 後，plugin 的 hook 在契約 lint 通過時跑 `just generate`；`pnpm install`（根目錄的 `postinstall`）與 `just check` 也會跑。core 讀的是 `dist`：hook 沒跑（例如手動改檔、`git pull`）又只跑單項檢查時，先跑 `just generate`，否則拿到舊的型別與 Zod。
-- **Zod schema 從 `@{{PROJECT_NAME}}/contracts/zod` 取，不另寫**（typescript.md §10）。命名：
+- **Zod schema 從 `@{{PROJECT_NAME}}/contracts/zod` 取，不另寫**（typescript.md「輸入驗證」）。命名：
   - components 的 schema：`z<Schema>`（例：`zItem`、`zProblemDetails`）；
   - operation 的請求：`z<OperationId>Body`／`z<OperationId>Path`／`z<OperationId>Query`（例：`zCreateItemBody`、`zGetItemPath`、`zGetItemQuery`）；
   - operation 的回應：`z<OperationId>Response`。
@@ -104,7 +104,7 @@ services/core/
 - **path／query 的非字串參數要轉型**：URL 上的值都是字串，但生成的 `z…Path`／`z…Query` 對 `integer`／`number`／`boolean` 產生的是 `z.number()`／`z.boolean()`，不轉型（`?verbose=true` 會被判 400）。在 slice 內以生成的 schema 為底，只覆寫這些欄位：`zGetItemQuery.extend({ verbose: z.stringbool().optional() })`，數字用 `z.coerce.number()`。字串參數（含 `uuid`）直接用生成的。
 - **資料庫結構只由 migration 建立**：改了 `src/infrastructure/db/schema/` 就跑 `just migration <名稱>`，產生 `drizzle/` 裡的 SQL。測試的 `BeforeAll` 先比對 schema 與最後一個 migration，有還沒產 migration 的變更就失敗，再套用 migration；開發環境啟動時（`server.ts`，`NODE_ENV=development`）也套用。測試的 PostgreSQL 映像讀 `compose.yaml`，和 `just dev` 同一版。drizzle-kit 分不出改名還是刪了再加時會停下來問；沒有終端機時只印錯誤、不寫檔，結束碼仍是 0。這種變更分兩次做（先刪、產 migration，再加、產 migration）；要保留資料的改名，請使用者在終端機執行 `just migration`。
 - **每個 scenario 一個新 app**：`Before` 先清空 public schema 的所有資料表（通用查詢，`/build` 加表不必補 TRUNCATE），再用 `createApp` 建新 app，以 `app.request()` 在程式內打 API。限流計數因此不跨 scenario 累積。
-- **World**：step 透過 `this.app` 發請求、`this.db`（Drizzle）驗 DB 權威狀態、`this.response` 取最後一個回應。欄位型別含 `undefined`，先用 `assert.ok(…)`（`node:assert/strict`）確認再用。step 與 hook 寫成 `function (this: AppWorld) { … }`（typescript.md §4 的例外）；step 檔放 `tests/steps/`。
+- **World**：step 透過 `this.app` 發請求、`this.db`（Drizzle）驗 DB 權威狀態、`this.response` 取最後一個回應。欄位型別含 `undefined`，先用 `assert.ok(…)`（`node:assert/strict`）確認再用。step 與 hook 寫成 `function (this: AppWorld) { … }`（typescript.md 的「函式、模組與非同步」）；step 檔放 `tests/steps/`。
 - **`NODE_ENV` 未設時等於 `development`**：dev 預設值（DB 連線字串、CORS origin）只供本機。部署必須設 `NODE_ENV=production` 與 `DATABASE_URL`（production 缺 `DATABASE_URL` 時啟動即失敗）；HSTS 也只在 production 送出。
 
 #### 聚焦執行（cucumber-js）

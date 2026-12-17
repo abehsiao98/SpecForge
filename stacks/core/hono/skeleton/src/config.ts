@@ -25,7 +25,7 @@ const envSchema = z.object({
   RATE_LIMIT_PER_SECOND: z.coerce.number().int().positive().default(100),
 })
 
-// typescript.md §7: a bad environment is an invariant violation, so this throws.
+// A bad environment is an invariant violation, one of the three places typescript.md lets code throw.
 export const loadConfig = (env: Readonly<Record<string, string | undefined>>): AppConfig => {
   const parsed = envSchema.safeParse(env)
   if (!parsed.success) {

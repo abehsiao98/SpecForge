@@ -54,7 +54,7 @@ apps/web/
 
 > 契約 client 不在 `apps/web` 內：由 frame 的 `packages/contracts` 生成，web 以 workspace 依賴 `@{{PROJECT_NAME}}/contracts` 消費。
 >
-> ESLint 設定為何拆兩個檔（§7）：ESLint 讀 `.ts` 設定需要 `jiti` 或實驗旗標，兩者都不用；`eslint.config.mjs` 只 re-export，規則寫在 `eslint.rules.ts`，由 Node 原生載入（type stripping，所以只能寫可擦除的 TS）。`package.json` 的 `"type": "module"` 讓 Node 直接把它當 ESM 載入，少一次重新解析、也不會每次 lint 都印 `MODULE_TYPELESS_PACKAGE_JSON` 警告。`eslint.rules.ts` 刻意不標 `Linter.Config[]`：typescript-eslint 的設定型別在 `exactOptionalPropertyTypes` 下對不上 ESLint 的；設定形狀由 ESLint 載入時自行驗證。
+> ESLint 設定為何拆兩個檔：ESLint 讀 `.ts` 設定需要 `jiti` 或實驗旗標，兩者都不用；`eslint.config.mjs` 只 re-export，規則寫在 `eslint.rules.ts`，由 Node 原生載入（type stripping，所以只能寫可擦除的 TS）。`package.json` 的 `"type": "module"` 讓 Node 直接把它當 ESM 載入，少一次重新解析、也不會每次 lint 都印 `MODULE_TYPELESS_PACKAGE_JSON` 警告。`eslint.rules.ts` 刻意不標 `Linter.Config[]`：typescript-eslint 的設定型別在 `exactOptionalPropertyTypes` 下對不上 ESLint 的；設定形狀由 ESLint 載入時自行驗證。
 
 ---
 

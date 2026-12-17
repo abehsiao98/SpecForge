@@ -64,6 +64,7 @@ services/core/
 │   └── Properties/launchSettings.json   # `dotnet run` 以 Development 啟動
 ├── Tests/                               # 測試（Tests.csproj，引用 Api）
 │   ├── Architecture/
+│   │   ├── SealedTests.cs               # Api 裡不是 abstract 的 class 都要 sealed
 │   │   ├── SliceIsolationTests.cs       # ArchUnitNET：Slice 隔離守門
 │   │   └── SuppressionTests.cs          # 程式碼不得關掉警告
 │   ├── Hooks/
@@ -117,7 +118,7 @@ services/core/
 - 每個 Slice 資料夾只能引用 `Domain/`、`Infrastructure/` 與 `Generated/`，**嚴禁跨 Slice 直接引用**
 - `Generated/` 中的 DTO 屬合約層（唯讀），不屬於任何 Slice
 - `ArchUnitNET`（`Tests/Architecture/SliceIsolationTests.cs`）隨 `dotnet test` 驗證這條規則
-- 程式碼不得用 `#pragma warning disable`、`#nullable disable` 或 `SuppressMessage` 關掉警告（`Tests/Architecture/SuppressionTests.cs` 檢查）；規則真的要調整，改 `.editorconfig`（受保護，要使用者同意）
+- 程式碼不得用 `#pragma warning disable`、`#nullable disable`、`SuppressMessage` 或 `[GeneratedCode]` 關掉警告（`Tests/Architecture/SuppressionTests.cs` 檢查）；規則真的要調整，改 `.editorconfig`（受保護，要使用者同意）
 
 ---
 

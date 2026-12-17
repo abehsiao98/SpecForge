@@ -31,8 +31,5 @@ public sealed class HealthSteps(AppFactory factory, ResponseContext context)
     }
 
     [Then(@"the response body should contain ""([^""]*)""")]
-    public void ThenTheResponseBodyShouldContain(string text)
-    {
-        Assert.Contains(text, context.Body);
-    }
+    public void ThenTheResponseBodyShouldContain(string text) => Assert.Contains(text, context.Body);
 }

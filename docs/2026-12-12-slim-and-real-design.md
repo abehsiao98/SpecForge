@@ -35,7 +35,13 @@
   - 比對第一次跑就抓到一個問題：`next dev` 會在 `apps/web/` 寫一份 Next 自己的 `AGENTS.md`，要 AI 讀 Next 附的文件、照 Next 的升級提醒去做，而 init 一直把它 commit 進每個新專案。這和版本治理衝突（版本只在使用者決定時改），所以 web 的 `next.config.ts` 改成 `agentRules: false`、`experimental.agentUpgrade: false`。實機：兩個 core 全綠。
   - 第 1 段動工前的實測，修正上面「規範瘦身延後」那條的核對：
     - .NET：`選項 = 值:error` 在命令列 build 有效（IDE0161、IDE0020 都擋下）。但命名規則裡寫的 `severity = error` 在 build 時不算數，私有欄位的 `_camelCase` 其實沒擋，要另寫 `dotnet_diagnostic.IDE1006.severity = error`；照現在的規則直接開，`private static readonly` 與 `const` 也會被要求加底線。CA1852 只管 internal 型別，public class 沒寫 `sealed` 擋不到。
-    - TS：`var` 沒擋（Biome 2 的 style 規則預設不開，`suspicious/noVar` 要明寫）；命名規則只是 warn，lint 照樣 exit 0；檔名與 `.then()` 也沒擋。
+    - TS：`var` 沒擋（`suspicious/noVar` 不在 Biome 的建議規則裡，要明寫）；命名規則只是 warn，lint 照樣 exit 0；檔名與 `.then()` 也沒擋。
+  - **第 1 段（規範瘦身＋lint 補強）完成**，細部與探測結果見計畫的段 1：
+    - .NET：命名（`IDE1006` 開成 error，補齊介面、型別參數、const、`private static readonly` 等規則）、switch expression、pattern matching、primary constructor、collection expression（型別寬鬆相符也算）、expression body（屬性與 lambda 寫得成 `=>` 就要寫，方法限一行）都改成 build 錯誤；collection expression 的選項名稱原本寫錯、從沒生效，一併改正。新增架構測試：Api 裡不是 abstract 的 class 都要 `sealed`（`Program`、NSwag 與 migration 產生的除外）。`SuppressionTests` 加擋 `[GeneratedCode]`：放在手寫的 class 上，分析器就整個跳過它。骨架被抓到 4 個 lambda、1 個方法，已改。
+    - TS（hono 與 web）：Biome 加 `noVar`、命名改 error、檔名要 kebab-case。物件的鍵與型別屬性改成四種常見格式都可以（`{ Pending: … } as const`、header、外部 API 的 snake_case 才寫得出來，又不能用註解關）。shadcn 的 6 個元件照樣綠，不用另外放行。
+    - 規範：`typescript.md`、`csharp.md` 開頭各一段「已擋」清單，刪掉被擋的長文、SOLID 表與 TS 速查表，章節改用標題引用。順手刪掉三條不成立的例外：`declare global` 裡可用 `interface`、function overload 要用 `function`（兩條 lint 照樣擋、又不能用註解關）、step definitions 不必 `sealed`（骨架的 step 本來就 sealed）。SOLID 表裡的「不寫 `NotImplementedException`」沒有別處擋，暫時留一行，第 ② 段用 BannedApiAnalyzers 禁掉後再刪。
+    - 擋不住、留在規範裡的：布林前綴、`.then()`、named export、`let` 只限迴圈、LINQ query syntax、一檔一型別等。
+    - subagent 審查「修完就能 commit」，修正都探測過（細節見計畫的 Task 1.4）。實機：兩個 core 全綠。
 - A：完成（2026-12-13）。兩輪審查的問題都已修：
   - .NET 測試摘要固定用英文（`DOTNET_CLI_UI_LANGUAGE=en`，寫在 stack 的 `env`）；.NET 檢查拆成架構測試與 scenario 兩項，各自至少 1 個。
   - `git init` 移到所有檢查之後，第一個 commit 失敗時顯示 ⚠ 與修法。

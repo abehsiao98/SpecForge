@@ -26,7 +26,7 @@
 | ⓪ | `scripts/real-run.ts`（§G ⓪）；④ 的固定探測等 ④ 做好再加進來 | 無 |
 | 1 | 規範瘦身＋lint 補強（2026-12-17 進度、§D）：先把該硬擋的升成 error，再砍 `typescript.md`、`csharp.md` 已被擋下的段落。排第一，後面各段的程式就照最終規則寫 | 無 |
 | 2 | ① 錯誤、追蹤與維運 | 無（預期都用內建的） |
-| 3 | ② 設定與時間；BannedApiAnalyzers 從這段開始用，§G 仍寫「架構測試擋」的條文一併對齊 | `Microsoft.Extensions.TimeProvider.Testing`、`Microsoft.CodeAnalysis.BannedApiAnalyzers` |
+| 3 | ② 設定與時間；BannedApiAnalyzers 從這段開始用，§G 仍寫「架構測試擋」的條文一併對齊；也禁 `T:System.NotImplementedException`（第 1 段刪 SOLID 表時，這條沒有別處擋，暫時留在 `csharp.md`，禁了之後刪掉那行） | `Microsoft.Extensions.TimeProvider.Testing`、`Microsoft.CodeAnalysis.BannedApiAnalyzers` |
 | 4 | ③ 資料存取（`version` 只給契約有 PUT 的表） | `EFCore.NamingConventions` |
 | 5 | ④ 契約慣例（body 回歸自然語意）＋ real-run 的固定探測。探測檔要在 init 之後加進專案：先 commit 它，或在加之前就驗完 git，否則 git 檢查必紅 | 無 |
 | 6 | 登入預留：core 只驗 JWT Bearer，測試用對稱 dev key 簽假 token；401／403 的固定出口。endpoint 若預設要驗章，第 5 段的探測要跟著帶 dev token | .NET 的 `Microsoft.AspNetCore.Authentication.JwtBearer` |
@@ -93,3 +93,62 @@ test('commitMismatch lists committed files init did not write, and written files
 git add scripts/real-run.ts scripts/real-run.test.ts CLAUDE.md .claude/skills/upgrade-stacks/SKILL.md docs/adding-a-stack.md docs/2026-12-12-slim-and-real-design.md docs/2026-12-17-slim-g-plan.md
 git commit -m "feat(G0): scripts/real-run.ts builds a fresh project per core and runs every check"
 ```
+
+---
+
+### 段 1：規範瘦身＋lint 補強
+
+先把規範裡機器擋得住的規則升成 error，`just check` 才會紅；再刪掉規範裡已經被擋的長文，改成一行「已擋」清單，讓 AI 第一次就寫對、不必靠 lint 來回。擋不住的規則留在規範裡，但寫短。
+
+決定（技術）：
+- 布林值前綴（is／has／should）、`.then()`、named export、`let` 只限迴圈、LINQ query syntax、一檔一型別：不硬擋，在規範留一行。前三項要嘛 lint 做不到、要嘛要列一長串框架例外，後三項沒有內建規則。
+- 命名一律用工具內建的規則，不寫自訂規則。.NET 的命名要靠 `dotnet_diagnostic.IDE1006.severity = error` 才會在 build 時擋。
+
+**Files:**
+- Modify：`stacks/core/dotnet/skeleton/.editorconfig`、`stacks/core/dotnet/rules/csharp.md`；骨架被新規則抓到的 `Api/Program.cs`、`Tests/Fixtures/AppFactory.cs`、`Tests/Smoke/HealthSteps.cs`
+- Create：`stacks/core/dotnet/skeleton/Tests/Architecture/SealedTests.cs`
+- Modify：`stacks/core/hono/skeleton/biome.json`、`stacks/web/nextjs/skeleton/biome.json`、`stacks/frame/rules/typescript.md`
+- Modify（改成用章節標題引用 typescript.md）：`stacks/core/hono/rules/hono-api.md`、`stacks/core/hono/skeleton/src/config.ts`；`stacks/web/nextjs/rules/nextjs-web.md` 刪掉指向設計文件的「（§7）」（專案裡沒有那份文件）
+- Modify：`scripts/init.test.ts`（原本靠 `csharp.md` 的 namespace 範例確認規範的 placeholder 有填，改看 `typescript.md`）
+- Modify（審查後）：`stacks/core/dotnet/skeleton/Tests/Architecture/SuppressionTests.cs`、`stacks/core/dotnet/rules/dotnet-api.md`
+- Modify：`docs/2026-12-12-slim-and-real-design.md`（進度）
+
+#### Task 1.1：.NET 補強
+
+- [x] `.editorconfig` 的 `[*.cs]`：
+  - `dotnet_diagnostic.IDE1006.severity = error`，並補齊命名規則：介面 `I`＋PascalCase；型別、方法、屬性、事件、區域函式 PascalCase；`const`（欄位與區域常數）與 `private static readonly` 欄位 PascalCase；其餘私有欄位 `_camelCase`（現有）；參數與區域變數 camelCase；型別參數 `T`＋PascalCase。
+  - 這些由 `:suggestion` 改成 `:error`：switch expression、pattern matching、primary constructor、collection expression、expression-bodied（方法 `when_on_single_line`、屬性、lambda）。collection expression 的選項原本寫成 `csharp_style_prefer_collection_expression`，名稱不對、從沒生效，改成 `dotnet_style_prefer_collection_expression`。
+  - 新增 `csharp_style_pattern_matching_over_as_with_null_check = true:error`。
+  - `var` 的三條維持 suggestion（規範沒有這條約定）。
+- [x] `Tests/Architecture/SealedTests.cs`：`Classes().That().AreNotAbstract()` 排除 `Program`、`{{PROJECT_NAMESPACE}}.Generated` 與 `{{PROJECT_NAMESPACE}}.Infrastructure.Data.Migrations`，`Should().BeSealed()`。static class 在 IL 是 abstract＋sealed，所以不在檢查範圍內。
+- [x] `node scripts/real-run.ts --core dotnet` 全綠；骨架被新規則抓到的地方照規則改（4 個 lambda、1 個方法改成 `=>`）。
+- [x] 一次性探測：在建好的專案放一個違規檔，`dotnet build` 或架構測試要紅在對的規則。違規內容：沒 sealed 的 public class、沒底線的私有欄位、switch statement、`new List<int>()`、單行的 block body、只做欄位賦值的建構子、`as` 之後 null 檢查。也要確認 `const` 與 `private static readonly` 寫 PascalCase 不會被擋。探完刪掉。
+  - 結果：每條都紅在對的規則（IDE1006、IDE0066、IDE0078、IDE0019、IDE0028、IDE0300、IDE0022、IDE0025、IDE0053、IDE0290），該放行的都沒擋，positional record 的 PascalCase 參數也沒擋。sealed 測試只列出沒 sealed 的 class 與 record；abstract、static、C# 14 的 extension 區塊都不誤判。加一個 body 帶驗證屬性的 endpoint，`AddValidation()` 的 source generator 產生的 3 個 class 也不誤判。
+
+#### Task 1.2：TS 補強（hono 與 web 的 `biome.json` 都改）
+
+- [x] `suspicious.noVar: "error"`；`useNamingConvention` 由 `warn` 改成 `error`（保留物件屬性可用 CONSTANT_CASE）；`style.useFilenamingConvention`：`error`，`filenameCases: ["kebab-case"]`。
+- [x] `node scripts/real-run.ts --core hono` 全綠（web 兩個 core 都有）。
+- [x] 一次性探測：`var`、`Bad_Name`、`lower_type`、檔名 `ProbeFile.ts`，`pnpm lint` 都要紅。結果：兩端都紅在 `noVar`、`useNamingConvention`（兩處）、`useFilenamingConvention`。
+- [x] shadcn 實測（同 B ④）：在全新 web 專案照規範加入 button、card、input、dialog、dropdown-menu、sidebar，web 的 lint 與 typecheck 仍綠；被新規則擋的話，在 web 的 `biome.json` 對 `components/ui/**`、`hooks/**` 放行（比照 ESLint 現有的例外）。結果：仍綠（只有 B ④ 就有的 `document.cookie` 警告），不用放行。
+
+#### Task 1.3：規範瘦身
+
+- [x] `typescript.md`：刪掉 lint 已擋的段（type vs interface、enum、const／let／var、箭頭函式、`!`、`import type`、import 排序、floating promise、命名表），在開頭加一段「lint 已擋」清單。留下：satisfies／`// CAST:`、discriminated union、`??` 不掩蓋錯誤、readonly 與不原地修改、繼承最多一層、named export、async／await、分層 Result、Side Effect 邊界、factory 注入、輸入驗證、布林值前綴、例外清單、Node 直跑的 TS、依賴版本。章節不再編號，引用一律寫標題。
+  - 速查表整張刪掉：已擋的列進了清單，其餘每列在各段都有。
+  - `declare global`／`declare module` 可用 `interface` 的例外刪掉：已安裝的 `consistent-type-definitions` 在那裡照樣報錯（只是不給自動修正），規則又不能用註解關，這個例外從來用不到。function overload 必須用 `function` 的例外也一樣（`func-style` 照樣擋），一併刪掉。
+- [x] `csharp.md`：刪掉 sealed 一節、現代語法一節、命名表與 SOLID 表，在開頭加一段「build 與架構測試已擋」清單。留下：record 與 `required`＋`init`、primary constructor 參數不重新賦值、LINQ method syntax、一檔一型別、Async、Null、`dynamic`（併進核心原則）、端點風格、錯誤處理、EF Core、例外清單。章節不再編號。
+  - 例外清單刪掉「step definitions 不強制 `sealed`」：骨架的 step 本來就是 `sealed`，Reqnroll 照樣綁得到，架構測試也只看 Api。
+- [x] 改用章節標題引用：`hono-api.md` 的 4 處（原 §4、§9、§10、§14）、`config.ts` 的註解（原 §7）。
+- [x] 靜態閘門綠。
+
+#### Task 1.4：收尾
+
+- [x] `node scripts/real-run.ts` 全綠 → 派 subagent 審查 → 修完 commit；設計文件記下段 1 完成與探測結果。
+  - 審查（修完就能 commit）後的修正，各自探測過：
+    - `[GeneratedCode]` 放在手寫的 class 上，分析器就整個跳過它（build 照樣綠）。`SuppressionTests` 加上它，和 `<auto-generated>` 一樣擋。
+    - collection expression 改成 `when_types_loosely_match`：`true` 只管型別完全相同的情況，`IReadOnlyList<T>` 接 `new List<T>` 或 `.ToList()` 都擋不到，而規範正好推薦 `IReadOnlyList<T>`。
+    - Biome 升成 error 之後，物件的鍵與型別屬性只准 camelCase、CONSTANT_CASE，連 `{ Pending: 'PENDING' } as const`、`Authorization` header、OAuth 的 `grant_type` 都會擋，又不能用註解關。這兩種改成四種常見格式都可以，混搭的 `User_name` 和 snake_case 的變數照樣擋。
+    - 兩份規範的「已擋」清單照實寫：屬性與 lambda 只要寫得成 `=>` 就要寫（不論幾行），只有方法限一行；`const` 與 `static readonly` 欄位用 PascalCase；常數寫 `MaxRetryCount`；sealed 也管 record。TS 的清單只寫真的擋的（snake_case、型別大小寫），其餘命名留在正文。
+    - SOLID 表刪掉後，`NotImplementedException` 這條沒有別處擋，暫時留一行在 `csharp.md`，第 ② 段用 BannedApiAnalyzers 禁掉後再刪。
+    - `dotnet-api.md` 的目錄樹加上 `SealedTests.cs`。
