@@ -15,7 +15,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者以 `init` �
 ## 驗證
 
 - 靜態：`node --test "scripts/*.test.ts" "skills/gherkin-and-dsl/scripts/*.test.ts"`、`node scripts/check-skills.ts` 與 `node scripts/check-registry.ts`。
-- 實機：`node skills/init/scripts/init.ts create "<名稱>" --core <dotnet|hono> --dir <空目錄>`（需要網路與 Docker），全綠、產生的專案 `just check` 也綠，才算模板沒壞。
+- 實機：`node scripts/real-run.ts [--core <id>]`（需要網路與 Docker）：每個 core 各建一個全新專案，init 全綠、專案裡的 `just check` 綠、git 乾淨，而且第一個 commit 只有 init 寫的檔案與 lockfile，才算模板沒壞。
 
 沿用 `superpowers` 流程（brainstorm→plan→實作）。
 

@@ -33,7 +33,7 @@
 ## 驗證
 
 1. `node --test "scripts/*.test.ts"` 與 `node scripts/check-registry.ts` 要綠。
-2. 實際建一次：`node skills/init/scripts/init.ts create "Stack Check" --<端> <id> --dir <空目錄>` 要整個跑完；產生的專案裡 `just check` 要綠。
+2. 實際建一次：core 跑 `node scripts/real-run.ts --core <id>`（建全新專案、跑完所有檢查與 `just check`、確認 git 乾淨）。其他端對每個 core 各建一次：`node skills/init/scripts/init.ts create "Stack Check" --core <core> --<端> <id> --dir <空目錄>` 要整個跑完，產生的專案裡 `just check` 要綠。real-run 假設 core 以外的端都只有一個 stack；某一端加了第二個 stack，real-run 也要擴充成每個 stack 都建得到。
 3. 版本寫上次實機驗證過的精確版號即可；要查有沒有新版或升級，跑維護者的 `/upgrade-stacks`（`.claude/skills/upgrade-stacks/`），平常新增 stack 不需要。
 4. 交給使用者審：附上骨架與檢查結果，使用者核可後才 commit。
 5. 找不到能真的跑 BDD 的做法，就停下來說明，不要用假的 harness 讓檢查變綠。
