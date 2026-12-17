@@ -295,6 +295,8 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.match(workspace, /\n {2}next: \d/);
   assert.match(workspace, /\n {2}sharp: true\n/);
   assert.match(text("specs/truth/techstack.md"), /cucumber-js/);
+  // The fixed design conventions (G) are static in the frame template, so they reach every project.
+  assert.match(text("specs/truth/techstack.md"), /### 設計慣例[^]*業務時區[^]*Asia\/Taipei/);
 });
 
 test("the web tests, the core they start and the test database agree, apart from the dev database", async () => {
