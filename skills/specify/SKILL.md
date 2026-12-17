@@ -12,7 +12,7 @@ user-invocable: true
 
 ## Step 1 -- 判斷模式
 
-1. READ `specs/plans/` 下所有 `NNN-*`，取編號最大的一輪為最新一輪。
+1. 讀取 `specs/plans/` 下所有 `NNN-*`，取編號最大的一輪為最新一輪。
 2. 判斷：
    - 最新一輪的 `tasks.md` 不存在，或仍含任何 `- [ ]`（`/build` 尚未完成）→ `revise`，目標是該輪的 plan package。
    - 否則（沒有任何 plan，或 `tasks.md` 已全數勾完）→ `new`。

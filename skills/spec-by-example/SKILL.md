@@ -12,23 +12,23 @@ user-invocable: false
 
 ## Phase 1 -- 對齊 plan spec 與輸出位置
 
-1. READ 讀取使用者需求、呼叫者要求、目標 plan package 的 `spec.md`、既有 `features/acceptance/` 內容，以及必要的 `specs/truth/**` 高層現況。
-2. READ 讀取 `rules/output-location-and-acceptance-file-split.md`，確認輸出位置與切檔方式。
-3. WRITE 若 `specs/plans/NNN-<slug>/features/acceptance/` 尚不存在，建立該目錄。
+1. 讀取使用者需求、呼叫者要求、目標 plan package 的 `spec.md`、既有 `features/acceptance/` 內容，以及必要的 `specs/truth/**` 高層現況。
+2. 讀取 `rules/output-location-and-acceptance-file-split.md`，確認輸出位置與切檔方式。
+3. 若 `specs/plans/NNN-<slug>/features/acceptance/` 尚不存在，建立該目錄。
 
 ## Phase 2 -- 收斂驗收旅程與需求缺口
 
-1. READ 讀取 `rules/acceptance-gherkin-phrasing-and-structure.md`、`templates/acceptance.feature`、`templates/acceptance.example.feature`，以及 `templates/ecommerce-example/features/acceptance/` 下的完整範例（`order-placement-and-payment-timeout`、`inventory-reservation-and-oversell`、`discount-stacking-and-exclusion`），確認顆粒度、句型與 Rule / Example 邊界。
-2. THINK 依 `spec.md` 的使用者故事、FR / NFR、邊界情況與全域需求，收斂少量但關鍵的驗收規則，每個 `Example` 盡量只驗一條 `Rule`。
-3. READ 若有會改變驗收結果、規則歸屬或切檔的高影響缺口，讀取 `rules/gap-marking-and-clarify-escalation.md`。
-4. DELEGATE 仍有高影響缺口時，以 Skill tool 呼叫 `specforge:clarify`（政策見 `skills/_shared/clarify-and-gaps.md`）；未收斂前停止，不自行假設答案。
+1. 讀取 `rules/acceptance-gherkin-phrasing-and-structure.md`、`templates/acceptance.feature`、`templates/acceptance.example.feature`，以及 `templates/ecommerce-example/features/acceptance/` 下的完整範例（`order-placement-and-payment-timeout`、`inventory-reservation-and-oversell`、`discount-stacking-and-exclusion`），確認顆粒度、句型與 Rule / Example 邊界。
+2. 依 `spec.md` 的使用者故事、FR / NFR、邊界情況與全域需求，收斂少量但關鍵的驗收規則，每個 `Example` 盡量只驗一條 `Rule`。
+3. 若有會改變驗收結果、規則歸屬或切檔的高影響缺口，讀取 `rules/gap-marking-and-clarify-escalation.md`。
+4. 仍有高影響缺口時，以 Skill tool 呼叫 `specforge:clarify`（政策見 `skills/_shared/clarify-and-gaps.md`）；未收斂前停止，不自行假設答案。
 
 ## Phase 3 -- 產出 acceptance Gherkin
 
-1. WRITE 在目標 plan package 的 `features/acceptance/` 下建立或更新 feature files；Gherkin 維持業務語言，不拆前端 / 後端，也不產出 `dsl.md`。
-2. WRITE 將高影響未定事項直接標在對應 feature 的規則或步驟旁，格式固定為 `# [need clarification] ...`。
-3. READ 回頭檢查每份 feature 是否與 `spec.md` 一致、可被 PM 直接閱讀，且不與已知 truth 明顯衝突；若不符合，立即修正或升級 clarify。
+1. 在目標 plan package 的 `features/acceptance/` 下建立或更新 feature files；Gherkin 維持業務語言，不拆前端 / 後端，也不產出 `dsl.md`。
+2. 將高影響未定事項直接標在對應 feature 的規則或步驟旁，格式固定為 `# [need clarification] ...`。
+3. 回頭檢查每份 feature 是否與 `spec.md` 一致、可被 PM 直接閱讀，且不與已知 truth 明顯衝突；若不符合，立即修正或升級 clarify。
 
 ## Phase 4 -- 交付後續 handoff
 
-1. WRITE 向呼叫者回報寫入的 acceptance feature files、已澄清決策、剩餘 `# [need clarification]`，以及是否可進入 `specforge:system-analysis` 或 `specforge:dsl-refine`。
+1. 向呼叫者回報寫入的 acceptance feature files、已澄清決策、剩餘 `# [need clarification]`，以及是否可進入 `specforge:system-analysis` 或 `specforge:dsl-refine`。

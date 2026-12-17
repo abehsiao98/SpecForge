@@ -23,38 +23,38 @@ user-invocable: false
 
 ## Phase 1 -- 對齊 plan 並啟動 One-Shot
 
-1. READ 讀取使用者需求、目標 plan package、`tasks.md`、`truth-delta.md` 與目前 task 完成狀態，確認指定範圍（若有）與 One-Shot 起點。
-2. READ 讀取 `rules/task-selection-and-continuous-run.md`，確認已解鎖 task 的選取、One-Shot 與停止條件。
-3. READ 讀取 `rules/truth-delta-test-alignment-and-bdd-delegation.md`，確認 ADD / MODIFY / DELETE 的執行策略，以及哪些 marker 才委派 `specforge:bdd`。
-4. THINK 依已讀任務與判準收斂 One-Shot 起點、是否命中 `Parallel Hint`、所屬 phase；預設做到交付，不停在第一筆。
+1. 讀取使用者需求、目標 plan package、`tasks.md`、`truth-delta.md` 與目前 task 完成狀態，確認指定範圍（若有）與 One-Shot 起點。
+2. 讀取 `rules/task-selection-and-continuous-run.md`，確認已解鎖 task 的選取、One-Shot 與停止條件。
+3. 讀取 `rules/truth-delta-test-alignment-and-bdd-delegation.md`，確認 ADD / MODIFY / DELETE 的執行策略，以及哪些 marker 才委派 `specforge:bdd`。
+4. 依已讀任務與判準收斂 One-Shot 起點、是否命中 `Parallel Hint`、所屬 phase；預設做到交付，不停在第一筆。
 
 ## Phase 2 -- 執行前置（repo hygiene 僅在必要時）
 
 1. baseline 的 ignore surfaces（git／editor／各 stack 工具鏈）由 `init` 從 frame 骨架一次建好；implement **不**每輪重新全面審查 hygiene。
-2. 僅當本次 One-Shot 會做到 setup／toolchain 類 task、或首次引入新工具鏈時，才 READ `rules/repo-hygiene-and-ignore.md`，並只為該工具鏈增補缺少的 ignore 條目（保留使用者既有內容、不擴張到無關工具鏈）。否則本階段無事可做，直接進 Phase 3。
+2. 僅當本次 One-Shot 會做到 setup／toolchain 類 task、或首次引入新工具鏈時，才讀取 `rules/repo-hygiene-and-ignore.md`，並只為該工具鏈增補缺少的 ignore 條目（保留使用者既有內容、不擴張到無關工具鏈）。否則本階段無事可做，直接進 Phase 3。
 
 ## Phase 3 -- 收斂本輪任務集（不能跳步驟）
 
-1. READ 讀取 `rules/no-skipping-steps.md`，確認本輪任務集邊界。
-2. READ 若 `tasks.md` 當前 phase 含 `[P]` 或 `Parallel Hint`，讀取 `rules/parallel-hint-subagents-and-merge.md`。
-3. THINK 收斂本輪任務集：有 `Parallel Hint` 則為 Hint 列出的 `[P]` 批次；否則恰好 1 個已解鎖 task。
-4. THINK 收斂執行模式：Setup 與 Foundational 直接實作並停在該則「只做／不做」；Phase 3 的 ALIGN / REMOVE / RED 走 subagent 測試層；review 走 review 迴圈；`[BDD-GREEN]` / `[BDD-REFACTOR]` 委派 `specforge:bdd`；`[CODE-REMOVE]`、`[REGRESSION]` 直接實作或直接驗證。
+1. 讀取 `rules/no-skipping-steps.md`，確認本輪任務集邊界。
+2. 若 `tasks.md` 當前 phase 含 `[P]` 或 `Parallel Hint`，讀取 `rules/parallel-hint-subagents-and-merge.md`。
+3. 收斂本輪任務集：有 `Parallel Hint` 則為 Hint 列出的 `[P]` 批次；否則恰好 1 個已解鎖 task。
+4. 收斂執行模式：Setup 與 Foundational 直接實作並停在該則「只做／不做」；Phase 3 的 ALIGN / REMOVE / RED 走 subagent 測試層；review 走 review 迴圈；`[BDD-GREEN]` / `[BDD-REFACTOR]` 委派 `specforge:bdd`；`[CODE-REMOVE]`、`[REGRESSION]` 直接實作或直接驗證。
 
 ## Phase 4 -- 載入精確參照並執行
 
-1. READ 讀取 `rules/tech-reference-loading-and-minimal-context.md`，確認 `Read`、phase-level `Shared Must Read`、`Extra Read`、truth-delta rows 與相鄰 task / artifact 的載入邊界。
-2. READ 依當前任務集的精確參照載入必要 plan artifacts、truth feature、同模組 DSL、實際列出的介面根共用 DSL rows 與既有自動化測試落點；不得掃描或預讀其他模組 DSL。
-3. READ 寫 code 前照 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/before-writing-code.md`。
+1. 讀取 `rules/tech-reference-loading-and-minimal-context.md`，確認 `Read`、phase-level `Shared Must Read`、`Extra Read`、truth-delta rows 與相鄰 task / artifact 的載入邊界。
+2. 依當前任務集的精確參照載入必要 plan artifacts、truth feature、同模組 DSL、實際列出的介面根共用 DSL rows 與既有自動化測試落點；不得掃描或預讀其他模組 DSL。
+3. 寫 code 前照 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/before-writing-code.md`。
    若本輪修改受憲法治理的 artifact 或與 truth specs 發生衝突，讀取 `.claude/constitution/CONSTITUTION.md`、`.claude/constitution/shared.md` 與對應憲法檔。
-4. READ 讀取 `rules/autonomous-decisions-and-blockers.md`，確認規格缺口、局部矛盾或環境阻礙時的決策優先序。
-5. DELEGATE 若本輪是 `Parallel Hint` 批次，為每個 `[P]` task 派出獨立 subagent，prompt 指向該 plan `tasks.md` 的對應任務；全部回來後執行 review 迴圈。
-6. DELEGATE 若本輪是 `[BDD-GREEN]` 或 `[BDD-REFACTOR]`，以 Skill tool 呼叫 `specforge:bdd` 的單一 requested step，傳入 `Test Scope`、action、truth rows、模組 DSL 與實際使用的共用 DSL rows。
-7. WRITE 若 task 不帶上述 marker，依 task marker 完成本輪所需的程式、設定、文件或測試變更；不得越出本輪任務與 phase boundary。
+4. 讀取 `rules/autonomous-decisions-and-blockers.md`，確認規格缺口、局部矛盾或環境阻礙時的決策優先序。
+5. 若本輪是 `Parallel Hint` 批次，為每個 `[P]` task 派出獨立 subagent，prompt 指向該 plan `tasks.md` 的對應任務；全部回來後執行 review 迴圈。
+6. 若本輪是 `[BDD-GREEN]` 或 `[BDD-REFACTOR]`，以 Skill tool 呼叫 `specforge:bdd` 的單一 requested step，傳入 `Test Scope`、action、truth rows、模組 DSL 與實際使用的共用 DSL rows。
+7. 若 task 不帶上述 marker，依 task marker 完成本輪所需的程式、設定、文件或測試變更；不得越出本輪任務與 phase boundary。
 
 ## Phase 5 -- 驗證、回寫、繼續 One-Shot 直到交付
 
-1. READ 讀取 `rules/definition-of-done-verify-and-writeback.md`，確認 task 完成條件與回寫條件。
-2. THINK 依 task 類型收斂最直接的驗證方式。
-3. WRITE 在本輪任務集的實作與驗證都完成後，立即將對應 task 改寫為 `[X]`，並保留其他 task 狀態不變。
-4. THINK 重新計算是否仍存在已解鎖且屬於本次範圍的未完成 task；若有，返回 Phase 3。這是 One-Shot 預設，不是可選。
-5. WRITE 若目標 plan package 全部 tasks 已 `[X]` 且驗證通過，向使用者回報本次 plan 已交付，並詢問是否用 git commit deliver；未取得使用者同意前不得 commit。
+1. 讀取 `rules/definition-of-done-verify-and-writeback.md`，確認 task 完成條件與回寫條件。
+2. 依 task 類型收斂最直接的驗證方式。
+3. 在本輪任務集的實作與驗證都完成後，立即將對應 task 改寫為 `[X]`，並保留其他 task 狀態不變。
+4. 重新計算是否仍存在已解鎖且屬於本次範圍的未完成 task；若有，返回 Phase 3。這是 One-Shot 預設，不是可選。
+5. 若目標 plan package 全部 tasks 已 `[X]` 且驗證通過，向使用者回報本次 plan 已交付，並詢問是否用 git commit deliver；未取得使用者同意前不得 commit。
