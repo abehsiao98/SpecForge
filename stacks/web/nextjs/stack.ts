@@ -6,24 +6,24 @@ export default {
   slot: 'apps/web',
   tools: [],
   fills: {
-    CATALOG: `next: ^16.0.0
-react: ^19.0.0
-react-dom: ^19.0.0
-"@types/react": ^19.0.0
-"@types/react-dom": ^19.0.0
-zustand: ^5.0.0
-"@playwright/test": ^1.0.0
-playwright-bdd: ^9.0.0
-# 以下是 /build 依功能才裝的套件（含 shadcn 加元件時裝的基礎依賴），版本在建專案時一起鎖定。
-tailwindcss: ^4.0.0
-"@tailwindcss/postcss": ^4.0.0
-"@tanstack/react-query": ^5.0.0
-shadcn: ^4.0.0
-radix-ui: ^1.0.0
-class-variance-authority: ^0.7.0
-cn: ^0.5.0
-lucide-react: ^1.0.0
-tw-animate-css: ^1.0.0`,
+    CATALOG: `next: 16.5.2
+react: 19.3.1
+react-dom: 19.3.1
+"@types/react": 19.3.4
+"@types/react-dom": 19.3.0
+zustand: 5.1.0
+"@playwright/test": 1.66.0
+playwright-bdd: 9.2.1
+# 以下是 /build 依功能才裝的套件（含 shadcn 加元件時裝的基礎依賴），版本和其餘一樣寫死在這裡。
+tailwindcss: 4.3.5
+"@tailwindcss/postcss": 4.3.5
+"@tanstack/react-query": 5.108.7
+shadcn: 4.24.1
+radix-ui: 1.9.0
+class-variance-authority: 0.7.1
+cn: 0.5.2
+lucide-react: 1.93.0
+tw-animate-css: 1.5.0`,
     ALLOW_BUILDS: 'sharp: true',
   },
   // The security headers, the one way to call the backend, the baseline steps and the page they call

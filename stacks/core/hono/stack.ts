@@ -6,14 +6,14 @@ export default {
   slot: 'services/core',
   tools: [],
   fills: {
-    CATALOG: `hono: ^5.0.0
-"@hono/node-server": ^2.0.0
-"@hono/standard-validator": ^0.4.0
+    CATALOG: `hono: 5.0.3
+"@hono/node-server": 2.1.13
+"@hono/standard-validator": 0.4.2
 # drizzle-orm 與 drizzle-kit 沒有宣告彼此的相容範圍，要一起升級：drizzle-kit 寫的 migration 由 drizzle-orm 套用。
-drizzle-orm: ^0.45.0
-drizzle-kit: ^0.31.0
-"@cucumber/cucumber": ^13.0.0
-"@testcontainers/postgresql": ^12.0.0`,
+drizzle-orm: 0.45.4
+drizzle-kit: 0.31.11
+"@cucumber/cucumber": 13.3.0
+"@testcontainers/postgresql": 12.2.3`,
     ALLOW_BUILDS: `cpu-features: false # 來自 @testcontainers/postgresql → dockerode → ssh2：可選的原生加速
 esbuild: false # 來自 drizzle-kit（含其 @esbuild-kit/esm-loader）：平台 binary 由 optional 依賴提供
 protobufjs: false # 來自 @testcontainers/postgresql → dockerode → @grpc/proto-loader：postinstall 只做版本檢查

@@ -5,21 +5,21 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- These keep the target framework's major: a newer major fails restore (NU1202). -->
-    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.*" />
-    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.*" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.*" />
-    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.*" />
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.*" />
-    <PackageVersion Include="TngTech.ArchUnitNET.xUnit" Version="0.13.*" />
+    <!-- Pinned exact; upgrades go through the upgrade-stacks skill. Keep the target framework's major: a newer major fails restore (NU1202). -->
+    <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+    <PackageVersion Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageVersion Include="TngTech.ArchUnitNET.xUnit" Version="0.13.5" />
     <!-- Reqnroll ships with its two companions: one version for all three. -->
-    <PackageVersion Include="Reqnroll" Version="3.*" />
-    <PackageVersion Include="Reqnroll.Tools.MsBuild.Generation" Version="3.*" />
-    <PackageVersion Include="Reqnroll.xUnit" Version="3.*" />
-    <PackageVersion Include="Testcontainers.PostgreSql" Version="4.*" />
-    <PackageVersion Include="xunit" Version="2.*" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.*" />
-    <PackageVersion Include="NSwag.MSBuild" Version="14.*" />
+    <PackageVersion Include="Reqnroll" Version="3.3.4" />
+    <PackageVersion Include="Reqnroll.Tools.MsBuild.Generation" Version="3.3.4" />
+    <PackageVersion Include="Reqnroll.xUnit" Version="3.3.4" />
+    <PackageVersion Include="Testcontainers.PostgreSql" Version="4.17.0" />
+    <PackageVersion Include="xunit" Version="2.9.3" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <PackageVersion Include="NSwag.MSBuild" Version="14.8.0" />
   </ItemGroup>
 
 </Project>

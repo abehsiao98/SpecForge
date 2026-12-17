@@ -9,22 +9,22 @@ catalogMode: strict
 # --filter 對不到任何套件時要失敗，不能什麼都沒跑就算通過。
 failIfNoMatch: true
 catalog:
-  # typescript-eslint 8 的 peer 範圍只到 typescript <6.1。
-  typescript: ~6.0.0
-  typescript-eslint: ^8.0.0
-  eslint: ^10.0.0
-  eslint-plugin-boundaries: ^7.0.0
+  # typescript-eslint 8 的 peer 範圍只到 typescript <6.1；升 TS 7 要等 typescript-eslint 支援（更新走 upgrade-stacks skill）。
+  typescript: 6.0.3
+  typescript-eslint: 8.76.0
+  eslint: 10.17.0
+  eslint-plugin-boundaries: 7.4.5
   # eslint-plugin-boundaries 靠它解析 TS import；少了它，分層檢查會靜默通過。
-  eslint-import-resolver-typescript: ^4.0.0
-  "@biomejs/biome": ^2.0.0
-  "@types/node": ^26.0.0
-  "@redocly/cli": ^2.0.0
-  zod: ^4.0.0
+  eslint-import-resolver-typescript: 4.4.6
+  "@biomejs/biome": 2.6.11
+  "@types/node": 26.6.12
+  "@redocly/cli": 2.94.0
+  zod: 4.6.7
   # 1.0 前，每次升版都可能改變生成的 client：升完要重跑 generate 與各端檢查。
-  "@hey-api/openapi-ts": ^0.99.0
+  "@hey-api/openapi-ts": 0.99.0
   # 不只 core 用：web 的測試也用它在每個 scenario 前清空測試資料庫。
-  pg: ^8.0.0
-  "@types/pg": ^8.0.0
+  pg: 8.23.1
+  "@types/pg": 8.23.1
   {{CATALOG}}
 # 依賴的 build script 預設被擋；未列出者 pnpm 11 起直接報 ERR_PNPM_IGNORED_BUILDS。
 allowBuilds:

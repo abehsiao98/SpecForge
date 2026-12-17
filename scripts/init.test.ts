@@ -9,29 +9,16 @@ import {
   deriveNames,
   filesUnder,
   fill,
-  highestRelease,
   passedIn,
-  pinVersions,
   STACKS,
   unpinned,
 } from "../skills/init/scripts/init.ts";
-import { loadFrame, loadStacks, type PackageSource } from "../stacks/registry.ts";
-import { docker } from "../stacks/frame/docker.ts";
+import { loadFrame, loadStacks } from "../stacks/registry.ts";
+import { docker, hubTags } from "../stacks/frame/docker.ts";
 import { npm } from "../stacks/frame/npm.ts";
 import { nuget } from "../stacks/core/dotnet/nuget.ts";
 
 const INIT = join(import.meta.dirname, "..", "skills", "init", "scripts", "init.ts");
-
-type Seen = { name: string; range: string };
-
-function rangesIn(source: PackageSource, path: string, text: string): Seen[] {
-  const seen: Seen[] = [];
-  source.rewrite(path, text, (name, range) => {
-    seen.push({ name, range });
-    return undefined;
-  });
-  return seen;
-}
 
 test("names derive from the title", () => {
   assert.deepEqual(deriveNames("  My Shop 2 "), {
@@ -61,12 +48,7 @@ test("names refuses what any stack reserves, chosen or not", () => {
   assert.match(result.stderr, /program/);
 });
 
-test("the highest stable release wins by number, not by publish order", () => {
-  assert.equal(highestRelease(["19.3.1", "19.1.10", "20.0.0-rc.1"]), "19.3.1");
-  assert.equal(highestRelease(["10.0.0-rc.2"]), undefined);
-});
-
-test("npm: only the catalog's ranges are pinned, and comments survive", () => {
+test("npm: ranges reads the catalog's ranges past comments and leaves exact versions out", () => {
   const text = [
     "packages:",
     '  - "apps/*"',
@@ -81,17 +63,14 @@ test("npm: only the catalog's ranges are pinned, and comments survive", () => {
     "  esbuild: false",
     "",
   ].join("\r\n");
-  assert.deepEqual(rangesIn(npm, "pnpm-workspace.yaml", text), [
-    { name: "typescript", range: "~6.0.0" },
-    { name: "@types/node", range: "^26.0.0" },
+  assert.deepEqual(npm.ranges("pnpm-workspace.yaml", text), [
+    ["typescript", "~6.0.0"],
+    ["@types/node", "^26.0.0"],
   ]);
-  const pinned = npm.rewrite("pnpm-workspace.yaml", text, (name) => (name === "typescript" ? "6.0.3" : "26.1.0"));
-  assert.equal(pinned, text.replace("~6.0.0", "6.0.3").replace("^26.0.0", "26.1.0"));
 });
 
-test("npm: a range in package.json is never pinned there, so it fails init", () => {
+test("npm: ranges flags a real range in package.json but not a catalog: or workspace: reference", () => {
   const text = '{ "dependencies": { "a": "catalog:", "b": "workspace:*", "c": "^1.0.0" }, "peerDependencies": { "d": ">=9" } }';
-  assert.deepEqual(rangesIn(npm, "package.json", text), []);
   assert.deepEqual(npm.ranges("package.json", text), [["c", "^1.0.0"]]);
 });
 
@@ -117,7 +96,7 @@ test("npm: the loose reading finds ranges the catalog rewrite does not", () => {
   assert.deepEqual(npm.ranges("pnpm-workspace.yaml", "catalog: { zod: ^4.0.0 }\n"), [["catalog", "{ zod: ^4.0.0 }"]]);
 });
 
-test("NuGet: Directory.Packages.props versions are pinned; project files hold none", () => {
+test("NuGet: ranges finds the props' floating versions, leaves exact ones out; project files hold none", () => {
   const props = [
     "<Project>",
     '  <ItemGroup>',
@@ -127,14 +106,13 @@ test("NuGet: Directory.Packages.props versions are pinned; project files hold no
     "  </ItemGroup>",
     "</Project>",
   ].join("\n");
-  assert.deepEqual(rangesIn(nuget, "Directory.Packages.props", props), [
-    { name: "Microsoft.EntityFrameworkCore", range: "10.*" },
-    { name: "NSwag.MSBuild", range: "*" },
+  assert.deepEqual(nuget.ranges("Directory.Packages.props", props), [
+    ["Microsoft.EntityFrameworkCore", "10.*"],
+    ["NSwag.MSBuild", "*"],
   ]);
-  const pinned = nuget.rewrite("Directory.Packages.props", props, (name) => (name === "NSwag.MSBuild" ? "14.8.0" : "10.0.16"));
-  assert.equal(pinned, props.replace('"10.*"', '"10.0.16"').replace('Version="*"', 'Version="14.8.0"'));
-  assert.deepEqual(nuget.ranges("Directory.Packages.props", pinned), []);
-  assert.deepEqual(rangesIn(nuget, "Tests/Tests.csproj", '<PackageReference Include="xunit" />'), []);
+  const exact = props.replace('"10.*"', '"10.0.16"').replace('Version="*"', 'Version="14.8.0"');
+  assert.deepEqual(nuget.ranges("Directory.Packages.props", exact), []);
+  assert.deepEqual(nuget.ranges("Tests/Tests.csproj", '<PackageReference Include="xunit" />'), []);
 });
 
 test("NuGet: the loose reading finds ranges the rewrite does not", () => {
@@ -155,7 +133,7 @@ test("NuGet: the loose reading finds ranges the rewrite does not", () => {
   ]);
 });
 
-test("NuGet: the local tool manifest's versions are pinned too", () => {
+test("NuGet: ranges reads the local tool manifest as JSON, finding what a flat regex would miss", () => {
   const manifest = [
     "{",
     '  "version": 1,',
@@ -169,30 +147,47 @@ test("NuGet: the local tool manifest's versions are pinned too", () => {
     "}",
   ].join("\n");
   assert.ok(nuget.holds("/p/.config/dotnet-tools.json"));
-  assert.deepEqual(rangesIn(nuget, ".config/dotnet-tools.json", manifest), [{ name: "dotnet-ef", range: "10.*" }]);
-  const pinned = nuget.rewrite(".config/dotnet-tools.json", manifest, () => "10.0.1");
-  assert.equal(pinned, manifest.replace('"10.*"', '"10.0.1"'));
-  assert.deepEqual(nuget.ranges(".config/dotnet-tools.json", pinned), []);
-  // The loose reading parses the JSON, so a shape the rewrite misses is still reported.
+  assert.deepEqual(nuget.ranges(".config/dotnet-tools.json", manifest), [["dotnet-ef", "10.*"]]);
+  assert.deepEqual(nuget.ranges(".config/dotnet-tools.json", manifest.replace('"10.*"', '"10.0.16"')), []);
+  // Parsing the JSON catches a nested shape and an empty version a flat regex would miss.
   const nested = '{"tools": {"dotnet-ef": {"extra": {}, "version": "10.*"}, "other": {"commands": []}}}';
-  assert.deepEqual(rangesIn(nuget, ".config/dotnet-tools.json", nested), []);
   assert.deepEqual(nuget.ranges(".config/dotnet-tools.json", nested), [["dotnet-ef", "10.*"], ["other", ""]]);
 });
 
-test("Docker: compose.yaml's major tags are pinned to a major.minor; any other tag floats", async () => {
+test("Docker: ranges flags any tag that is not a major.minor; a pinned major.minor is clean", () => {
   const compose = "services:\n  db:\n    image: postgres:17\n\n  cache:\n    image: redis\n";
   assert.ok(docker.holds("/p/compose.yaml"));
   assert.ok(!docker.holds("/p/docker-compose.yml"));
-  assert.deepEqual(rangesIn(docker, "compose.yaml", compose), [{ name: "postgres", range: "17" }]);
-  const pinned = docker.rewrite("compose.yaml", compose, () => "17.12");
-  assert.equal(pinned, compose.replace("postgres:17", "postgres:17.12"));
-  assert.deepEqual(docker.ranges("compose.yaml", pinned), [["redis", "latest"]]);
-  await assert.rejects(docker.releases("postgres", "17-alpine", "/p"), /主版號/);
-  // A comment or quotes keep the rewrite away, but the loose reading still reports the tag.
+  assert.deepEqual(docker.ranges("compose.yaml", compose), [
+    ["postgres", "17"],
+    ["redis", "latest"],
+  ]);
+  assert.deepEqual(docker.ranges("compose.yaml", compose.replace("postgres:17", "postgres:17.12")), [["redis", "latest"]]);
+  // A comment or quotes do not hide the tag from the loose reading.
   assert.deepEqual(docker.ranges("compose.yaml", "    image: postgres:16  # old\n    image: \"redis:7\"\n"), [
     ["postgres", "16"],
     ["redis", "7"],
   ]);
+});
+
+test("hubTags pages through Docker Hub and keeps only that major's major.minor tags", async () => {
+  const calls: string[] = [];
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (url: string | URL): Promise<Response> => {
+    calls.push(String(url));
+    const page =
+      calls.length === 1
+        ? { next: "https://hub.docker.com/PAGE2", results: [{ name: "17.12" }, { name: "17.12-alpine" }, { name: "17" }] }
+        : { next: null, results: [{ name: "17.9" }, { name: "18.0" }] };
+    return { ok: true, json: async () => page } as Response;
+  }) as typeof fetch;
+  try {
+    assert.deepEqual(await hubTags("postgres", 17), ["17.12", "17.9"]);
+    assert.match(calls[0] ?? "", /namespaces\/library\/repositories\/postgres\/tags.*name=17\./);
+    assert.equal(calls[1], "https://hub.docker.com/PAGE2");
+  } finally {
+    globalThis.fetch = original;
+  }
 });
 
 test("a placeholder alone on its line indents each line of its value; an empty value removes the line", () => {
@@ -204,19 +199,11 @@ test("a placeholder alone on its line indents each line of its value; an empty v
   );
 });
 
-test("pinning takes the newest release in the range and reports a newer one outside it", async () => {
-  const fake: PackageSource = {
-    ...npm,
-    releases: async (name) =>
-      name === "hono"
-        ? { all: ["5.0.0", "5.3.1", "6.0.0", "7.0.0-rc.1"], inRange: ["5.0.0", "5.3.1"] }
-        : { all: ["8.16.3"], inRange: ["8.16.3"] },
-  };
-  const file = { path: "pnpm-workspace.yaml", text: "catalog:\n  hono: ^5.0.0\n  pg: ^8.0.0\n" };
-  const pinned = await pinVersions([file], [fake], tmpdir());
-  assert.equal(pinned.files[0]?.text, "catalog:\n  hono: 5.3.1\n  pg: 8.16.3\n");
-  assert.deepEqual(pinned.newer, ["hono：範圍 ^5.0.0 鎖定 5.3.1，最新 6.0.0"]);
-  assert.deepEqual(unpinned(pinned.files, [fake], ""), []);
+test("unpinned reports any dependency still written as a range, and nothing when all are exact", () => {
+  const ranged = { path: "pnpm-workspace.yaml", text: "catalog:\n  hono: 5.0.3\n  pg: ^8.0.0\n" };
+  assert.deepEqual(unpinned([ranged], [npm], ""), ["pnpm-workspace.yaml：pg ^8.0.0"]);
+  const exact = { path: "pnpm-workspace.yaml", text: "catalog:\n  hono: 5.0.3\n  pg: 8.23.1\n" };
+  assert.deepEqual(unpinned([exact], [npm], ""), []);
 });
 
 test("every check that counts reads its own sample summary", async () => {
@@ -278,7 +265,8 @@ test("a project gets its norms, protected paths, checks, root files and every st
     /\ncore-for-tests \$ASPNETCORE_ENVIRONMENT='Development' [^\n]*\$ConnectionStrings__DefaultConnection='Host=localhost;Port=5433;Database=my_shop_dev;[^']*' [^\n]*: db-test\n {4}dotnet run --project services\/core\/Api --no-launch-profile\n/,
   );
   const dotnetWorkspace = dotnet.find((o) => o.path.replaceAll("\\", "/") === "/p/pnpm-workspace.yaml")?.text ?? "";
-  assert.match(dotnetWorkspace, /\n {2}pg: \^8\.0\.0\n/);
+  // The frame's catalog reaches the dotnet project too, pinned to an exact version (a digit, not ^/~).
+  assert.match(dotnetWorkspace, /\n {2}pg: \d/);
 
   assert.match(text(".claude/rules/core/hono-api.md"), /^---\npaths:\n {2}- "services\/core\/\*\*"\n---\n\n# /);
   assert.match(text(".claude/rules/web/nextjs-web.md"), /^---\npaths:\n {2}- "apps\/web\/\*\*"\n/);
@@ -301,10 +289,10 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.ok(ask.includes("Edit(/.redocly.lint-ignore.yaml)"));
   assert.match(text("apps/web/e2e/hooks.ts"), /\n {2}database: 'my_shop_dev',\n/);
   const workspace = text("pnpm-workspace.yaml");
-  assert.match(workspace, /\n {2}hono: \^5\.0\.0\n/);
+  assert.match(workspace, /\n {2}hono: \d/);
   // pg is in the frame's catalog once: the web tests need it whatever the core.
   assert.equal(workspace.match(/\n {2}pg: /g)?.length, 1);
-  assert.match(workspace, /\n {2}next: \^16\.0\.0\n/);
+  assert.match(workspace, /\n {2}next: \d/);
   assert.match(workspace, /\n {2}sharp: true\n/);
   assert.match(text("specs/truth/techstack.md"), /cucumber-js/);
 });

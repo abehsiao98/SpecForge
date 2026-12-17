@@ -3,10 +3,9 @@
 //   node init.ts probe                                  the tools of every stack and the stacks, as JSON
 //   node init.ts names <title> [--name <kebab-name>]    the names derived from the project title
 //   node init.ts create <title> --<end> <id> … [--name <kebab-name>] [--dir <path>]
-//   node init.ts outdated                               for maintainers: releases newer than the stacks allow
 //
-// `create` copies the frame, the chosen skeletons and their norms, fills in the project names, pins
-// every package range to the newest release inside it, writes the justfile recipes, techstack.md,
+// `create` copies the frame, the chosen skeletons and their norms, fills in the project names and the
+// exact versions the stacks pin, writes the justfile recipes, techstack.md,
 // PREREQUISITES.md and .claude/settings.json, installs, runs every check and, in a directory that was
 // not a git repository yet, makes the first commit. What differs between stacks or ecosystems comes
 // from stacks/ (see stacks/registry.ts).
@@ -102,77 +101,18 @@ const probe = (frame: Frame, stacks: readonly Stack[]): void => {
 }
 
 // ── Package versions ───────────────────────────────────────────────────────────────────────────
-// Each ecosystem's source finds the ranges of its files; the newest stable release inside a range
-// replaces it, and a newer release outside the range is reported: the stack has not caught up yet.
+// Stacks write exact versions and init copies them. These find which files hold versions and guard
+// that none still carries a range; new versions come only from the upgrade-stacks skill.
 
 type Output = { readonly path: string; readonly text: string }
 
-type Pinned = { readonly files: readonly Output[]; readonly newer: readonly string[] }
-
 // Every source the frame and the stacks know, chosen or not: a version file no source reads would
-// reach the project with its ranges unpinned and unchecked.
+// reach the project unchecked.
 const sourcesOf = (frame: Frame, stacks: readonly Stack[]): readonly PackageSource[] => [
   ...new Set([...frame.packages, ...stacks.flatMap((s) => (s.packages === undefined ? [] : [s.packages]))]),
 ]
 
-// The highest stable release by number: registries list versions in publish order, so a patch to
-// an older line (react 19.1.10, published after 19.3.1) can come last.
-const highestRelease = (versions: readonly string[]): string | undefined =>
-  versions.filter((v) => /^\d+(\.\d+)*$/.test(v)).toSorted(compareVersions).at(-1)
-
-// Runs `task` over `items` with at most `limit` running at once; results keep the order of items.
-const mapLimited = async <T, R>(items: readonly T[], limit: number, task: (item: T) => Promise<R>): Promise<R[]> => {
-  const results: R[] = []
-  let next = 0
-  const worker = async (): Promise<void> => {
-    while (next < items.length) {
-      const index = next++
-      results[index] = await task(items[index] as T)
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker))
-  return results
-}
-
-const pinVersions = async (files: readonly Output[], sources: readonly PackageSource[], cwd: string): Promise<Pinned> => {
-  const sourceOf = (path: string): PackageSource | undefined => sources.find((s) => s.holds(path))
-  const keyOf = (source: PackageSource, name: string, range: string): string =>
-    `${sources.indexOf(source)} ${name}@${range}`
-  const wanted = new Map<string, { source: PackageSource; name: string; range: string }>()
-  for (const { path, text } of files) {
-    const source = sourceOf(path)
-    source?.rewrite(path, text, (name, range) => {
-      wanted.set(keyOf(source, name, range), { source, name, range })
-      return undefined
-    })
-  }
-  const found = await mapLimited([...wanted], 8, async ([key, { source, name, range }]) => {
-    const where = `${name}（${range}）`
-    const releases = await source.releases(name, range, cwd).catch((error: unknown) => {
-      throw new Error(`查不到 ${where} 的版本（需要網路）：${error instanceof Error ? error.message : error}`)
-    })
-    const version = highestRelease(releases.inRange)
-    if (version === undefined) throw new Error(`${where} 沒有穩定版`)
-    const newest = highestRelease(releases.all)
-    const newer =
-      newest !== undefined && compareVersions(newest, version) > 0
-        ? `${name}：範圍 ${range} 鎖定 ${version}，最新 ${newest}`
-        : undefined
-    return { key, version, newer }
-  })
-  const exact = new Map(found.map((f) => [f.key, f.version]))
-  appendFileSync(LOG, `versions ${JSON.stringify(Object.fromEntries(exact), null, 2)}\n`)
-  return {
-    files: files.map((file) => {
-      const source = sourceOf(file.path)
-      if (source === undefined) return file
-      return { ...file, text: source.rewrite(file.path, file.text, (name, range) => exact.get(keyOf(source, name, range))) }
-    }),
-    newer: found.flatMap((f) => (f.newer === undefined ? [] : [f.newer])),
-  }
-}
-
-// The dependencies still written as a range after pinning, as "path：name spec".
+// Any dependency still written as a range, as "path：name spec": init's guard that the stacks pinned every version.
 const unpinned = (outputs: readonly Output[], sources: readonly PackageSource[], root: string): readonly string[] =>
   outputs.flatMap(({ path, text }) =>
     sources
@@ -446,9 +386,6 @@ const initGit = (cwd: string): string => {
   ].join('\n')
 }
 
-const newerReport = (header: string, newer: readonly string[]): readonly string[] =>
-  newer.length === 0 ? [] : [`ℹ ${header}`, ...newer.map((n) => `  - ${n}`)]
-
 // ── create ─────────────────────────────────────────────────────────────────────────────────────
 
 const choose = (stacks: readonly Stack[], options: ReadonlyMap<string, string>): readonly Stack[] =>
@@ -509,7 +446,7 @@ const assemble = (
   return { verbatim, outputs }
 }
 
-const create = async (frame: Frame, all: readonly Stack[], title: string, options: ReadonlyMap<string, string>): Promise<void> => {
+const create = (frame: Frame, all: readonly Stack[], title: string, options: ReadonlyMap<string, string>): void => {
   const stacks = choose(all, options)
   const names = deriveNames(title, options.get('name'), reservedNames(all))
   const target = resolve(options.get('dir') ?? '.')
@@ -530,14 +467,12 @@ const create = async (frame: Frame, all: readonly Stack[], title: string, option
   }
 
   console.log(`→ 建立 ${names.title}（${names.name}）：${stacks.map((s) => `${s.end}=${s.title}`).join('、')}`)
-  console.log('→ 查詢套件版本')
   mkdirSync(target, { recursive: true })
-  const pinned = await pinVersions(outputs, sources, target)
-  const leftovers = pinned.files.filter((o) => PLACEHOLDER.test(o.text)).map((o) => o.path)
+  const leftovers = outputs.filter((o) => PLACEHOLDER.test(o.text)).map((o) => o.path)
   if (leftovers.length > 0) fail(`模板還有未代入的變數：\n${listed(target, leftovers)}`)
-  const ranges = unpinned(pinned.files, sources, target)
-  if (ranges.length > 0) fail(`以下依賴沒有換成精確版號：\n${ranges.map((r) => `- ${r}`).join('\n')}`)
-  for (const { path, text } of pinned.files) {
+  const ranges = unpinned(outputs, sources, target)
+  if (ranges.length > 0) fail(`以下依賴不是精確版號（stack 模板要寫死版本，更新走 upgrade-stacks skill）：\n${ranges.map((r) => `- ${r}`).join('\n')}`)
+  for (const { path, text } of outputs) {
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, text)
   }
@@ -565,19 +500,9 @@ const create = async (frame: Frame, all: readonly Stack[], title: string, option
       `✔ stack：${stacks.map((s) => `${s.end}=${s.title}`).join('、')}`,
       ...results.map((r) => `✔ ${r}`),
       git,
-      ...newerReport('以下套件有 stack 範圍外的新版本，本專案用範圍內的版本；要用新版得先更新 stack：', pinned.newer),
       `完整輸出：${LOG}`,
     ].join('\n'),
   )
-}
-
-// Every stack at once, nothing written: the maintainer's view of which stacks fall behind.
-const outdated = async (frame: Frame, stacks: readonly Stack[]): Promise<void> => {
-  const sources = sourcesOf(frame, stacks)
-  const { outputs } = assemble(frame, stacks, sources, deriveNames('Outdated Check'), process.cwd())
-  const { newer } = await pinVersions(outputs, sources, process.cwd())
-  const header = '以下套件有 stack 範圍外的新版本（要不要更新 stack 由使用者決定）：'
-  console.log(newer.length === 0 ? '✔ 每個套件的最新版都在 stack 的範圍內' : newerReport(header, newer).join('\n'))
 }
 
 // ── CLI ────────────────────────────────────────────────────────────────────────────────────────
@@ -610,13 +535,12 @@ const main = async (): Promise<void> => {
       return
     }
     if (command === 'probe') return probe(frame, stacks)
-    if (command === 'create') return await create(frame, stacks, positional[0] ?? '', options)
-    if (command === 'outdated') return await outdated(frame, stacks)
+    if (command === 'create') return create(frame, stacks, positional[0] ?? '', options)
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error))
   }
   fail(
-    '用法：node init.ts probe | names <title> [--name <kebab>] | create <title> --<end> <id> [--name <kebab>] [--dir <path>] | outdated',
+    '用法：node init.ts probe | names <title> [--name <kebab>] | create <title> --<end> <id> [--name <kebab>] [--dir <path>]',
   )
 }
 
@@ -628,10 +552,8 @@ export {
   sourcesOf,
   filesUnder,
   fill,
-  highestRelease,
   justRecipes,
   passedIn,
-  pinVersions,
   renderSettings,
   renderTechstack,
   STACKS,

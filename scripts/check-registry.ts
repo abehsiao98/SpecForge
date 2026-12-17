@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, matchesGlob } from "node:path";
 import { isIgnored, loadFrame, loadStacks, type Stack } from "../stacks/registry.ts";
 import { assemble, deriveNames, sourcesOf } from "../skills/init/scripts/init.ts";
-import { catalogSpecs, manifestSpecs } from "../stacks/frame/npm.ts";
+import { catalogSpecs, manifestSpecs, npm } from "../stacks/frame/npm.ts";
 
 // What init cannot see when it builds one project from the stacks/ tree:
 // - the baseline features live only in the frame, one directory per end, and no stack ships its own;
@@ -96,6 +96,30 @@ export async function validateStacks(stacksDir: string): Promise<string[]> {
       for (const name of names.filter((n) => (fills.get(other) ?? []).includes(n))) {
         problems.push(`${stack.end}/${stack.id} and ${other.end}/${other.id} both list ${name}; move it to the frame's catalog`);
       }
+    }
+  }
+
+  // Versions are written exact: a range changes only through the upgrade-stacks skill (重構計畫 §7).
+  const sources = sourcesOf(frame, stacks);
+  const note = "write an exact version (ranges change only through the upgrade-stacks skill)";
+  const rangeProblems = (owner: string, root: string, paths: readonly string[]): string[] =>
+    paths.flatMap((path) => {
+      const full = join(root, path);
+      const held = sources.filter((s) => s.holds(full));
+      // package.json only says "catalog:"/"workspace:"; its placement is checked above.
+      if (held.length === 0 || path.split("/").pop() === "package.json") return [];
+      const text = readText(full);
+      return held.flatMap((s) => s.ranges(full, text)).map(([name, spec]) => `${owner}: ${path}: ${name} is "${spec}"; ${note}`);
+    });
+  problems.push(...rangeProblems("frame", frame.skeleton, frameFiles));
+  for (const stack of stacks) {
+    const owner = `${stack.end}/${stack.id}`;
+    problems.push(...rangeProblems(owner, stack.skeleton, skeletonFiles.get(stack) ?? []));
+    problems.push(...rangeProblems(owner, stack.root, rootFiles.get(stack) ?? []));
+    // The CATALOG fill is merged into the project's catalog, so check it where it lives.
+    const wrapped = `catalog:\n${(stack.fills?.["CATALOG"] ?? "").replace(/^/gm, "  ")}\n`;
+    for (const [name, spec] of npm.ranges("pnpm-workspace.yaml", wrapped)) {
+      problems.push(`${owner}: CATALOG fill: ${name} is "${spec}"; ${note}`);
     }
   }
 

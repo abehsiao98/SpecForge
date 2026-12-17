@@ -36,20 +36,13 @@ export type TestServer = { readonly run: string; readonly env: Readonly<Record<s
 
 export type Spec = readonly [name: string, spec: string]
 
-export type Releases = { readonly all: readonly string[]; readonly inRange: readonly string[] }
-
-// One package ecosystem's version files. init pins every range in them to the newest stable release
-// inside it, and reports the packages that have a newer release than their range allows.
+// One package ecosystem's version files. The stacks write exact versions and init copies them, so a
+// source only says which files it owns and finds any version in them still written as a range.
 export type PackageSource = {
   readonly holds: (path: string) => boolean
-  // The file with each range replaced by what `pin` returns for it (undefined keeps the range).
-  readonly rewrite: (path: string, text: string, pin: (name: string, range: string) => string | undefined) => string
-  // The dependencies still written as a range, read more loosely than `rewrite` reads them: a line
-  // `rewrite` does not recognise fails init instead of reaching the project as a range.
+  // The dependencies written as a range, not an exact version. Read loosely: a line this does not
+  // recognise reaches the project unchecked, so it is better to over-report than to miss one.
   readonly ranges: (path: string, text: string) => readonly Spec[]
-  // The published versions of the package, all of them and those inside the range. init runs it in
-  // the new project's directory, so the lookup reads the registry settings its install will.
-  readonly releases: (name: string, range: string, cwd: string) => Promise<Releases>
 }
 
 export type FrameDefinition = {
@@ -147,9 +140,7 @@ const isCheck = (value: unknown): boolean => {
 const isChecks = (value: unknown): boolean => Array.isArray(value) && value.length > 0 && value.every(isCheck)
 const isPackageSource = (value: unknown): boolean => {
   const source = value as Partial<PackageSource> | undefined
-  return ['holds', 'rewrite', 'ranges', 'releases'].every(
-    (key) => typeof source?.[key as keyof PackageSource] === 'function',
-  )
+  return ['holds', 'ranges'].every((key) => typeof source?.[key as keyof PackageSource] === 'function')
 }
 
 const failed = (fields: Record<string, boolean>): readonly string[] =>

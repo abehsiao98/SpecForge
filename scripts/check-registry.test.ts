@@ -50,7 +50,7 @@ test("npm versions live only in the catalog, each name once", async () => {
     const manifest = join(root, "web", "nextjs", "skeleton", "package.json");
     replace(manifest, '"next": "catalog:"', '"next": "^16.0.0"');
     replace(manifest, '"zustand": "catalog:"', '"zustand": "catalog:",\n    "left-pad": "catalog:"');
-    replace(join(root, "core", "hono", "stack.ts"), "drizzle-kit: ^0.31.0", "drizzle-kit: ^0.31.0\nzod: ^4.0.0\nzustand: ^5.0.0");
+    replace(join(root, "core", "hono", "stack.ts"), "drizzle-kit: 0.31.11", "drizzle-kit: 0.31.11\nzod: 4.6.7\nzustand: 5.1.0");
   });
   assert.deepEqual(problems, [
     'web/nextjs: package.json: next is "^16.0.0"; write "catalog:" and put the range in the catalog',
@@ -58,6 +58,22 @@ test("npm versions live only in the catalog, each name once", async () => {
     "core/hono: zod is in the frame's catalog already",
     "core/hono and web/nextjs both list zustand; move it to the frame's catalog",
   ]);
+});
+
+test("every version is written exact; a range anywhere is caught", async () => {
+  const problems = await run((root) => {
+    replace(join(root, "frame", "skeleton", "pnpm-workspace.yaml"), "pg: 8.23.1", "pg: ^8.0.0");
+    replace(join(root, "core", "hono", "stack.ts"), "hono: 5.0.3", "hono: ^5.0.0");
+    replace(join(root, "core", "dotnet", "skeleton", "Directory.Packages.props"), 'Include="xunit" Version="2.9.3"', 'Include="xunit" Version="2.*"');
+    replace(join(root, "frame", "skeleton", "compose.yaml"), "image: postgres:17.12", "image: postgres:17");
+  });
+  const note = "write an exact version (ranges change only through the upgrade-stacks skill)";
+  assert.deepEqual([...problems].sort(), [
+    `core/dotnet: Directory.Packages.props: xunit is "2.*"; ${note}`,
+    `core/hono: CATALOG fill: hono is "^5.0.0"; ${note}`,
+    `frame: compose.yaml: postgres is "17"; ${note}`,
+    `frame: pnpm-workspace.yaml: pg is "^8.0.0"; ${note}`,
+  ].sort());
 });
 
 test("a core stack makes migrations, named by {{name}}", async () => {

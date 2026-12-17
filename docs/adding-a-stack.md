@@ -24,16 +24,16 @@
 3. **自己的 lint、型別檢查與架構測試**：程式碼不能用註解關掉規則（ESLint 的 `noInlineConfig`、.NET 的 `SuppressionTests`）；要調整只能改受保護的設定檔。
 4. **版本只在一份清單**：
    - npm 套件：`package.json` 一律寫 `"catalog:"`，範圍寫在 `stack.ts` 的 `fills.CATALOG`（併進 frame 的 `pnpm-workspace.yaml` catalog）。frame 的 catalog 已列的不要重列；兩個不同端的 stack 都要的套件，搬進 frame 的 catalog。依賴的 build script 要不要跑，寫在 `fills.ALLOW_BUILDS`（未列出者 pnpm 直接報錯）。
-   - 其他生態系：stack 自己提供 `packages`（`PackageSource`：怎麼找範圍、怎麼改寫、怎麼查版本），例如 .NET 的 `nuget.ts` 讀 Central Package Management 的 `Directory.Packages.props` 與本機工具清單 `.config/dotnet-tools.json`，範圍寫 NuGet 浮動版本（`10.*`）。
-   - Docker 映像：frame 的 `compose.yaml` 寫主版號（`postgres:17`），由 frame 的 `docker.ts` 換成該主版號最新的 `主.次` 標籤；core 的測試讀這裡的映像，不另寫版本。
-   - 範圍用該生態系的原生寫法（`^5.0.0`、`10.*`），限制在一個主版號內（1.0 以下限制在一個次版號：`^0.13.0`、`0.13.*`）：新的主版號才會列在 init 的 ℹ 報告裡讓使用者決定，不會直接進到新專案。init 換成範圍內最新的穩定版。/build 之後才會裝的套件也列進來，版本在建專案時一起鎖定。
-   - 跟框架綁死的套件，範圍要限在框架的主版號（例如 net10.0 用 `10.*`）。
+   - 其他生態系：stack 自己提供 `packages`（`PackageSource`：`holds` 說哪些檔案由它管、`ranges` 找出裡面還寫成範圍的版本），例如 .NET 的 `nuget.ts` 讀 Central Package Management 的 `Directory.Packages.props` 與本機工具清單 `.config/dotnet-tools.json`，版本寫精確版號（例如 `10.0.16`）。
+   - Docker 映像：frame 的 `compose.yaml` 寫精確的 `主.次` 標籤（`postgres:17.12`）；core 的測試讀這裡的映像，不另寫版本。
+   - 版本一律寫**精確**版號（不是範圍）：就是上次實機驗證過的版本。`init` 照抄、不上網查、不自動升級（`check-registry` 會擋任何範圍）。要查新版或升級，跑維護者的 `/upgrade-stacks`。/build 之後才會裝的套件也先列進來，一起寫死。
+   - 跟框架綁死的套件，精確版號要落在框架的主版號內（例如 net10.0 配 `10.0.x`）。
 5. **前端的測試打真的 core**：測試自己起 `just core-for-tests` 與前端（web 用 port 3100），不攔截、不假造後端回應；每個 scenario 前清空測試資料庫，一次只跑一個 scenario，跑完以 `just db-test-stop` 移除它（每個專案的測試資料庫都用 port 5433）；`just dev` 開著時也要能跑。呼叫後端只用由契約生成的 client（security.md G-1）。
 
 ## 驗證
 
 1. `node --test "scripts/*.test.ts"` 與 `node scripts/check-registry.ts` 要綠。
 2. 實際建一次：`node skills/init/scripts/init.ts create "Stack Check" --<端> <id> --dir <空目錄>` 要整個跑完；產生的專案裡 `just check` 要綠。
-3. `node skills/init/scripts/init.ts outdated` 列出 stack 範圍外的新版本；要不要跟上，由使用者決定。
+3. 版本寫上次實機驗證過的精確版號即可；要查有沒有新版或升級，跑維護者的 `/upgrade-stacks`（`.claude/skills/upgrade-stacks/`），平常新增 stack 不需要。
 4. 交給使用者審：附上骨架與檢查結果，使用者核可後才 commit。
 5. 找不到能真的跑 BDD 的做法，就停下來說明，不要用假的 harness 讓檢查變綠。
