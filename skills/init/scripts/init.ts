@@ -171,12 +171,17 @@ const deriveNames = (rawTitle: string, rawName?: string, reserved: readonly stri
   }
 }
 
-const nameValues = (names: Names): Readonly<Record<string, string>> => ({
+// The business's time zone (techstack.md): a project constant, which the core, the web and the
+// design must all read alike.
+const BUSINESS_TIME_ZONE = 'Asia/Taipei'
+
+const projectValues = (names: Names): Readonly<Record<string, string>> => ({
   PROJECT_TITLE: names.title,
   PROJECT_DESCRIPTION: names.description,
   PROJECT_NAME: names.name,
   PROJECT_NAMESPACE: names.namespace,
   PROJECT_DB_NAME: names.dbName,
+  BUSINESS_TIME_ZONE,
 })
 
 // ── Assembly ───────────────────────────────────────────────────────────────────────────────────
@@ -218,9 +223,9 @@ const coreForTests = (stacks: readonly Stack[], names: Names): Readonly<Record<s
   const server = stacks.find((s) => s.testServer !== undefined)?.testServer
   return {
     CORE_TEST_ENV: Object.entries(server?.env ?? {})
-      .map(([name, value]) => `$${name}='${fill(value, nameValues(names))}'`)
+      .map(([name, value]) => `$${name}='${fill(value, projectValues(names))}'`)
       .join(' '),
-    CORE_TEST_RUN: fill(server?.run ?? '', nameValues(names)),
+    CORE_TEST_RUN: fill(server?.run ?? '', projectValues(names)),
   }
 }
 
@@ -236,6 +241,7 @@ const renderTechstack = (template: string, names: Names, stacks: readonly Stack[
   const pieces = stacks.map((s) => s.techstack)
   const values: Record<string, string> = {
     PROJECT_TITLE: names.title,
+    BUSINESS_TIME_ZONE,
     BDD_ANSWER: pieces.map((p) => p.bdd).join('；'),
     ENDS_ANSWER: pieces.map((p) => p.end).join(' + '),
     FEATURE_OWNERSHIP: `${pieces.map((p) => p.features).join('，')}。`,
@@ -415,7 +421,7 @@ const assemble = (
   target: string,
 ): Assembly => {
   const values = {
-    ...nameValues(names),
+    ...projectValues(names),
     ...fillValues(frame, stacks),
     TEST_RECIPES: justRecipes(stacks),
     DEV_SERVERS: stacks.map((s) => `dev-${s.end}`).join(' '),
@@ -433,7 +439,7 @@ const assemble = (
   const template = readFileSync(join(dirname(frame.skeleton), 'techstack.template.md'), 'utf8')
   const outputs = [
       ...copies.filter((c) => !verbatim.includes(c)).map((c) => ({ path: c.to, text: fill(c.text, values) })),
-      ...renderRules(frame, stacks, target).map((r) => ({ ...r, text: fill(r.text, nameValues(names)) })),
+      ...renderRules(frame, stacks, target).map((r) => ({ ...r, text: fill(r.text, projectValues(names)) })),
       { path: join(target, 'specs', 'truth', 'techstack.md'), text: renderTechstack(template, names, stacks) },
       { path: join(target, 'PREREQUISITES.md'), text: renderPrerequisites(toolsOf(frame, stacks)) },
       { path: join(target, '.claude', 'settings.json'), text: renderSettings(frame, stacks) },
@@ -484,7 +490,7 @@ const create = (frame: Frame, all: readonly Stack[], title: string, options: Rea
   }
 
   console.log('→ 安裝依賴')
-  const values = nameValues(names)
+  const values = projectValues(names)
   for (const command of frame.install) run(fill(command, values), target)
   for (const stack of stacks) for (const command of stack.install) run(fill(command, values), target, stack.env)
 

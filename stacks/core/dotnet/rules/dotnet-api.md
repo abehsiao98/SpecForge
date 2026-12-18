@@ -47,7 +47,7 @@ services/core/
 │   │       └── AppValidationException.cs  # 400 + Errors 欄位
 │   ├── Infrastructure/
 │   │   ├── Data/
-│   │   │   ├── AppDbContext.cs          # NoTracking 預設 + ApplyConfigurationsFromAssembly；延遲取得 connection string
+│   │   │   ├── AppDbContext.cs          # NoTracking 預設 + ApplyConfigurationsFromAssembly
 │   │   │   ├── Configurations/          # IEntityTypeConfiguration<T>（由 /build 新增，自動註冊）
 │   │   │   ├── Entities/
 │   │   │   └── Migrations/              # `just migration <名稱>` 產生，不手改
@@ -56,6 +56,10 @@ services/core/
 │   │   │   ├── ConflictFields.cs        # ReportsConflictOn：唯一索引對應的請求欄位
 │   │   │   ├── ProblemShape.cs          # 每個 ProblemDetails 的 type、detail、traceId 與 errors 的 key
 │   │   │   └── ProblemTexts.cs          # 基礎設施錯誤的固定文字
+│   │   ├── Settings/
+│   │   │   └── AppSettings.cs           # 整份設定：環境變數名、預設值與驗證（不合法就拒絕啟動）
+│   │   ├── Time/
+│   │   │   └── BusinessTime.cs          # 業務時區與 time.GetBusinessToday()
 │   │   ├── Observability/
 │   │   │   ├── RequestLog.cs            # 追蹤編號、X-Request-Id、每個請求一行 log
 │   │   │   ├── IgnoreIncomingTraceContext.cs  # 不採用請求帶來的 traceparent
@@ -65,6 +69,7 @@ services/core/
 │   │       └── EndpointModuleExtensions.cs  # Assembly 掃描自動發現所有 IEndpointModule——新增 feature 不需改 Program.cs
 │   ├── Program.cs                       # 共用服務 + Middleware + AddEndpointModules()／MapEndpointModules()（auto-discovery）
 │   ├── Api.csproj
+│   ├── BannedSymbols.txt                # 禁用的 API（讀系統時間、本機時區、環境變數……），用了 build 就失敗
 │   ├── nswag.json
 │   ├── appsettings.json
 │   ├── appsettings.Development.json     # 開發用連線字串只在這裡
@@ -72,13 +77,15 @@ services/core/
 ├── Tests/                               # 測試（Tests.csproj，引用 Api）
 │   ├── Architecture/
 │   │   ├── SealedTests.cs               # Api 裡不是 abstract 的 class 都要 sealed
+│   │   ├── SettingsTests.cs             # Features、Domain 不讀 IConfiguration
 │   │   ├── SliceIsolationTests.cs       # ArchUnitNET：Slice 隔離守門
 │   │   └── SuppressionTests.cs          # 程式碼不得關掉警告
 │   ├── Hooks/
 │   │   ├── ContainerHooks.cs            # [BeforeTestRun]：啟動 PostgreSQL container（映像讀 compose.yaml）
 │   │   └── ScenarioHooks.cs             # [BeforeScenario]：清空所有資料表（migration 歷史表除外）
 │   ├── Fixtures/
-│   │   ├── AppFactory.cs                # WebApplicationFactory：固定環境與 CORS_ORIGIN、override config + DbContext
+│   │   ├── AppFactory.cs                # WebApplicationFactory：固定環境與 CORS_ORIGIN、override config + DbContext、時鐘換成 FakeTimeProvider
+│   │   ├── ClockSteps.cs                # 「現在時間是 "yyyy-MM-dd HH:mm"」
 │   │   └── ResponseContext.cs           # 每個 scenario 共用的最後一個回應
 │   ├── Smoke/                           # 資安基線（specs/baseline/core）的步驟
 │   ├── StepDefinitions/
@@ -100,7 +107,7 @@ services/core/
 
 以下都已在骨架實作。寫法以 `services/core` 內的實際檔案為準；本文只記原則與地雷，不重抄程式碼。
 
-- **DbContext 延遲取得 connection string**（`Program.cs`）：`WebApplicationFactory.ConfigureWebHost` 在 builder 完成**之後**才被呼叫。`Program.cs` 不可在 builder 階段就讀 connection string 並 throw，否則測試的 config override 無法生效；一律用 `AddDbContext((sp, options) => …)` 的 lambda 延遲解析。非 Development 環境例外：啟動時就檢查、缺了直接失敗（security.md §1）；測試主機固定為 Development（`AppFactory.CreateHost`），不受影響。`Program.cs` 在 `Build()` 前要讀的新設定值，也要在 `AppFactory.CreateHost` 固定。
+- **設定在 `Build()` 之後才讀**（`Program.cs`、`Infrastructure/Settings/AppSettings.cs`）：`WebApplicationFactory.ConfigureWebHost` 在 builder 完成**之後**才被呼叫，在 builder 階段讀的值，測試改不到。所以設定綁到 `AppSettings`，用到的地方從 `IOptions<AppSettings>` 拿（`AddDbContext((sp, options) => …)`、`AddOptions<T>().Configure<IOptions<AppSettings>>(…)`）。值不合法（連線字串沒設、CORS 含 `*`、上限不是正整數……）就在啟動時停下並說明原因（security.md §1）。要加設定：加在 `AppSettings`（受保護，要使用者同意），驗證寫成 DataAnnotations。
 - **SDK 版本**：專案根目錄的 `global.json` 把 SDK 限定在 10.0.x（`rollForward: latestFeature`、不用預覽版），`AnalysisLevel` 也固定在 10.0：裝了較新 SDK 的機器，analyzer 規則和其他機器一樣。dotnet 從執行指令的目錄往上找 `global.json`，所以它放在專案根目錄，不放 `services/core`。
 - **不設 `applicationUrl`**（`Api/Properties/launchSettings.json`）：設了會蓋掉呼叫端的 `ASPNETCORE_URLS`。讓區網上的實體手機連 dev server 時設 `ASPNETCORE_URLS`（例如 `http://0.0.0.0:5000`）。
 - **Feature 連結（Reqnroll）**：`Tests/Tests.csproj` 必須用 `<ReqnrollFeatureFiles>` 連入 `specs/truth/features/core/**/*.feature` 與資安基線 `specs/baseline/core/**/*.feature`（csproj 裡寫成相對於 `services/core/Tests/` 的 `../../../specs/…`）。用 `<SpecFlowFeature>` 會 build 成功但跑出 0 個測試。code-behind 產生在 `obj/`（`ReqnrollUseIntermediateOutputPathForCodeBehind`）：專案目錄外的 feature 只有這樣才支援，`specs/` 裡也不會多出 `.feature.cs`。
@@ -145,13 +152,15 @@ services/core/
 | **逾時** | `Program.cs` 的 `AddRequestTimeouts` | 每個請求 30 秒，逾時回 504 ProblemDetails；靠 `CancellationToken` 停下，所以一路傳下去（csharp.md）。掛著 debugger 時不生效。資料庫的逾時與連線池在連線字串，部署時在那裡調：`Timeout`（等連線，預設 15 秒）、`Command Timeout`（每個指令，預設 30 秒）、`Maximum Pool Size`（預設 100） |
 | **資料衝突** | `AppExceptionHandler`＋`ErrorHandling/ConflictFields.cs` | 唯一鍵、外鍵衝突（`SaveChanges` 包成 `DbUpdateException`，`ExecuteUpdate`／`ExecuteDelete` 直接丟 `PostgresException`，兩種都認得）與 `DbUpdateConcurrencyException` 回 409（固定文字，不帶表名、索引名稱與資料值），約束名稱進 log；唯一索引以 `ReportsConflictOn` 對應到請求欄位時，`errors` 標出那個欄位 |
 | **輸入驗證** | NSwag DTO（由契約生成）＋`AddValidation()` | body 在框架層驗證；path／query 由 binding 轉型並驗證 |
-| **Body Size 限制** | `Program.cs` | 預設 1MB（`Security:BodyLimit:MaxSize` 可調）：宣告的長度超過就在 endpoint 執行前回 413，並帶 `Connection: close`；沒宣告長度的 body 由 Kestrel 的 `MaxRequestBodySize` 在讀取時擋下 |
+| **Body Size 限制** | `Program.cs` | 預設 1MB（`BODY_LIMIT_BYTES` 可調，不是正整數就拒絕啟動）：宣告的長度超過就在 endpoint 執行前回 413，並帶 `Connection: close`；沒宣告長度的 body 由 Kestrel 的 `MaxRequestBodySize` 在讀取時擋下 |
 | **Rate limit** | `Program.cs` 的 `AddRateLimiter` | 洪水保護：整個實例一個固定時間窗（不讀 IP），預設每秒 100（`RATE_LIMIT_PER_SECOND` 可調，不是正整數就拒絕啟動）；`/health` 與 `/health/ready` 不計（`DisableRateLimiting`），CORS preflight 在限流之前就回應；超過回 429 ProblemDetails＋`Retry-After`。per-IP 分流與多實例的共享 store 屬 Tier 2；改 per-IP 前要先取得真實 client IP（security.md §0） |
 | **CORS 收窄** | `Program.cs` | `WithOrigins(CORS_ORIGIN)`（空字串或含 `*` 就拒絕啟動，security.md §4）+ `WithHeaders("Content-Type")` + `WithMethods(...)` 取代 `AllowAnyHeader/Method` |
 
 ### `/build` 產出時必須遵守
 
 - 每個 endpoint 實作 `IEndpointModule`（auto-discovery，**不為了註冊服務或掛載路由修改 Program.cs**）
+- 設定從注入的 `IOptions<AppSettings>` 拿，不讀 `IConfiguration` 或環境變數（build 與架構測試擋）。
+- 時間從注入的 `TimeProvider` 拿（`time.GetUtcNow()`）；業務上的「今天」用 `time.GetBusinessToday()`（業務時區的日期，techstack.md）。讀系統時間或本機時區的 API 都被 `BannedSymbols.txt` 禁掉。驗收提到時間時，用「現在時間是 "2026-01-31 09:30"」（業務時區）設定；沒設的 scenario 停在 2000-01-01 00:00 UTC。
 - 不用 `FromSqlRaw`／`ExecuteSqlRaw`（G-7）；查詢走 LINQ，或 `FromSql`／`ExecuteSql` 的插值字串（自動參數化）。
 - 唯一性不先查再新增，也不 `catch` 資料庫的例外：衝突由 `AppExceptionHandler` 回 409。要指出欄位時（例如「email 已被使用」），在 entity 的 configuration 寫明索引對應的請求欄位（契約的欄位名）：`builder.HasIndex(u => u.Email).IsUnique().ReportsConflictOn("email");`（`Infrastructure.ErrorHandling`）。
 - 新增時引用的資料不存在，外鍵衝突一樣回 409；驗收要求回 404 時，先查它存不存在再新增。

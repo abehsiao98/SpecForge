@@ -20,10 +20,13 @@ export default {
   // The namespace `Program` would clash with the skeleton's Program class.
   reservedNames: ['program'],
   packages: nuget,
-  // The Tier 1 pipeline, the baseline steps, the test harness, the architecture tests and the
-  // analyzer, warning and package settings.
+  // The Tier 1 pipeline, the settings, the clock and the banned APIs, the baseline steps, the test
+  // harness, the architecture tests and the analyzer, warning and package settings.
   protected: [
     'Api/Program.cs',
+    'Api/BannedSymbols.txt',
+    'Api/Infrastructure/Settings/**',
+    'Api/Infrastructure/Time/**',
     'Api/Infrastructure/ErrorHandling/**',
     'Api/Infrastructure/Observability/**',
     'Api/Infrastructure/Routing/**',
@@ -34,6 +37,7 @@ export default {
     'Tests/Hooks/ContainerHooks.cs',
     'Tests/Hooks/ScenarioHooks.cs',
     'Tests/Fixtures/AppFactory.cs',
+    'Tests/Fixtures/ClockSteps.cs',
     // The solution file decides which projects `dotnet test` runs; global.json, which SDK builds.
     'Core.slnx',
     '/global.json',
@@ -91,15 +95,16 @@ export default {
 | 執行環境 | \`.NET\` Minimal API | 後端執行環境與路由（\`IEndpointModule\` 自動註冊） |
 | Request 驗證 | \`NSwag\` DTO（由契約生成）+ \`AddValidation()\` | API 邊界的格式與必填驗證 |
 | 錯誤格式 | ProblemDetails（RFC 9457） | \`AppExceptionHandler\` 將領域例外轉成標準錯誤回應；資料衝突回 409 |
-| 日誌 | \`ILogger\`（console 每行一個 JSON） | 每個請求一行，帶追蹤編號；未預期錯誤帶例外 |`,
+| 日誌 | \`ILogger\`（console 每行一個 JSON） | 每個請求一行，帶追蹤編號；未預期錯誤帶例外 |
+| 時間 | 注入的 \`TimeProvider\`；\`GetBusinessToday()\` | 業務時區的「今天」；讀系統時間與本機時區的 API 由 BannedApiAnalyzers 禁掉 |`,
     data: [
       '| 主鍵產生 | `Guid.CreateVersion7()` | UUID v7，應用層產生 |',
       '| ORM | `EF Core` + `Npgsql` | 資料存取與 entity configuration |',
     ],
     tests: [
-      '| 後端 BDD techstack | `Reqnroll` + `xUnit` + `WebApplicationFactory` + `Testcontainers.PostgreSql` | 後端 E2E：跑 `specs/truth/features/core/` Gherkin，in-process 打 API 並驗 DB 權威狀態 |',
-      '| 架構守門（後端） | `ArchUnitNET` | VSA 切片隔離 |',
-      '| Lint / Format（後端） | Roslyn analyzers + `dotnet format`（SDK 內建） | 程式碼規則與排版 |',
+      '| 後端 BDD techstack | `Reqnroll` + `xUnit` + `WebApplicationFactory` + `Testcontainers.PostgreSql` + `FakeTimeProvider` | 後端 E2E：跑 `specs/truth/features/core/` Gherkin，in-process 打 API 並驗 DB 權威狀態；時間由「現在時間是…」設定 |',
+      '| 架構守門（後端） | `ArchUnitNET` | VSA 切片隔離；業務程式不讀設定 |',
+      '| Lint / Format（後端） | Roslyn analyzers（含 `BannedApiAnalyzers`）+ `dotnet format`（SDK 內建） | 程式碼規則與排版；禁用的 API 列在 `Api/BannedSymbols.txt` |',
     ],
     toolchain: [
       '| 契約 codegen（後端） | `NSwag` | 由 `specs/truth/contracts/openapi.yaml` 生成 .NET DTO |',

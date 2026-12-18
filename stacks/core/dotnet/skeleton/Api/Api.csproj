@@ -24,6 +24,14 @@
     <PackageReference Include="NSwag.MSBuild">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <!-- The APIs Api must not call: the build fails on one (RS0030). -->
+  <ItemGroup>
+    <AdditionalFiles Include="BannedSymbols.txt" />
   </ItemGroup>
 
   <!-- $(NSwagExe_Net100) must match "runtime": "Net100" in nswag.json. -->

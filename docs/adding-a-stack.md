@@ -14,14 +14,14 @@
   - `packageCommands`：這個 stack 自己的套件工具裡，會加套件或升版本的指令，寫法同 Claude Code 的 Bash 權限規則（`*` 比對任意文字）。init 寫成 Bash 與 PowerShell 兩種 `ask` 規則（Windows 上 Claude 也用 PowerShell 跑指令），執行前先問使用者。只有一個 `*`、而且是結尾的 ` *` 時，也會比對到不帶參數的指令：不想擋不帶參數的就寫兩個 `*`（例如 `pnpm* install *`）。pnpm 與 npm 的 frame 已列。
   - `audit`（可省略）：列出這個 stack 的套件裡有已知漏洞的指令，`just audit` 從專案根目錄照順序跑；frame 已有 `pnpm audit`，npm 以外的生態系才要寫。只列出、不改版本；一行失敗不擋下一行，`just audit` 也不算失敗。
   - `ignore`：骨架在本機可能有的建置與測試輸出（例如 `bin`、`obj`），init 不複製。不含 `/` 的比對任何深度的名稱，含 `/` 的比對從骨架根目錄起算的路徑。
-- `skeleton/`：init 複製到 slot。專案名稱寫成變數（清單見 `skills/init/scripts/init.ts` 的 `nameValues`）。建置與測試輸出寫在骨架自己的 `.gitignore`；frame 的 `.gitignore` 只放共通的項目。
+- `skeleton/`：init 複製到 slot。專案名稱與業務時區寫成變數（清單見 `skills/init/scripts/init.ts` 的 `projectValues`）。建置與測試輸出寫在骨架自己的 `.gitignore`；frame 的 `.gitignore` 只放共通的項目。
 - `root/`（可省略）：init 複製到專案根目錄，放工具只在那裡找的檔案（例如 .NET 的 `global.json`：dotnet 從執行指令的目錄往上找）。和專案裡任何其他檔案同路徑（不分大小寫）時，init 與 check-registry 都會報錯。
 - `rules/`：這個 stack 的規範（Markdown）。init 複製到專案的 `.claude/rules/<端>/`，並加上 `paths: <slot>/**`，碰到 slot 裡的檔案時自動載入。不寫 frontmatter，也不連結其他規範檔（複製後路徑會斷）；要提到就寫檔名。專案名稱一樣寫成變數（例如 `@{{PROJECT_NAME}}/contracts`）。不拿別的 stack 比較：各 stack 只對齊契約與資安基線。npm 以外的套件，規範要寫版本清單在哪、沒列的套件要先問使用者（npm 的部分 frame 的 `typescript.md` 已寫）。
 
 ## 合格條件
 
 1. **對齊契約**：照 `specs/truth/contracts/openapi.yaml` 產生程式（例如從契約生成 DTO 或 Zod），錯誤回應是契約的 `ProblemDetails`。契約一改，plugin 的 hook 跑 `just generate`（各 pnpm 套件的 `generate`；`pnpm install` 與 `just check` 也會跑）：自己從契約產生程式的 stack 要接在這裡，或像 .NET 在建置時重產，不靠人記得手動跑。
-2. **通過資安基線**：runner 讀 `specs/baseline/<端>/**` 的 feature（在 frame 裡只有一份，stack 不另放 feature），步驟自己實作。基線的條文見 `stacks/frame/rules/security.md`。
+2. **通過資安基線**：runner 讀 `specs/baseline/<端>/**` 的 feature（在 frame 裡只有一份，stack 不另放 feature），步驟自己實作。基線的條文見 `stacks/frame/rules/security.md`。core 的基線還有時鐘（`clock.feature`）：業務程式只從注入的時鐘拿時間，測試用「現在時間是 "yyyy-MM-dd HH:mm"」（業務時區）設定它；測試的執行環境用和業務時區不同的時區，換不了時區的執行環境改成擋掉讀本機時區的 API。
 3. **自己的 lint、型別檢查與架構測試**：程式碼不能用註解關掉規則（ESLint 的 `noInlineConfig`、.NET 的 `SuppressionTests`）；要調整只能改受保護的設定檔。
 4. **版本只在一份清單**：
    - npm 套件：`package.json` 一律寫 `"catalog:"`，範圍寫在 `stack.ts` 的 `fills.CATALOG`（併進 frame 的 `pnpm-workspace.yaml` catalog）。frame 的 catalog 已列的不要重列；兩個不同端的 stack 都要的套件，搬進 frame 的 catalog。依賴的 build script 要不要跑，寫在 `fills.ALLOW_BUILDS`（未列出者 pnpm 直接報錯）。

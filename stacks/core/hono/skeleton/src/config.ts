@@ -4,6 +4,10 @@ import { z } from 'zod'
 const DEV_DATABASE_NAME = '{{PROJECT_DB_NAME}}'
 const DEV_DATABASE_URL = `postgres://postgres:dev-only-postgres-password@localhost:5432/${DEV_DATABASE_NAME}`
 
+// The business's time zone (techstack.md): a project constant, not a setting, and the web's is the
+// same one.
+export const BUSINESS_TIME_ZONE = '{{BUSINESS_TIME_ZONE}}'
+
 export type AppConfig = {
   readonly nodeEnv: 'development' | 'test' | 'production'
   readonly host: string

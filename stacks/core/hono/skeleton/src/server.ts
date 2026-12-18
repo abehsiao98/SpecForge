@@ -4,12 +4,13 @@ import { loadConfig } from './config.ts'
 import { createDatabase } from './infrastructure/db/client.ts'
 import { applyMigrations } from './infrastructure/db/migrate.ts'
 import { log } from './infrastructure/http/trace.ts'
+import { systemClock } from './infrastructure/time/clock.ts'
 
 const config = loadConfig(process.env)
 const { db, close } = createDatabase(config.databaseUrl, config.databasePoolMax)
 // So `just dev` runs the current schema.
 if (config.nodeEnv === 'development') await applyMigrations(db)
-const app = await createApp({ config, db })
+const app = await createApp({ config, db, clock: systemClock })
 
 const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, (info) => {
   log('info', { message: `core listening on http://localhost:${info.port}` })

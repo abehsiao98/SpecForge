@@ -29,6 +29,32 @@ const rawInputBans = [
   },
 ]
 
+const sqlRawBan = {
+  object: 'sql',
+  property: 'raw',
+  message: 'No raw SQL in product code (security.md G-7).',
+}
+
+// Only server.ts reads the environment: it hands process.env to loadConfig, which checks it.
+const ENV_MESSAGE = 'Read settings from deps.config: config.ts checks them when the app starts.'
+const envBan = { object: 'process', property: 'env', message: ENV_MESSAGE }
+const envImportBans = ['process', 'node:process'].map((name) => ({
+  name,
+  importNames: ['env'],
+  message: ENV_MESSAGE,
+}))
+
+// Business code reads the time from deps.clock, which the tests set (現在時間是…).
+const CLOCK_MESSAGE = 'Read the time from deps.clock: clock.today() for the business date.'
+const clockPropertyBans = [
+  { object: 'Date', property: 'now', message: CLOCK_MESSAGE },
+  { object: 'Temporal', property: 'Now', message: CLOCK_MESSAGE },
+]
+const clockSyntaxBans = [
+  { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: CLOCK_MESSAGE },
+  { selector: "CallExpression[callee.name='Date']", message: CLOCK_MESSAGE },
+]
+
 // arguments.length>0: c.notFound() in a handler takes no argument and stays allowed.
 const sliceHookBan = {
   selector: 'CallExpression[callee.property.name=/^(use|onError|notFound)$/][arguments.length>0]',
@@ -45,20 +71,33 @@ export default [
     files: ['src/**/*.ts'],
     rules: {
       'no-restricted-syntax': ['error', enumBan, rawSqlExecuteBan],
-      'no-restricted-properties': [
-        'error',
-        {
-          object: 'sql',
-          property: 'raw',
-          message: 'No raw SQL in product code (security.md G-7).',
-        },
-      ],
+      'no-restricted-properties': ['error', sqlRawBan, envBan],
+      'no-restricted-imports': ['error', { paths: envImportBans }],
+    },
+  },
+  {
+    files: ['src/server.ts'],
+    rules: { 'no-restricted-properties': ['error', sqlRawBan] },
+  },
+  {
+    files: ['src/domain/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', enumBan, rawSqlExecuteBan, ...clockSyntaxBans],
+      'no-restricted-properties': ['error', sqlRawBan, envBan, ...clockPropertyBans],
     },
   },
   {
     files: ['src/features/**/*.ts'],
     rules: {
-      'no-restricted-syntax': ['error', enumBan, rawSqlExecuteBan, ...rawInputBans, sliceHookBan],
+      'no-restricted-syntax': [
+        'error',
+        enumBan,
+        rawSqlExecuteBan,
+        ...rawInputBans,
+        sliceHookBan,
+        ...clockSyntaxBans,
+      ],
+      'no-restricted-properties': ['error', sqlRawBan, envBan, ...clockPropertyBans],
     },
   },
   {

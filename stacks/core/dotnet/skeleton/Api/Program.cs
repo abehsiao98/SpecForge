@@ -5,12 +5,22 @@ using {{PROJECT_NAMESPACE}}.Infrastructure.Data;
 using {{PROJECT_NAMESPACE}}.Infrastructure.ErrorHandling;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Observability;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Routing;
+using {{PROJECT_NAMESPACE}}.Infrastructure.Settings;
+using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Health = {{PROJECT_NAMESPACE}}.Generated.Health;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Read after Build(), so the tests can set any of them; a wrong one stops the app when it starts.
+builder.Services.AddOptions<AppSettings>()
+    .Bind(builder.Configuration)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
 
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ProblemShape.Apply);
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
@@ -24,23 +34,12 @@ builder.Services.AddSingleton<DistributedContextPropagator, IgnoreIncomingTraceC
 builder.Services.AddRequestTimeouts(options =>
     options.DefaultPolicy = new RequestTimeoutPolicy { Timeout = TimeSpan.FromSeconds(30) });
 
-// security.md §1: the dev connection string lives only in appsettings.Development.json.
-if (!builder.Environment.IsDevelopment()
-    && string.IsNullOrWhiteSpace(builder.Configuration.GetConnectionString("DefaultConnection")))
-{
-    throw new InvalidOperationException(
-        "ConnectionStrings:DefaultConnection must be set outside Development (security.md §1).");
-}
-
 builder.Services.AddDbContext<AppDbContext>((sp, options) =>
-{
-    var config = sp.GetRequiredService<IConfiguration>();
-    var connectionString = config.GetConnectionString("DefaultConnection")
-        ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is required");
-    options.UseNpgsql(connectionString);
-});
+    options.UseNpgsql(sp.GetRequiredService<IOptions<AppSettings>>().Value.ConnectionString));
 
-builder.Services.AddSingleton(TimeProvider.System);
+// The only clock: every other way to read the time is banned (BannedSymbols.txt), so the tests can
+// set this one.
+builder.Services.AddSingleton<TimeProvider, SystemClock>();
 builder.Services.AddSingleton<ReadinessCheck>();
 builder.Services.AddValidation();
 
@@ -51,39 +50,27 @@ builder.Services.AddHsts(options =>
     options.IncludeSubDomains = true;
 });
 
-var corsOrigin = builder.Configuration["CORS_ORIGIN"] ?? "http://localhost:3000";
-if (string.IsNullOrWhiteSpace(corsOrigin) || corsOrigin.Contains('*', StringComparison.Ordinal))
-{
-    throw new InvalidOperationException(
-        "CORS_ORIGIN must name an origin; empty and \"*\" are not allowed (security.md §4).");
-}
-
-builder.Services.AddCors(options =>
-    options.AddDefaultPolicy(policy =>
-        policy.WithOrigins(corsOrigin)
+builder.Services.AddCors();
+builder.Services.AddOptions<CorsOptions>().Configure<IOptions<AppSettings>>((cors, settings) =>
+    cors.AddDefaultPolicy(policy =>
+        policy.WithOrigins(settings.Value.CorsOrigin)
             .WithHeaders("Content-Type")
             .WithMethods("GET", "POST", "PUT", "DELETE", "PATCH")
             .SetPreflightMaxAge(TimeSpan.FromHours(24))));
 
-var bodyLimit = builder.Configuration.GetValue("Security:BodyLimit:MaxSize", 1_048_576L);
-builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = bodyLimit);
-
-var rateLimit = builder.Configuration.GetValue("RATE_LIMIT_PER_SECOND", 100);
-if (rateLimit < 1)
-{
-    throw new InvalidOperationException("RATE_LIMIT_PER_SECOND must be a whole number above 0.");
-}
+builder.Services.AddOptions<KestrelServerOptions>().Configure<IOptions<AppSettings>>((kestrel, settings) =>
+    kestrel.Limits.MaxRequestBodySize = settings.Value.BodyLimitBytes);
 
 // One window for the whole instance, not per IP: behind a proxy every client shares the proxy's IP.
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(_ =>
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
         RateLimitPartition.GetFixedWindowLimiter(
             partitionKey: "instance",
             factory: _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = rateLimit,
+                PermitLimit = context.RequestServices.GetRequiredService<IOptions<AppSettings>>().Value.RateLimitPerSecond,
                 Window = TimeSpan.FromSeconds(1),
             }));
 
@@ -111,6 +98,7 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+var settings = app.Services.GetRequiredService<IOptions<AppSettings>>().Value;
 
 // So `just dev` and the tests, whose host is Development too, run the current schema. EF Core
 // refuses to migrate a model changed without a migration.
@@ -172,7 +160,7 @@ app.UseRateLimiter();
 // Kestrel limits only a body that is read, and the test server none: check the declared size here.
 app.Use(async (context, next) =>
 {
-    if (context.Request.ContentLength > bodyLimit)
+    if (context.Request.ContentLength > settings.BodyLimitBytes)
     {
         // Close instead of draining the oversized upload.
         context.Response.Headers.Connection = "close";
@@ -197,3 +185,6 @@ app.MapGet("/health/ready", async (ReadinessCheck readiness) =>
 app.MapEndpointModules();
 
 app.Run();
+
+// TimeProvider's own members read the system clock.
+file sealed class SystemClock : TimeProvider;

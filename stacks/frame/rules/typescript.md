@@ -164,6 +164,8 @@ export const isExpired = (token: { expiresAt: Date }): boolean => token.expiresA
 export const isExpired = (token: { expiresAt: Date }, now: Date): boolean => token.expiresAt < now
 ```
 
+後端的「現在」只從注入的時鐘拿（在哪裡拿見後端的規範）；「今天」一律是業務時區的日期（techstack.md），不用執行環境的時區算。
+
 ---
 
 ## 依賴注入：Factory Function

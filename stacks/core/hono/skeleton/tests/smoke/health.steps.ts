@@ -3,6 +3,7 @@ import { Given, Then, When } from '@cucumber/cucumber'
 import { createApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { createDatabase } from '../../src/infrastructure/db/client.ts'
+import { systemClock } from '../../src/infrastructure/time/clock.ts'
 import type { AppWorld } from '../support/world.ts'
 
 // Nothing listens on port 1.
@@ -27,6 +28,7 @@ When(
       const app = await createApp({
         config: loadConfig({ NODE_ENV: 'test', DATABASE_URL: UNREACHABLE }),
         db: unreachable.db,
+        clock: systemClock,
       })
       this.response = await app.request(path)
     } finally {

@@ -5,12 +5,18 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Time.Testing;
 
 namespace {{PROJECT_NAMESPACE}}.Tests.Fixtures;
 
 public sealed class AppFactory : WebApplicationFactory<Program>
 {
+    // The app's clock, one per scenario: 現在時間是… sets it (ClockSteps). Until then it stands at
+    // 2000-01-01T00:00Z, so a scenario does not turn red once a date in it has passed.
+    public FakeTimeProvider Clock { get; } = new();
+
     // Host configuration reaches Program.cs before Build() and outranks a developer's .env.
     protected override IHost CreateHost(IHostBuilder builder)
     {
@@ -43,6 +49,8 @@ public sealed class AppFactory : WebApplicationFactory<Program>
 
             services.AddDbContext<AppDbContext>(options =>
                 options.UseNpgsql(ContainerHooks.ConnectionString));
+
+            services.Replace(ServiceDescriptor.Singleton<TimeProvider>(Clock));
         });
     }
 }

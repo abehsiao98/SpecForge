@@ -1,0 +1,23 @@
+T:System.NotImplementedException;Write the code it stands for
+P:System.DateTime.Now;Use the injected TimeProvider
+P:System.DateTime.UtcNow;Use the injected TimeProvider
+P:System.DateTime.Today;Use the injected TimeProvider's GetBusinessToday()
+P:System.DateTimeOffset.Now;Use the injected TimeProvider
+P:System.DateTimeOffset.UtcNow;Use the injected TimeProvider
+P:System.TimeProvider.System;Use the injected TimeProvider
+M:System.TimeProvider.GetLocalNow;The server's time zone is not the business's: use GetBusinessToday()
+P:System.TimeProvider.LocalTimeZone;The server's time zone is not the business's: use BusinessTime.Zone
+P:System.TimeZoneInfo.Local;The server's time zone is not the business's: use BusinessTime.Zone
+P:System.DateTimeOffset.LocalDateTime;The server's time zone is not the business's: use BusinessTime.Zone
+M:System.DateTime.ToLocalTime;The server's time zone is not the business's: use BusinessTime.Zone
+M:System.DateTimeOffset.ToLocalTime;The server's time zone is not the business's: use BusinessTime.Zone
+M:System.DateTime.ToUniversalTime;It reads a time without a zone in the server's time zone
+M:System.TimeZoneInfo.ConvertTimeToUtc(System.DateTime);It reads a time without a zone in the server's time zone
+M:System.TimeZoneInfo.ConvertTime(System.DateTime,System.TimeZoneInfo);It reads a time without a zone in the server's time zone: convert a DateTimeOffset
+M:System.TimeZoneInfo.ConvertTimeBySystemTimeZoneId(System.DateTime,System.String);It reads a time without a zone in the server's time zone: convert a DateTimeOffset
+M:System.DateTimeOffset.#ctor(System.DateTime);It reads a time without a zone in the server's time zone: give the offset
+M:System.DateTimeOffset.op_Implicit(System.DateTime)~System.DateTimeOffset;It reads a time without a zone in the server's time zone: give the offset
+M:System.Environment.GetEnvironmentVariable(System.String);Read settings through IOptions<AppSettings>
+M:System.Environment.GetEnvironmentVariable(System.String,System.EnvironmentVariableTarget);Read settings through IOptions<AppSettings>
+M:System.Environment.GetEnvironmentVariables;Read settings through IOptions<AppSettings>
+M:System.Environment.GetEnvironmentVariables(System.EnvironmentVariableTarget);Read settings through IOptions<AppSettings>

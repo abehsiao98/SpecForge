@@ -21,7 +21,9 @@ export default defineConfig({
   globalTeardown: './e2e/teardown.ts',
   // Every scenario empties the test database, so no two may run at once.
   workers: 1,
-  use: { baseURL: WEB },
+  // Not the business's time zone, here and for the web server below: a time shown or read in the
+  // browser's or the server's time zone fails here, not only for a user elsewhere.
+  use: { baseURL: WEB, timezoneId: 'UTC' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     { command: 'just core-for-tests', url: `${CORE}/health`, timeout: 180_000 },
@@ -29,7 +31,7 @@ export default defineConfig({
       command: 'pnpm exec next dev --port 3100',
       url: WEB,
       // Its own build directory: Next refuses a second dev server on one.
-      env: { NEXT_PUBLIC_API_BASE_URL: CORE, NEXT_DIST_DIR: '.next/e2e' },
+      env: { NEXT_PUBLIC_API_BASE_URL: CORE, NEXT_DIST_DIR: '.next/e2e', TZ: 'UTC' },
     },
   ],
 })

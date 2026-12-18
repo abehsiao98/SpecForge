@@ -26,11 +26,13 @@ lucide-react: 1.93.0
 tw-animate-css: 1.5.0`,
     ALLOW_BUILDS: 'sharp: true',
   },
-  // The security headers, the one way to call the backend, the baseline steps and the page they call
+  // The security headers, the settings, the one way to call the backend, the baseline steps and the page they call
   // the core from, the test database's reset and teardown, and the lint, type and test settings.
   protected: [
     'next.config.ts',
     'lib/api.ts',
+    'lib/config.ts',
+    'instrumentation.ts',
     'e2e/steps/smoke.steps.ts',
     'app/backend-status/**',
     'e2e/hooks.ts',

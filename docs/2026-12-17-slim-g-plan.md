@@ -248,3 +248,83 @@ git commit -m "feat(G0): scripts/real-run.ts builds a fresh project per core and
     - Hono：`cause` 串成環時 `causeOf` 無限迴圈，在 `onError` 裡卡死整個程序。改成遇到看過的錯誤就停（探測：修前逾時、修後回 `undefined`）。
     - `hono-api.md` 安全標頭不是第一個 middleware（`requestLog` 才是）；`security.md` §6 的版本不符只有 .NET 有，Hono 的在第 4 段隨樂觀鎖加上；`server.ts` 關閉順序的註解寫反了。
     - 另記：Hono 以連線參數送 `statement_timeout`，core 前面放 PgBouncer 時預設會被拒絕連線；部署未定，記進 `重構計畫.md` §10。
+
+---
+
+### 段 3：② 設定與時間
+
+照設計文件 §G ② 做。加兩個套件（使用者 2026-12-18 確認）：Api 加 `Microsoft.CodeAnalysis.BannedApiAnalyzers` 5.6.0，Tests 加 `Microsoft.Extensions.TimeProvider.Testing` 10.11.1。TimeProvider.Testing 已有 11.1.0（2026-12-08，也支援 net10.0），使用者確認的是 10.11.1，照確認的加；升版由 `/upgrade-stacks` 提。
+
+決定（技術）：
+- **設定**：
+  - .NET 改用 Options：`Infrastructure/Settings/AppSettings.cs` 綁整份設定，`[ConfigurationKeyName]` 對到環境變數名（`ConnectionStrings:DefaultConnection`、`CORS_ORIGIN`、`BODY_LIMIT_BYTES`、`RATE_LIMIT_PER_SECOND`）。`Security:BodyLimit:MaxSize` 改名 `BODY_LIMIT_BYTES`，和 Hono 一樣。用 DataAnnotations 驗證、`ValidateOnStart`，不合法就拒絕啟動並說明原因。預設值寫在類別裡，和 Hono 的 Zod 預設一樣。
+  - CORS、Kestrel、限流、413 都在 `Build()` 之後才從 options 讀，測試要改設定也不必再擠進 `CreateHost`。
+  - 只有 Program.cs 讀設定：
+    - `BannedSymbols.txt` 禁 `Environment.GetEnvironmentVariable(s)`。
+    - 架構測試擋 Features 與 Domain 依賴 `Microsoft.Extensions.Configuration`（BannedApiAnalyzers 不能限定命名空間）。業務程式拿 `IOptions<AppSettings>`。
+  - Hono 的 `config.ts` 本來就驗證；lint 擋 `src/` 裡的 `process.env` 與 `node:process` 的 `env`。`server.ts` 例外，它把 `process.env` 交給 `loadConfig`。
+  - web：`lib/config.ts` 用 Zod 驗證 `NEXT_PUBLIC_API_BASE_URL`。`instrumentation.ts` 在伺服器啟動時載入它，所以位址錯了 `next dev`／`next start` 一開始就停；`next build` 產生頁面時載入它，一樣停下。不從 `next.config.ts` 匯入：`just check` 的 `next typegen` 也載入它，卻不讀 `.env.development`（實作時發現）。`lib/api.ts` 從它拿位址。lint 擋 `lib/config.ts` 與根目錄設定檔以外的 `process.env`。
+- **時鐘**：
+  - .NET 注入 `TimeProvider`。`BannedSymbols.txt` 禁 `DateTime.Now`／`UtcNow`／`Today`、`DateTimeOffset.Now`／`UtcNow` 與 `TimeProvider.System`。Program.cs 註冊自己的 `SystemClock`：`TimeProvider` 的子類別，成員本來就讀系統時鐘，所以 `TimeProvider.System` 不必開例外。
+  - Hono：`AppDeps` 加 `clock`（`now()`、`today()`，`infrastructure/time/clock.ts`），`server.ts` 給系統時鐘。lint 在 `features/`、`domain/` 擋 `Date.now()`、不帶參數的 `new Date()`／`Date()` 與 `Temporal.Now`。
+- **業務時區**：
+  - init 加專案常數 `{{BUSINESS_TIME_ZONE}}`（`Asia/Taipei`），寫進 .NET 的 `AppSettings`、Hono 的 `config.ts`、web 的 `lib/config.ts` 與 `techstack.md`。
+  - 「今天」：.NET 用 `time.GetBusinessToday()`（`DateOnly`，`Infrastructure/Time/BusinessTime.cs`），Hono 用 `clock.today()`（`YYYY-MM-DD`，Temporal 算）。
+  - .NET 從機器的時區資料找業務時區，容器映像可能沒有（例如 Alpine）：`AppSettings` 啟動時就檢查找不找得到，找不到就拒絕啟動並說明原因，而不是第一個要算日期的請求才 500（實作時補上）。Node 自帶時區資料，不必檢查。
+- **讀本機時區的寫法**（.NET 在 Windows 上換不了測試的時區）：`BannedSymbols.txt` 禁 `TimeZoneInfo.Local`、`TimeProvider.LocalTimeZone`／`GetLocalNow`、`DateTime.ToLocalTime`／`ToUniversalTime`、`DateTimeOffset.ToLocalTime`／`LocalDateTime` 與 `TimeZoneInfo.ConvertTimeToUtc(DateTime)`。沒帶時區的 `DateTime` 也會被當成本機時間，所以一併禁：`new DateTimeOffset(DateTime)`、`DateTime` 隱含轉成 `DateTimeOffset`（賦值、參數、比較都算）、`TimeZoneInfo.ConvertTime(DateTime, TimeZoneInfo)` 與 `ConvertTimeBySystemTimeZoneId(DateTime, string)`（實作時補上；BannedApiAnalyzers 連隱含轉換都認得）。
+- **測試**：
+  - 「現在時間是 "yyyy-MM-dd HH:mm"」是業務時區的那一分鐘。兩個 core 都只收這個格式：feature 兩個 core 共用，格式不合在兩邊都是未定義的 step。
+  - 沒設時間的 scenario 停在 2000-01-01T00:00Z（FakeTimeProvider 的起點，Hono 照抄），不讀真的時間：scenario 裡寫的日期過了，測試也不會變紅。
+  - .NET：`AppFactory.Clock`（每個 scenario 一個 FakeTimeProvider）換掉 `TimeProvider`；step 用 `AdjustTime`，可以往回調。
+  - Hono：world 的 `now`，hooks 給 app 的時鐘讀它；hooks 一開頭設 `TZ=UTC`。
+  - web：Playwright 的 Next 伺服器 `TZ=UTC`，瀏覽器 `timezoneId: 'UTC'`。
+  - 基線 `specs/baseline/core/clock.feature`：當地 00:30 與 23:30 兩個時刻，「今天」都是那一天。
+    - 結果和業務時區是哪一個無關。
+    - 執行環境的時區和業務時區差 30 分以上時，「今天」用錯時區，兩個時刻至少有一個會算錯日期。
+- **`NotImplementedException`**：`BannedSymbols.txt` 以 `T:` 禁掉，`csharp.md` 刪掉那行。
+- §G 還寫「架構測試擋」的條文，改成 BannedApiAnalyzers 的寫法；只有限定命名空間的規則留在架構測試。
+
+#### Task 3.1：.NET
+- [x] 加套件與 `BannedSymbols.txt`（Api）、`SystemClock`、`AppSettings`＋Options、`BusinessTime`；架構測試：Features、Domain 不依賴設定。
+  - 實作時補上：沒帶時區的 `DateTime` 轉換再禁四條（共 23 條）；業務時區找不到就拒絕啟動。
+- [x] AppFactory 的 FakeTimeProvider；「現在時間是」（`Tests/Fixtures/ClockSteps.cs`）與基線的 step。
+- [x] 一次性探測：
+  - 每條禁用都紅在 RS0030。
+  - Features 注入 `IConfiguration`，架構測試紅。
+  - `CORS_ORIGIN=*`、`RATE_LIMIT_PER_SECOND=0`、`BODY_LIMIT_BYTES=0`、Production 沒有連線字串：都拒絕啟動並說明原因。
+  - 結果：23 條禁用逐條寫一次都是 RS0030（隱含轉換在賦值、參數、比較裡都抓得到；帶 offset 的寫法照樣能用）。Features 的類別注入 `IConfiguration`，架構測試紅。上面四種設定，加上 `CORS_ORIGIN=https://*.example.com`、`BODY_LIMIT_BYTES=abc` 與找不到的業務時區（常數改成 `Mars/Olympus`），都拒絕啟動並說明原因。
+- [x] 突變：`GetBusinessToday` 改算 UTC 的日期，基線紅。
+  - 結果：00:30 的例子紅（2026-01-30 ≠ 2026-01-31）。
+
+#### Task 3.2：Hono
+- [x] `clock.ts`、`AppDeps.clock`、`server.ts`、`BUSINESS_TIME_ZONE`；tsconfig 加 `ESNext.Temporal`；lint 擋 `process.env` 與讀系統時間；world、hooks、step；`TZ=UTC`。
+- [x] 一次性探測：feature 裡寫 `Date.now()`、`new Date()`、`Date()`、`Temporal.Now.instant()`、`process.env.X`、`import { env } from 'node:process'`，lint 都紅。
+  - 結果：feature 與 domain 各寫一次，lint 12 個錯誤；帶參數的 `new Date('…')` 不擋。
+- [x] 突變：`today()` 改算 UTC 的日期，基線紅。
+  - 結果：00:30 的例子紅。改算機器時區的日期（`toLocaleDateString`）也紅；拿掉 hooks 的 `TZ=UTC` 再跑同一個突變就全綠：開發機在台北時看不出這種錯，`TZ=UTC` 不能拿掉。
+
+#### Task 3.3：web
+- [x] `lib/config.ts`、`lib/api.ts`、`instrumentation.ts` 載入設定、lint、Playwright 的時區。
+- [x] 一次性探測：`app/` 裡讀 `process.env`，lint 紅；`NEXT_PUBLIC_API_BASE_URL=not-a-url` 時 `next dev` 一開始就停並說明原因。
+  - 結果：lint 紅。位址錯時 `next dev` 還沒收到請求就停下（exit 1）並說明原因，`next build` 在產生 `/backend-status` 時停下並說明原因；位址正確時 `next dev` 照常啟動。
+
+#### Task 3.4：init、規範與文件
+- [x] init 加 `{{BUSINESS_TIME_ZONE}}`，`init.test.ts` 跟著加斷言。
+- [x] 規範：
+  - `csharp.md`：刪 `NotImplementedException` 那行，已擋清單加禁用的 API。
+  - `dotnet-api.md`、`hono-api.md`、`nextjs-web.md`：設定、時鐘與「今天」。
+  - `typescript.md`：Side Effect 那節改指注入的時鐘。
+- [x] `stack.ts`：受保護清單加設定、時鐘、`BannedSymbols.txt` 與 step；techstack 加一列。
+- [x] 設計文件 §G 的條文對齊，並記下進度。
+  - ② 的條文已對齊；③④ 寫「架構測試擋」的條文，在各自那段實作時對齊（BannedApiAnalyzers 管整個專案、不能限定命名空間，哪些搬得過去要實作時才知道）。`adding-a-stack.md` 補上 core 的時鐘基線。
+
+#### Task 3.5：收尾
+- [x] real-run 全綠 → subagent 審查 → 修完 commit → push。
+  - 第一次 real-run 全綠（.NET 3 分鐘：架構測試 7、scenario 15、web 2；Hono 2 分鐘：scenario 15、web 2）。
+  - 審查（修完就能 commit），修正都先寫會紅的探測：
+    - 必修：「現在時間是」給 FakeTimeProvider 的時間帶著 +08:00，它照存，`GetUtcNow()` 回的就不是 UTC。業務程式用 `GetUtcNow().DateTime` 算「今天」，基線照綠（探測：這個突變 2 個 scenario 都過），正式環境卻差 8 小時；寫進資料庫在測試裡反而 500（Npgsql 只收 UTC）。step 改成先轉 UTC：同一個突變紅、原碼綠。
+    - 「現在時間是」改用 `[StepDefinition]`：Reqnroll 依關鍵字綁定，寫在 When 原本是未定義的 step（cucumber-js 不分關鍵字）。探測：When 裡的「現在時間是」照跑。
+    - 規範與註解照實寫：`typescript.md` 的時鐘那句限定後端，web 的規範補上跟時間有關的業務規則由 core 判斷；`NEXT_PUBLIC_` 的值在 build 時就寫進程式，擋下錯誤位址的是 `next dev` 與 `next build`，`next start` 時才改沒有用；拿掉「測試跑在另一個時區」（.NET 不成立，靠的是禁用 API）、Hono 的 step「也驗了 app 拿到時間」（它只讀 world 的時鐘）與提到另一個 core 的註解（產生的專案只有一個 core）；`dotnet-api.md` 的 AppDbContext 不再「延遲取得 connection string」。
+    - 部署記進 `重構計畫.md` §10：.NET 的映像要帶時區資料（Alpine 與 chiseled 預設沒有）。
+  - 修完後 real-run 全綠（兩個 core 各 2 分鐘，數量同上）。
+- 帶到後面：NSwag 的 `dateType` 改成 `System.DateOnly`（③ 的日期型別）。契約的 `format: date` 現在產生 `DateTimeOffset`，產生的 converter 用 `DateTimeOffset.Parse`，沒帶 offset 的字串依伺服器的時區解讀。和 ④ 的時間解析（只收 `Z`）一起在第 5 段做；產生的程式也受 `BannedSymbols.txt` 檢查，要先改 `dateType` 才能禁 `DateTimeOffset.Parse`。

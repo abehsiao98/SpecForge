@@ -2,7 +2,7 @@
 
 > 適用：`services/core`
 
-**build 與架構測試已擋**（違反時 `just check` 會紅，照訊息改；所有警告都當錯誤）：Api 裡沒寫 `sealed` 的 class 與 record（擴展點與 marker 基底標 `abstract`，extension method 放 `static class`）；命名（介面 `I` 開頭、型別參數 `T` 開頭；型別、方法、屬性與常數 PascalCase，常數寫 `MaxRetryCount` 而不是 `MAX_RETRY_COUNT`；私有欄位 `_camelCase`，但 `const` 與 `static readonly` 用 PascalCase；參數與區域變數 camelCase）；block namespace（用 file-scoped）；寫得成 primary constructor 的建構子；寫得成 collection expression 的初始化（`.ToList()`／`.ToArray()` 的結果交給宣告好的集合型別時，寫成 `[.. 來源]`）；寫得成 switch expression 或 pattern matching 的判斷（包括 `is` 之後再轉型、`as` 之後判斷 null）；寫得成 `=>` 卻用 block body 的屬性與 lambda（不論幾行），以及一行寫得完卻用 block body 的方法；nullable 警告。警告也不能在程式裡關：`#pragma warning disable`、`#nullable disable`、`[SuppressMessage]`、`[GeneratedCode]` 都會被架構測試擋。
+**build 與架構測試已擋**（違反時 `just check` 會紅，照訊息改；所有警告都當錯誤）：Api 裡沒寫 `sealed` 的 class 與 record（擴展點與 marker 基底標 `abstract`，extension method 放 `static class`）；命名（介面 `I` 開頭、型別參數 `T` 開頭；型別、方法、屬性與常數 PascalCase，常數寫 `MaxRetryCount` 而不是 `MAX_RETRY_COUNT`；私有欄位 `_camelCase`，但 `const` 與 `static readonly` 用 PascalCase；參數與區域變數 camelCase）；block namespace（用 file-scoped）；寫得成 primary constructor 的建構子；寫得成 collection expression 的初始化（`.ToList()`／`.ToArray()` 的結果交給宣告好的集合型別時，寫成 `[.. 來源]`）；寫得成 switch expression 或 pattern matching 的判斷（包括 `is` 之後再轉型、`as` 之後判斷 null）；寫得成 `=>` 卻用 block body 的屬性與 lambda（不論幾行），以及一行寫得完卻用 block body 的方法；nullable 警告；`Api/BannedSymbols.txt` 禁用的 API（讀系統時間與本機時區的 `DateTime.Now`／`UtcNow`／`Today`、`DateTimeOffset.UtcNow`、`TimeProvider.System`、`TimeZoneInfo.Local`、`ToLocalTime()`、沒給 offset 就把 `DateTime` 轉成 `DateTimeOffset` 等，讀環境變數的 `Environment.GetEnvironmentVariable`，以及 `NotImplementedException`）；Features 與 Domain 依賴 `IConfiguration`（設定只由 `Program.cs` 讀，業務程式拿 `IOptions<AppSettings>`）。警告也不能在程式裡關：`#pragma warning disable`、`#nullable disable`、`[SuppressMessage]`、`[GeneratedCode]` 都會被架構測試擋。
 
 ---
 
@@ -23,7 +23,6 @@
 - 每個 slice 在自己 Endpoint 的 `AddServices` 註冊它的 Handler 與依賴（共用的基礎設施在受保護的 `Program.cs`）；測試時直接注入假實作。
 - 無狀態的行為差異用 `Func<>` + lambda；需要 DI 解析或帶狀態時才升級為 interface + class。
 - 集合操作用 LINQ **method syntax + lambda**，不用 query syntax。一檔一型別。
-- 不寫 `throw new NotImplementedException()`。
 
 ---
 
@@ -47,7 +46,7 @@ public sealed class Item
 }
 ```
 
-- `CreatedAt` **禁止** `= DateTimeOffset.UtcNow`——用注入的 `TimeProvider` 賦值。
+- `CreatedAt` 由注入的 `TimeProvider` 賦值；業務上的「今天」用 `time.GetBusinessToday()`（業務時區的日期）。
 - `Id` 用 `Guid.CreateVersion7()`（UUID v7，PostgreSQL `uuid` 欄位）。
 
 ### 屬性可變性：逐級解鎖

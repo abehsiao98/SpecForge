@@ -1,7 +1,8 @@
 import type { Hono } from 'hono'
 import type { AppConfig } from '../../config.ts'
 import type { Database } from '../db/client.ts'
+import type { Clock } from '../time/clock.ts'
 
-export type AppDeps = { readonly config: AppConfig; readonly db: Database }
+export type AppDeps = { readonly config: AppConfig; readonly db: Database; readonly clock: Clock }
 
 export type RouteFactory = (deps: AppDeps) => Hono

@@ -55,6 +55,13 @@
   - 2026-12-18 使用者決定：
     - 第 3～7 段要新增的套件照計畫一次確認、全部加入：.NET 的 `Microsoft.Extensions.TimeProvider.Testing`、`Microsoft.CodeAnalysis.BannedApiAnalyzers`（第 3 段）、`EFCore.NamingConventions`（第 4 段）、`Microsoft.AspNetCore.Authentication.JwtBearer`（第 6 段），web 表單用 TanStack Form（`@tanstack/react-form`，第 7 段）。實作時發現用不到的就不加，並回報。
     - 每段 commit 後直接 push 到 `origin/main`，不再每次另問。
+  - **第 3 段（② 設定與時間）完成**，細部與探測結果見計畫的段 3：
+    - 設定：.NET 改用 Options（`AppSettings`：DataAnnotations＋`ValidateOnStart`），設定都在 `Build()` 之後才讀，測試改得到；`Security:BodyLimit:MaxSize` 改名 `BODY_LIMIT_BYTES`。web 的設定集中在 `lib/config.ts`（Zod），`instrumentation.ts` 讓 `next dev` 一啟動就驗；不從 `next.config.ts` 載入，因為 `next typegen` 也載入它，卻不讀 `.env.development`。只有設定模組讀環境變數：Hono 與 web 用 lint，.NET 用 `BannedSymbols.txt` 加一條架構測試（Features、Domain 不依賴 `IConfiguration`）。
+    - 時鐘：.NET 注入 `TimeProvider`（Program.cs 註冊自己的 `SystemClock`，`TimeProvider.System` 也禁掉），Hono 用 `deps.clock`；讀系統時間由 `BannedSymbols.txt`（.NET）與 lint（Hono 的 features、domain）擋。「今天」：`time.GetBusinessToday()`、`clock.today()`。
+    - 業務時區是 init 的專案常數 `{{BUSINESS_TIME_ZONE}}`（`Asia/Taipei`），寫進兩個 core、web 與 `techstack.md`。.NET 找不到這個時區就拒絕啟動（容器映像可能沒有時區資料，記進 `重構計畫.md` §10）。
+    - 讀本機時區：.NET 在 Windows 換不了測試的時區，由 `BannedSymbols.txt` 擋（共 23 條，含把沒帶時區的 `DateTime` 轉成 `DateTimeOffset`；BannedApiAnalyzers 連隱含轉換都認得）。Hono 的測試與 web 的 Playwright 用 `TZ=UTC`：開發機在台北時，用錯時區的 `today()` 只在 `TZ=UTC` 下會紅（突變實測）。
+    - 測試：「現在時間是 "yyyy-MM-dd HH:mm"」（業務時區），沒設的 scenario 停在 2000-01-01T00:00Z；core 的基線多一個 `clock.feature`（當地 00:30 與 23:30，「今天」都是那一天）。`NotImplementedException` 也由 `BannedSymbols.txt` 擋。
+    - subagent 審查「修完就能 commit」：測試時鐘帶著 +08:00，用 UTC 日期算「今天」的錯寫法照綠，改成先轉 UTC；「現在時間是」改成不分關鍵字；幾處規範與註解照實寫。NSwag 的 `dateType` 帶到第 5 段。
 - A：完成（2026-12-13）。兩輪審查的問題都已修：
   - .NET 測試摘要固定用英文（`DOTNET_CLI_UI_LANGUAGE=en`，寫在 stack 的 `env`）；.NET 檢查拆成架構測試與 scenario 兩項，各自至少 1 個。
   - `git init` 移到所有檢查之後，第一個 commit 失敗時顯示 ⚠ 與修法。
@@ -208,7 +215,7 @@
 - **設計階段要知道的慣例**（分頁格式與預設筆數；字串的長度上限與不收空字串、空白；數字的上下限；id、時間、日期、列舉的寫法；body 欄位的寫法；更新方式、版本與成功時回整筆；刪除被引用的資料預設擋下；拒絕用哪些狀態碼，給使用者看的錯誤文字寫在 `detail`；不可重複靠唯一索引；列表的篩選與排序欄位要有索引；業務時區，畫面上的時間與輸入都依它；介面語言）寫進 frame 的 `techstack.md` 模板，和 PostgreSQL、UUID v7 放在一起（`重構計畫.md` §4.1）；各項內容見 ①～⑤。data-plan 每次寫 DBML 都會讀的範例（`skills/data-plan/templates/data-model.example.dbml`）在 ③④ 一起改成照這些慣例寫：它現在的列舉用 DBML 的 `Enum`、時間欄位不帶時區、多數表沒有 `created_at`／`updated_at`（之後還要加 `version`）、長度不在階梯上。
 - **已經有的，不重做**：所有錯誤都是同一種 ProblemDetails；Hono 啟動時用 Zod 驗證設定；.NET 查詢預設不追蹤、沒開延遲載入；測試資料庫隔離（真的 PostgreSQL、套用 migration、每個 scenario 前 `TRUNCATE … RESTART IDENTITY CASCADE`。在之前清，前一個失敗時資料還留著方便查）。
 - **新增的套件**（動手前再確認）：.NET 的 EFCore.NamingConventions（snake_case）、Microsoft.Extensions.TimeProvider.Testing（測試控制時間）與 Microsoft.CodeAnalysis.BannedApiAnalyzers（§24 翻案一，`BannedSymbols.txt` 宣告禁用 API，取代自寫正則掃描）；web 的表單套件（G ⑤）。TanStack Query 已在 catalog，改成一開始就裝。
-- **.NET 擋用法的機制**（2026-12-17，§24 翻案一；調和下面各段）：下面寫「.NET 用架構測試／由測試擋 <某 API>」的（讀本機時區＋`DateTime.Now`／`Today`〔②〕、裸 `Results.*`〔④〕、直呼 `ExecuteUpdate`〔③〕、raw SQL〔③〕、Features 讀 `Environment`／`IConfiguration`〔②〕等），機制改用 `Microsoft.CodeAnalysis.BannedApiAnalyzers`（`BannedSymbols.txt`）宣告禁用 API、取代自寫正則掃描；`#pragma`／`SuppressMessage` 蓋不到的那塊由 `SuppressionTests` 保留。哪些搬得過去、哪些仍是讀中繼資料的架構測試（例如 ④ 檢查 request／response 用契約型別、沒宣告回應型別也算失敗），落實時確認。
+- **.NET 擋用法的機制**（2026-12-17，§24 翻案一；調和下面各段）：下面寫「.NET 用架構測試／由測試擋 <某 API>」的（讀本機時區＋`DateTime.Now`／`Today`〔②〕、裸 `Results.*`〔④〕、直呼 `ExecuteUpdate`〔③〕、raw SQL〔③〕、Features 讀 `Environment`／`IConfiguration`〔②〕等），機制改用 `Microsoft.CodeAnalysis.BannedApiAnalyzers`（`BannedSymbols.txt`）宣告禁用 API、取代自寫正則掃描；`#pragma`／`SuppressMessage` 蓋不到的那塊由 `SuppressionTests` 保留。哪些搬得過去、哪些仍是讀中繼資料的架構測試（例如 ④ 檢查 request／response 用契約型別、沒宣告回應型別也算失敗），落實時確認。BannedApiAnalyzers 管整個專案、不能限定命名空間，所以「只有某些資料夾不能用」的規則留在架構測試（② 的 `IConfiguration`）。
 - **不放進模板**（要用時由 /build 提出選項）：背景工作、OpenTelemetry 匯出、冪等鍵、API 版本、功能旗標、多租戶、操作紀錄、多語系、軟刪除、金額、cursor 分頁的程式。每個系統都要、但要先由使用者決定的，先不放：登入（`重構計畫.md` §10，G ⑤ 之前決定）與部署（CI、Dockerfile、正式環境怎麼跑等，`重構計畫.md` §10）。
 
 ### G ⓪ 一鍵實機
@@ -235,10 +242,10 @@
 ### G ② 設定與時間
 
 - **啟動時驗證設定**：.NET 改用 Options 驗證、一啟動就驗（Hono 已有），不合法就拒絕啟動。web 的設定（API 位址、業務時區）也集中在一處，啟動時驗證。
-- **只有設定模組讀環境變數**：Hono 用 lint 擋 `process.env`；.NET 用架構測試擋 Features 使用 `Environment` 或 `IConfiguration`；web 只有 `lib/` 與設定檔能讀。
-- **可控時鐘**：業務程式只能從注入的時鐘拿時間，直接讀系統時間由 lint 或測試擋下。兩個 core 實作現成的測試句子「現在時間是…」；它的 DSL 放哪、稽核怎麼認得，在 C 決定。web 測試調不到 core 的時間，跟時間有關的規則只在 core 驗。
+- **只有設定模組讀環境變數**：Hono 用 lint 擋 `process.env`；.NET 由 `BannedSymbols.txt` 禁 `Environment.GetEnvironmentVariable(s)`，架構測試擋 Features 與 Domain 依賴 `IConfiguration`（業務程式拿 `IOptions<AppSettings>`）；web 只有 `lib/config.ts` 與根目錄的設定檔能讀。
+- **可控時鐘**：業務程式只能從注入的時鐘拿時間，直接讀系統時間由 lint（Hono）或 `BannedSymbols.txt`（.NET）擋下。兩個 core 實作現成的測試句子「現在時間是…」；它的 DSL 放哪、稽核怎麼認得，在 C 決定。web 測試調不到 core 的時間，跟時間有關的規則只在 core 驗。
 - **業務時區**：預設 `Asia/Taipei`，是專案常數，不開環境變數（2026-12-15 使用者決定）：init 寫進 core 與 web 的設定，`techstack.md` 記一份給設計階段。開環境變數的話 core、web 各有一個、必須設成一樣，部署時設錯一邊，算出來的「今天」和畫面上的日期就對不上；測試換的是執行環境的時區（下一條），用不到它。core 提供算「今天」的共用程式（注入的時鐘＋業務時區），AI 不自己算。畫面上的時間依業務時區顯示，輸入也依它解讀（⑤）。
-- **測試刻意不用業務時區**：測試的執行環境刻意用和業務時區不同的時區（例如 UTC）。開發機和業務時區都在台北時，誤用執行環境時區的程式照樣全綠，部署到 UTC 的伺服器才壞；測試換了時區，開發機上就會紅。.NET 在 Windows 上不讀 `TZ`（只有 Linux、macOS 讀），換不了測試的時區：.NET 改成直接擋讀本機時區的寫法（`TimeZoneInfo.Local`、`ToLocalTime()`、`DateTime.Now`／`Today` 等），FakeTimeProvider 的本機時區設成 UTC。Hono 與 web 用 `TZ`。
+- **測試刻意不用業務時區**：測試的執行環境刻意用和業務時區不同的時區（例如 UTC）。開發機和業務時區都在台北時，誤用執行環境時區的程式照樣全綠，部署到 UTC 的伺服器才壞；測試換了時區，開發機上就會紅。.NET 在 Windows 上不讀 `TZ`（只有 Linux、macOS 讀），換不了測試的時區：.NET 改成直接擋讀本機時區的寫法（`BannedSymbols.txt`：`TimeZoneInfo.Local`、`ToLocalTime()`、`DateTime.Now`／`Today` 等），FakeTimeProvider 的本機時區是 UTC（它的預設）。Hono 與 web 用 `TZ`。
 
 ### G ③ 資料存取
 

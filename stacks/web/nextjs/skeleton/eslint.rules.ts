@@ -5,6 +5,22 @@ const NO_FETCH = 'Call the backend through lib/api.ts, not fetch (security.md G-
 const OWN_REQUEST = 'Call the backend through lib/api.ts (security.md G-1).'
 const NODE_HTTP = ['http', 'https', 'http2'].flatMap((name) => [name, `node:${name}`])
 
+const fetchPropertyBans = [
+  { object: 'window', property: 'fetch', message: NO_FETCH },
+  { object: 'globalThis', property: 'fetch', message: NO_FETCH },
+  { object: 'self', property: 'fetch', message: NO_FETCH },
+  { object: 'global', property: 'fetch', message: NO_FETCH },
+  { object: 'navigator', property: 'sendBeacon', message: OWN_REQUEST },
+]
+
+// lib/config.ts reads the settings and checks them when the app starts; the tools' own config files
+// read theirs.
+const envBan = {
+  object: 'process',
+  property: 'env',
+  message: 'Read settings from lib/config.ts, the one file that reads and checks them.',
+}
+
 // Unannotated: typescript-eslint's type misfits Linter.Config under exactOptionalPropertyTypes.
 export default [
   ...sharedConfig,
@@ -20,15 +36,13 @@ export default [
         { name: 'XMLHttpRequest', message: OWN_REQUEST },
         { name: 'EventSource', message: OWN_REQUEST },
       ],
-      'no-restricted-properties': [
-        'error',
-        { object: 'window', property: 'fetch', message: NO_FETCH },
-        { object: 'globalThis', property: 'fetch', message: NO_FETCH },
-        { object: 'self', property: 'fetch', message: NO_FETCH },
-        { object: 'global', property: 'fetch', message: NO_FETCH },
-        { object: 'navigator', property: 'sendBeacon', message: OWN_REQUEST },
-      ],
+      'no-restricted-properties': ['error', ...fetchPropertyBans, envBan],
     },
+  },
+  {
+    // A later block replaces the rule's list, so this one repeats the others.
+    files: ['lib/config.ts', '*.config.ts'],
+    rules: { 'no-restricted-properties': ['error', ...fetchPropertyBans] },
   },
   {
     // lib/api.ts sets the backend's address before the app calls it; the tests set the test core's.

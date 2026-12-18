@@ -8,6 +8,8 @@
     "moduleResolution": "NodeNext",
     "allowImportingTsExtensions": true,
     "noEmit": true,
+    // Temporal (the business date in infrastructure/time/clock.ts): Node 26 has it, ES2024 does not.
+    "lib": ["ES2024", "ESNext.Temporal"],
     "types": ["node"]
   },
   "include": ["**/*.ts"],

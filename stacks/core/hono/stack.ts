@@ -31,9 +31,11 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
     'drizzle.config.ts',
     'src/infrastructure/http/**',
     'src/infrastructure/routing/**',
+    'src/infrastructure/time/**',
     'tests/smoke/**',
     'tests/support/hooks.ts',
     'tests/support/database.ts',
+    'tests/support/clock.steps.ts',
     'cucumber.json',
     'eslint.rules.ts',
   ],
@@ -72,13 +74,14 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
 | Request 驗證 | \`@hono/standard-validator\` + \`packages/contracts\` 生成的 Zod | API 邊界的格式與必填驗證 |
 | 錯誤格式 | ProblemDetails（RFC 9457） | 領域錯誤 union 與 \`onError\`／\`notFound\` 轉成標準錯誤回應；資料衝突回 409 |
 | 限流 | 骨架內建（\`infrastructure/http/rate-limit.ts\`） | 全域固定時間窗（單一實例、in-process） |
-| 日誌 | \`console\`（每行一個 JSON） | 每個請求一行，帶追蹤編號；未預期錯誤帶 stack |`,
+| 日誌 | \`console\`（每行一個 JSON） | 每個請求一行，帶追蹤編號；未預期錯誤帶 stack |
+| 時間 | \`deps.clock\`（\`now()\`、\`today()\`） | 業務時區的「今天」；features、domain 讀系統時間由 lint 擋 |`,
     data: [
       '| 主鍵產生 | `randomUUIDv7()`（`node:crypto` 內建） | UUID v7，應用層產生 |',
       '| ORM | `Drizzle ORM` + `pg`（`drizzle-kit`） | 資料存取與 schema |',
     ],
     tests: [
-      '| 後端 BDD techstack | `cucumber-js` + `@testcontainers/postgresql` + `app.request()` | 後端 E2E：跑 `specs/truth/features/core/` Gherkin，程式內打 API 並驗 DB 權威狀態 |',
+      '| 後端 BDD techstack | `cucumber-js` + `@testcontainers/postgresql` + `app.request()` | 後端 E2E：跑 `specs/truth/features/core/` Gherkin，程式內打 API 並驗 DB 權威狀態；時間由「現在時間是…」設定 |',
       '| 架構守門（後端） | `eslint-plugin-boundaries` | VSA 切片隔離 |',
       '| Lint / Format（後端） | `ESLint` + `Biome` | 程式碼規則與排版 |',
     ],

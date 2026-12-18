@@ -53,16 +53,19 @@ services/core/
 │   │   │   ├── rate-limit.ts             # 全域粗上限＋429 ProblemDetails＋Retry-After
 │   │   │   ├── trace.ts                  # traceIdOf(c)：這個請求的追蹤編號；log(level, fields)：一行 JSON
 │   │   │   └── validate.ts               # validate(target, schema)：讀 request 輸入的唯一方式
-│   │   └── routing/
-│   │       ├── types.ts                  # AppDeps、RouteFactory
-│   │       └── register-routes.ts        # 掃描 features/*/*/route.ts 並掛載
+│   │   ├── routing/
+│   │   │   ├── types.ts                  # AppDeps、RouteFactory
+│   │   │   └── register-routes.ts        # 掃描 features/*/*/route.ts 並掛載
+│   │   └── time/
+│   │       └── clock.ts                  # Clock：now()、today()（業務時區的日期）；systemClock
 │   ├── app.ts                            # createApp(deps)：Tier 1 管線（log、標頭、CORS、限流、body 上限、逾時）＋健康檢查＋auto-discovery（不手動掛路由）
-│   ├── config.ts                         # loadConfig(env)：環境變數經 Zod 驗證
+│   ├── config.ts                         # loadConfig(env)：環境變數經 Zod 驗證；BUSINESS_TIME_ZONE
 │   └── server.ts                         # 進入點：loadConfig → createDatabase → createApp → serve
 ├── tests/
 │   ├── support/
-│   │   ├── world.ts                      # AppWorld：app、db、response
-│   │   ├── hooks.ts                      # BeforeAll：確認沒漏產 migration、PostgreSQL container＋套用 migration；Before：清表＋新 app；AfterAll：關閉
+│   │   ├── world.ts                      # AppWorld：app、db、response、now（app 的時鐘讀它）
+│   │   ├── hooks.ts                      # TZ=UTC；BeforeAll：確認沒漏產 migration、PostgreSQL container＋套用 migration；Before：清表＋新 app；AfterAll：關閉
+│   │   ├── clock.steps.ts                # 「現在時間是 "yyyy-MM-dd HH:mm"」
 │   │   └── database.ts                   # schemaIsMigrated、postgresImage（讀 compose.yaml）、truncateAllTables
 │   ├── smoke/                            # 資安基線（specs/baseline/core）的步驟
 │   └── steps/                            # /build 的 step definitions
@@ -81,7 +84,7 @@ services/core/
 - 每個 action 一個檔 `src/features/<Feature>/<Action>/route.ts`，`export const route: RouteFactory`，即 `(deps: AppDeps) => Hono`：回傳只掛這個 action 的 Hono 子路由，完整路徑寫在子路由上（例：`new Hono().post('/items', …)`）。
 - `createApp` 啟動時掃描 `src/features/`，只認恰好兩層深的 `route.ts`（更淺、更深的都不掛），依路徑排序後以 `app.route('/', …)` 掛上。**新增 feature 時只需加檔案，不需修改 `app.ts`**；平行實作的 slice 也不會搶改同一個檔。
 - 掃到的 `route.ts` 沒有 export 名為 `route` 的函式時啟動失敗，訊息指出是哪個檔：``<Feature>/<Action>/route.ts: expected `export const route: RouteFactory` ``。
-- 依賴（`config`、`db`）經 `deps` 傳入（typescript.md「依賴注入」的 factory 注入）；slice 不 import `server.ts`，也不自建連線。
+- 依賴（`config`、`db`、`clock`）經 `deps` 傳入（typescript.md「依賴注入」的 factory 注入）；slice 不 import `server.ts`，也不自建連線。
 - **子路由不呼叫 `.use()`／`.onError()`／`.notFound()`**：每個子路由都掛在 `/`，子路由註冊的 middleware 會套到之後掛上的每個 slice 與 404，錯誤處理也會繞過 app 的 ProblemDetails（lint 擋）。只給某條路由的 middleware 直接寫在該路由上：`.post('/items', mw, validate('json', …), handler)`。handler 內的 `c.notFound()` 照常可用（回 app 的 404）。
 
 ---
@@ -170,6 +173,7 @@ services/core/
 - 新增時引用的資料不存在，外鍵衝突一樣回 409；驗收要求回 404 時，先查它存不存在再新增。
 - 子路由不呼叫 `.use()`／`.onError()`／`.notFound()`；只給某條路由的 middleware 寫在該路由上（見〈Route Auto-Discovery〉）。
 - 不用 `sql.raw`（G-7）；查詢走 Drizzle 的 query builder 或 `sql` 樣板（值自動參數化）。`db.execute()` 只接 `` sql`…` `` 樣板，不接字串。
-- 設定只經 `loadConfig` 取得：新設定加進 `config.ts` 的 schema（它放資安預設值，受保護，改時會跳確認），不在其他地方直接讀 `process.env`。
+- 設定只經 `loadConfig` 取得，從 `deps.config` 讀：新設定加進 `config.ts` 的 schema（它放資安預設值，受保護，改時會跳確認）。`src/` 裡讀 `process.env` 由 lint 擋（`server.ts` 例外，它把環境變數交給 `loadConfig`）。
+- 時間從 `deps.clock` 拿：`clock.now()`；業務上的「今天」用 `clock.today()`（業務時區的日期 `YYYY-MM-DD`，techstack.md）。`features/`、`domain/` 裡讀系統時間（`Date.now()`、不帶參數的 `new Date()`、`Temporal.Now`）由 lint 擋；service 要時間就把 `clock` 當參數收。驗收提到時間時，用「現在時間是 "2026-01-31 09:30"」（業務時區）設定；沒設的 scenario 停在 2000-01-01 00:00 UTC。
 - 要記 log 用 `log(level, fields)`（`infrastructure/http/trace.ts`），帶 `traceId: traceIdOf(c)`；不帶密鑰、token、連線字串（G-5）與資料值。
 - 若設定 `Set-Cookie`，必須符合 security.md §2 Cookie 規範。

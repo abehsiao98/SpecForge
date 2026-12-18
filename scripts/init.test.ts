@@ -302,6 +302,14 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.match(text('specs/truth/techstack.md'), /cucumber-js/)
   // The fixed design conventions (G) are static in the frame template, so they reach every project.
   assert.match(text('specs/truth/techstack.md'), /### 設計慣例[^]*業務時區[^]*Asia\/Taipei/)
+  // The business's time zone reaches the core's and the web's settings too.
+  assert.match(text('services/core/src/config.ts'), /BUSINESS_TIME_ZONE = 'Asia\/Taipei'/)
+  assert.match(text('apps/web/lib/config.ts'), /BUSINESS_TIME_ZONE = 'Asia\/Taipei'/)
+  const appSettings = dotnet.find((o) => o.path.replaceAll('\\', '/').endsWith('/Infrastructure/Settings/AppSettings.cs'))
+  assert.match(appSettings?.text ?? '', /BusinessTimeZone = "Asia\/Taipei"/)
+  assert.ok(ask.includes('Edit(/apps/web/lib/config.ts)'))
+  assert.ok(ask.includes('Edit(/services/core/src/infrastructure/time/**)'))
+  assert.ok(dotnetSettings.includes('"Edit(/services/core/Api/BannedSymbols.txt)"'))
 })
 
 test('the web tests, the core they start and the test database agree, apart from the dev database', async () => {
