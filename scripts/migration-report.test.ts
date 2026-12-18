@@ -136,6 +136,178 @@ ALTER TABLE "good" ADD CONSTRAINT "good_parent_id_bad_parent_id_fk" FOREIGN KEY 
 CREATE INDEX "good_parent_id_index" ON "good" USING btree ("parent_id");--> statement-breakpoint
 ALTER TABLE "customer" ADD COLUMN "remark" text;`
 
+const UNIQUE = '既有的資料表加唯一鍵：舊資料不能有重複的值，否則套用時失敗'
+const FOREIGN_KEY = '既有的資料表加外鍵：舊資料參照的資料都要存在，否則套用時失敗'
+
+// What `dotnet ef migrations add` wrote for keys. A table the migration creates has no rows yet: its
+// keys are not listed, also when one comes after it (two new tables that point at each other).
+const EF_NEW_TABLES_WITH_KEYS = `        protected override void Up(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.AddColumn<Guid>(
+                name: "store_id",
+                table: "orders",
+                type: "uuid",
+                nullable: true);
+
+            migrationBuilder.CreateTable(
+                name: "cart_items",
+                schema: "shop",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    cart_id = table.Column<Guid>(type: "uuid", nullable: false),
+                    sku = table.Column<string>(type: "text", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_cart_items", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_cart_items_carts_cart_id",
+                        column: x => x.cart_id,
+                        principalSchema: "shop",
+                        principalTable: "carts",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "lefts",
+                columns: table => new
+                {
+                    id = table.Column<Guid>(type: "uuid", nullable: false),
+                    right_id = table.Column<Guid>(type: "uuid", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_lefts", x => x.id);
+                });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_orders_store_id",
+                table: "orders",
+                column: "store_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_cart_items_cart_id_sku",
+                schema: "shop",
+                table: "cart_items",
+                columns: new[] { "cart_id", "sku" },
+                unique: true);
+
+            migrationBuilder.AddForeignKey(
+                name: "fk_lefts_right_right_id",
+                table: "lefts",
+                column: "right_id",
+                principalTable: "rights",
+                principalColumn: "id");
+`
+
+// The same migration's keys on tables that were there before it.
+const EF_KEYS_ON_OLD_TABLES: readonly (readonly [string, string])[] = [
+  [
+    `            migrationBuilder.AddUniqueConstraint(
+                name: "ak_customers_name",
+                table: "customers",
+                column: "name");`,
+    UNIQUE,
+  ],
+  [
+    `            migrationBuilder.CreateIndex(
+                name: "ix_orders_code",
+                table: "orders",
+                column: "code",
+                unique: true);`,
+    UNIQUE,
+  ],
+  [
+    `            migrationBuilder.CreateIndex(
+                name: "ix_carts_label",
+                schema: "shop",
+                table: "carts",
+                column: "label",
+                unique: true);`,
+    UNIQUE,
+  ],
+  [
+    `            migrationBuilder.AddForeignKey(
+                name: "fk_orders_store_store_id",
+                table: "orders",
+                column: "store_id",
+                principalTable: "stores",
+                principalColumn: "id");`,
+    FOREIGN_KEY,
+  ],
+  [
+    `            migrationBuilder.AddForeignKey(
+                name: "fk_carts_store_store_id",
+                schema: "shop",
+                table: "carts",
+                column: "store_id",
+                principalTable: "stores",
+                principalColumn: "id");`,
+    FOREIGN_KEY,
+  ],
+]
+
+// What `drizzle-kit generate` wrote for the same change.
+const DRIZZLE_NEW_TABLES_WITH_KEYS = `CREATE TABLE "shop"."cart_items" (
+	"cart_item_id" uuid PRIMARY KEY NOT NULL,
+	"cart_id" uuid NOT NULL,
+	"sku" text NOT NULL
+);
+--> statement-breakpoint
+CREATE TABLE "stores" (
+	"store_id" uuid PRIMARY KEY NOT NULL,
+	"owner_id" uuid NOT NULL,
+	"name" text NOT NULL,
+	CONSTRAINT "stores_name_unique" UNIQUE("name")
+);
+--> statement-breakpoint
+ALTER TABLE "orders" ADD COLUMN "store_id" uuid;--> statement-breakpoint
+ALTER TABLE "shop"."cart_items" ADD CONSTRAINT "cart_items_cart_id_carts_cart_id_fk" FOREIGN KEY ("cart_id") REFERENCES "shop"."carts"("cart_id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "stores" ADD CONSTRAINT "stores_owner_id_customers_customer_id_fk" FOREIGN KEY ("owner_id") REFERENCES "public"."customers"("customer_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "cart_items_cart_id_sku_unique" ON "shop"."cart_items" USING btree ("cart_id","sku");--> statement-breakpoint
+CREATE UNIQUE INDEX "stores_owner_id_unique" ON "stores" USING btree ("owner_id");--> statement-breakpoint
+CREATE INDEX "orders_store_id_index" ON "orders" USING btree ("store_id");--> statement-breakpoint`
+
+const DRIZZLE_KEYS_ON_OLD_TABLES: readonly (readonly [string, string])[] = [
+  [
+    'ALTER TABLE "orders" ADD CONSTRAINT "orders_store_id_stores_store_id_fk" FOREIGN KEY ("store_id") REFERENCES "public"."stores"("store_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint',
+    FOREIGN_KEY,
+  ],
+  ['CREATE UNIQUE INDEX "orders_code_unique" ON "orders" USING btree ("code");--> statement-breakpoint', UNIQUE],
+  ['CREATE UNIQUE INDEX "carts_label_unique" ON "shop"."carts" USING btree ("label");--> statement-breakpoint', UNIQUE],
+  ['ALTER TABLE "customers" ADD CONSTRAINT "customers_name_unique" UNIQUE("name");', UNIQUE],
+  [
+    'ALTER TABLE "shop"."carts" ADD CONSTRAINT "carts_store_id_stores_store_id_fk" FOREIGN KEY ("store_id") REFERENCES "public"."stores"("store_id") ON DELETE no action ON UPDATE no action;',
+    FOREIGN_KEY,
+  ],
+]
+
+test('a key added to a table that has rows is listed, not one of a table the migration creates', async () => {
+  const dotnet = await rulesOf('dotnet')
+  assert.deepEqual(risksIn(EF_NEW_TABLES_WITH_KEYS, dotnet), [])
+  for (const [call, means] of EF_KEYS_ON_OLD_TABLES) {
+    assert.deepEqual(risksIn(`${EF_NEW_TABLES_WITH_KEYS}\n${call}`, dotnet), [means], call)
+  }
+  const efAll = [EF_NEW_TABLES_WITH_KEYS, ...EF_KEYS_ON_OLD_TABLES.map(([call]) => call)].join('\n')
+  assert.deepEqual(risksIn(efAll, dotnet), [UNIQUE, FOREIGN_KEY])
+  // The table is found by its whole name: creating orders_archive does not make orders new.
+  const archive = 'migrationBuilder.CreateTable(\n                name: "orders_archive",\n'
+  assert.deepEqual(risksIn(`${archive}${EF_KEYS_ON_OLD_TABLES[1]?.[0]}`, dotnet), [UNIQUE])
+
+  const hono = await rulesOf('hono')
+  assert.deepEqual(risksIn(DRIZZLE_NEW_TABLES_WITH_KEYS, hono), [])
+  for (const [statement, means] of DRIZZLE_KEYS_ON_OLD_TABLES) {
+    assert.deepEqual(risksIn(`${DRIZZLE_NEW_TABLES_WITH_KEYS}\n${statement}`, hono), [means], statement)
+  }
+  const drizzleAll = [DRIZZLE_NEW_TABLES_WITH_KEYS, ...DRIZZLE_KEYS_ON_OLD_TABLES.map(([s]) => s)].join('\n')
+  assert.deepEqual(risksIn(drizzleAll, hono), [UNIQUE, FOREIGN_KEY])
+  // And by its schema: a new shop.carts does not make public.carts new.
+  const shopCarts = 'CREATE TABLE "shop"."carts" (\n\t"cart_id" uuid PRIMARY KEY NOT NULL\n);\n'
+  assert.deepEqual(risksIn(`${shopCarts}CREATE UNIQUE INDEX "carts_label_unique" ON "carts" USING btree ("label");`, hono), [UNIQUE])
+})
+
 test('dotnet: what loses data or needs a value for old rows is listed; Down is not', async () => {
   const rules = await rulesOf('dotnet')
   assert.deepEqual(risksIn(EF_DROP_AND_ADD, rules), [
@@ -212,7 +384,7 @@ test('the report lists each migration, and a changed or removed one as a danger 
       '  ⚠ 選填欄位改成必填：舊資料裡沒有值的要先補值',
       '  ⚠ 既有的資料表加必填欄位：舊資料要補值，否則套用時失敗',
       'services/core/drizzle/0003_tables.sql（新增）',
-      '  沒有刪改資料或要替舊資料補值的寫法',
+      '  沒有刪改資料或要先處理舊資料的寫法',
       'services/core/drizzle/0000_init.sql（修改）',
       '  ⚠ 修改已經存在的 migration：套用過的資料庫不會再跑它，兩邊的資料表從此不同',
       'services/core/drizzle/0001_orders.sql（刪除）',

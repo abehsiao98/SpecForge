@@ -74,6 +74,17 @@ export default {
       { pattern: /\.AlterColumn</, means: '改欄位的型別、長度或必填：舊資料可能轉不過去，或要先補值' },
       // Each call ends at its semicolon; a column for the rows already there that needs a value.
       { pattern: /\.AddColumn<[^;]*nullable: false/, means: '既有的資料表加必填欄位：舊資料要補值（沒寫就補 0 或空字串）' },
+      // A table this migration creates has no rows yet: (?<!…) skips the keys of one created above.
+      {
+        pattern:
+          /\.(?:AddUniqueConstraint\(|CreateIndex\((?=[^;]*unique: true))\s*name: "[^"]+",\s*(?:schema: "[^"]+",\s*)?table: "([^"]+)"(?<!\.CreateTable\(\s*name: "\1"[\s\S]*)/,
+        means: '既有的資料表加唯一鍵：舊資料不能有重複的值，否則套用時失敗',
+      },
+      {
+        pattern:
+          /\.AddForeignKey\(\s*name: "[^"]+",\s*(?:schema: "[^"]+",\s*)?table: "([^"]+)"(?<!\.CreateTable\(\s*name: "\1"[\s\S]*)/,
+        means: '既有的資料表加外鍵：舊資料參照的資料都要存在，否則套用時失敗',
+      },
     ],
   },
   testServer: {

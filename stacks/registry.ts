@@ -36,7 +36,7 @@ export type TestServer = { readonly run: string; readonly env: Readonly<Record<s
 
 export type Spec = readonly [name: string, spec: string]
 
-// What in a migration loses data or needs a value for the rows already there, and in plain words
+// What in a migration loses data or needs the rows already there seen to first, and in plain words
 // (the interface language) what it does. A change the user agreed to is fine: `just migration` and
 // `just migration-report` only list these (frame/skeleton/tools/migration-report.ts).
 export type MigrationRisk = { readonly pattern: RegExp; readonly means: string }

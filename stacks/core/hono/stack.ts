@@ -64,6 +64,17 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
         pattern: /\bADD COLUMN\b(?=[^;]*\bDEFAULT\b)[^;]*\bNOT NULL\b/i,
         means: '既有的資料表加必填欄位：舊資料都填入預設值，確認這個值對它們是對的',
       },
+      // A table this migration creates has no rows yet: (?<!…) skips the keys of one created above (its
+      // unique constraints are inside its CREATE TABLE).
+      {
+        pattern:
+          /\bADD CONSTRAINT "[^"]+" UNIQUE\b|\bCREATE UNIQUE INDEX "[^"]+" ON ((?:"[^"]+"\.)?"[^"]+")(?<!CREATE TABLE \1[\s\S]*)/i,
+        means: '既有的資料表加唯一鍵：舊資料不能有重複的值，否則套用時失敗',
+      },
+      {
+        pattern: /\bALTER TABLE ((?:"[^"]+"\.)?"[^"]+") ADD CONSTRAINT "[^"]+" FOREIGN KEY\b(?<!CREATE TABLE \1[\s\S]*)/i,
+        means: '既有的資料表加外鍵：舊資料參照的資料都要存在，否則套用時失敗',
+      },
     ],
   },
   testServer: {

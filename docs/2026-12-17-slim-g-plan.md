@@ -378,9 +378,10 @@ git commit -m "feat(G0): scripts/real-run.ts builds a fresh project per core and
   - registry 的 `migration` 改成物件，寫明：
     - 產生指令。
     - 哪些是 migration 檔：EF Core 的快照、drizzle-kit 的 journal 不算。
-    - 哪些寫法會刪改資料或要補值，各一個正則與說明：
-      - .NET：`DropTable`、`DropColumn`、`Rename*`、`AlterColumn`、`AddColumn` 必填。
-      - Hono：`DROP TABLE`、`DROP COLUMN`、`RENAME`、`SET DATA TYPE`、`SET NOT NULL`、`ADD COLUMN … NOT NULL`（有沒有 `DEFAULT` 分成兩種說明，第二次審查補上）。
+    - 哪些寫法會刪改資料或要先處理舊資料，各一個正則與說明：
+      - .NET：`DropTable`、`DropColumn`、`Rename*`、`AlterColumn`、`AddColumn` 必填、唯一鍵（`CreateIndex` 的 `unique: true`、`AddUniqueConstraint`）、外鍵（`AddForeignKey`）。
+      - Hono：`DROP TABLE`、`DROP COLUMN`、`RENAME`、`SET DATA TYPE`、`SET NOT NULL`、`ADD COLUMN … NOT NULL`（有沒有 `DEFAULT` 分成兩種說明，第二次審查補上）、唯一鍵（`ADD CONSTRAINT … UNIQUE`、`CREATE UNIQUE INDEX`）、外鍵（`ADD CONSTRAINT … FOREIGN KEY`）。
+      - 唯一鍵與外鍵只列既有的表（2026-12-19 使用者決定）：新表的唯一索引（drizzle-kit 連外鍵也是）寫在建表之後，寫法和既有的表一樣，規則看同一個檔案前面有沒有建這張表。
   - frame 加 `tools/migration-report.ts`（init 把各 stack 的宣告寫成旁邊的 `migrations.json`），根目錄 `package.json` 加 `"type": "module"`。
     - `just migration <名稱>` 產生後列出還沒 commit 的 migration。
     - `just migration-report <起點>`（預設 `HEAD`）列出起點之後新增、修改或刪除的 migration（含還沒 commit 的）；改到或刪掉已有的 migration 也列為危險。
@@ -439,5 +440,8 @@ git commit -m "feat(G0): scripts/real-run.ts builds a fresh project per core and
     - 報告：還沒有 commit 的 repo，`just migration` 印出 `bad revision 'HEAD'` 並 exit 1，改成跟空樹比（探測：未追蹤、已 stage 都列出）。drizzle-kit 寫的 `ADD COLUMN … DEFAULT 0 NOT NULL` 其實替舊資料補 0，訊息分成有沒有 `DEFAULT` 兩種（單元測試先紅）。
     - 規範：`hono-api.md` 補 DBML `[delete: cascade]` 的 Drizzle 寫法；`keyOf` 遇到 `primaryKey({ columns: [...] })` 的訊息改成指出要用 `.primaryKey()`。
     - 接受不修：Hono 一個 statement 只讀一次時鐘、.NET 的 `CreatedAt`、沒追蹤與版本的檢查，都只靠一次性探測：基線兩個 core 共用，這些是各自的防呆。拿掉 `DataConventions.Apply` 裡不連帶刪除的那行，測試仍綠（實測；probe 的外鍵由 SQL 建）：它只在之後產生的 migration 看得到。
-    - 待使用者決定：既有的表加唯一約束或外鍵，開發資料庫裡有重複或孤兒資料時一樣會讓 `just dev` 起不來，目前不列為危險。
+    - 使用者決定（2026-12-19，A）：既有的表加唯一鍵或外鍵也列為危險（開發資料庫裡有重複或對不到的資料時，套用失敗、`just dev` 起不來）。兩個 core 各加兩條規則，同一個 migration 建的表還沒有資料，它的鍵不列。
+      - 兩個工具實際產生的 migration 做成單元測試，先紅再綠：新表帶外鍵、唯一索引與唯一限制；既有的表加唯一索引、唯一限制、外鍵；別的 schema 的表；互相參照的兩張新表（EF Core 對其中一張也用 `AddForeignKey`，只看寫法分不出新舊）。drizzle-kit 把新表的唯一限制（單欄、多欄）都寫在建表裡，`ADD CONSTRAINT … UNIQUE` 只會是既有的表。
+      - 規則的每一段各拿掉一次（12 個突變），測試都紅。兩個實際專案裡的報告：第一個 migration（全是新表）不列，第二個列出唯一鍵與外鍵。
+      - 加上之後 real-run 全綠（.NET 4 分鐘：架構測試 7、scenario 24、web 2；Hono 3 分鐘：scenario 24、web 2）；新專案的 `tools/migrations.json` 有這兩條。
   - 修完後 real-run 全綠（.NET 3 分鐘：架構測試 7、scenario 24、web 2；Hono 2 分鐘：scenario 24、web 2）。

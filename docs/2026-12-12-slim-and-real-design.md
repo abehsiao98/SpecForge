@@ -71,7 +71,7 @@
     - 破壞性 migration：registry 的 `migration` 寫明產生指令、哪些是 migration 檔、哪些寫法危險；`just migration` 產生後列出，`just migration-report <起點>` 列出起點之後的 migration，改到或刪掉已有的也列為危險；只列出、不會失敗。migration 資料夾受保護。
     - 規範：兩個 core 加上 ORM 筆記與上面的寫法；`csharp.md` 不再建議 `FindAsync`（預設 NoTracking 下讀到的不追蹤，改了不會存）；DBML 範例照 ③ 的慣例改。
     - subagent 審查：第一次在額度用完時中斷，從它的紀錄取出已探測的問題，修正都先確認會紅。Hono 的 `updateVersioned` 只認名叫 `id` 的主鍵；lint 誤擋 `save({ db: tx })`，也沒擋表裡手寫、讀系統時鐘的時間欄位；.NET 的 `db.Update(new …)` 把 `created_at` 寫成 0001-01-01；只改到子列時父層的版本不動，第二個用戶會蓋掉第一個的修改；專案放在另一個 git repo 裡時，報告漏列改過的 migration；Hono 一次新增讀兩次時鐘。
-    - 第二次審查「修完就能 commit」，修正都先確認會紅：.NET 的 probe 改走 `AppDbContext` 自己的 model（原本 `AppDbContext` 拿掉慣例照綠）；有 `Version` 的資料不經 `ExpectVersion` 就存檔改成丟錯（原本漏呼叫或直接設版本時，版本檢查悄悄失效）；Hono 的 `updateVersioned` 不寫 body 裡的主鍵與時間；schema 檔的 lint 擋換名的時間欄位與讀時鐘；資料慣例的檢查涵蓋 public 以外的 schema；報告在還沒有 commit 的 repo 裡也能用。待使用者決定：既有的表加唯一約束或外鍵要不要也列為危險。
+    - 第二次審查「修完就能 commit」，修正都先確認會紅：.NET 的 probe 改走 `AppDbContext` 自己的 model（原本 `AppDbContext` 拿掉慣例照綠）；有 `Version` 的資料不經 `ExpectVersion` 就存檔改成丟錯（原本漏呼叫或直接設版本時，版本檢查悄悄失效）；Hono 的 `updateVersioned` 不寫 body 裡的主鍵與時間；schema 檔的 lint 擋換名的時間欄位與讀時鐘；資料慣例的檢查涵蓋 public 以外的 schema；報告在還沒有 commit 的 repo 裡也能用。使用者決定（2026-12-19）既有的表加唯一鍵或外鍵也列為危險，同一個 migration 建的表不列。
 - A：完成（2026-12-13）。兩輪審查的問題都已修：
   - .NET 測試摘要固定用英文（`DOTNET_CLI_UI_LANGUAGE=en`，寫在 stack 的 `env`）；.NET 檢查拆成架構測試與 scenario 兩項，各自至少 1 個。
   - `git init` 移到所有檢查之後，第一個 commit 失敗時顯示 ⚠ 與修法。
@@ -321,7 +321,7 @@
   - 稽核每一端各跑一次（`specs/truth/features/<端>/`）。
   - ui-plan 只在 /specify 跑，輸入是 spec、驗收 Gherkin 與既有 truth。/build 發現缺雛形時當成 ③ 處理，停下來問使用者。
   - 誰決定：在 `_shared` 放一張共用表。需求與業務規則問使用者；技術問題由 AI 決定並揭露，包括介面數、模組、API 與資料設計、隨已審驗收而來的修改與刪除、refactor 範圍。使用者審過的驗收 Gherkin 就是確認依據。例外（2026-12-13）：會改到 `techstack.md` 的（新的框架、資料庫或外部服務、任何版本變更、需求跟骨架架構衝突）停下來用選擇題問使用者。例外二（2026-12-14）：規格結構變更先給使用者確認（見下一條）。各 skill 裡其餘要停下來問技術問題的條文全部刪除。
-  - 規格結構變更的確認（2026-12-14 使用者決定，觸發條件見 `重構計畫.md` §5）：API 與資料設計做完、寫介面 Gherkin 前，有新增資料表、破壞性資料變更或契約結構變更，就停下來列出白話摘要與實際 diff 給使用者確認；實作途中碰到也停。/build 收尾時用白話列出這一輪改了哪些規格；同一份報告也列出有已知漏洞的套件（`just audit`）與這一輪有風險的 migration（破壞性的、要替舊資料補值的；G ①③，skill 只呼叫 just 指令），只列出、不讓檢查變紅。
+  - 規格結構變更的確認（2026-12-14 使用者決定，觸發條件見 `重構計畫.md` §5）：API 與資料設計做完、寫介面 Gherkin 前，有新增資料表、破壞性資料變更或契約結構變更，就停下來列出白話摘要與實際 diff 給使用者確認；實作途中碰到也停。/build 收尾時用白話列出這一輪改了哪些規格；同一份報告也列出有已知漏洞的套件（`just audit`）與這一輪有風險的 migration（破壞性的、要先處理舊資料的；G ①③，skill 只呼叫 just 指令），只列出、不讓檢查變紅。
   - techstack.md 只有一份格式（init 產生的那份），technical-research 只在需要新技術時提出選項，使用者決定後才增修。
   - 實作途中發現資料結構要改，一律回 data-plan 先改 DBML（併入 ② 交回上游）。
   - green 的規則換成一句：「最小程式是實作規則本身，不是讓這一筆範例通過。不寫死、不放寬斷言、不 mock 自己的程式或資料庫、不加用不到的抽象層。」

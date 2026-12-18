@@ -1,6 +1,6 @@
 // Lists the migrations added, changed or removed since a commit and, in each, what loses data or needs
-// a value for the rows already there. It only lists, and never fails on what it finds: a change the
-// user agreed to is fine, and the values for the old rows are theirs to decide.
+// the rows already there seen to first. It only lists, and never fails on what it finds: a change the
+// user agreed to is fine, and what becomes of the old rows is theirs to decide.
 //   node tools/migration-report.ts [<commit>]   (default HEAD: what is not committed yet)
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -26,7 +26,7 @@ export const isMigration = (path: string, rules: MigrationRules): boolean => {
   return matches(rules.files) && !matches(rules.except)
 }
 
-// What in a migration's text loses data or needs a value for the rows already there.
+// What in a migration's text loses data or needs the rows already there seen to first.
 export const risksIn = (text: string, rules: MigrationRules): readonly string[] => {
   const change = rules.until === undefined ? text : (text.split(rules.until)[0] ?? text)
   return rules.risks.filter((risk) => new RegExp(risk.source, risk.flags).test(change)).map((risk) => risk.means)
@@ -48,7 +48,7 @@ export const report = (
         : [`${STATUS[change.status]}已經存在的 migration：套用過的資料庫不會再跑它，兩邊的資料表從此不同`]
     return [
       `${change.path}（${STATUS[change.status]}）`,
-      ...(warnings.length === 0 ? ['  沒有刪改資料或要替舊資料補值的寫法'] : warnings.map((w) => `  ⚠ ${w}`)),
+      ...(warnings.length === 0 ? ['  沒有刪改資料或要先處理舊資料的寫法'] : warnings.map((w) => `  ⚠ ${w}`)),
     ]
   })
   return lines.length === 0 ? '沒有新增、修改或刪除的 migration。' : lines.join('\n')
