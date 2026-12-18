@@ -13,15 +13,12 @@ const fetchPropertyBans = [
   { object: 'navigator', property: 'sendBeacon', message: OWN_REQUEST },
 ]
 
-// lib/config.ts reads the settings and checks them when the app starts; the tools' own config files
-// read theirs.
 const envBan = {
   object: 'process',
   property: 'env',
   message: 'Read settings from lib/config.ts, the one file that reads and checks them.',
 }
 
-// Unannotated: typescript-eslint's type misfits Linter.Config under exactOptionalPropertyTypes.
 export default [
   ...sharedConfig,
   {
@@ -45,8 +42,6 @@ export default [
     rules: { 'no-restricted-properties': ['error', ...fetchPropertyBans] },
   },
   {
-    // lib/api.ts sets the backend's address before the app calls it; the tests set the test core's.
-    // Types may come from anywhere.
     files: ['**/*.ts', '**/*.tsx'],
     ignores: ['lib/api.ts', 'e2e/**'],
     rules: {

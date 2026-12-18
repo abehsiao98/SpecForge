@@ -2,9 +2,6 @@ using System.Diagnostics;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Observability;
 
-// Hosting reads a request's trace context through this propagator: reading none, every request
-// starts a trace of its own, so a client cannot pick the trace id. Outgoing calls still send theirs
-// (HttpClient uses DistributedContextPropagator.Current).
 public sealed class IgnoreIncomingTraceContext : DistributedContextPropagator
 {
     public override IReadOnlyCollection<string> Fields { get; } = [];

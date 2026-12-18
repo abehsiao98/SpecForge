@@ -4,8 +4,7 @@ import { z } from 'zod'
 const DEV_DATABASE_NAME = '{{PROJECT_DB_NAME}}'
 const DEV_DATABASE_URL = `postgres://postgres:dev-only-postgres-password@localhost:5432/${DEV_DATABASE_NAME}`
 
-// The business's time zone (techstack.md): a project constant, not a setting, and the web's is the
-// same one.
+// A project constant, not a setting: the web's is the same one.
 export const BUSINESS_TIME_ZONE = '{{BUSINESS_TIME_ZONE}}'
 
 export type AppConfig = {
@@ -25,7 +24,6 @@ const envSchema = z.object({
   HOST: z.string().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(5000),
   DATABASE_URL: z.string().min(1).optional(),
-  // Connections per instance: the database's own limit, shared by every instance, bounds the sum.
   DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
   CORS_ORIGIN: z.string().min(1).default('http://localhost:3000'),
   BODY_LIMIT_BYTES: z.coerce.number().int().positive().default(1_048_576),

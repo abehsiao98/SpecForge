@@ -1,6 +1,5 @@
 import type { MiddlewareHandler } from 'hono'
 
-// security.md §3, plus the CSP for a pure JSON API.
 const HEADERS: Readonly<Record<string, string>> = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
@@ -20,13 +19,11 @@ const wantsHsts = (url: string): boolean => {
   return protocol === 'https:' && !HSTS_EXCLUDED_HOSTS.has(hostname)
 }
 
-// Applied after next(): the headers land on every response, error and 404 responses included.
 export const securityHeaders =
   (opts: { readonly isProduction: boolean }): MiddlewareHandler =>
   async (c, next) => {
     await next()
     for (const [name, value] of Object.entries(HEADERS)) c.res.headers.set(name, value)
-    // Nothing is cached unless the route says so (security.md §3).
     if (!c.res.headers.has('Cache-Control')) c.res.headers.set('Cache-Control', 'no-store')
     if (opts.isProduction && wantsHsts(c.req.url)) {
       c.res.headers.set('Strict-Transport-Security', HSTS)

@@ -16,7 +16,6 @@ public sealed class SliceIsolationTests
     [Fact]
     public void FeatureSlicesShouldNotDependOnEachOther()
     {
-        // (*) groups types by slice: only dependencies between two slices fail, not within one.
         Slices()
             .Matching("{{PROJECT_NAMESPACE}}.Features.(*).**")
             .Should().NotDependOnEachOther()

@@ -4,7 +4,6 @@ import type { AppWorld } from '../support/world.ts'
 
 // security.md G-8: never edit this file or specs/baseline/ to make a test pass.
 
-// today() of the clock the Before hook gives the app.
 Then(
   "today's date in the business time zone should be {string}",
   function (this: AppWorld, date: string) {

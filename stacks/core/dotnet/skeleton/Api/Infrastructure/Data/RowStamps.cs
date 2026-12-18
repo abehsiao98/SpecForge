@@ -4,10 +4,6 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Data;
 
-// Fills every row's CreatedAt and UpdatedAt from the injected clock, and a new row's Version, so no
-// slice writes them (techstack.md 設計慣例); a change to a row with a version saves only through
-// RowWrites.ExpectVersion. An update of many rows skips SaveChanges: RowWrites.ExecuteStampedUpdateAsync
-// does the same for it.
 public sealed class RowStamps(TimeProvider time) : SaveChangesInterceptor
 {
     public const string CreatedAt = "CreatedAt";
@@ -49,8 +45,7 @@ public sealed class RowStamps(TimeProvider time) : SaveChangesInterceptor
             {
                 KeepCreatedAt(entry);
                 Set(entry, UpdatedAt, now);
-                // ExpectVersion sets the version the update checks and the one it writes: without it, a
-                // version the request brought would go unchecked.
+                // Without ExpectVersion, a version the request brought would go unchecked.
                 if (Has(entry, Version)
                     && (int)entry.Property(Version).CurrentValue! != (int)entry.Property(Version).OriginalValue! + 1)
                 {
@@ -61,8 +56,6 @@ public sealed class RowStamps(TimeProvider time) : SaveChangesInterceptor
         }
     }
 
-    // db.Update marks every column changed: a tracked row's CreatedAt keeps its value and is not
-    // written, but a row made from the request would write it as its default (0001-01-01).
     private static void KeepCreatedAt(EntityEntry entry)
     {
         if (!Has(entry, CreatedAt) || !entry.Property(CreatedAt).IsModified)

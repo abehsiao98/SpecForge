@@ -17,8 +17,7 @@ namespace {{PROJECT_NAMESPACE}}.Tests.Smoke;
 [Binding]
 public sealed class RowStampSteps(AppFactory factory, ResponseContext context)
 {
-    // Test hooks are exempt from the raw SQL ban (security.md G-7). Named as the conventions name them,
-    // so a context that names them otherwise fails here.
+    // Named as the conventions name them, so a context that names them otherwise fails here.
     private const string CreateProbeTable = $"""
         DROP SCHEMA IF EXISTS {RowProbeModel.Schema} CASCADE;
         CREATE SCHEMA {RowProbeModel.Schema};
@@ -33,7 +32,6 @@ public sealed class RowStampSteps(AppFactory factory, ResponseContext context)
 
     private static readonly Guid ProbeRow = Guid.Parse("00000000-0000-7000-8000-000000004721");
 
-    // What else a PUT body brings back, none of it the client's to change: another key, and old times.
     private static readonly Guid OtherRow = Guid.Parse("00000000-0000-7000-8000-000000009999");
     private static readonly DateTimeOffset OldAdded = new(1999, 1, 1, 0, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset OldChanged = new(1999, 1, 2, 0, 0, 0, TimeSpan.Zero);
@@ -42,8 +40,6 @@ public sealed class RowStampSteps(AppFactory factory, ResponseContext context)
     [Given(@"a probe table with times and a version")]
     public async Task GivenAProbeTable()
     {
-        // The app as it is, plus the probe's table in AppDbContext's own model (RowProbeModel) and its
-        // endpoint: the naming and the interceptors Program.cs gives AppDbContext, and its conventions.
         _probeApp = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
             services.ConfigureDbContext<AppDbContext>(options => options.ReplaceService<IModelCustomizer, RowProbeModel>());
@@ -93,7 +89,6 @@ public sealed class RowStampSteps(AppFactory factory, ResponseContext context)
         }
     }
 
-    // That minute in the business time zone, as an instant (ClockSteps reads it alike).
     private static DateTimeOffset InBusinessTime(string local)
     {
         var time = DateTime.ParseExact(local, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);

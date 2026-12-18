@@ -1,7 +1,6 @@
 import { Client } from 'pg'
 import { BeforeScenario } from './fixtures'
 
-// The database the core runs on during these tests: compose.yaml's db-test.
 const TEST_DATABASE = {
   host: 'localhost',
   port: 5433,
@@ -10,7 +9,6 @@ const TEST_DATABASE = {
   database: '{{PROJECT_DB_NAME}}',
 }
 
-// Every table but the migration history, which a core keeps outside public or under a name starting with __.
 const EMPTY_TABLES = `
 DO $$
 DECLARE tables text;
@@ -23,7 +21,6 @@ BEGIN
   END IF;
 END $$`
 
-// Each scenario starts from an empty database, whatever the one before it left.
 BeforeScenario(async () => {
   const client = new Client(TEST_DATABASE)
   await client.connect()

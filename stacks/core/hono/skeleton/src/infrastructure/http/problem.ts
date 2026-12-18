@@ -58,8 +58,6 @@ export const PROBLEM_META: Readonly<Record<number, ProblemMeta>> = {
   },
 }
 
-// The `detail` of what the infrastructure answers, in the interface language (techstack.md). A
-// business rejection writes its own.
 const DETAILS: Readonly<Record<number, string>> = {
   400: '送出的資料有誤，請檢查後再試。',
   404: '找不到要求的資源。',
@@ -110,12 +108,9 @@ export const problemResponse = (
   return c.body(JSON.stringify(body), status, { 'Content-Type': 'application/problem+json' })
 }
 
-// A row that breaks a unique index or a foreign key. The detail names no index and no value
-// (security.md §6); a unique index mapped to a request field (db/conflicts.ts) marks that field.
 export const conflictResponse = (c: Context, field: string | undefined): Response =>
   problemResponse(c, 409, field === undefined ? {} : { errors: { [field]: [VALUE_TAKEN] } })
 
-// A PUT that brought a version the row has moved past (db/rows.ts updateVersioned).
 export const versionConflictResponse = (c: Context): Response =>
   problemResponse(c, 409, { detail: MODIFIED })
 

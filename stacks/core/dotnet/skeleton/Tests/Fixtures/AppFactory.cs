@@ -11,8 +11,7 @@ namespace {{PROJECT_NAMESPACE}}.Tests.Fixtures;
 
 public sealed class AppFactory : WebApplicationFactory<Program>
 {
-    // The app's clock, one per scenario: 現在時間是… sets it (ClockSteps). Until then it stands at
-    // 2000-01-01T00:00Z, so a scenario does not turn red once a date in it has passed.
+    // At 2000-01-01T00:00Z until 現在時間是… sets it, so a scenario does not turn red once its dates have passed.
     public FakeTimeProvider Clock { get; } = new();
 
     // Host configuration reaches Program.cs before Build() and outranks a developer's .env.

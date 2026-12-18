@@ -297,7 +297,7 @@ test("a project gets its norms, protected paths, checks, root files and every st
     text('justfile'),
     /\n\[private\]\ncore-for-tests \$NODE_ENV='development' \$PORT='5100' \$DATABASE_URL='postgres:\/\/postgres:dev-only-postgres-password@localhost:5433\/my_shop_dev' \$CORS_ORIGIN='http:\/\/localhost:3100': db-test\n {4}pnpm --filter core start\n/,
   )
-  assert.match(text('compose.yaml'), /\nname: my-shop\n[^]*\n {4}POSTGRES_DB: my_shop_dev\n/)
+  assert.match(text('compose.yaml'), /^name: my-shop\n[^]*\n {4}POSTGRES_DB: my_shop_dev\n/)
   assert.match(text('compose.yaml'), /\n {2}db-test:\n {4}<<: \*postgres\n {4}ports:\n {6}- "127\.0\.0\.1:5433:5432"\n/)
   assert.ok(ask.includes('Edit(/apps/web/lib/api.ts)'))
   assert.ok(ask.includes('Edit(/apps/web/e2e/hooks.ts)'))

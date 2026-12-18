@@ -28,27 +28,24 @@ servers: {{DEV_SERVERS}}
 db:
     docker compose up -d --wait db
 
-# Start the core for the web tests on port 5100, with a new test database, letting http://localhost:3100 call it
 [private]
 core-for-tests {{CORE_TEST_ENV}}: db-test
     {{CORE_TEST_RUN}}
 
-# Start a new, empty test database on port 5433
 [private]
 db-test:
     docker compose up -d --wait --force-recreate db-test
 
-# Remove the test database: every project's uses the same port
 [private]
 db-test-stop:
     docker compose rm --stop --force db-test
 
-# Add a migration for the data model's changes since the last one, then list what in it loses data or needs a value for the rows already there
+# Add a migration for the data model's changes, then list what in it loses data or needs existing rows dealt with first
 migration name:
     {{MIGRATION_COMMAND}}
     node tools/migration-report.ts
 
-# List the migrations added, changed or removed since a commit (default: the last one) and what in them loses data or needs a value for the rows already there; it never fails on what it finds
+# List the migrations changed since a commit (default: the last one) and what in them loses data or needs existing rows dealt with first
 migration-report since='HEAD':
     node tools/migration-report.ts {{since}}
 

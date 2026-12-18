@@ -5,13 +5,10 @@ using Xunit;
 
 namespace {{PROJECT_NAMESPACE}}.Tests.Smoke;
 
-// security.md G-8: never edit this class or specs/baseline/ to make a test pass. Each query lists what
-// breaks a convention in the migrated test database (ScenarioHooks has the app migrate it first).
+// security.md G-8: never edit this class or specs/baseline/ to make a test pass.
 [Binding]
 public sealed class DataConventionSteps
 {
-    // Every schema but the database's own and the tests' probes; "__" starts the migration history's
-    // name. A view is no table.
     private const string DataTables = """
         WITH data AS (
             SELECT table_schema, table_name FROM information_schema.tables
@@ -51,8 +48,6 @@ public sealed class DataConventionSteps
         ORDER BY 1
         """;
 
-    // An index serves a foreign key when its first columns are the key's, in any order; a partial one
-    // does not.
     private const string KeysWithoutIndex = """
         SELECT c.conrelid::regclass::text || ' ' || c.conname
         FROM pg_constraint c

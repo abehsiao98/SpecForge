@@ -11,7 +11,6 @@ namespace {{PROJECT_NAMESPACE}}.Tests.Smoke;
 [Binding]
 public sealed partial class SecurityBaselineSteps(AppFactory factory, ResponseContext context)
 {
-    // A W3C trace id: 32 lowercase hex digits, not all zero.
     [GeneratedRegex("^(?!0{32})[0-9a-f]{32}$")]
     private static partial Regex TraceId();
 
@@ -60,21 +59,18 @@ public sealed partial class SecurityBaselineSteps(AppFactory factory, ResponseCo
     public void ThenTheResponseShouldBeAProblem(string type, string title)
     {
         var response = context.Response ?? throw new InvalidOperationException("No response captured");
-        // Media type only: the charset parameter differs between frameworks.
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         using var body = JsonDocument.Parse(context.Body);
         var root = body.RootElement;
         Assert.Equal(type, root.GetProperty("type").GetString());
         Assert.Equal(title, root.GetProperty("title").GetString());
         Assert.Equal((int)response.StatusCode, root.GetProperty("status").GetInt32());
-        // The text the web shows as it is, and the trace id the log is searched by.
         Assert.False(string.IsNullOrEmpty(root.GetProperty("detail").GetString()), "A detail for the user");
         var traceId = root.GetProperty("traceId").GetString() ?? string.Empty;
         Assert.Matches(TraceId(), traceId);
         Assert.Equal(HeaderValue(response, "X-Request-Id"), traceId);
     }
 
-    // Every core says it in the same words.
     [Then(@"the problem detail should be ""([^""]*)""")]
     public void ThenTheProblemDetailShouldBe(string detail)
     {
@@ -117,7 +113,6 @@ public sealed partial class SecurityBaselineSteps(AppFactory factory, ResponseCo
         Assert.True(actual == expected, $"Header {name}: expected \"{expected}\", got \"{actual ?? "(none)"}\"");
     }
 
-    // Content headers live in their own collection, and a comma-joined header may come back split.
     private static string? HeaderValue(HttpResponseMessage response, string name) =>
         response.Headers.TryGetValues(name, out var values) || response.Content.Headers.TryGetValues(name, out values)
             ? string.Join(", ", values)

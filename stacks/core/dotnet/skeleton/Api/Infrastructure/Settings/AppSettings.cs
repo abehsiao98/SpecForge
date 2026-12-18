@@ -2,13 +2,9 @@ using System.ComponentModel.DataAnnotations;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Settings;
 
-// Every setting the app reads, under its environment variable's name. Checked when the app starts: a
-// wrong one stops it with the reason. Business code takes IOptions<AppSettings>; only Program.cs reads
-// the configuration (BannedSymbols.txt, SettingsTests).
 public sealed class AppSettings : IValidatableObject
 {
-    // The business's time zone (techstack.md): a project constant, not a setting, and the web's is the
-    // same one.
+    // A project constant, not a setting: the web's is the same one.
     public const string BusinessTimeZone = "{{BUSINESS_TIME_ZONE}}";
 
     private const string CorsOriginMessage =
@@ -32,8 +28,7 @@ public sealed class AppSettings : IValidatableObject
     [Range(1, int.MaxValue, ErrorMessage = "RATE_LIMIT_PER_SECOND must be a whole number above 0.")]
     public int RateLimitPerSecond { get; init; } = 100;
 
-    // BusinessTime reads the zone from the machine's time zone data, which a container image may lack:
-    // checked here, so the app stops when it starts and not at the first request that needs the date.
+    // A container image may lack the zone's data: checked here, so the app stops when it starts.
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
         TimeZoneInfo.TryFindSystemTimeZoneById(BusinessTimeZone, out _)
             ? []

@@ -9,14 +9,12 @@ import { createClock } from '../../src/infrastructure/time/clock.ts'
 import { postgresImage, schemaIsMigrated, truncateAllTables } from './database.ts'
 import type { AppWorld } from './world.ts'
 
-// Not the business's time zone: code that takes the date or time in the server's time zone fails here,
-// not only on a server elsewhere (techstack.md 業務時區).
+// Not the business's time zone: code that takes the date in the server's time zone fails here too.
 process.env['TZ'] = 'UTC'
 
 let container: StartedPostgreSqlContainer | undefined
 let database: ReturnType<typeof createDatabase> | undefined
 
-// Pulling the image on a first run can take a while.
 BeforeAll({ timeout: 120_000 }, async () => {
   assert.ok(
     schemaIsMigrated(),
@@ -40,7 +38,6 @@ Before(async function (this: AppWorld) {
   })
 })
 
-// Close the pool before stopping the container, so no connection dies mid-query.
 AfterAll(async () => {
   await database?.close()
   await container?.stop()

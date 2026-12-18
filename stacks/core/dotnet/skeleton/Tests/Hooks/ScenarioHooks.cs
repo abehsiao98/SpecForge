@@ -13,8 +13,6 @@ namespace {{PROJECT_NAMESPACE}}.Tests.Hooks;
 [Binding]
 public sealed class ScenarioHooks(AppFactory factory)
 {
-    // Empties every table but EF Core's migration history; format('%I') quotes each name. Test hooks
-    // are exempt from the raw SQL ban (security.md G-7).
     private const string ClearTablesSql = """
         DO $$
         DECLARE tables text;

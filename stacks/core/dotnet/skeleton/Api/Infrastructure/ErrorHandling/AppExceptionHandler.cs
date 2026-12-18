@@ -8,8 +8,7 @@ using Npgsql;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.ErrorHandling;
 
-// Every exception a request throws ends here: the business ones and the data conflicts become their
-// ProblemDetails, anything else a logged 500 that leaks nothing (security.md §6).
+// An unexpected exception becomes a logged 500 that leaks nothing (security.md §6).
 public sealed partial class AppExceptionHandler(
     IProblemDetailsService problemDetailsService,
     ILogger<AppExceptionHandler> logger) : IExceptionHandler
@@ -26,13 +25,9 @@ public sealed partial class AppExceptionHandler(
         {
             NotFoundException => Problem(StatusCodes.Status404NotFound, exception.Message),
             ConflictException => Problem(StatusCodes.Status409Conflict, exception.Message),
-            // The field messages say what is wrong; the detail is the fixed one (ProblemTexts).
             AppValidationException { Errors: var errors } => Problem(StatusCodes.Status400BadRequest, null, errors),
-            // Development throws for a request it cannot bind (bad JSON, a wrong media type).
             BadHttpRequestException { StatusCode: var status } => Problem(status, null),
-            // Before DbUpdateException, which it derives from.
             DbUpdateConcurrencyException => Problem(StatusCodes.Status409Conflict, ProblemTexts.Modified),
-            // SaveChanges wraps the database's error; ExecuteUpdate, ExecuteDelete and ExecuteSql do not.
             DbUpdateException { InnerException: PostgresException database } update when IsConflict(database) =>
                 Conflict(httpContext, database, update.Entries is [var entry, ..] ? entry.Metadata.Model : null),
             PostgresException database when IsConflict(database) =>
@@ -63,9 +58,7 @@ public sealed partial class AppExceptionHandler(
     private static bool IsConflict(PostgresException database) =>
         database.SqlState is PostgresErrorCodes.UniqueViolation or PostgresErrorCodes.ForeignKeyViolation;
 
-    // The detail names no index and no value (security.md §6); the log gets the code and the
-    // constraint, never the database's detail, which carries the row's values. A unique index of the
-    // model may name the request field (ConflictFields).
+    // The log gets the code and the constraint, never the database's detail: it carries the row's values.
     private ProblemDetails Conflict(HttpContext httpContext, PostgresException database, IModel? model)
     {
         LogConflict(logger, database.SqlState, database.ConstraintName, httpContext.TraceIdentifier);

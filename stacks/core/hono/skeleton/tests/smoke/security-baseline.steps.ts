@@ -4,7 +4,6 @@ import type { AppWorld } from '../support/world.ts'
 
 // security.md G-8: never edit this file or specs/baseline/ to make a test pass.
 
-// A W3C trace id: 32 lowercase hex digits, not all zero.
 const TRACE_ID = /^(?!0{32})[0-9a-f]{32}$/
 
 When(
@@ -28,7 +27,6 @@ When(
   'I send a POST request to {string} with a body of {int} bytes',
   async function (this: AppWorld, path: string, size: number) {
     assert.ok(this.app, 'No app: the Before hook did not run')
-    // Declared, as an HTTP client declares it: the limit is checked before the body is read.
     this.response = await this.app.request(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(size) },
@@ -49,16 +47,13 @@ Then(
   'the response should be a problem with type {string} and title {string}',
   async function (this: AppWorld, type: string, title: string) {
     assert.ok(this.response, 'No response captured')
-    // Media type only: the charset parameter differs between frameworks.
     const mediaType = this.response.headers.get('Content-Type')?.split(';')[0]?.trim()
     assert.equal(mediaType, 'application/problem+json')
-    // Read a clone, so later steps can read the body again.
     const body = (await this.response.clone().json()) as Record<string, unknown>
     assert.deepEqual(
       { type: body['type'], title: body['title'], status: body['status'] },
       { type, title, status: this.response.status },
     )
-    // The text the web shows as it is, and the trace id the log is searched by.
     assert.ok(typeof body['detail'] === 'string' && body['detail'] !== '', 'A detail for the user')
     assert.match(String(body['traceId']), TRACE_ID)
     assert.equal(
@@ -69,7 +64,6 @@ Then(
   },
 )
 
-// Every core says it in the same words.
 Then('the problem detail should be {string}', async function (this: AppWorld, detail: string) {
   assert.ok(this.response, 'No response captured')
   const body = (await this.response.clone().json()) as Record<string, unknown>

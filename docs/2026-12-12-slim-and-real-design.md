@@ -36,13 +36,13 @@
   - 第 1 段動工前的實測，修正上面「規範瘦身延後」那條的核對：
     - .NET：`選項 = 值:error` 在命令列 build 有效（IDE0161、IDE0020 都擋下）。但命名規則裡寫的 `severity = error` 在 build 時不算數，私有欄位的 `_camelCase` 其實沒擋，要另寫 `dotnet_diagnostic.IDE1006.severity = error`；照現在的規則直接開，`private static readonly` 與 `const` 也會被要求加底線。CA1852 只管 internal 型別，public class 沒寫 `sealed` 擋不到。
     - TS：`var` 沒擋（`suspicious/noVar` 不在 Biome 的建議規則裡，要明寫）；命名規則只是 warn，lint 照樣 exit 0；檔名與 `.then()` 也沒擋。
-  - **第 1 段（規範瘦身＋lint 補強）完成**，細部與探測結果見計畫的段 1：
+  - **第 1 段（規範瘦身＋lint 補強）完成**，細部與探測結果見 `56407e4` 版計畫的段 1：
     - .NET：命名（`IDE1006` 開成 error，補齊介面、型別參數、const、`private static readonly` 等規則）、switch expression、pattern matching、primary constructor、collection expression（型別寬鬆相符也算）、expression body（屬性與 lambda 寫得成 `=>` 就要寫，方法限一行）都改成 build 錯誤；collection expression 的選項名稱原本寫錯、從沒生效，一併改正。新增架構測試：Api 裡不是 abstract 的 class 都要 `sealed`（`Program`、NSwag 與 migration 產生的除外）。`SuppressionTests` 加擋 `[GeneratedCode]`：放在手寫的 class 上，分析器就整個跳過它。骨架被抓到 4 個 lambda、1 個方法，已改。
     - TS（hono 與 web）：Biome 加 `noVar`、命名改 error、檔名要 kebab-case。物件的鍵與型別屬性改成四種常見格式都可以（`{ Pending: … } as const`、header、外部 API 的 snake_case 才寫得出來，又不能用註解關）。shadcn 的 6 個元件照樣綠，不用另外放行。
     - 規範：`typescript.md`、`csharp.md` 開頭各一段「已擋」清單，刪掉被擋的長文、SOLID 表與 TS 速查表，章節改用標題引用。順手刪掉三條不成立的例外：`declare global` 裡可用 `interface`、function overload 要用 `function`（兩條 lint 照樣擋、又不能用註解關）、step definitions 不必 `sealed`（骨架的 step 本來就 sealed）。SOLID 表裡的「不寫 `NotImplementedException`」沒有別處擋，暫時留一行，第 ② 段用 BannedApiAnalyzers 禁掉後再刪。
     - 擋不住、留在規範裡的：布林前綴、`.then()`、named export、`let` 只限迴圈、LINQ query syntax、一檔一型別等。
-    - subagent 審查「修完就能 commit」，修正都探測過（細節見計畫的 Task 1.4）。實機：兩個 core 全綠。
-  - **第 2 段（① 錯誤、追蹤與維運）完成**，細部與探測結果見計畫的段 2：
+    - subagent 審查「修完就能 commit」，修正都探測過（細節見 `56407e4` 版計畫的 Task 1.4）。實機：兩個 core 全綠。
+  - **第 2 段（① 錯誤、追蹤與維運）完成**，細部與探測結果見 `56407e4` 版計畫的段 2：
     - ProblemDetails 固定六個欄位；`detail` 是給使用者看的 zh-TW 文字，基礎設施的錯誤用兩個 core 一字不差的固定文字。`traceId`＝`X-Request-Id`＝log 的編號，由 core 產生：.NET 換掉 hosting 讀 trace context 的 propagator，請求帶來的 `traceparent` 不被採用（拿掉那行，基線就紅）。
     - 每個請求一行 JSON log，資料庫錯誤只記代碼與約束名稱。.NET 用內建的 JSON console formatter，欄位名照平台；EF Core 記失敗 SQL 的類別在受保護的 `appsettings.json` 關掉（`ConfigureWarnings` 被 SuppressionTests 擋）。
     - `/health/ready` 檢查資料庫、結果重用 1 秒，連不上回 503；兩個健康檢查都寫進契約、不限流、不記 log。每個請求 30 秒逾時回 504；Hono 的連線池加逾時與 `DATABASE_POOL_MAX`，.NET 的寫在規範（連線字串）。回應預設 `no-store`。
@@ -50,19 +50,19 @@
     - `just audit`：registry 加 `audit`（frame 的 `pnpm audit`、.NET 的 `dotnet package list --vulnerable --include-transitive`），每行失敗都不擋下一行、也不算失敗。`minimumReleaseAge: 1440`、`trustPolicy: no-downgrade`；兩個 csproj 讓 NU1900–NU1905 維持警告。
     - 全新專案的 `just audit` 列出 pnpm 的 7 個已知漏洞（1 critical、5 high、1 moderate），全在 `@hey-api/openapi-ts` 帶進來的 `cross-spawn`、`js-yaml`、`semver`；Hono 專案另有 drizzle-kit 帶進來的 `esbuild`（moderate）。都是開發時的工具；要不要升版由使用者用 `/upgrade-stacks` 決定。NuGet 沒有。
     - 規範照實寫：`security.md` §6 不再分環境、改成 `detail` 的兩種來源；§3 加 `no-store`；兩個 core 的規範補上模板已做的事與唯一索引的寫法；`csharp.md` 刪掉舊的例外處理器全文。
-    - subagent 審查「修完才能 commit」，修正都先寫會紅的測試或探測（細節見計畫的 Task 2.6）：Hono 連不上資料庫這類錯誤的 log 帶著 Drizzle 列出的參數值，改成只記查詢本身與底層錯誤；.NET `ExecuteUpdate`／`ExecuteDelete` 的衝突回 500，改成 409。資安基線因此多三句：未知路由的固定文字、資料庫連不上時 readiness 回 503、刪除還被引用的資料回 409。
+    - subagent 審查「修完才能 commit」，修正都先寫會紅的測試或探測（細節見 `56407e4` 版計畫的 Task 2.6）：Hono 連不上資料庫這類錯誤的 log 帶著 Drizzle 列出的參數值，改成只記查詢本身與底層錯誤；.NET `ExecuteUpdate`／`ExecuteDelete` 的衝突回 500，改成 409。資安基線因此多三句：未知路由的固定文字、資料庫連不上時 readiness 回 503、刪除還被引用的資料回 409。
     - 確認審查（只看上面的修正）「修完就能 commit」，五個小地方：.NET 的衝突處理改從索引的 metadata 拿 model（slice 自己建的 context 在例外到 handler 前已 dispose，原本變 500；基線的測試 endpoint 改成自己建、自己 dispose context，守住這個情況）；Hono 的 `causeOf` 遇到 `cause` 串成環時停下（原本在 `onError` 裡卡死整個程序）；兩處規範文字與一處註解。Hono 以連線參數送 `statement_timeout`，core 前面放 PgBouncer 時預設會被拒絕連線，記進 `重構計畫.md` §10 的部署。
   - 2026-12-18 使用者決定：
     - 第 3～7 段要新增的套件照計畫一次確認、全部加入：.NET 的 `Microsoft.Extensions.TimeProvider.Testing`、`Microsoft.CodeAnalysis.BannedApiAnalyzers`（第 3 段）、`EFCore.NamingConventions`（第 4 段）、`Microsoft.AspNetCore.Authentication.JwtBearer`（第 6 段），web 表單用 TanStack Form（`@tanstack/react-form`，第 7 段）。實作時發現用不到的就不加，並回報。
     - 每段 commit 後直接 push 到 `origin/main`，不再每次另問。
-  - **第 3 段（② 設定與時間）完成**，細部與探測結果見計畫的段 3：
+  - **第 3 段（② 設定與時間）完成**，細部與探測結果見 `56407e4` 版計畫的段 3：
     - 設定：.NET 改用 Options（`AppSettings`：DataAnnotations＋`ValidateOnStart`），設定都在 `Build()` 之後才讀，測試改得到；`Security:BodyLimit:MaxSize` 改名 `BODY_LIMIT_BYTES`。web 的設定集中在 `lib/config.ts`（Zod），`instrumentation.ts` 讓 `next dev` 一啟動就驗；不從 `next.config.ts` 載入，因為 `next typegen` 也載入它，卻不讀 `.env.development`。只有設定模組讀環境變數：Hono 與 web 用 lint，.NET 用 `BannedSymbols.txt` 加一條架構測試（Features、Domain 不依賴 `IConfiguration`）。
     - 時鐘：.NET 注入 `TimeProvider`（Program.cs 註冊自己的 `SystemClock`，`TimeProvider.System` 也禁掉），Hono 用 `deps.clock`；讀系統時間由 `BannedSymbols.txt`（.NET）與 lint（Hono 的 features、domain）擋。「今天」：`time.GetBusinessToday()`、`clock.today()`。
     - 業務時區是 init 的專案常數 `{{BUSINESS_TIME_ZONE}}`（`Asia/Taipei`），寫進兩個 core、web 與 `techstack.md`。.NET 找不到這個時區就拒絕啟動（容器映像可能沒有時區資料，記進 `重構計畫.md` §10）。
     - 讀本機時區：.NET 在 Windows 換不了測試的時區，由 `BannedSymbols.txt` 擋（共 23 條，含把沒帶時區的 `DateTime` 轉成 `DateTimeOffset`；BannedApiAnalyzers 連隱含轉換都認得）。Hono 的測試與 web 的 Playwright 用 `TZ=UTC`：開發機在台北時，用錯時區的 `today()` 只在 `TZ=UTC` 下會紅（突變實測）。
     - 測試：「現在時間是 "yyyy-MM-dd HH:mm"」（業務時區），沒設的 scenario 停在 2000-01-01T00:00Z；core 的基線多一個 `clock.feature`（當地 00:30 與 23:30，「今天」都是那一天）。`NotImplementedException` 也由 `BannedSymbols.txt` 擋。
     - subagent 審查「修完就能 commit」：測試時鐘帶著 +08:00，用 UTC 日期算「今天」的錯寫法照綠，改成先轉 UTC；「現在時間是」改成不分關鍵字；幾處規範與註解照實寫。NSwag 的 `dateType` 帶到第 5 段。
-  - **第 4 段（③ 資料存取）完成**，細部與探測結果見計畫的段 4：
+  - **第 4 段（③ 資料存取）完成**，細部與探測結果見 `56407e4` 版計畫的段 4：
     - 命名：.NET 用 `EFCore.NamingConventions`（`UseSnakeCaseNamingConvention()`），Hono 的 drizzle 設 `casing: 'snake_case'`。.NET 的 `AppDbContext` 不放 `DbSet`、列入受保護；`AppFactory` 不再自己註冊 DbContext，命名與時間的設定只在 Program.cs 一處。
     - 型別與刪除：列舉存文字（.NET 全域轉換，Hono 由 lint 擋 `pgEnum`）；.NET 拿掉 `CascadeDeleteConvention`，外鍵預設不連帶刪除，和 Hono 一樣。
     - 時間與版本由基礎設施填，資料庫不設預設值：.NET 是 `SaveChanges` 的攔截器（`RowStamps`）讀注入的 `TimeProvider`；Hono 是 `rows.ts` 的 `...timestamps`／`...versioned`，由 Drizzle 從 app 的時鐘填，表裡自己寫這三個欄位由 lint 擋。PUT 帶版本：.NET `ExpectVersion`、Hono `updateVersioned`，版本對不上回 409；只改到子列時一樣對父層呼叫，父層的版本照樣檢查、加一。一次更新多筆：.NET 用模板的 `ExecuteStampedUpdateAsync`（`ExecuteUpdate` 由 `BannedSymbols.txt` 禁），Hono 的 `db.update` 本來就會填。
@@ -72,6 +72,7 @@
     - 規範：兩個 core 加上 ORM 筆記與上面的寫法；`csharp.md` 不再建議 `FindAsync`（預設 NoTracking 下讀到的不追蹤，改了不會存）；DBML 範例照 ③ 的慣例改。
     - subagent 審查：第一次在額度用完時中斷，從它的紀錄取出已探測的問題，修正都先確認會紅。Hono 的 `updateVersioned` 只認名叫 `id` 的主鍵；lint 誤擋 `save({ db: tx })`，也沒擋表裡手寫、讀系統時鐘的時間欄位；.NET 的 `db.Update(new …)` 把 `created_at` 寫成 0001-01-01；只改到子列時父層的版本不動，第二個用戶會蓋掉第一個的修改；專案放在另一個 git repo 裡時，報告漏列改過的 migration；Hono 一次新增讀兩次時鐘。
     - 第二次審查「修完就能 commit」，修正都先確認會紅：.NET 的 probe 改走 `AppDbContext` 自己的 model（原本 `AppDbContext` 拿掉慣例照綠）；有 `Version` 的資料不經 `ExpectVersion` 就存檔改成丟錯（原本漏呼叫或直接設版本時，版本檢查悄悄失效）；Hono 的 `updateVersioned` 不寫 body 裡的主鍵與時間；schema 檔的 lint 擋換名的時間欄位與讀時鐘；資料慣例的檢查涵蓋 public 以外的 schema；報告在還沒有 commit 的 repo 裡也能用。使用者決定（2026-12-19）既有的表加唯一鍵或外鍵也列為危險，同一個 migration 建的表不列。
+  - 2026-12-19 清理（使用者要求刪掉不需要的文件與註解）：第 1～4 段加的模板註解照 §D 的規則再清一次：說明寫法、規範已寫或測試已守住的刪掉，其餘縮成一行拿掉就會被改壞的原因；justfile 兩個 migration 指令的說明跟上唯一鍵與外鍵。計畫刪掉已完成各段的細部，只留帶到第 5 段的事與接受不修。
 - A：完成（2026-12-13）。兩輪審查的問題都已修：
   - .NET 測試摘要固定用英文（`DOTNET_CLI_UI_LANGUAGE=en`，寫在 stack 的 `env`）；.NET 檢查拆成架構測試與 scenario 兩項，各自至少 1 個。
   - `git init` 移到所有檢查之後，第一個 commit 失敗時顯示 ⚠ 與修法。

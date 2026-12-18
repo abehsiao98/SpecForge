@@ -16,7 +16,6 @@ const server = serve({ fetch: app.fetch, hostname: config.host, port: config.por
   log('info', { message: `core listening on http://localhost:${info.port}` })
 })
 
-// Stops taking new connections, then waits for the requests in flight.
 const closeServer = (): Promise<Error | undefined> =>
   new Promise((resolve) => {
     server.close(resolve)

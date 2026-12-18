@@ -1,7 +1,5 @@
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.ErrorHandling;
 
-// The `detail` of what the infrastructure answers, in the interface language (techstack.md). A
-// business rejection writes its own.
 public static class ProblemTexts
 {
     public const string Conflict = "資料和現有的資料衝突，請確認後再試。";

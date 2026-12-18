@@ -3,7 +3,6 @@ import type { ValidationTargets } from 'hono'
 import { z } from 'zod'
 import { problemResponse } from './problem.ts'
 
-// Field messages in the interface language (techstack.md), as the web's own validation writes them.
 z.config(z.locales.zhTW())
 
 type Schema = Parameters<typeof sValidator>[1]
@@ -13,7 +12,6 @@ type Issue = {
 }
 
 const VALIDATION_TITLE = 'One or more validation errors occurred.'
-// The media types Hono's own JSON validator accepts.
 const JSON_MEDIA_TYPE = /^application\/([\w.-]+\+)?json$/i
 
 const isJson = (contentType: string | undefined): boolean =>
@@ -36,12 +34,10 @@ export const toFieldErrors = (issues: readonly Issue[]): Record<string, string[]
   return errors
 }
 
-// A JSON route given no body validates `undefined`: an optional body passes.
 export const validate = <Target extends keyof ValidationTargets, S extends Schema>(
   target: Target,
   schema: S,
 ) => {
-  // An async hook makes sValidator declare an async handler, the type jsonValidator below matches.
   const validator = sValidator(target, schema, async (result, c) => {
     if (target === 'json' && !isJson(c.req.header('Content-Type'))) {
       return problemResponse(c, 415)
@@ -56,7 +52,6 @@ export const validate = <Target extends keyof ValidationTargets, S extends Schem
   })
   if (target !== 'json') return validator
   const jsonValidator: typeof validator = async (c, next) => {
-    // Hono caches the body read here, so the validator's own c.req.json() does not read it again.
     if ((await c.req.text()) !== '') return validator(c, next)
     const result = await schema['~standard'].validate(undefined)
     if (result.issues !== undefined) return problemResponse(c, 400)

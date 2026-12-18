@@ -7,9 +7,8 @@ import type { Clock } from '../../src/infrastructure/time/clock.ts'
 export class AppWorld extends World {
   app: Hono | undefined
   db: Database | undefined
-  // The app's clock reads `now`, which 現在時間是… sets. Until then it stands at 2000-01-01T00:00Z, so a
-  // scenario does not turn red once a date in it has passed.
   clock: Clock | undefined
+  // Until 現在時間是… sets it, so a scenario does not turn red once its dates have passed.
   now = Temporal.Instant.from('2000-01-01T00:00:00Z')
   response: Response | undefined
 }

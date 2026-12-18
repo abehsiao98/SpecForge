@@ -5,8 +5,7 @@ using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
 namespace {{PROJECT_NAMESPACE}}.Tests.Architecture;
 
-// BannedSymbols.txt bans reading the environment everywhere; IConfiguration is Program.cs's to read,
-// which a banned API cannot say.
+// IConfiguration is Program.cs's to read, which BannedSymbols.txt cannot say.
 public sealed class SettingsTests
 {
     private static readonly ArchUnitNET.Domain.Architecture Architecture =

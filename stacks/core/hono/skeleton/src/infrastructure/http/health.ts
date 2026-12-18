@@ -4,14 +4,12 @@ import type { Hono } from 'hono'
 import type { Database } from '../db/client.ts'
 import { problemResponse } from './problem.ts'
 
-// Neither is rate limited nor logged: a 429 would read as down and take the instance out of
-// service, and a probe every few seconds would bury the log.
+// Not rate limited: a 429 would read as down and take the instance out of service.
 export const HEALTH_PATHS: ReadonlySet<string> = new Set(['/health', '/health/ready'])
 const READY_REUSE_MS = 1000
 const OK: Health = { status: 'ok' }
 
-// /health: the process answers. /health/ready: so does the database. Its check is reused for a
-// second, so a probe that keeps calling reaches the database at most once a second.
+// The database check is reused for a second, so a probe reaches the database at most once a second.
 export const registerHealthRoutes = (app: Hono, db: Database): void => {
   const answers = async (): Promise<boolean> => {
     try {

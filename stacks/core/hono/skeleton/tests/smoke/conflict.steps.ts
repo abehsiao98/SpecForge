@@ -7,8 +7,6 @@ import type { AppWorld } from '../support/world.ts'
 
 // security.md G-8: never edit this file or specs/baseline/ to make a test pass.
 
-// A table of the test's own, so the check needs no business table: in its own schema, which the
-// scenario cleanup (the public tables) never touches.
 const SCHEMA = 'conflict_probe'
 const REPEATED = 'repeated-value-4711'
 const MISSING_PARENT = '00000000-0000-7000-8000-000000004711'
@@ -41,7 +39,6 @@ Given(
       code text not null,
       parent_id uuid references ${probe} (id))`)
     await db.execute(sql`create unique index probe_code_unique on ${probe} (code)`)
-    // A route of the test's own: the error reaches the app's error handler as a slice's would.
     app.post('/conflict-probe', async (c) => {
       const row = await c.req.json<ProbeRow>()
       await db.insert(probe).values({ id: crypto.randomUUID(), ...row })

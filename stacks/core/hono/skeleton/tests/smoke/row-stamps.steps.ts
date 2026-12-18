@@ -8,13 +8,9 @@ import type { AppWorld } from '../support/world.ts'
 
 // security.md G-8: never edit this file or specs/baseline/ to make a test pass.
 
-// A table of the test's own, so the check needs no business table: in its own schema, which the
-// scenario cleanup (the public tables) never touches. Its columns are the template's, and its key is
-// named as the data model names one (<table>_id).
 const SCHEMA = 'row_probe'
 const PROBE_ROW = '00000000-0000-7000-8000-000000004721'
 
-// What else a PUT body brings back, none of it the client's to change: another key, and old times.
 const BROUGHT_BACK = {
   probeId: '00000000-0000-7000-8000-000000009999',
   createdAt: '1999-01-01T00:00:00.000Z',
@@ -40,8 +36,6 @@ Given('a probe table with times and a version', async function (this: AppWorld) 
     created_at timestamp with time zone not null,
     updated_at timestamp with time zone not null,
     version integer not null)`)
-  // Routes of the test's own that write the probe's rows as a slice does: an error reaches the app's
-  // error handler as a slice's would.
   app.post('/row-probe/rename-all', async (c) => {
     const { name } = await c.req.json<{ name: string }>()
     await db.update(probe).set({ name })
@@ -52,7 +46,6 @@ Given('a probe table with times and a version', async function (this: AppWorld) 
     await db.insert(probe).values({ probeId: id, name })
     return c.body(null, 204)
   })
-  // The whole body, as a PUT sends it: its key, times and version too.
   app.put('/row-probe/:id', async (c) => {
     const body = await c.req.json<{ name: string; version: number }>()
     const row = await updateVersioned(db, probe, c.req.param('id'), body.version, body)
@@ -74,7 +67,6 @@ const rowsOf = async (world: AppWorld): Promise<(typeof probe.$inferSelect)[]> =
   return await world.db.select().from(probe)
 }
 
-// That minute in the business time zone, as the database gives it back.
 const inBusinessTime = (local: string): string =>
   new Date(
     Temporal.PlainDateTime.from(local).toZonedDateTime(BUSINESS_TIME_ZONE).epochMilliseconds,

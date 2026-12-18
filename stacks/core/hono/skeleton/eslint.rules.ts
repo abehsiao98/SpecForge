@@ -1,8 +1,6 @@
 import sharedConfig from '@{{PROJECT_NAME}}/eslint-config'
 import boundaries from 'eslint-plugin-boundaries'
 
-// Unannotated: typescript-eslint's type misfits Linter.Config under exactOptionalPropertyTypes.
-
 // A later block replaces a rule's option list, so each list below repeats the earlier bans.
 const enumBan = {
   selector: 'TSEnumDeclaration',
@@ -15,9 +13,6 @@ const rawSqlExecuteBan = {
   message: 'Give db.execute() a sql`…` template; a string runs as raw SQL (security.md G-7).',
 }
 
-// db.transaction(async (tx) => ...) is the only transaction: db inside it runs outside it, and one
-// begun in SQL escapes Drizzle's rollback. A key named db is no use of it: save({ db: tx }). The
-// callback is written in the call, where these bans see it.
 const transactionBans = [
   {
     selector: 'CallExpression[callee.property.name="transaction"] > Identifier.arguments',
@@ -36,8 +31,6 @@ const transactionBans = [
   },
 ]
 
-// A table's times and version come only from db/rows.ts, which fills them from the app's clock: no
-// column of a schema file takes their key or their name, and no schema file reads a clock.
 const ROW_COLUMN = '/^(created_?at|updated_?at|version)$/i'
 const ROW_COLUMN_MESSAGE =
   'Spread ...timestamps, and ...versioned for a table a PUT changes (db/rows.ts): the app fills them from its clock.'
@@ -52,7 +45,6 @@ const rowColumnBans = [
   },
 ]
 
-// A PostgreSQL enum needs a migration for each new value (techstack.md 設計慣例).
 const pgEnumBan = {
   name: 'drizzle-orm/pg-core',
   importNames: ['pgEnum'],
@@ -79,7 +71,6 @@ const sqlRawBan = {
   message: 'No raw SQL in product code (security.md G-7).',
 }
 
-// Only server.ts reads the environment: it hands process.env to loadConfig, which checks it.
 const ENV_MESSAGE = 'Read settings from deps.config: config.ts checks them when the app starts.'
 const envBan = { object: 'process', property: 'env', message: ENV_MESSAGE }
 const envImportBans = ['process', 'node:process'].map((name) => ({
@@ -88,7 +79,6 @@ const envImportBans = ['process', 'node:process'].map((name) => ({
   message: ENV_MESSAGE,
 }))
 
-// Business code reads the time from deps.clock, which the tests set (現在時間是…).
 const CLOCK_MESSAGE = 'Read the time from deps.clock: clock.today() for the business date.'
 const clockPropertyBans = [
   { object: 'Date', property: 'now', message: CLOCK_MESSAGE },
@@ -105,7 +95,6 @@ const schemaClockBans = {
   properties: clockPropertyBans.map((ban) => ({ ...ban, message: SCHEMA_CLOCK_MESSAGE })),
 }
 
-// arguments.length>0: c.notFound() in a handler takes no argument and stays allowed.
 const sliceHookBan = {
   selector: 'CallExpression[callee.property.name=/^(use|onError|notFound)$/][arguments.length>0]',
   message:

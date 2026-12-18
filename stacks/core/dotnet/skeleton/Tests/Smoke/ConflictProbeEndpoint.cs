@@ -6,9 +6,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace {{PROJECT_NAMESPACE}}.Tests.Smoke;
 
-// POST /conflict-probe adds a probe row, DELETE /conflict-probe/<id> removes one. It runs after the
-// app's own pipeline, inside its exception handler, so the database's error reaches
-// AppExceptionHandler as a slice's would.
 public sealed class ConflictProbeEndpoint : IStartupFilter
 {
     public const string Path = "/conflict-probe";

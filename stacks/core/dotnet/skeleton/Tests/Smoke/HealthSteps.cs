@@ -19,7 +19,6 @@ public sealed class HealthSteps(AppFactory factory, ResponseContext context)
         // No-op: AppFactory boots the server via WebApplicationFactory
     }
 
-    // ""([^""]*)"", not ""(.*)"": a greedy group also matches a longer SecurityBaselineSteps sentence.
     [When(@"I send a GET request to ""([^""]*)""")]
     public async Task WhenISendAGetRequestTo(string path)
     {
@@ -28,12 +27,8 @@ public sealed class HealthSteps(AppFactory factory, ResponseContext context)
         context.Body = await context.Response.Content.ReadAsStringAsync();
     }
 
-    // Nothing listens on port 1: the connection is refused at once on Linux, after about 2 seconds on
-    // Windows.
     private const string Unreachable = "Host=127.0.0.1;Port=1;Database=none;Username=none;Password=none";
 
-    // The database goes away once the app has started: in Development it applies the migrations first.
-    // Each scope builds its DbContext options anew, so the switch reaches the next one.
     [When(@"I send a GET request to ""([^""]*)"" while the database cannot be reached")]
     public async Task WhenISendAGetRequestWithoutTheDatabase(string path)
     {

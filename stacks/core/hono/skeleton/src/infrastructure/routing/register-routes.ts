@@ -4,13 +4,11 @@ import { pathToFileURL } from 'node:url'
 import type { Hono } from 'hono'
 import type { AppDeps, RouteFactory } from './types.ts'
 
-// <Feature>/<Action>/route.ts: nothing shallower, nothing deeper.
 const ROUTE_FILE = /^[^/]+\/[^/]+\/route\.ts$/
 
 const hasRouteFactory = (mod: unknown): mod is { readonly route: RouteFactory } =>
   typeof mod === 'object' && mod !== null && 'route' in mod && typeof mod.route === 'function'
 
-// Auto-mounted, so adding a feature never edits app.ts and parallel slices never collide.
 export const registerFeatureRoutes = async (
   app: Hono,
   deps: AppDeps,

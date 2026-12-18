@@ -26,18 +26,15 @@ import { log, traceIdOf } from './infrastructure/http/trace.ts'
 import { registerFeatureRoutes } from './infrastructure/routing/register-routes.ts'
 import type { AppDeps } from './infrastructure/routing/types.ts'
 
-// A route still running then answers 504; the database's own timeouts (db/client.ts) end its query.
 const REQUEST_TIMEOUT_MS = 30_000
 
-// The Tier 1 pipeline (security.md §0).
 export const createApp = async (deps: AppDeps): Promise<Hono> => {
   const { config, db, clock } = deps
   setRowClock(clock)
   const app = new Hono()
 
   app.onError((error, c) => {
-    // Drop the route's headers but CORS (the browser must still read the error): a Set-Cookie or ETag
-    // set before the failure does not belong on it.
+    // Drop the route's headers but CORS: a Set-Cookie or ETag set before the failure must not go out.
     for (const name of [...c.res.headers.keys()]) {
       if (!name.startsWith('access-control-')) c.res.headers.delete(name)
     }

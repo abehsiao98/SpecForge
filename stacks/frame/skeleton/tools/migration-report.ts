@@ -1,13 +1,9 @@
-// Lists the migrations added, changed or removed since a commit and, in each, what loses data or needs
-// the rows already there seen to first. It only lists, and never fails on what it finds: a change the
-// user agreed to is fine, and what becomes of the old rows is theirs to decide.
-//   node tools/migration-report.ts [<commit>]   (default HEAD: what is not committed yet)
+// It only lists and never fails on what it finds: the user decides what becomes of the existing rows.
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-// One core's migrations, as its stack declares them: init writes them to migrations.json.
 export type MigrationRules = {
   readonly slot: string
   readonly files: readonly string[]
@@ -26,7 +22,6 @@ export const isMigration = (path: string, rules: MigrationRules): boolean => {
   return matches(rules.files) && !matches(rules.except)
 }
 
-// What in a migration's text loses data or needs the rows already there seen to first.
 export const risksIn = (text: string, rules: MigrationRules): readonly string[] => {
   const change = rules.until === undefined ? text : (text.split(rules.until)[0] ?? text)
   return rules.risks.filter((risk) => new RegExp(risk.source, risk.flags).test(change)).map((risk) => risk.means)
@@ -66,7 +61,6 @@ const baseOf = (commit: string): string =>
     ? git(['hash-object', '-t', 'tree', '--stdin']).trim()
     : commit
 
-// Every file added, changed or removed since the commit, the uncommitted and untracked ones included.
 const changesSince = (commit: string): readonly Change[] => {
   // --relative: paths from the project, also when it sits inside a larger repository.
   const fields = git(['diff', '--name-status', '--no-renames', '--relative', '-z', baseOf(commit), '--']).split('\0')

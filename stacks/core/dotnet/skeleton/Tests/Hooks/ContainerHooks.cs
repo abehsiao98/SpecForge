@@ -30,7 +30,6 @@ public static partial class ContainerHooks
         }
     }
 
-    // The development database's image (compose.yaml), so the tests and `just dev` run one PostgreSQL.
     private static string DevelopmentImage()
     {
         for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)

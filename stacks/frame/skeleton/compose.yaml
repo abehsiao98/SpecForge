@@ -1,4 +1,3 @@
-# 開發用資料庫（just db、just dev）與 web 測試用資料庫（db-test）。core 的測試讀這裡的映像，各處跑同一版 PostgreSQL。
 name: {{PROJECT_NAME}}
 
 x-postgres: &postgres
@@ -18,11 +17,10 @@ services:
     # 只開給本機：每個專案的密碼都一樣
     ports:
       - "127.0.0.1:5432:5432"
-    # 18 起資料目錄改到 /var/lib/postgresql/18/docker：升級時這裡和 db-test 的 tmpfs 都要改成 /var/lib/postgresql
+    # PostgreSQL 18 起改掛 /var/lib/postgresql（db-test 的 tmpfs 也是）
     volumes:
       - db-data:/var/lib/postgresql/data
 
-  # 資料只在記憶體：web 測試每次重建它
   db-test:
     <<: *postgres
     ports:

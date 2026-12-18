@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import { getHealth } from '../../lib/api'
 
-// Calls the core from the browser; the web smoke test checks the whole path with it.
 const BackendStatusPage = () => {
   const [status, setStatus] = useState('…')
   useEffect(() => {

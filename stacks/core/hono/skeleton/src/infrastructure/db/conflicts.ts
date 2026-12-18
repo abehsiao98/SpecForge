@@ -2,16 +2,11 @@ import { DrizzleQueryError } from 'drizzle-orm'
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core'
 import { DatabaseError } from 'pg'
 
-// The PostgreSQL errors the infrastructure answers with 409 (security.md §6).
 export const UNIQUE_VIOLATION = '23505'
 export const FOREIGN_KEY_VIOLATION = '23503'
 
 const fields = new Map<string, string>()
 
-// Called in a table's schema file, beside the table: a value repeated in one of its unique indexes or
-// constraints answers 409 with the request field in `errors`, which the web shows on that field.
-//   reportConflictsOn(users, { users_email_unique: 'email' })
-// A name the table has no unique index or constraint of stops the app when it loads.
 export const reportConflictsOn = (
   table: PgTable,
   uniqueFields: Readonly<Record<string, string>>,
@@ -33,9 +28,7 @@ export const reportConflictsOn = (
 export const conflictField = (constraint: string | undefined): string | undefined =>
   constraint === undefined ? undefined : fields.get(constraint)
 
-// The first error of this class in the chain: Drizzle wraps the database's error in `cause`, and so
-// may a route that turned a Result back into an exception. Stops at an error it has seen: a chain can
-// loop, and this runs inside onError.
+// Stops at an error it has seen: a cause chain can loop, and this runs inside onError.
 export const causeOf = <T extends Error>(
   error: unknown,
   type: new (...args: never[]) => T,
@@ -50,10 +43,7 @@ export const causeOf = <T extends Error>(
   return undefined
 }
 
-// What the log keeps of a failed query: never a value from the data (security.md §6). Not the
-// database error's message or detail, which can quote a value, nor Drizzle's message, which lists the
-// query's parameters: the query itself (placeholders only), the database's code and where it failed,
-// or else the error Drizzle wraps (a pool or network failure).
+// No value from the data: not the database's message or detail, nor Drizzle's, which lists the parameters.
 export const queryLogFields = (error: unknown): Readonly<Record<string, unknown>> | undefined => {
   const wrapper = causeOf(error, DrizzleQueryError)
   const database = causeOf(error, DatabaseError)

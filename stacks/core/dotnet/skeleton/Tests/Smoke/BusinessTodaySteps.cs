@@ -11,7 +11,6 @@ namespace {{PROJECT_NAMESPACE}}.Tests.Smoke;
 [Binding]
 public sealed class BusinessTodaySteps(AppFactory factory)
 {
-    // The app's own clock, so the step also checks that the scenario's time reaches the app.
     [Then(@"today's date in the business time zone should be ""([^""]*)""")]
     public void ThenTodaysDateShouldBe(string date)
     {

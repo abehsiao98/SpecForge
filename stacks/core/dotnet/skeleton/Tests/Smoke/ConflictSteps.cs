@@ -19,7 +19,6 @@ namespace {{PROJECT_NAMESPACE}}.Tests.Smoke;
 public sealed class ConflictSteps(AppFactory factory, ResponseContext context)
 {
     private const string Repeated = "repeated-value-4711";
-    // Test hooks are exempt from the raw SQL ban (security.md G-7).
     private const string DropProbeSchema = "DROP SCHEMA IF EXISTS " + ConflictProbeContext.Schema + " CASCADE";
     private static readonly Guid MissingParent = Guid.Parse("00000000-0000-7000-8000-000000004711");
     private static readonly Guid Parent = Guid.Parse("00000000-0000-7000-8000-000000004712");
@@ -30,7 +29,6 @@ public sealed class ConflictSteps(AppFactory factory, ResponseContext context)
     public async Task GivenAProbeTable(string field)
     {
         Assert.Equal("code", field);
-        // The app as it is, plus the probe's table and its endpoint.
         _probeApp = factory.WithWebHostBuilder(builder => builder.ConfigureServices(services =>
         {
             services.AddDbContext<ConflictProbeContext>(options => options.UseNpgsql(ContainerHooks.ConnectionString));

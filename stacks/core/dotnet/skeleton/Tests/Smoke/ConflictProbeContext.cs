@@ -3,8 +3,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace {{PROJECT_NAMESPACE}}.Tests.Smoke;
 
-// The conflict probe's table, in a schema of its own, which the scenario cleanup (ScenarioHooks
-// empties public) never touches.
 public sealed class ConflictProbeContext(DbContextOptions<ConflictProbeContext> options) : DbContext(options)
 {
     public const string Schema = "conflict_probe";

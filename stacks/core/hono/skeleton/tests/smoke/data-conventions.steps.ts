@@ -3,11 +3,8 @@ import { Then } from '@cucumber/cucumber'
 import { type SQL, sql } from 'drizzle-orm'
 import type { AppWorld } from '../support/world.ts'
 
-// security.md G-8: never edit this file or specs/baseline/ to make a test pass. Each query lists what
-// breaks a convention in the migrated test database (the BeforeAll hook migrates it).
+// security.md G-8: never edit this file or specs/baseline/ to make a test pass.
 
-// Every schema but the database's own and the tests' probes; "__" starts the migration history's
-// name. A view is no table.
 const DATA_TABLES = sql`
   with data as (
     select table_schema, table_name from information_schema.tables
@@ -43,8 +40,6 @@ const LOOSE_VERSIONS = sql`
     and (c.data_type <> 'integer' or c.is_nullable <> 'NO' or c.column_default is not null)
   order by 1`
 
-// An index serves a foreign key when its first columns are the key's, in any order; a partial one
-// does not.
 const KEYS_WITHOUT_INDEX = sql`
   select c.conrelid::regclass::text || ' ' || c.conname as found
   from pg_constraint c

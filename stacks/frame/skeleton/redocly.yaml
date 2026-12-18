@@ -3,5 +3,4 @@ extends:
 rules:
   # The contract is a codegen source: each client sets the API base URL itself.
   no-empty-servers: off
-  # An internal product API needs no license.
   info-license: off

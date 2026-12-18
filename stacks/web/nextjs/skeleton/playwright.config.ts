@@ -2,13 +2,11 @@ import { defineConfig, devices } from '@playwright/test'
 import { defineBddConfig } from 'playwright-bdd'
 
 const testDir = defineBddConfig({
-  // The features live outside apps/web; the generated tests mirror their paths below specs/.
   featuresRoot: '../../specs',
   features: [
     '../../specs/truth/features/web/**/*.feature',
     '../../specs/baseline/web/**/*.feature',
   ],
-  // fixtures.ts must be listed: bddgen imports the custom `test` from it ("Can't guess test instance" otherwise).
   steps: ['e2e/fixtures.ts', 'e2e/hooks.ts', 'e2e/steps/**/*.ts'],
 })
 
@@ -21,8 +19,7 @@ export default defineConfig({
   globalTeardown: './e2e/teardown.ts',
   // Every scenario empties the test database, so no two may run at once.
   workers: 1,
-  // Not the business's time zone, here and for the web server below: a time shown or read in the
-  // browser's or the server's time zone fails here, not only for a user elsewhere.
+  // Not the business's time zone: a time shown or read in the browser's or the server's fails here too.
   use: { baseURL: WEB, timezoneId: 'UTC' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [

@@ -7,10 +7,6 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace {{PROJECT_NAMESPACE}}.Tests.Smoke;
 
-// Writes the probe's rows the way a slice does. POST /row-probe adds one, PUT /row-probe/<id> renames
-// one, bringing the version the client read, and POST /row-probe/rename-all renames every row at once.
-// It runs after the app's own pipeline, inside its exception handler, so a version that moved on
-// reaches AppExceptionHandler as a slice's would.
 public sealed class RowProbeEndpoint : IStartupFilter
 {
     public const string Path = "/row-probe";
@@ -69,5 +65,4 @@ public sealed class RowProbeEndpoint : IStartupFilter
     };
 }
 
-// A rename: the new name and, for one row, the version the client read.
 public sealed record RowProbeChange(string Name, int Version);

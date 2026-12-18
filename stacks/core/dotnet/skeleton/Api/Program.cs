@@ -16,7 +16,6 @@ using Health = {{PROJECT_NAMESPACE}}.Generated.Health;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Read after Build(), so the tests can set any of them; a wrong one stops the app when it starts.
 builder.Services.AddOptions<AppSettings>()
     .Bind(builder.Configuration)
     .ValidateDataAnnotations()
@@ -26,11 +25,8 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddEndpointModules();
 
-// A client cannot pick the trace id: hosting starts every request's trace afresh (RequestLog).
 builder.Services.AddSingleton<DistributedContextPropagator, IgnoreIncomingTraceContext>();
 
-// After 30 seconds a request's CancellationToken fires and it answers 504 ProblemDetails: an endpoint
-// stops then only where it passes the token on (EF Core's queries do).
 builder.Services.AddRequestTimeouts(options =>
     options.DefaultPolicy = new RequestTimeoutPolicy { Timeout = TimeSpan.FromSeconds(30) });
 
@@ -40,8 +36,6 @@ builder.Services.AddDbContext<AppDbContext>((sp, options) =>
         .UseSnakeCaseNamingConvention()
         .AddInterceptors(sp.GetRequiredService<RowStamps>()));
 
-// The only clock: every other way to read the time is banned (BannedSymbols.txt), so the tests can
-// set this one.
 builder.Services.AddSingleton<TimeProvider, SystemClock>();
 builder.Services.AddSingleton<ReadinessCheck>();
 builder.Services.AddValidation();
@@ -103,8 +97,7 @@ builder.Services.AddRateLimiter(options =>
 var app = builder.Build();
 var settings = app.Services.GetRequiredService<IOptions<AppSettings>>().Value;
 
-// So `just dev` and the tests, whose host is Development too, run the current schema. EF Core
-// refuses to migrate a model changed without a migration.
+// So `just dev` and the tests (Development too) run the current schema.
 if (app.Environment.IsDevelopment())
 {
     await using var scope = app.Services.CreateAsyncScope();
@@ -116,7 +109,6 @@ app.UseMiddleware<RequestLog>();
 
 app.UseExceptionHandler();
 
-// Errors that leave no body (unknown route, malformed JSON, 415, 413, 504) get a ProblemDetails body too.
 app.UseStatusCodePages();
 
 // No UseHttpsRedirection: TLS ends at the proxy in front of the app.
@@ -145,7 +137,6 @@ app.Use(async (context, next) =>
         headers["X-Permitted-Cross-Domain-Policies"] = "none";
         // A pure JSON API: an endpoint that serves HTML needs its own CSP.
         headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
-        // Nothing is cached unless the endpoint says so (security.md §3).
         if (headers.CacheControl.Count == 0)
         {
             headers.CacheControl = "no-store";
@@ -160,7 +151,6 @@ app.UseCors();
 
 app.UseRateLimiter();
 
-// Kestrel limits only a body that is read, and the test server none: check the declared size here.
 app.Use(async (context, next) =>
 {
     if (context.Request.ContentLength > settings.BodyLimitBytes)
@@ -176,8 +166,7 @@ app.Use(async (context, next) =>
 
 app.UseRequestTimeouts();
 
-// Not limited: a 429 would read as down and take the instance out of service. Not logged either
-// (RequestLog): a probe every few seconds would bury the rest.
+// Not rate limited: a 429 would read as down and take the instance out of service.
 app.MapGet("/health", () => Results.Ok(new Health { Status = "ok" })).DisableRateLimiting();
 app.MapGet("/health/ready", async (ReadinessCheck readiness) =>
         await readiness.IsReadyAsync()
@@ -189,5 +178,4 @@ app.MapEndpointModules();
 
 app.Run();
 
-// TimeProvider's own members read the system clock.
 file sealed class SystemClock : TimeProvider;
