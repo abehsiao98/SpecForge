@@ -12,8 +12,13 @@ import {
   queryLogFields,
   UNIQUE_VIOLATION,
 } from './infrastructure/db/conflicts.ts'
+import { setRowClock, VersionConflict } from './infrastructure/db/rows.ts'
 import { registerHealthRoutes } from './infrastructure/http/health.ts'
-import { conflictResponse, problemResponse } from './infrastructure/http/problem.ts'
+import {
+  conflictResponse,
+  problemResponse,
+  versionConflictResponse,
+} from './infrastructure/http/problem.ts'
 import { globalRateLimit } from './infrastructure/http/rate-limit.ts'
 import { requestLog } from './infrastructure/http/request-log.ts'
 import { securityHeaders } from './infrastructure/http/security-headers.ts'
@@ -26,7 +31,8 @@ const REQUEST_TIMEOUT_MS = 30_000
 
 // The Tier 1 pipeline (security.md §0).
 export const createApp = async (deps: AppDeps): Promise<Hono> => {
-  const { config, db } = deps
+  const { config, db, clock } = deps
+  setRowClock(clock)
   const app = new Hono()
 
   app.onError((error, c) => {
@@ -41,6 +47,10 @@ export const createApp = async (deps: AppDeps): Promise<Hono> => {
       log('info', { traceId: traceIdOf(c), message: 'Data conflict', ...queryLogFields(error) })
       const unique = database.code === UNIQUE_VIOLATION
       return conflictResponse(c, unique ? conflictField(database.constraint) : undefined)
+    }
+    if (causeOf(error, VersionConflict) !== undefined) {
+      log('info', { traceId: traceIdOf(c), message: 'Version conflict' })
+      return versionConflictResponse(c)
     }
     // Unexpected: log it, answer a generic 500 with no detail and no stack (security.md §6).
     log('error', {

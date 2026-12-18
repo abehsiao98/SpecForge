@@ -19,7 +19,8 @@ esbuild: false # 來自 drizzle-kit（含其 @esbuild-kit/esm-loader）：平台
 protobufjs: false # 來自 @testcontainers/postgresql → dockerode → @grpc/proto-loader：postinstall 只做版本檢查
 ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH 連遠端 Docker 時用到，原生加速可選`,
   },
-  // The Tier 1 pipeline, the baseline steps, the test harness and the lint, type and test settings.
+  // The Tier 1 pipeline, the row stamps, the migrations, the baseline steps, the test harness and the
+  // lint, type and test settings.
   protected: [
     'src/app.ts',
     'src/server.ts',
@@ -27,6 +28,9 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
     'src/infrastructure/db/client.ts',
     'src/infrastructure/db/conflicts.ts',
     'src/infrastructure/db/migrate.ts',
+    'src/infrastructure/db/rows.ts',
+    // Written by `just migration`; a hand edit (a value for the rows already there) is the user's call.
+    'drizzle/**',
     // Where migrations go and how names are cased: the migration check reads it too.
     'drizzle.config.ts',
     'src/infrastructure/http/**',
@@ -41,7 +45,27 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
   ],
   test: 'pnpm --filter core test:bdd',
   dev: 'pnpm --filter core dev',
-  migration: 'pnpm --filter core exec drizzle-kit generate --name {{name}}',
+  migration: {
+    add: 'pnpm --filter core exec drizzle-kit generate --name {{name}}',
+    // drizzle/meta/ holds drizzle-kit's journal and snapshots.
+    files: ['drizzle/*.sql'],
+    risks: [
+      { pattern: /\bDROP TABLE\b/i, means: '刪除資料表：表裡的資料一起刪掉' },
+      { pattern: /\bDROP COLUMN\b/i, means: '刪除欄位：欄位裡的資料一起刪掉' },
+      { pattern: /\bRENAME (TO|COLUMN)\b/i, means: '改資料表或欄位的名稱：還用舊名稱的查詢會失敗' },
+      { pattern: /\bSET DATA TYPE\b/i, means: '改欄位的型別：舊資料可能轉不過去' },
+      { pattern: /\bSET NOT NULL\b/i, means: '選填欄位改成必填：舊資料裡沒有值的要先補值' },
+      // Each statement ends at its semicolon; with a DEFAULT in it, the old rows take that value.
+      {
+        pattern: /\bADD COLUMN\b(?![^;]*\bDEFAULT\b)[^;]*\bNOT NULL\b/i,
+        means: '既有的資料表加必填欄位：舊資料要補值，否則套用時失敗',
+      },
+      {
+        pattern: /\bADD COLUMN\b(?=[^;]*\bDEFAULT\b)[^;]*\bNOT NULL\b/i,
+        means: '既有的資料表加必填欄位：舊資料都填入預設值，確認這個值對它們是對的',
+      },
+    ],
+  },
   testServer: {
     run: 'pnpm --filter core start',
     env: {

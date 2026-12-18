@@ -252,6 +252,7 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.ok(dotnetSettings.includes('"Edit(/services/core/**/.editorconfig)"'))
   assert.ok(dotnetSettings.includes('"Edit(/global.json)"'))
   assert.ok(dotnetSettings.includes('"Edit(/services/core/Api/Program.cs)"'))
+  assert.ok(dotnetSettings.includes('"Edit(/services/core/**/Infrastructure/Data/Migrations/**)"'))
   assert.ok(dotnetSettings.includes('"Bash(dotnet add *package *)"'))
   assert.ok(dotnetSettings.includes('"PowerShell(dotnet add *package *)"'))
   assert.ok(dotnetSettings.includes('"Bash(dotnet tool install*)"'))
@@ -280,7 +281,18 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.match(text('justfile'), /\naudit:\n {4}-pnpm audit\n$/)
   assert.match(text('justfile'), /\n\[parallel\]\n\[private\]\nservers: dev-core dev-web\n/)
   assert.match(text('justfile'), /\ndev-core:\n {4}pnpm --filter core dev\n\n# .*\ndev-web:\n {4}pnpm --filter web dev\n/)
-  assert.match(text('justfile'), /\nmigration name:\n {4}pnpm --filter core exec drizzle-kit generate --name \{\{name\}\}\n/)
+  assert.match(
+    text('justfile'),
+    /\nmigration name:\n {4}pnpm --filter core exec drizzle-kit generate --name \{\{name\}\}\n {4}node tools\/migration-report\.ts\n/,
+  )
+  assert.match(text('justfile'), /\nmigration-report since='HEAD':\n {4}node tools\/migration-report\.ts \{\{since\}\}\n/)
+  // The report reads the core's migrations from here; a pattern goes as its source and flags.
+  const [migrations] = JSON.parse(text('tools/migrations.json')) as { slot: string; files: string[]; risks: { source: string; flags: string }[] }[]
+  assert.equal(migrations?.slot, 'services/core')
+  assert.deepEqual(migrations?.files, ['drizzle/*.sql'])
+  assert.ok(migrations?.risks.some((risk) => risk.source === '\\bDROP TABLE\\b' && risk.flags === 'i'))
+  assert.ok(ask.includes('Edit(/tools/**)'))
+  assert.ok(ask.includes('Edit(/services/core/drizzle/**)'))
   assert.match(
     text('justfile'),
     /\n\[private\]\ncore-for-tests \$NODE_ENV='development' \$PORT='5100' \$DATABASE_URL='postgres:\/\/postgres:dev-only-postgres-password@localhost:5433\/my_shop_dev' \$CORS_ORIGIN='http:\/\/localhost:3100': db-test\n {4}pnpm --filter core start\n/,

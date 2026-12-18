@@ -36,6 +36,22 @@ export type TestServer = { readonly run: string; readonly env: Readonly<Record<s
 
 export type Spec = readonly [name: string, spec: string]
 
+// What in a migration loses data or needs a value for the rows already there, and in plain words
+// (the interface language) what it does. A change the user agreed to is fine: `just migration` and
+// `just migration-report` only list these (frame/skeleton/tools/migration-report.ts).
+export type MigrationRisk = { readonly pattern: RegExp; readonly means: string }
+
+export type Migration = {
+  // Adds a migration for the data model's changes (`just migration <name>`), `{{name}}` being its name.
+  readonly add: string
+  // The migration files, as globs from the slot, but `except`: what the tool writes beside them.
+  readonly files: readonly string[]
+  readonly except?: readonly string[]
+  // Where the change ends in a file, when what follows undoes it (EF Core's Down).
+  readonly until?: string
+  readonly risks: readonly MigrationRisk[]
+}
+
 // One package ecosystem's version files. The stacks write exact versions and init copies them, so a
 // source only says which files it owns and finds any version in them still written as a range.
 export type PackageSource = {
@@ -94,9 +110,8 @@ export type StackDefinition = {
   readonly test: string
   // This end's dev server, for `just dev`, which starts the development database first.
   readonly dev: string
-  // Adds a migration for the data model's changes (`just migration <name>`), `{{name}}` being its
-  // name. Every core has one: the core holds the database.
-  readonly migration?: string
+  // Every core has one: the core holds the database.
+  readonly migration?: Migration
   // Every core has one, for the web tests.
   readonly testServer?: TestServer
   readonly install: readonly string[]
@@ -172,7 +187,21 @@ const frameProblems = (frame: Partial<FrameDefinition> | undefined): readonly st
     ignore: isTextList(frame?.ignore),
   })
 
-const isMigration = (value: unknown): boolean => isText(value) && value.includes('{{name}}')
+const isMigration = (value: unknown): boolean => {
+  const migration = value as Partial<Migration> | undefined
+  const risks = migration?.risks
+  return (
+    isText(migration?.add) &&
+    migration.add.includes('{{name}}') &&
+    isTextList(migration.files) &&
+    (migration.files?.length ?? 0) > 0 &&
+    (migration.except === undefined || isTextList(migration.except)) &&
+    (migration.until === undefined || isText(migration.until)) &&
+    Array.isArray(risks) &&
+    risks.length > 0 &&
+    risks.every((risk: Partial<MigrationRisk> | undefined) => risk?.pattern instanceof RegExp && isText(risk.means))
+  )
+}
 // just gets each variable as a parameter with a single-quoted default, so no quote and no new line.
 const isTestServer = (value: unknown): boolean => {
   const server = value as Partial<TestServer> | undefined

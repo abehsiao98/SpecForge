@@ -2,7 +2,7 @@ Project "generic_ecommerce_storefront" {
   database_type: "PostgreSQL"
   Note: '''
   這份 DBML 描述泛用電商網站中商品、購物車、訂單與配送資訊的資料邊界，並照 techstack.md 的「設計慣例」示範寫法。
-  慣例重點：欄位名 snake_case；時間存 UTC（timestamptz）；列舉存成文字、不用 PostgreSQL 的 enum 型別；每張表都有 created_at／updated_at，由基礎設施自動填（DB 不設 now() 預設）；契約會被 PUT 更新的表另加 version（products、carts、orders、shipments），作為子列的 cart_items、order_items 隨父層一起更新、不自己背 version；字串長度用階梯（代碼／短名稱 64、單行 255、多行 2000）；外鍵與列表會篩選／排序的欄位都加索引。
+  慣例重點：欄位名 snake_case；時間存 UTC（timestamptz）；列舉存成文字、不用 PostgreSQL 的 enum 型別；每張表都有 created_at／updated_at，由基礎設施自動填（DB 不設 now() 預設）；契約會被 PUT 更新的表另加 version（products、carts、orders、shipments），作為子列的 cart_items、order_items 隨父層一起更新、不自己背 version；字串長度用階梯（代碼／短名稱 64、單行 255、多行 2000）；外鍵與列表會篩選／排序的欄位都加索引；外鍵預設不連帶刪除（刪到被引用的資料回 409），要連帶刪除時在關聯寫 [delete: cascade]（cart_items 隨購物車刪除）。
   '''
 }
 
@@ -111,7 +111,7 @@ Table shipments {
   Note: '配送資訊，負責記錄訂單出貨進度、收件人資訊與配送地址。'
 }
 
-Ref: cart_items.cart_id > carts.cart_id
+Ref: cart_items.cart_id > carts.cart_id [delete: cascade]
 Ref: cart_items.product_id > products.product_id
 Ref: orders.cart_id > carts.cart_id
 Ref: order_items.order_id > orders.order_id

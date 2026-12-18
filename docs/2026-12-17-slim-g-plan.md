@@ -328,3 +328,116 @@ git commit -m "feat(G0): scripts/real-run.ts builds a fresh project per core and
     - 部署記進 `重構計畫.md` §10：.NET 的映像要帶時區資料（Alpine 與 chiseled 預設沒有）。
   - 修完後 real-run 全綠（兩個 core 各 2 分鐘，數量同上）。
 - 帶到後面：NSwag 的 `dateType` 改成 `System.DateOnly`（③ 的日期型別）。契約的 `format: date` 現在產生 `DateTimeOffset`，產生的 converter 用 `DateTimeOffset.Parse`，沒帶 offset 的字串依伺服器的時區解讀。和 ④ 的時間解析（只收 `Z`）一起在第 5 段做；產生的程式也受 `BannedSymbols.txt` 檢查，要先改 `dateType` 才能禁 `DateTimeOffset.Parse`。
+
+---
+
+### 段 4：③ 資料存取
+
+照設計文件 §G ③ 做。加一個套件（使用者 2026-12-18 確認）：.NET 的 `EFCore.NamingConventions` 10.0.1。
+
+決定（技術）：
+- **snake_case**：.NET 用 `UseSnakeCaseNamingConvention()`（實測表、欄位、外鍵、索引都轉）；Hono 在 drizzle client 與 `drizzle.config.ts` 設 `casing: 'snake_case'`。
+  - .NET 不在 `AppDbContext` 加 `DbSet`（slice 用 `db.Set<T>()`），表名照 DBML 寫在設定類別的 `ToTable`。`AppDbContext` 從此不必改，列入受保護。
+  - `AppFactory` 不再自己註冊 DbContext：第 3 段起連線字串從 `AppSettings` 拿，測試給的設定就生效，snake_case 與時間的攔截器也只設一處（Program.cs）。
+- **型別**：
+  - .NET 全域把列舉存成文字（`Properties<Enum>().HaveConversion<string>()`，實測產生 `text`），`DateOnly` 存 `date`、`DateTimeOffset` 存 `timestamp with time zone`。
+  - Hono 用 lint 擋 `pgEnum`。
+  - 時間有沒有帶時區，由下面的資料庫檢查擋，兩個 core 一樣。
+- **時間欄位與版本**：
+  - .NET：`SaveChanges` 的攔截器從注入的 `TimeProvider` 填 `CreatedAt`／`UpdatedAt`，更新時不准改 `CreatedAt`；有 `Version` 的實體新增時填 1，並自動設成並行檢查的欄位（`version` 對不上就是 `DbUpdateConcurrencyException`，第 2 段已轉 409）。
+    - 更新帶版本：`.AsTracking()` 讀出來、改、`db.ExpectVersion(entity, request.Version)`。沒追蹤的資料丟錯說明（實測沒追蹤時 `SaveChanges` 什麼都不寫、也不報錯）。`ExpectVersion` 設好要檢查的版本與要寫的版本（加一）：只改到子列時父層自己的欄位沒變，EF Core 本來不更新父層，版本也就沒檢查（第一次審查補上）。有 `Version` 的資料沒經過它就存檔，攔截器丟錯並指向它；app 自己的修改帶讀到的 `entity.Version`（第二次審查補上：漏呼叫，或把請求的版本直接設給 `Version`，版本檢查都會悄悄失效）。
+    - 更新時改到 `CreatedAt` 就丟錯說明。原本突變測試顯示讀出來再改的寫法不會動到它，拿掉了；第一次審查找到 `db.Update(new …)` 會把它寫成 0001-01-01，加回來。第二次審查：已追蹤的資料再 `db.Update` 會把每個欄位標成修改，值沒變的 `CreatedAt` 改成不寫、不丟錯；值變了或是預設值才丟錯。
+    - 一次更新多筆：模板的 `ExecuteStampedUpdateAsync`，會一併更新 `updated_at` 與 `version`。`ExecuteUpdate`／`ExecuteUpdateAsync` 在 `BannedSymbols.txt` 禁掉，只有放那個寫法的檔案在受保護的 `.editorconfig` 放行。用 build 擋，不用架構測試：async 方法的呼叫在編譯器產生的型別裡，BannedApiAnalyzers 在原始碼上就抓得到。
+  - Hono：共用欄位定義 `timestamps`、`versioned`（`infrastructure/db/rows.ts`），和 .NET 一樣自動填、slice 不寫。schema 檔裡自己寫這三個欄位（用它們的 key 或欄位名稱）、讀時鐘，都由 lint 擋（審查補上：手寫的 `$defaultFn(() => new Date())` 讀系統時鐘，lint 與基線原本都綠）。
+    - 時間在 ORM 層從 app 的時鐘填（`createApp` 把 `deps.clock` 交給它），同一個 statement 只讀一次時鐘，新增的兩個時間一樣（審查補上）；`version` 新增時是 1、每次更新在 SQL 裡加一；一次更新多筆也一樣。
+    - 原本想讓漏填時在執行時丟錯、由 slice 寫 `...created(clock)`。實測 drizzle 0.45 的更新不管有沒有給值都會呼叫 `$onUpdateFn`（`pg-core/dialect.js` 的 `buildUpdateSet`），丟錯會讓每個更新都失敗，所以改成自動填。
+  - 兩個 core 的資料庫都不設預設值（時間不用 `now()`）。
+- **樂觀鎖**：
+  - .NET 見上。
+  - Hono 加 `updateVersioned(db, table, id, version, values)`：`where 主鍵 and version`（表的單欄主鍵，名稱不限，例如 `product_id`；審查補上；body 裡的主鍵與時間不寫進去，第二次審查補上），沒更新到就查這筆在不在，在就丟 `VersionConflict`（`onError` 回 409，固定文字和 .NET 一樣），不在就回 `undefined`（slice 回 404）。`security.md` §6 改成兩個 core 都有。
+- **刪除被引用的資料**：.NET 拿掉 EF Core 的 `CascadeDeleteConvention`（實測外鍵變成 NO ACTION，刪除被引用的資料由資料庫擋、第 2 段已轉 409）；要連帶刪除在設定類別明寫 `OnDelete(DeleteBehavior.Cascade)`。Hono 的 drizzle 預設就是 NO ACTION。
+- **資料庫檢查**（基線 `specs/baseline/core/data-conventions.feature`，兩個 core 用同一組 SQL 查套完 migration 的測試資料庫）：
+  - 每張表都有 `created_at`、`updated_at`：帶時區、必填、沒有預設值。
+  - 沒有不帶時區的時間欄位。
+  - `version` 是必填、沒有預設值的整數。
+  - 每個外鍵都有以它的欄位開頭的索引。
+  - 查所有 schema，資料庫自己的與測試自己的（名稱 `_probe` 結尾）除外；名稱 `__` 開頭的表（migration 歷史）與 view 不查；不帶時區的時間也查陣列（第二次審查補上：原本只查 `public`，放在別的 schema 的表整個漏掉）。
+  - 骨架沒有表，這些檢查在 /build 加表後才有作用，靠探測確認會紅。
+- **基線的時間與版本**（`specs/baseline/core/row-stamps.feature`）：
+  - 照第 2 段資料衝突的做法，測試自己在 `row_probe` schema 建表、掛測試用的 endpoint，走模板的寫法：
+    - 新增時的時間是 scenario 設的時間、版本 1。
+    - 更新後時間跟著動、版本加一；沒改到自己的欄位也一樣（審查補上，子列靠它）。
+    - 帶舊版本更新回 409，資料不動。
+    - 一次更新多筆，時間與版本也跟著動。
+  - .NET 的 probe 表放進 `AppDbContext` 自己的 model（`RowProbeModel`），命名、攔截器與慣例都是 app 的：Program.cs 或 `AppDbContext` 拿掉其中任何一個，這裡就紅（第二次審查補上：原本 probe 自己呼叫 `DataConventions`，`AppDbContext` 拿掉時照綠）。probe 表有一個列舉欄位（text）。表用明寫的 SQL 建、欄位名照慣例寫，命名的設定被拿掉時一樣紅。
+  - PUT 送回整筆（另一個主鍵、舊的時間），檢查它們不被寫進去（第二次審查補上）。
+- **交易**：
+  - Hono lint：交易的 callback 裡用 `db`（該用 `tx`；屬性名稱不算，`save({ db: tx })` 照樣可以）；callback 要寫在呼叫裡，用名稱傳進去 lint 看不到裡面（第二次審查補上）；`sql` 樣板裡寫 BEGIN／COMMIT／ROLLBACK／SAVEPOINT。
+  - .NET：`BannedSymbols.txt` 禁 EF Core 的 raw SQL 七個多載（`FromSqlRaw`、`SqlQueryRaw`、`ExecuteSqlRaw(Async)`；實測只寫方法名不帶參數禁不到，要逐一列出；插值字串的 `FromSql`／`ExecuteSql`／`SqlQuery` 照樣能用）。
+- **破壞性 migration**：
+  - registry 的 `migration` 改成物件，寫明：
+    - 產生指令。
+    - 哪些是 migration 檔：EF Core 的快照、drizzle-kit 的 journal 不算。
+    - 哪些寫法會刪改資料或要補值，各一個正則與說明：
+      - .NET：`DropTable`、`DropColumn`、`Rename*`、`AlterColumn`、`AddColumn` 必填。
+      - Hono：`DROP TABLE`、`DROP COLUMN`、`RENAME`、`SET DATA TYPE`、`SET NOT NULL`、`ADD COLUMN … NOT NULL`（有沒有 `DEFAULT` 分成兩種說明，第二次審查補上）。
+  - frame 加 `tools/migration-report.ts`（init 把各 stack 的宣告寫成旁邊的 `migrations.json`），根目錄 `package.json` 加 `"type": "module"`。
+    - `just migration <名稱>` 產生後列出還沒 commit 的 migration。
+    - `just migration-report <起點>`（預設 `HEAD`）列出起點之後新增、修改或刪除的 migration（含還沒 commit 的）；改到或刪掉已有的 migration 也列為危險。
+    - 只列出、永遠不失敗。還沒有 commit 的 repo 跟空樹比（第二次審查補上）。
+  - migration 資料夾列入受保護（指令產生不跳確認，手改要使用者同意）。
+- **ORM 筆記**寫進兩個 core 的規範（設計文件 ③ 列的七條）；`data-plan` 的 DBML 範例照 ③ 的慣例改（時間欄位、`version`、列舉用文字）。
+
+#### Task 4.1：.NET
+- [x] 套件、snake_case、`DataConventions`（不連帶刪除、列舉存文字、`Version` 並行檢查）、`RowStamps`、`RowWrites`（`ExpectVersion`、`ExecuteStampedUpdateAsync`）、`BannedSymbols.txt`（raw SQL、`ExecuteUpdate`）與 `.editorconfig` 的放行；`AppDbContext` 受保護、不放 `DbSet`；`AppFactory` 拿掉自己的 DbContext。
+- [x] 一次性探測：Features 呼叫 `ExecuteUpdateAsync` 與 raw SQL 都是 RS0030；必填關聯的 migration 沒有連帶刪除；列舉欄位是 `text`。
+  - 結果：`ExecuteUpdate`、`ExecuteUpdateAsync` 與 raw SQL 的七個多載逐一寫過，都是 RS0030。產生的 migration 裡表、欄位、外鍵、索引都是 snake_case，必填關聯的外鍵沒寫 `onDelete`（NO ACTION），列舉欄位是 `text`，`version` 是並行檢查的欄位。
+
+#### Task 4.2：Hono
+- [x] `casing`、`rows.ts`、`updateVersioned`、`VersionConflict` 與 `onError` 的 409；lint：`pgEnum`、交易裡用 `db`、SQL 裡的交易指令。
+- [x] 一次性探測：lint 每條都紅。「新增、更新漏了時間在執行時失敗」不做：時間改成自動填（見上面的決定）。
+  - 結果：`pgEnum`、交易的 callback（箭頭函式與 `function` 各一）裡用 `db`、`sql` 裡的 BEGIN／COMMIT 等五種寫法，lint 8 個錯誤。
+  - 實作時補上：upsert（`onConflictDoUpdate`）裡自動加的 `version + 1` 欄位名不明確，PostgreSQL 拒絕（`column reference "version" is ambiguous`），改成帶表名的欄位；探測：upsert 之後版本 2。
+
+#### Task 4.3：基線
+- [x] `data-conventions.feature` 與 `row-stamps.feature`，兩個 core 的步驟。
+- [x] 一次性探測：加一張缺 `created_at`、時間不帶時區、`version` 有預設值、外鍵沒索引的表，各自紅。
+  - 結果：兩個 core 都是 4 個 scenario 紅，訊息指出表與欄位（.NET 用手寫 SQL 的 migration，Hono 用 drizzle-kit 產生的）。複合外鍵有以它開頭的索引時不紅，只有沒索引的那個紅。
+- [x] 突變：攔截器／`updated()` 不加版本、時間改讀系統時鐘、`updateVersioned` 不比版本，基線紅。
+  - 結果：.NET 9 個突變都紅：新增不填版本、更新不加版本、更新不動 `updated_at`、`ExpectVersion` 不收用戶帶來的版本、多筆更新不動版本或時間、`Version` 不是並行檢查的欄位、Program.cs 拿掉攔截器或 snake_case。Hono 8 個都紅：新增的版本不是 1、更新不加版本、更新不動時間、時間讀系統時鐘、`updateVersioned` 不比版本或讓 body 的版本蓋過、`onError` 不回 409、client 不設 snake_case。「更新時改了 `CreatedAt` 不擋」的突變照綠，當時拿掉那道檢查；審查又找到會改到它的寫法（Task 4.6）。
+
+#### Task 4.4：破壞性 migration
+- [x] registry、`tools/migration-report.ts`、init、just 指令、受保護的 migration 資料夾；`scripts/` 加報告的單元測試。
+  - 單元測試 4 個：兩個 core 各自的危險寫法（.NET 的 `Down` 不算）、只算 migration 檔（EF Core 的快照、drizzle-kit 的 journal 不算）、報告列出每個 migration，改到或刪掉已有的另列為危險。
+- [x] 一次性探測：兩個 core 各產生一個刪欄位＋既有表加必填欄位的 migration，`just migration` 列出；改一個已 commit 的 migration，`just migration-report <起點>` 列為危險。
+  - 結果：EF Core 產生的兩個 migration（刪表、改名、改型別；刪欄位＋加必填欄位）原文放進單元測試，都列出，`Down` 不列。Hono 的專案裡，drizzle-kit 產生的刪表、刪欄位、改型別、選填改必填、既有表加必填欄位五條都列出；改掉與刪掉已 commit 的 migration 列為危險；起點不存在時印出 git 的錯誤、exit 1。
+
+#### Task 4.5：規範與文件
+- [x] `dotnet-api.md`、`csharp.md`、`hono-api.md`、`security.md` §6、techstack、DBML 範例、`adding-a-stack.md`（`migration` 的宣告）。
+  - techstack 的慣例（時間欄位、`version` 只給有 PUT 的表）本來就寫好了，不用改。
+- [x] 設計文件 ③ 的條文對齊（raw SQL、`ExecuteUpdate` 改 build 擋），並記下進度。
+
+#### Task 4.6：收尾
+- [x] real-run 全綠 → subagent 審查 → 修完 commit → push
+  - 第一次 real-run 全綠（.NET 2 分鐘：架構測試 7、scenario 23、web 2；Hono 4 分鐘：scenario 23、web 2）。
+  - 第一次審查在額度用完時中斷；從它留下的紀錄取出已經探測過的問題，修正都先確認會紅：
+    - Hono 的 `updateVersioned` 只認名叫 `id` 的主鍵：DBML 範例的主鍵叫 `product_id`，型別檢查就錯（TS2379）。改成找表的單欄主鍵；基線的 probe 表主鍵改叫 `probe_id`，突變「只認 `id`」紅（3 個 scenario）。
+    - Hono lint：交易裡 `save({ db: tx })` 被當成用了 `db`。屬性名稱不算；`db.x`、`deps.db.x`、`save({ db })` 照擋（探測：3 個錯誤都在，`{ db: tx }` 不紅）。
+    - Hono：表裡手寫 `createdAt: timestamp(…).$defaultFn(() => new Date())`，lint 與基線都綠，時間卻讀系統時鐘。schema 檔裡寫 `createdAt`／`updatedAt`／`version`（含 snake_case 與字串鍵）由 lint 擋，要用 `...timestamps`／`...versioned`（探測：4 種寫法都紅，`...timestamps` 不紅）。
+    - .NET：`db.Update(new Entity { … })`（請求整筆蓋上去）加 `ExpectVersion`，`created_at` 被寫成 0001-01-01。`RowStamps` 加回更新時改到 `CreatedAt` 就丟錯並說明寫法（探測：detached 的 `Update` 與 `SetValues(new …)` 都被擋、資料不動；拿掉檢查兩個都紅）。
+    - .NET 規範：`csharp.md` 寫「主鍵查詢用 `FindAsync`」，預設 NoTracking 下讀到的不追蹤、改了不會存（探測：Detached、存了 0 筆）。改成 `FirstOrDefaultAsync`。
+    - 兩個 core：只改到子列（父層自己的欄位沒變）時，.NET 不更新父層，第二個帶同一版本的用戶照樣存進去，蓋掉第一個的修改。`ExpectVersion` 把 `Version` 標成要更新（探測：兩個用戶各改同一筆子列，第二個 409、子列是第一個的值；拿掉那行，第二個存進去）。Hono 的 `updateVersioned` 本來就一定更新。基線加一個 scenario：沒改到自己的欄位，版本照樣加一（.NET 拿掉那行就紅）。規範寫明只改子列時一樣對父層呼叫。
+    - 報告：專案放在另一個 git repo 裡時，`git diff` 的路徑從外層 repo 算起，對不上 `migrations.json`，改過的 migration 沒列出。加 `--relative`（探測：沒加時只列出新增的那個）。
+    - Hono：一次新增讀兩次時鐘，`created_at` 與 `updated_at` 可能差 1 ms。改成同一個 statement 只讀一次（探測：時鐘每讀一次走 1 ms，修前兩筆共讀 4 次，修後兩筆四個時間一樣，下一個 statement 才往前走）。
+    - 接受不修：一個名稱不是 `CreatedAt` 的屬性對到 `created_at` 欄位時不會被填（命名照規範就不會發生）；必填關聯的子列還被追蹤時刪父層，EF Core 先丟例外（500），不是資料庫擋下的 409。
+  - 第二次審查「修完就能 commit」：照規範寫時沒有程式 bug，對照 §G ③ 沒有少做或多做。修正都先確認會紅：
+    - .NET：`AppDbContext` 的慣例接線沒有測試守著：probe 自己呼叫 `DataConventions`，拿掉 `AppDbContext` 的 `ConfigureConventions` 與 `Finish`，31 個全綠。probe 的表改放進 `AppDbContext` 自己的 model（`RowProbeModel`：`ReplaceService<IModelCustomizer>`，表 `ExcludeFromMigrations`），加一個列舉欄位。突變：拿掉 `Finish`，409 的 scenario 紅；拿掉 `ConfigureConventions`，5 個 scenario 紅。
+    - .NET：沒經過 `ExpectVersion` 的更新，版本檢查悄悄失效（探測：漏呼叫照存；`row.Version = 請求的版本` 帶舊版本也照存，蓋掉別人的修改）；已追蹤的資料再 `db.Update`，`CreatedAt` 的檢查擋成 500，訊息也指錯方向。改成 `ExpectVersion` 設好要檢查與要寫的版本，攔截器遇到沒設好的就丟錯並指向它；值沒變、不是預設值的 `CreatedAt` 不寫。探測 6 種寫法（漏呼叫、直接設版本、已追蹤再 `db.Update`、app 自己的修改、請求整筆蓋上去、請求帶著自己的 `CreatedAt`）：修前 3 種不對，修後都對；這幾行各拿掉一行，對應的探測或基線都紅。
+    - Hono：`updateVersioned` 把 body 裡的主鍵、`createdAt`、`updatedAt` 都寫進去（探測：SQL 有 `set "product_id" …, "created_at" …, "updated_at"`，值是 body 的 1999 年）。改成這三欄不寫，`updatedAt` 由時鐘填；基線的 PUT 改送回整筆，檢查時也比對主鍵：三欄各拿掉一個，各 3 個 scenario 紅。
+    - Hono lint：換個 key、寫欄位名稱（`addedOn: timestamp('created_at')`）就繞過，schema 檔也能讀系統時鐘；`jsonb().default({ version: 1 })` 反而被擋。改成只看值是呼叫的屬性、另擋這三個欄位名稱，schema 檔加上時鐘的禁令；交易的 callback 用名稱傳進去也擋。探測：7 種繞過都紅，json 預設值、索引、帶選項的交易不紅。
+    - 資料慣例的檢查只查 `public`：別的 schema 的表、`timestamp[]` 都漏掉，view 的欄位反而誤報。改成查所有 schema（資料庫自己的與 `_probe` 結尾的除外）、只查資料表、陣列也算。探測（PostgreSQL 17.12、同一組表）：舊查詢只列出 view 的 2 個誤報；新查詢列出別的 schema 那張表的 6 個問題與 `remind_at`，view、probe、兩個 migration 歷史表都不列。
+    - 報告：還沒有 commit 的 repo，`just migration` 印出 `bad revision 'HEAD'` 並 exit 1，改成跟空樹比（探測：未追蹤、已 stage 都列出）。drizzle-kit 寫的 `ADD COLUMN … DEFAULT 0 NOT NULL` 其實替舊資料補 0，訊息分成有沒有 `DEFAULT` 兩種（單元測試先紅）。
+    - 規範：`hono-api.md` 補 DBML `[delete: cascade]` 的 Drizzle 寫法；`keyOf` 遇到 `primaryKey({ columns: [...] })` 的訊息改成指出要用 `.primaryKey()`。
+    - 接受不修：Hono 一個 statement 只讀一次時鐘、.NET 的 `CreatedAt`、沒追蹤與版本的檢查，都只靠一次性探測：基線兩個 core 共用，這些是各自的防呆。拿掉 `DataConventions.Apply` 裡不連帶刪除的那行，測試仍綠（實測；probe 的外鍵由 SQL 建）：它只在之後產生的 migration 看得到。
+    - 待使用者決定：既有的表加唯一約束或外鍵，開發資料庫裡有重複或孤兒資料時一樣會讓 `just dev` 起不來，目前不列為危險。
+  - 修完後 real-run 全綠（.NET 3 分鐘：架構測試 7、scenario 24、web 2；Hono 2 分鐘：scenario 24、web 2）。

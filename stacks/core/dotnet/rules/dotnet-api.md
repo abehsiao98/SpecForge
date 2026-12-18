@@ -47,10 +47,13 @@ services/core/
 │   │       └── AppValidationException.cs  # 400 + Errors 欄位
 │   ├── Infrastructure/
 │   │   ├── Data/
-│   │   │   ├── AppDbContext.cs          # NoTracking 預設 + ApplyConfigurationsFromAssembly
-│   │   │   ├── Configurations/          # IEntityTypeConfiguration<T>（由 /build 新增，自動註冊）
+│   │   │   ├── AppDbContext.cs          # 預設 NoTracking；設定類別自動登記；沒有 DbSet（slice 用 db.Set<T>()）
+│   │   │   ├── DataConventions.cs       # 和 EF Core 預設不同的慣例：不連帶刪除、列舉存文字、Version 是並行檢查欄位
+│   │   │   ├── RowStamps.cs             # 存檔時從 TimeProvider 填 CreatedAt／UpdatedAt、Version 加一
+│   │   │   ├── RowWrites.cs             # ExpectVersion（更新帶版本）、ExecuteStampedUpdateAsync（一次更新多筆）
+│   │   │   ├── Configurations/          # IEntityTypeConfiguration<T>（由 /build 新增，自動登記）
 │   │   │   ├── Entities/
-│   │   │   └── Migrations/              # `just migration <名稱>` 產生，不手改
+│   │   │   └── Migrations/              # `just migration <名稱>` 產生；手改要使用者同意
 │   │   ├── ErrorHandling/
 │   │   │   ├── AppExceptionHandler.cs   # IExceptionHandler：每個例外 → ProblemDetails（其他例外 500＋log）
 │   │   │   ├── ConflictFields.cs        # ReportsConflictOn：唯一索引對應的請求欄位
@@ -84,13 +87,13 @@ services/core/
 │   │   ├── ContainerHooks.cs            # [BeforeTestRun]：啟動 PostgreSQL container（映像讀 compose.yaml）
 │   │   └── ScenarioHooks.cs             # [BeforeScenario]：清空所有資料表（migration 歷史表除外）
 │   ├── Fixtures/
-│   │   ├── AppFactory.cs                # WebApplicationFactory：固定環境與 CORS_ORIGIN、override config + DbContext、時鐘換成 FakeTimeProvider
+│   │   ├── AppFactory.cs                # WebApplicationFactory：固定環境與 CORS_ORIGIN、測試資料庫的連線字串、時鐘換成 FakeTimeProvider
 │   │   ├── ClockSteps.cs                # 「現在時間是 "yyyy-MM-dd HH:mm"」
 │   │   └── ResponseContext.cs           # 每個 scenario 共用的最後一個回應
-│   ├── Smoke/                           # 資安基線（specs/baseline/core）的步驟
+│   ├── Smoke/                           # 基線（specs/baseline/core）的步驟：資安、時鐘、資料慣例、時間與版本
 │   ├── StepDefinitions/
 │   ├── Features/                        # 虛擬路徑：csproj 從 specs/truth/features/core/ Link 進來，磁碟上沒有檔案
-│   ├── Baseline/                        # 虛擬路徑：資安基線 specs/baseline/core/
+│   ├── Baseline/                        # 虛擬路徑：基線 specs/baseline/core/
 │   └── Tests.csproj
 ├── Core.slnx                            # `dotnet test services/core` 跑的就是它列的兩個專案
 ├── Directory.Packages.props             # 所有 NuGet 版本
@@ -114,7 +117,7 @@ services/core/
 - **NSwag 只產 DTO**（`nswag.json`）：來源 `specs/truth/contracts/openapi.yaml`，輸出 `Api/Generated/Contracts.g.cs`（namespace `<RootNamespace>.Generated`）。只開 `generateDtoTypes` 與 `generateDataAnnotations`，不產 client、介面與例外類別。JSON 屬性用 System.Text.Json（`jsonLibrary: SystemTextJson`）：ASP.NET Core 用它序列化，Newtonsoft 的屬性它不看。
 - **契約 codegen 接進 build**（`Api/Api.csproj`）：`NSwag.MSBuild`（`PrivateAssets=all`、build-time only）提供 `$(NSwagExe_Net100)`；`NSwagGenerateContracts` target 在 `CoreCompile` 前跑 `nswag run nswag.json`。`Inputs` 是 `nswag.json` 與整個 `specs/truth/contracts/`（含 `components/`），`Outputs` 是 `Generated/Contracts.g.cs`：契約一改，`dotnet build`／`dotnet test` 自動重產 DTO，沒改就略過。`Generated/` 不進版控、禁止手改；新 clone 還沒有這個檔案，csproj 先把它列進編譯，第一次 build 就能用。`just generate` 只重產 TS 端 client（`pnpm -r generate`），.NET DTO 走 build-time、不在 `just generate` 內。
 - **測試 DB**：`Tests/Hooks/ContainerHooks.cs` 在 `[BeforeTestRun]` 啟動一個 PostgreSQL container（映像讀專案根目錄的 `compose.yaml`，和 `just dev` 同一版），整個 test run 共用。`Tests/Fixtures/AppFactory.cs` 以 `ConfigureAppConfiguration` 注入 `ConnectionStrings:DefaultConnection`（in-memory collection），讓上面的 lambda 讀到 container 的連線字串。
-- **資料庫結構只由 migration 建立**：改了資料模型就跑 `just migration <名稱>`（`dotnet ef`，版本在專案根目錄的 `.config/dotnet-tools.json`），產生 `Api/Infrastructure/Data/Migrations/`。Development 環境啟動時自動套用（`Program.cs`），測試主機也是 Development。改了模型卻沒產 migration，EF Core 套用時會丟例外，測試全紅。名稱用 PascalCase（`AddItems`）：EF 拿它當類別名稱，`add-items`、`items` 會編譯失敗。產錯了用 `dotnet ef migrations remove --project services/core/Api`；只刪 migration 檔會留下已更新的 `AppDbContextModelSnapshot.cs`，下一個 migration 就少了這次的變更。
+- **資料庫結構只由 migration 建立**：改了資料模型就跑 `just migration <名稱>`（`dotnet ef`，版本在專案根目錄的 `.config/dotnet-tools.json`），產生 `Api/Infrastructure/Data/Migrations/`，接著列出這次 migration 裡刪改資料或要替舊資料補值的寫法（只列出、不擋）。Development 環境啟動時自動套用（`Program.cs`），測試主機也是 Development。改了模型卻沒產 migration，EF Core 套用時會丟例外，測試全紅。名稱用 PascalCase（`AddItems`）：EF 拿它當類別名稱，`add-items`、`items` 會編譯失敗。產錯了用 `dotnet ef migrations remove --project services/core/Api`；只刪 migration 檔會留下已更新的 `AppDbContextModelSnapshot.cs`，下一個 migration 就少了這次的變更。
 - **每個 scenario 前清空資料**：`Tests/Hooks/ScenarioHooks.cs` 在 `[BeforeScenario]` 清空 public schema 的所有資料表（`__EFMigrationsHistory` 除外），`/build` 加表不必補。測試 hooks 豁免 Raw SQL 禁令（security.md G-7）。
 
 #### 聚焦執行（`dotnet test --filter`）
@@ -161,7 +164,11 @@ services/core/
 - 每個 endpoint 實作 `IEndpointModule`（auto-discovery，**不為了註冊服務或掛載路由修改 Program.cs**）
 - 設定從注入的 `IOptions<AppSettings>` 拿，不讀 `IConfiguration` 或環境變數（build 與架構測試擋）。
 - 時間從注入的 `TimeProvider` 拿（`time.GetUtcNow()`）；業務上的「今天」用 `time.GetBusinessToday()`（業務時區的日期，techstack.md）。讀系統時間或本機時區的 API 都被 `BannedSymbols.txt` 禁掉。驗收提到時間時，用「現在時間是 "2026-01-31 09:30"」（業務時區）設定；沒設的 scenario 停在 2000-01-01 00:00 UTC。
-- 不用 `FromSqlRaw`／`ExecuteSqlRaw`（G-7）；查詢走 LINQ，或 `FromSql`／`ExecuteSql` 的插值字串（自動參數化）。
+- 不用 `FromSqlRaw`／`ExecuteSqlRaw`／`SqlQueryRaw`（G-7，`BannedSymbols.txt` 禁掉）；查詢走 LINQ，或 `FromSql`／`ExecuteSql`／`SqlQuery` 的插值字串（自動參數化）。
+- 資料表：entity 放 `Infrastructure/Data/Entities/`，設定類別放 `Configurations/`，`builder.ToTable("…")` 寫 DBML 的表名；欄位名由 snake_case 慣例從屬性名轉換，不另寫。slice 用 `db.Set<T>()`，不改 `AppDbContext`。每個 entity 都有 `DateTimeOffset CreatedAt`、`UpdatedAt`，契約有 PUT 的再加 `int Version`：存檔時由 `RowStamps` 填，slice 不寫。列舉直接用 C# enum，存成文字。
+- 更新（PUT）：`.AsTracking()` 讀出來（找不到回 404），改屬性，`db.ExpectVersion(entity, request.Version)`，`SaveChangesAsync`；版本已經不是最新時 `AppExceptionHandler` 回 409。回應用存檔後的 entity（`Version` 已經加一）。有 `Version` 的資料，每次修改都經過 `ExpectVersion`，`Version` 不自己設：app 自己的修改（例如付款後改狀態）帶讀到的 `entity.Version`；沒呼叫就存檔，`RowStamps` 丟錯。只改到子列（DBML 裡隨父層更新、沒有 `version` 的表，例如 `cart_items`）時，一樣對父層呼叫：父層的版本照樣檢查、加一。不用 `db.Update(new …)` 把請求整筆蓋上去：請求沒帶的欄位會被寫成預設值（`CreatedAt` 是預設值時 `RowStamps` 擋下）。
+- 一次更新多筆用 `ExecuteStampedUpdateAsync(time, set => set.SetProperty(…), ct)`（`RowWrites`），它會一併更新 `updated_at` 與 `version`；`ExecuteUpdate`／`ExecuteUpdateAsync` 被 `BannedSymbols.txt` 禁掉。
+- 外鍵預設不連帶刪除：刪除還被引用的資料回 409。DBML 的關聯寫明連帶刪除時，在設定類別寫 `OnDelete(DeleteBehavior.Cascade)`。
 - 唯一性不先查再新增，也不 `catch` 資料庫的例外：衝突由 `AppExceptionHandler` 回 409。要指出欄位時（例如「email 已被使用」），在 entity 的 configuration 寫明索引對應的請求欄位（契約的欄位名）：`builder.HasIndex(u => u.Email).IsUnique().ReportsConflictOn("email");`（`Infrastructure.ErrorHandling`）。
 - 新增時引用的資料不存在，外鍵衝突一樣回 409；驗收要求回 404 時，先查它存不存在再新增。
 - 若設定 `Set-Cookie`，必須符合 security.md §2 Cookie 規範：

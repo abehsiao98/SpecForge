@@ -65,6 +65,8 @@ export default {
     '**/package.json',
     'pnpm-workspace.yaml',
     'justfile',
+    // The migration report and the rules init wrote for it.
+    'tools/**',
     'compose.yaml',
     'redocly.yaml',
     '.redocly.lint-ignore.yaml',

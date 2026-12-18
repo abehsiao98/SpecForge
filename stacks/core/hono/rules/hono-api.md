@@ -40,11 +40,12 @@ services/core/
 │   │   └── errors.ts                     # AppError union（not_found／conflict／validation）＋建構函式
 │   ├── infrastructure/
 │   │   ├── db/
-│   │   │   ├── client.ts                 # createDatabase(url, poolMax)：pg Pool（連線與查詢逾時）＋Drizzle；Database 型別
+│   │   │   ├── client.ts                 # createDatabase(url, poolMax)：pg Pool（連線與查詢逾時）＋Drizzle（snake_case）；Database、Executor 型別
 │   │   │   ├── conflicts.ts              # reportConflictsOn：唯一索引或約束對應的請求欄位
 │   │   │   ├── migrate.ts                # applyMigrations(db)：套用 drizzle/ 裡還沒套用的 migration
+│   │   │   ├── rows.ts                   # 每張表的 timestamps、會被 PUT 的表的 versioned（新增、更新時自動填）；updateVersioned
 │   │   │   └── schema/
-│   │   │       └── index.ts              # Drizzle 資料表定義（由 /build 新增，一表一 export）
+│   │   │       └── index.ts              # 一張表一個檔（由 /build 新增），這裡每張一行匯出
 │   │   ├── http/
 │   │   │   ├── health.ts                 # /health、/health/ready（資料庫檢查，結果重用 1 秒）
 │   │   │   ├── problem.ts                # problemResponse／appErrorResponse／conflictResponse：ProblemDetails（型別取自 contracts）＋固定文字
@@ -67,9 +68,9 @@ services/core/
 │   │   ├── hooks.ts                      # TZ=UTC；BeforeAll：確認沒漏產 migration、PostgreSQL container＋套用 migration；Before：清表＋新 app；AfterAll：關閉
 │   │   ├── clock.steps.ts                # 「現在時間是 "yyyy-MM-dd HH:mm"」
 │   │   └── database.ts                   # schemaIsMigrated、postgresImage（讀 compose.yaml）、truncateAllTables
-│   ├── smoke/                            # 資安基線（specs/baseline/core）的步驟
+│   ├── smoke/                            # 基線（specs/baseline/core）的步驟：資安、時鐘、資料慣例、時間與版本
 │   └── steps/                            # /build 的 step definitions
-├── drizzle/                              # migration（`just migration <名稱>` 產生，不手改）
+├── drizzle/                              # migration（`just migration <名稱>` 產生；手改要使用者同意）
 ├── cucumber.json                         # default：truth features＋資安基線；focus：只跑命令列給的路徑
 ├── drizzle.config.ts
 ├── eslint.config.mjs                     # 一行，轉出 eslint.rules.ts
@@ -109,7 +110,7 @@ services/core/
 
   型別（`Item`、`ProblemDetails`…）以 `import type` 從 `@{{PROJECT_NAME}}/contracts` 取。
 - **path／query 的非字串參數要轉型**：URL 上的值都是字串，但生成的 `z…Path`／`z…Query` 對 `integer`／`number`／`boolean` 產生的是 `z.number()`／`z.boolean()`，不轉型（`?verbose=true` 會被判 400）。在 slice 內以生成的 schema 為底，只覆寫這些欄位：`zGetItemQuery.extend({ verbose: z.stringbool().optional() })`，數字用 `z.coerce.number()`。字串參數（含 `uuid`）直接用生成的。
-- **資料庫結構只由 migration 建立**：改了 `src/infrastructure/db/schema/` 就跑 `just migration <名稱>`，產生 `drizzle/` 裡的 SQL。測試的 `BeforeAll` 先比對 schema 與最後一個 migration，有還沒產 migration 的變更就失敗，再套用 migration；開發環境啟動時（`server.ts`，`NODE_ENV=development`）也套用。測試的 PostgreSQL 映像讀 `compose.yaml`，和 `just dev` 同一版。drizzle-kit 分不出改名還是刪了再加時會停下來問；沒有終端機時只印錯誤、不寫檔，結束碼仍是 0。這種變更分兩次做（先刪、產 migration，再加、產 migration）；要保留資料的改名，請使用者在終端機執行 `just migration`。
+- **資料庫結構只由 migration 建立**：改了 `src/infrastructure/db/schema/` 就跑 `just migration <名稱>`，產生 `drizzle/` 裡的 SQL，接著列出這次 migration 裡刪改資料或要替舊資料補值的寫法（只列出、不擋）。測試的 `BeforeAll` 先比對 schema 與最後一個 migration，有還沒產 migration 的變更就失敗，再套用 migration；開發環境啟動時（`server.ts`，`NODE_ENV=development`）也套用。測試的 PostgreSQL 映像讀 `compose.yaml`，和 `just dev` 同一版。drizzle-kit 分不出改名還是刪了再加時會停下來問；沒有終端機時只印錯誤、不寫檔，結束碼仍是 0。這種變更分兩次做（先刪、產 migration，再加、產 migration）；要保留資料的改名，請使用者在終端機執行 `just migration`。
 - **每個 scenario 一個新 app**：`Before` 先清空 public schema 的所有資料表（通用查詢，`/build` 加表不必補 TRUNCATE），再用 `createApp` 建新 app，以 `app.request()` 在程式內打 API。限流計數因此不跨 scenario 累積。
 - **World**：step 透過 `this.app` 發請求、`this.db`（Drizzle）驗 DB 權威狀態、`this.response` 取最後一個回應。欄位型別含 `undefined`，先用 `assert.ok(…)`（`node:assert/strict`）確認再用。step 與 hook 寫成 `function (this: AppWorld) { … }`（typescript.md 的「函式、模組與非同步」）；step 檔放 `tests/steps/`。
 - **`NODE_ENV` 未設時等於 `development`**：dev 預設值（DB 連線字串、CORS origin）只供本機。部署必須設 `NODE_ENV=production` 與 `DATABASE_URL`（production 缺 `DATABASE_URL` 時啟動即失敗）；HSTS 也只在 production 送出。
@@ -157,7 +158,7 @@ services/core/
 | **追蹤編號與 log** | `infrastructure/http/request-log.ts`（`app.ts` 的第一個 middleware）＋`trace.ts` | 每個請求用 `randomBytes(16)` 產生 W3C trace id（不採用請求帶來的），回應帶 `X-Request-Id`；請求結束時記一行 JSON（方法、路由樣板、狀態碼、耗時、編號；健康檢查不記）。未預期的錯誤也是一行 JSON，帶編號與 stack；查詢失敗只記查詢本身（值都是佔位符）、資料庫的代碼與表、欄位、約束名稱，連不上這類沒有代碼的錯誤改記底層的錯誤；不記 Drizzle 的錯誤訊息（裡面列著參數的值） |
 | **健康檢查** | `infrastructure/http/health.ts` | `/health` 只看程式活著；`/health/ready` 跑 `select 1`、結果重用 1 秒，連不上回 503 ProblemDetails。兩個都回契約的 `Health`，不限流、不記 log |
 | **逾時與連線池** | `app.ts` 的 `timeout`＋`infrastructure/db/client.ts` | 每個請求 30 秒，逾時回 504 ProblemDetails（handler 不會被中斷，只是不再等它）；等連線（含等空出來的連線）最多 15 秒，每個查詢最多 30 秒（資料庫自己停下；連線斷了，35 秒放棄等回應）；連線數上限 `DATABASE_POOL_MAX`（預設 10） |
-| **資料衝突** | `app.ts` 的 `onError`＋`infrastructure/db/conflicts.ts` | 唯一鍵、外鍵衝突回 409（固定文字，不帶表名、索引名稱與資料值），約束名稱進 log；沿著 `cause` 找資料庫的錯誤，包過幾層都認得。唯一索引或約束以 `reportConflictsOn` 對應到請求欄位時，`errors` 標出那個欄位 |
+| **資料衝突** | `app.ts` 的 `onError`＋`infrastructure/db/conflicts.ts`、`rows.ts` | 唯一鍵、外鍵衝突與 `updateVersioned` 的版本已經不是最新（`VersionConflict`）回 409（固定文字，不帶表名、索引名稱與資料值），約束名稱進 log；沿著 `cause` 找資料庫的錯誤，包過幾層都認得。唯一索引或約束以 `reportConflictsOn` 對應到請求欄位時，`errors` 標出那個欄位 |
 | **CORS 收窄** | `app.ts` 的 `cors` | origin 白名單（`CORS_ORIGIN`，空字串或含 `*` 時 `loadConfig` 拒絕啟動）、headers `Content-Type`、methods GET/POST/PUT/DELETE/PATCH、maxAge 86400（security.md §4）；錯誤回應也帶 CORS header |
 | **監聽位址** | `config.ts`＋`server.ts` | 預設只聽 `127.0.0.1`（用 `localhost` 連也通，Android 模擬器的 `10.0.2.2` 對應的正是主機的 `127.0.0.1`。不寫成 `localhost`：Node 可能只綁 `::1`，`127.0.0.1` 就連不到）；`HOST` 可改：容器部署、或讓區網上的實體手機連 dev server 時設 `HOST=0.0.0.0` |
 | **設定與密鑰** | `config.ts` 的 `loadConfig` | 環境變數經 Zod 驗證，不合法就拒絕啟動並說明原因；production 缺 `DATABASE_URL` 即失敗（security.md §1） |
@@ -173,6 +174,10 @@ services/core/
 - 新增時引用的資料不存在，外鍵衝突一樣回 409；驗收要求回 404 時，先查它存不存在再新增。
 - 子路由不呼叫 `.use()`／`.onError()`／`.notFound()`；只給某條路由的 middleware 寫在該路由上（見〈Route Auto-Discovery〉）。
 - 不用 `sql.raw`（G-7）；查詢走 Drizzle 的 query builder 或 `sql` 樣板（值自動參數化）。`db.execute()` 只接 `` sql`…` `` 樣板，不接字串。
+- 資料表：一張表一個 `src/infrastructure/db/schema/<表>.ts`，`schema/index.ts` 加一行匯出。`pgTable('<DBML 的表名>', { … })`，欄位寫 camelCase 的 key、不寫欄位名稱（資料庫是 snake_case）。每張表 `...timestamps`，契約有 PUT 的再 `...versioned`（`infrastructure/db/rows.ts`）：新增、更新時自動填（時間取自 app 的時鐘），slice 不寫；schema 檔裡自己寫這三個欄位（用它們的 key 或欄位名稱）、讀時鐘，都由 lint 擋。時間欄位 `timestamp({ withTimezone: true })`，只有日期的用 `date()`（字串）。列舉存文字：`text({ enum: [...] })`（`pgEnum` 由 lint 擋）。每個外鍵都要有以它開頭的索引（`index().on(t.orderId)`，基線會查）。外鍵預設不連帶刪除，刪除還被引用的資料回 409；DBML 的關聯寫明連帶刪除時寫 `.references(() => carts.cartId, { onDelete: 'cascade' })`。
+- 更新（PUT）：`updateVersioned(db, table, id, body.version, body)` 回傳存檔後的整筆（`version` 已經加一）；`id` 是這張表主鍵的值（主鍵叫 `product_id` 也行）；沒有這筆回 `undefined`（slice 回 404）；版本已經不是最新時 `onError` 回 409。body 裡的主鍵與時間不會寫進去。有 `version` 的表，改一筆都用它：app 自己的修改（例如付款後改狀態）帶讀到的 `version`。只改到子列（DBML 裡隨父層更新、沒有 `version` 的表，例如 `cart_items`）時，在同一個交易裡一樣對父層呼叫 `updateVersioned`（`values` 可以是 `{}`）：父層的版本照樣檢查、加一。一次更新多筆照常 `db.update(table).set(…)`，時間與版本一樣自動更新。
+- 交易用 `db.transaction(async (tx) => …)`，callback 寫在呼叫裡、裡面只用 `tx`（傳函式名稱、用 `db` 都由 lint 擋），也不在 `sql` 裡寫 BEGIN／COMMIT（lint 擋）。
+- Drizzle 的寫法：只 select 需要的欄位；篩選與分頁寫在查詢裡，不 select 整批再用 JS 篩；篩選條件不在欄位上包函式（`lower(name) = …`、日期轉型），以免索引失效；多筆用一個查詢讀寫（`inArray`、`values([...])`），不在迴圈裡逐筆查；交易只包資料庫的變更，呼叫外部服務、寄通知、耗時的計算放在交易外面；數量的增減（例如庫存夠才扣）用一個帶條件的 `update … where`，看 `returning()` 的筆數，不讀出來再寫回。
 - 設定只經 `loadConfig` 取得，從 `deps.config` 讀：新設定加進 `config.ts` 的 schema（它放資安預設值，受保護，改時會跳確認）。`src/` 裡讀 `process.env` 由 lint 擋（`server.ts` 例外，它把環境變數交給 `loadConfig`）。
 - 時間從 `deps.clock` 拿：`clock.now()`；業務上的「今天」用 `clock.today()`（業務時區的日期 `YYYY-MM-DD`，techstack.md）。`features/`、`domain/` 裡讀系統時間（`Date.now()`、不帶參數的 `new Date()`、`Temporal.Now`）由 lint 擋；service 要時間就把 `clock` 當參數收。驗收提到時間時，用「現在時間是 "2026-01-31 09:30"」（業務時區）設定；沒設的 scenario 停在 2000-01-01 00:00 UTC。
 - 要記 log 用 `log(level, fields)`（`infrastructure/http/trace.ts`），帶 `traceId: traceIdOf(c)`；不帶密鑰、token、連線字串（G-5）與資料值。

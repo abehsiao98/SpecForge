@@ -2,7 +2,7 @@
 
 > 適用：`services/core`
 
-**build 與架構測試已擋**（違反時 `just check` 會紅，照訊息改；所有警告都當錯誤）：Api 裡沒寫 `sealed` 的 class 與 record（擴展點與 marker 基底標 `abstract`，extension method 放 `static class`）；命名（介面 `I` 開頭、型別參數 `T` 開頭；型別、方法、屬性與常數 PascalCase，常數寫 `MaxRetryCount` 而不是 `MAX_RETRY_COUNT`；私有欄位 `_camelCase`，但 `const` 與 `static readonly` 用 PascalCase；參數與區域變數 camelCase）；block namespace（用 file-scoped）；寫得成 primary constructor 的建構子；寫得成 collection expression 的初始化（`.ToList()`／`.ToArray()` 的結果交給宣告好的集合型別時，寫成 `[.. 來源]`）；寫得成 switch expression 或 pattern matching 的判斷（包括 `is` 之後再轉型、`as` 之後判斷 null）；寫得成 `=>` 卻用 block body 的屬性與 lambda（不論幾行），以及一行寫得完卻用 block body 的方法；nullable 警告；`Api/BannedSymbols.txt` 禁用的 API（讀系統時間與本機時區的 `DateTime.Now`／`UtcNow`／`Today`、`DateTimeOffset.UtcNow`、`TimeProvider.System`、`TimeZoneInfo.Local`、`ToLocalTime()`、沒給 offset 就把 `DateTime` 轉成 `DateTimeOffset` 等，讀環境變數的 `Environment.GetEnvironmentVariable`，以及 `NotImplementedException`）；Features 與 Domain 依賴 `IConfiguration`（設定只由 `Program.cs` 讀，業務程式拿 `IOptions<AppSettings>`）。警告也不能在程式裡關：`#pragma warning disable`、`#nullable disable`、`[SuppressMessage]`、`[GeneratedCode]` 都會被架構測試擋。
+**build 與架構測試已擋**（違反時 `just check` 會紅，照訊息改；所有警告都當錯誤）：Api 裡沒寫 `sealed` 的 class 與 record（擴展點與 marker 基底標 `abstract`，extension method 放 `static class`）；命名（介面 `I` 開頭、型別參數 `T` 開頭；型別、方法、屬性與常數 PascalCase，常數寫 `MaxRetryCount` 而不是 `MAX_RETRY_COUNT`；私有欄位 `_camelCase`，但 `const` 與 `static readonly` 用 PascalCase；參數與區域變數 camelCase）；block namespace（用 file-scoped）；寫得成 primary constructor 的建構子；寫得成 collection expression 的初始化（`.ToList()`／`.ToArray()` 的結果交給宣告好的集合型別時，寫成 `[.. 來源]`）；寫得成 switch expression 或 pattern matching 的判斷（包括 `is` 之後再轉型、`as` 之後判斷 null）；寫得成 `=>` 卻用 block body 的屬性與 lambda（不論幾行），以及一行寫得完卻用 block body 的方法；nullable 警告；`Api/BannedSymbols.txt` 禁用的 API（讀系統時間與本機時區的 `DateTime.Now`／`UtcNow`／`Today`、`DateTimeOffset.UtcNow`、`TimeProvider.System`、`TimeZoneInfo.Local`、`ToLocalTime()`、沒給 offset 就把 `DateTime` 轉成 `DateTimeOffset` 等，讀環境變數的 `Environment.GetEnvironmentVariable`，EF Core 的 raw SQL（`FromSqlRaw`、`ExecuteSqlRaw`、`SqlQueryRaw`）與直接呼叫 `ExecuteUpdate`，以及 `NotImplementedException`）；Features 與 Domain 依賴 `IConfiguration`（設定只由 `Program.cs` 讀，業務程式拿 `IOptions<AppSettings>`）。警告也不能在程式裡關：`#pragma warning disable`、`#nullable disable`、`[SuppressMessage]`、`[GeneratedCode]` 都會被架構測試擋。
 
 ---
 
@@ -167,13 +167,18 @@ Handler 不 `catch` 資料庫的例外：交給全域處理器。
 
 ## EF Core 規範（PostgreSQL / Npgsql）
 
-- **預設 NoTracking**；mutation 時顯式 `.AsTracking()`。
-- **投影優先**：`.Select()` 投影為 DTO / Result record，不洩漏 Entity。
+- **預設 NoTracking**；要改的資料用 `.AsTracking()` 讀出來再改（`SaveChanges` 只寫追蹤中的資料，`ExpectVersion` 也只收它）。
+- **只取需要的欄位**：`.Select()` 投影成 DTO / Result record，不洩漏 Entity。
+- **在資料庫篩選與分頁**：`ToListAsync`／`AsEnumerable` 之後不再 `Where`／`Skip`／`Take`。
+- **篩選條件不在欄位上包函式**（`x.Name.ToLower() == …`、`x.CreatedAt.Date == …`），以免索引失效：改成直接比較欄位的值或範圍。
+- **多筆一次讀寫**：一個查詢讀完（`Where(x => ids.Contains(x.Id))`）、一次 `SaveChangesAsync` 寫完，不在迴圈裡逐筆查。
+- **數量的增減用條件式更新一次完成**（例如庫存夠才扣）：`Where` 帶上條件後 `ExecuteStampedUpdateAsync`，看更新的筆數，不讀出來再寫回。
+- **交易只包資料庫的變更**：一次 `SaveChangesAsync` 本身就是一個交易，跨多次寫入才用 `db.Database.BeginTransactionAsync`；呼叫外部服務、寄通知、耗時的計算放在交易外面。
 - **Include 顯式**：兩個以上集合 Include 加 `.AsSplitQuery()`。
-- **主鍵查詢用 `FindAsync`**；非主鍵用 `FirstOrDefaultAsync`。
+- **單筆用 `FirstOrDefaultAsync(x => x.Id == id, ct)`**，不用 `FindAsync`：預設 NoTracking 下它讀到的資料也不追蹤，改了不會存。
 - **CancellationToken 必傳**：所有 EF Core async 方法。
-- **禁止 Raw SQL**：`FromSqlRaw` / `ExecuteSqlRaw` 等全面禁止（測試 hooks 豁免）。
-- **Entity Configuration**：`IEntityTypeConfiguration<T>` + `ApplyConfigurationsFromAssembly` 自動註冊。
+- **禁止 Raw SQL**：`BannedSymbols.txt` 禁掉（測試 hooks 豁免）。
+- **Entity Configuration**：`IEntityTypeConfiguration<T>` 自動登記；表名、固定欄位、更新與刪除的寫法見 dotnet-api.md。
 - **主鍵**：`Guid.CreateVersion7()` 於應用層產生，對應 PostgreSQL `uuid`。
 
 ---

@@ -15,6 +15,50 @@ const rawSqlExecuteBan = {
   message: 'Give db.execute() a sql`…` template; a string runs as raw SQL (security.md G-7).',
 }
 
+// db.transaction(async (tx) => ...) is the only transaction: db inside it runs outside it, and one
+// begun in SQL escapes Drizzle's rollback. A key named db is no use of it: save({ db: tx }). The
+// callback is written in the call, where these bans see it.
+const transactionBans = [
+  {
+    selector: 'CallExpression[callee.property.name="transaction"] > Identifier.arguments',
+    message:
+      'Write the callback in the call, db.transaction(async (tx) => ...), so lint sees it uses tx.',
+  },
+  {
+    selector:
+      'CallExpression[callee.property.name="transaction"] > :function Identifier[name="db"]:not(Property > Identifier.key)',
+    message: 'Use tx inside the transaction: db runs outside it.',
+  },
+  {
+    selector:
+      'TaggedTemplateExpression[tag.name="sql"] TemplateElement[value.raw=/\\b(begin|commit|rollback|savepoint|start transaction)\\b/i]',
+    message: 'Use db.transaction(async (tx) => ...), not a transaction in SQL.',
+  },
+]
+
+// A table's times and version come only from db/rows.ts, which fills them from the app's clock: no
+// column of a schema file takes their key or their name, and no schema file reads a clock.
+const ROW_COLUMN = '/^(created_?at|updated_?at|version)$/i'
+const ROW_COLUMN_MESSAGE =
+  'Spread ...timestamps, and ...versioned for a table a PUT changes (db/rows.ts): the app fills them from its clock.'
+const rowColumnBans = [
+  {
+    selector: `Property[value.type="CallExpression"]:matches([key.name=${ROW_COLUMN}], [key.value=${ROW_COLUMN}])`,
+    message: ROW_COLUMN_MESSAGE,
+  },
+  {
+    selector: `CallExpression:not([callee.name="pgTable"]):not([callee.property.name="table"])[arguments.0.value=${ROW_COLUMN}]`,
+    message: ROW_COLUMN_MESSAGE,
+  },
+]
+
+// A PostgreSQL enum needs a migration for each new value (techstack.md 設計慣例).
+const pgEnumBan = {
+  name: 'drizzle-orm/pg-core',
+  importNames: ['pgEnum'],
+  message: 'Store an enum as text: text({ enum: [...] }).',
+}
+
 const INPUT_READ = '/^(json|text|parseBody|formData|arrayBuffer|blob|param|query|queries)$/'
 const inputMessage = 'Read input via validate() + c.req.valid(...) (security.md §5).'
 const rawInputBans = [
@@ -54,6 +98,12 @@ const clockSyntaxBans = [
   { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: CLOCK_MESSAGE },
   { selector: "CallExpression[callee.name='Date']", message: CLOCK_MESSAGE },
 ]
+const SCHEMA_CLOCK_MESSAGE =
+  'A table reads no clock: ...timestamps fills the row times (db/rows.ts), and a slice gives any other time from deps.clock.'
+const schemaClockBans = {
+  syntax: clockSyntaxBans.map((ban) => ({ ...ban, message: SCHEMA_CLOCK_MESSAGE })),
+  properties: clockPropertyBans.map((ban) => ({ ...ban, message: SCHEMA_CLOCK_MESSAGE })),
+}
 
 // arguments.length>0: c.notFound() in a handler takes no argument and stays allowed.
 const sliceHookBan = {
@@ -70,9 +120,23 @@ export default [
   {
     files: ['src/**/*.ts'],
     rules: {
-      'no-restricted-syntax': ['error', enumBan, rawSqlExecuteBan],
+      'no-restricted-syntax': ['error', enumBan, rawSqlExecuteBan, ...transactionBans],
       'no-restricted-properties': ['error', sqlRawBan, envBan],
-      'no-restricted-imports': ['error', { paths: envImportBans }],
+      'no-restricted-imports': ['error', { paths: [...envImportBans, pgEnumBan] }],
+    },
+  },
+  {
+    files: ['src/infrastructure/db/schema/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        enumBan,
+        rawSqlExecuteBan,
+        ...transactionBans,
+        ...rowColumnBans,
+        ...schemaClockBans.syntax,
+      ],
+      'no-restricted-properties': ['error', sqlRawBan, envBan, ...schemaClockBans.properties],
     },
   },
   {
@@ -82,7 +146,13 @@ export default [
   {
     files: ['src/domain/**/*.ts'],
     rules: {
-      'no-restricted-syntax': ['error', enumBan, rawSqlExecuteBan, ...clockSyntaxBans],
+      'no-restricted-syntax': [
+        'error',
+        enumBan,
+        rawSqlExecuteBan,
+        ...transactionBans,
+        ...clockSyntaxBans,
+      ],
       'no-restricted-properties': ['error', sqlRawBan, envBan, ...clockPropertyBans],
     },
   },
@@ -93,6 +163,7 @@ export default [
         'error',
         enumBan,
         rawSqlExecuteBan,
+        ...transactionBans,
         ...rawInputBans,
         sliceHookBan,
         ...clockSyntaxBans,

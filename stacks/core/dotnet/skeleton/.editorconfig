@@ -111,5 +111,9 @@ dotnet_diagnostic.CA1062.severity = warning
 [Api/Infrastructure/Data/Migrations/**.cs]
 generated_code = true
 
+# 唯一呼叫 ExecuteUpdate 的地方（BannedSymbols.txt 在其他地方禁掉）：它會一併更新 updated_at 與 version
+[Api/Infrastructure/Data/RowWrites.cs]
+dotnet_diagnostic.RS0030.severity = none
+
 [*.{json,yml,yaml}]
 indent_size = 2

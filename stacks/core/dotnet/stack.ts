@@ -20,7 +20,8 @@ export default {
   // The namespace `Program` would clash with the skeleton's Program class.
   reservedNames: ['program'],
   packages: nuget,
-  // The Tier 1 pipeline, the settings, the clock and the banned APIs, the baseline steps, the test
+  // The Tier 1 pipeline, the settings, the clock and the banned APIs, the data access, the migrations,
+  // the baseline steps, the test
   // harness, the architecture tests and the analyzer, warning and package settings.
   protected: [
     'Api/Program.cs',
@@ -30,6 +31,10 @@ export default {
     'Api/Infrastructure/ErrorHandling/**',
     'Api/Infrastructure/Observability/**',
     'Api/Infrastructure/Routing/**',
+    // The data conventions, the row stamps and the shared writes; the tables' configurations are not.
+    'Api/Infrastructure/Data/*.cs',
+    // Written by `just migration`; a hand edit (a value for the rows already there) is the user's call.
+    '**/Infrastructure/Data/Migrations/**',
     // appsettings*.json, and Api.settings*.json, which .NET 10 also reads.
     'Api/*settings*.json',
     'Tests/Smoke/**',
@@ -57,7 +62,20 @@ export default {
   test: 'dotnet test services/core',
   // Its own build output: the running app locks its files, and `just check` may build beside it.
   dev: 'dotnet watch --non-interactive --project services/core/Api --artifacts-path services/core/Api/bin/watch',
-  migration: 'dotnet ef migrations add {{name}} --project services/core/Api --output-dir Infrastructure/Data/Migrations',
+  migration: {
+    add: 'dotnet ef migrations add {{name}} --project services/core/Api --output-dir Infrastructure/Data/Migrations',
+    files: ['Api/Infrastructure/Data/Migrations/*.cs'],
+    except: ['Api/Infrastructure/Data/Migrations/*.Designer.cs', 'Api/Infrastructure/Data/Migrations/*ModelSnapshot.cs'],
+    until: 'override void Down(',
+    risks: [
+      { pattern: /\.DropTable\(/, means: '刪除資料表：表裡的資料一起刪掉' },
+      { pattern: /\.DropColumn\(/, means: '刪除欄位：欄位裡的資料一起刪掉' },
+      { pattern: /\.Rename(Table|Column)\(/, means: '改資料表或欄位的名稱：還用舊名稱的查詢會失敗' },
+      { pattern: /\.AlterColumn</, means: '改欄位的型別、長度或必填：舊資料可能轉不過去，或要先補值' },
+      // Each call ends at its semicolon; a column for the rows already there that needs a value.
+      { pattern: /\.AddColumn<[^;]*nullable: false/, means: '既有的資料表加必填欄位：舊資料要補值（沒寫就補 0 或空字串）' },
+    ],
+  },
   testServer: {
     run: 'dotnet run --project services/core/Api --no-launch-profile',
     env: {

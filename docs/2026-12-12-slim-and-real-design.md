@@ -62,6 +62,16 @@
     - 讀本機時區：.NET 在 Windows 換不了測試的時區，由 `BannedSymbols.txt` 擋（共 23 條，含把沒帶時區的 `DateTime` 轉成 `DateTimeOffset`；BannedApiAnalyzers 連隱含轉換都認得）。Hono 的測試與 web 的 Playwright 用 `TZ=UTC`：開發機在台北時，用錯時區的 `today()` 只在 `TZ=UTC` 下會紅（突變實測）。
     - 測試：「現在時間是 "yyyy-MM-dd HH:mm"」（業務時區），沒設的 scenario 停在 2000-01-01T00:00Z；core 的基線多一個 `clock.feature`（當地 00:30 與 23:30，「今天」都是那一天）。`NotImplementedException` 也由 `BannedSymbols.txt` 擋。
     - subagent 審查「修完就能 commit」：測試時鐘帶著 +08:00，用 UTC 日期算「今天」的錯寫法照綠，改成先轉 UTC；「現在時間是」改成不分關鍵字；幾處規範與註解照實寫。NSwag 的 `dateType` 帶到第 5 段。
+  - **第 4 段（③ 資料存取）完成**，細部與探測結果見計畫的段 4：
+    - 命名：.NET 用 `EFCore.NamingConventions`（`UseSnakeCaseNamingConvention()`），Hono 的 drizzle 設 `casing: 'snake_case'`。.NET 的 `AppDbContext` 不放 `DbSet`、列入受保護；`AppFactory` 不再自己註冊 DbContext，命名與時間的設定只在 Program.cs 一處。
+    - 型別與刪除：列舉存文字（.NET 全域轉換，Hono 由 lint 擋 `pgEnum`）；.NET 拿掉 `CascadeDeleteConvention`，外鍵預設不連帶刪除，和 Hono 一樣。
+    - 時間與版本由基礎設施填，資料庫不設預設值：.NET 是 `SaveChanges` 的攔截器（`RowStamps`）讀注入的 `TimeProvider`；Hono 是 `rows.ts` 的 `...timestamps`／`...versioned`，由 Drizzle 從 app 的時鐘填，表裡自己寫這三個欄位由 lint 擋。PUT 帶版本：.NET `ExpectVersion`、Hono `updateVersioned`，版本對不上回 409；只改到子列時一樣對父層呼叫，父層的版本照樣檢查、加一。一次更新多筆：.NET 用模板的 `ExecuteStampedUpdateAsync`（`ExecuteUpdate` 由 `BannedSymbols.txt` 禁），Hono 的 `db.update` 本來就會填。
+    - raw SQL 與交易：.NET 由 `BannedSymbols.txt` 禁 raw SQL 的七個多載（插值字串的寫法照樣能用）；Hono 由 lint 擋交易的 callback 裡用 `db` 與 SQL 裡的交易指令。
+    - 基線多兩個：`data-conventions.feature` 查套完 migration 的測試資料庫（每張表的時間欄位、不帶時區的時間、`version`、外鍵的索引）；`row-stamps.feature` 用測試自己建的表，驗新增、更新、帶舊版本與一次更新多筆時的時間與版本。骨架沒有業務表，資料庫的檢查靠探測確認會紅。
+    - 破壞性 migration：registry 的 `migration` 寫明產生指令、哪些是 migration 檔、哪些寫法危險；`just migration` 產生後列出，`just migration-report <起點>` 列出起點之後的 migration，改到或刪掉已有的也列為危險；只列出、不會失敗。migration 資料夾受保護。
+    - 規範：兩個 core 加上 ORM 筆記與上面的寫法；`csharp.md` 不再建議 `FindAsync`（預設 NoTracking 下讀到的不追蹤，改了不會存）；DBML 範例照 ③ 的慣例改。
+    - subagent 審查：第一次在額度用完時中斷，從它的紀錄取出已探測的問題，修正都先確認會紅。Hono 的 `updateVersioned` 只認名叫 `id` 的主鍵；lint 誤擋 `save({ db: tx })`，也沒擋表裡手寫、讀系統時鐘的時間欄位；.NET 的 `db.Update(new …)` 把 `created_at` 寫成 0001-01-01；只改到子列時父層的版本不動，第二個用戶會蓋掉第一個的修改；專案放在另一個 git repo 裡時，報告漏列改過的 migration；Hono 一次新增讀兩次時鐘。
+    - 第二次審查「修完就能 commit」，修正都先確認會紅：.NET 的 probe 改走 `AppDbContext` 自己的 model（原本 `AppDbContext` 拿掉慣例照綠）；有 `Version` 的資料不經 `ExpectVersion` 就存檔改成丟錯（原本漏呼叫或直接設版本時，版本檢查悄悄失效）；Hono 的 `updateVersioned` 不寫 body 裡的主鍵與時間；schema 檔的 lint 擋換名的時間欄位與讀時鐘；資料慣例的檢查涵蓋 public 以外的 schema；報告在還沒有 commit 的 repo 裡也能用。待使用者決定：既有的表加唯一約束或外鍵要不要也列為危險。
 - A：完成（2026-12-13）。兩輪審查的問題都已修：
   - .NET 測試摘要固定用英文（`DOTNET_CLI_UI_LANGUAGE=en`，寫在 stack 的 `env`）；.NET 檢查拆成架構測試與 scenario 兩項，各自至少 1 個。
   - `git init` 移到所有檢查之後，第一個 commit 失敗時顯示 ⚠ 與修法。
@@ -255,13 +265,13 @@
   - 只有日期的值（到期日、生日）用日期型別：.NET 用 `DateOnly`，TS 保持 `2026-01-31` 這種字串，不轉成 `Date`。
   - 列舉存成文字：.NET 用全域設定轉成文字，Hono 用 lint 擋 PostgreSQL 的 enum 型別。
   - 金額先不定，第一個需要的功能出現時再定。
-- **時間欄位與版本**：每張表都有 `created_at`、`updated_at` 與 `version`，由基礎設施自動填（時間取自注入的時鐘，`version` 每次更新加一），AI 不寫；資料庫不設 `now()` 預設值，漏填就直接失敗，不會悄悄改用資料庫的時間。一次更新多筆也要填：EF Core 的 `ExecuteUpdate` 不經過自動填的機制，模板提供會更新 `updated_at` 與 `version` 的寫法，直接呼叫 `ExecuteUpdate` 由測試擋下；Hono 也要確認一次更新多筆時有填。測試套完 migration 後直接查資料庫檢查這三個欄位，和外鍵索引的檢查放在一起。不分表的種類（2026-12-15 使用者決定，取代 12-14 的「關聯表、唯讀紀錄表在 DBML 與程式各標一處，架構測試檢查」）：那套標記只換來少兩個用不到的欄位，data-plan 卻多一個決定，AI 多一個會標錯的地方。（2026-12-17 使用者決定：`version` 與下一條的樂觀鎖只給契約有 PUT 的表——由 API 是否會更新決定，不是另標種類；唯讀／查找／只增的表不背 `version`，省掉 `ExecuteUpdate` 補 `version` 那套。`created_at`／`updated_at` 仍每張表都有。）
-- **同時編輯預設擋下**（2026-12-15 使用者決定，取代 12-14 把樂觀鎖列在「不放進模板」）：PUT 送整筆時，後存的人會把先存的人的修改整筆蓋掉，測試和單人驗收都看不出來。更新時帶上讀到的 `version`，和資料庫裡的不同就回 409（①），資料不動；兩個 core 提供這種更新的共用寫法。契約與表單的寫法見 ④⑤。
+- **時間欄位與版本**：每張表都有 `created_at`、`updated_at` 與 `version`，由基礎設施自動填（時間取自注入的時鐘，`version` 每次更新加一），AI 不寫；資料庫不設 `now()` 預設值，漏填就直接失敗，不會悄悄改用資料庫的時間。一次更新多筆也要填：EF Core 的 `ExecuteUpdate` 不經過自動填的機制，模板提供會更新 `updated_at` 與 `version` 的寫法，直接呼叫 `ExecuteUpdate` 由 build 擋下（`BannedSymbols.txt`，見上面的擋用法機制）；Hono 的時間與版本由 Drizzle 在每次新增、更新時填，一次更新多筆也一樣。測試套完 migration 後直接查資料庫檢查這三個欄位，和外鍵索引的檢查放在一起。不分表的種類（2026-12-15 使用者決定，取代 12-14 的「關聯表、唯讀紀錄表在 DBML 與程式各標一處，架構測試檢查」）：那套標記只換來少兩個用不到的欄位，data-plan 卻多一個決定，AI 多一個會標錯的地方。（2026-12-17 使用者決定：`version` 與下一條的樂觀鎖只給契約有 PUT 的表——由 API 是否會更新決定，不是另標種類；唯讀／查找／只增的表不背 `version`，省掉 `ExecuteUpdate` 補 `version` 那套。`created_at`／`updated_at` 仍每張表都有。）
+- **同時編輯預設擋下**（2026-12-15 使用者決定，取代 12-14 把樂觀鎖列在「不放進模板」）：PUT 送整筆時，後存的人會把先存的人的修改整筆蓋掉，測試和單人驗收都看不出來。更新時帶上讀到的 `version`，和資料庫裡的不同就回 409（①），資料不動；兩個 core 提供這種更新的共用寫法。隨父層一起改、沒有自己 `version` 的子列（例如購物車的明細），由父層的版本把關：只改到子列，父層的版本也照樣檢查、加一。契約與表單的寫法見 ④⑤。
 - **刪除被引用的資料預設擋下**：外鍵預設不連帶刪除，刪除被引用的資料回 409（①）；要連帶刪除，在 DBML 的關聯寫明，程式照著設。EF Core 對必填的關聯預設連帶刪除（刪一張訂單，明細會悄悄跟著刪掉），Drizzle 預設擋下，兩個 core 剛好相反；.NET 模板把預設改成擋下。
 - **外鍵都有索引**：測試套完 migration 後查資料庫，有外鍵沒索引就失敗（EF Core 會自動建，主要守 Hono）。
 - **列表的篩選與排序欄位要有索引**：列表 API 會用到的篩選與排序欄位，DBML 要有對應的索引（寫進設計階段的慣例）。測試資料少，缺索引測不出來。
 - **資料表的插槽**：.NET 的 `AppDbContext` 結構化，每張表用自己的設定類別、自動登記，`AppDbContext` 改成受保護。Hono 照現在的做法：`src/infrastructure/db/schema/` 一張表一個檔，`schema/index.ts` 加一行匯出。
-- **交易**：不另外包一層，ORM 的交易就是唯一入口，「跨表寫入要在同一個交易裡」照舊。Hono 用 lint 擋在交易的 callback 裡用 `db`（該用 `tx`），也擋在 SQL 裡寫 BEGIN／COMMIT／ROLLBACK；.NET 的 raw SQL 改由測試擋（現在只寫在規範）。lint 用 ESLint 內建規則的設定，不是自訂規則（`重構計畫.md` §6）。
+- **交易**：不另外包一層，ORM 的交易就是唯一入口，「跨表寫入要在同一個交易裡」照舊。Hono 用 lint 擋在交易的 callback 裡用 `db`（該用 `tx`），也擋在 SQL 裡寫 BEGIN／COMMIT／ROLLBACK；.NET 的 raw SQL 由 build 擋（`BannedSymbols.txt`）。lint 用 ESLint 內建規則的設定，不是自訂規則（`重構計畫.md` §6）。
 - **破壞性 migration**（刪表、刪欄位、改型別、改名）只列出來，不讓檢查變紅：經使用者同意的破壞性變更是合法的，變紅反而會誘導 AI 把它改回去。
   - `just migration` 產生時醒目列出（各 stack 宣告怎麼辨認）。
   - 既有的表新增必填欄位、選填改必填也一起醒目列出：舊資料要補值，補什麼值由使用者確認（`重構計畫.md` §5），migration 照著補。測試每次從空資料庫開始，抓不到這種問題；開發資料庫裡有驗收留下的資料時，Hono 套用 migration 會失敗、`just dev` 起不來，.NET 則悄悄填入空字串或 0。

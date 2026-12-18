@@ -5,8 +5,8 @@
 //   node init.ts create <title> --<end> <id> … [--name <kebab-name>] [--dir <path>]
 //
 // `create` copies the frame, the chosen skeletons and their norms, fills in the project names and the
-// exact versions the stacks pin, writes the justfile recipes, techstack.md,
-// PREREQUISITES.md and .claude/settings.json, installs, runs every check and, in a directory that was
+// exact versions the stacks pin, writes the justfile recipes, techstack.md, PREREQUISITES.md,
+// .claude/settings.json and the migration report's rules (tools/migrations.json), installs, runs every check and, in a directory that was
 // not a git repository yet, makes the first commit. What differs between stacks or ecosystems comes
 // from stacks/ (see stacks/registry.ts).
 
@@ -291,6 +291,25 @@ const renderSettings = (frame: Frame, stacks: readonly Stack[]): string => {
   return `${JSON.stringify({ permissions: { ask } }, null, 2)}\n`
 }
 
+// tools/migration-report.ts reads each core's migrations from here: the frame's script stays the same
+// whatever the stacks, and a RegExp becomes its source and flags.
+const renderMigrations = (stacks: readonly Stack[]): string => {
+  const rules = stacks.flatMap(({ slot, migration }) =>
+    migration === undefined
+      ? []
+      : [
+          {
+            slot,
+            files: migration.files,
+            except: migration.except ?? [],
+            ...(migration.until === undefined ? {} : { until: migration.until }),
+            risks: migration.risks.map(({ pattern, means }) => ({ source: pattern.source, flags: pattern.flags, means })),
+          },
+        ],
+  )
+  return `${JSON.stringify(rules, null, 2)}\n`
+}
+
 const RULES = join('.claude', 'rules')
 
 // The frame's norms carry their own `paths:`; a stack's load when Claude Code works on its slot.
@@ -426,7 +445,7 @@ const assemble = (
     TEST_RECIPES: justRecipes(stacks),
     DEV_SERVERS: stacks.map((s) => `dev-${s.end}`).join(' '),
     DEV_RECIPES: devRecipes(stacks),
-    MIGRATION_COMMAND: stacks.flatMap((s) => s.migration ?? []).join('\n'),
+    MIGRATION_COMMAND: stacks.flatMap((s) => s.migration?.add ?? []).join('\n'),
     ...coreForTests(stacks, names),
     CHECK_COMMANDS: checks(frame, stacks)
       .map((check) => check.run)
@@ -443,6 +462,7 @@ const assemble = (
       { path: join(target, 'specs', 'truth', 'techstack.md'), text: renderTechstack(template, names, stacks) },
       { path: join(target, 'PREREQUISITES.md'), text: renderPrerequisites(toolsOf(frame, stacks)) },
       { path: join(target, '.claude', 'settings.json'), text: renderSettings(frame, stacks) },
+      { path: join(target, 'tools', 'migrations.json'), text: renderMigrations(stacks) },
   ]
   // Two sources for one path would leave whichever init writes last. Windows and macOS ignore case.
   const seen = new Set<string>()
@@ -562,6 +582,7 @@ export {
   fill,
   justRecipes,
   passedIn,
+  renderMigrations,
   renderSettings,
   renderTechstack,
   STACKS,

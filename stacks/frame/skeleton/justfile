@@ -43,9 +43,14 @@ db-test:
 db-test-stop:
     docker compose rm --stop --force db-test
 
-# Add a migration for the data model's changes since the last one
+# Add a migration for the data model's changes since the last one, then list what in it loses data or needs a value for the rows already there
 migration name:
     {{MIGRATION_COMMAND}}
+    node tools/migration-report.ts
+
+# List the migrations added, changed or removed since a commit (default: the last one) and what in them loses data or needs a value for the rows already there; it never fails on what it finds
+migration-report since='HEAD':
+    node tools/migration-report.ts {{since}}
 
 install:
     pnpm install

@@ -34,8 +34,11 @@ builder.Services.AddSingleton<DistributedContextPropagator, IgnoreIncomingTraceC
 builder.Services.AddRequestTimeouts(options =>
     options.DefaultPolicy = new RequestTimeoutPolicy { Timeout = TimeSpan.FromSeconds(30) });
 
+builder.Services.AddSingleton<RowStamps>();
 builder.Services.AddDbContext<AppDbContext>((sp, options) =>
-    options.UseNpgsql(sp.GetRequiredService<IOptions<AppSettings>>().Value.ConnectionString));
+    options.UseNpgsql(sp.GetRequiredService<IOptions<AppSettings>>().Value.ConnectionString)
+        .UseSnakeCaseNamingConvention()
+        .AddInterceptors(sp.GetRequiredService<RowStamps>()));
 
 // The only clock: every other way to read the time is banned (BannedSymbols.txt), so the tests can
 // set this one.

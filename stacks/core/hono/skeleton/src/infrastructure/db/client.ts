@@ -1,8 +1,12 @@
-import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
+import { drizzle, type NodePgDatabase, type NodePgQueryResultHKT } from 'drizzle-orm/node-postgres'
+import type { PgDatabase } from 'drizzle-orm/pg-core'
 import { Pool } from 'pg'
 import * as schema from './schema/index.ts'
 
 export type Database = NodePgDatabase<typeof schema>
+
+// The database or one of its transactions (db.transaction(async (tx) => ...)): what a write helper takes.
+export type Executor = PgDatabase<NodePgQueryResultHKT, typeof schema>
 
 // The pool opens a connection on its first query, so building an app never needs a database.
 export const createDatabase = (
@@ -23,5 +27,6 @@ export const createDatabase = (
   // A dropped idle connection (a database restart; the web tests remove their database before the
   // core stops) is replaced on the next query. Without a listener the process would crash.
   pool.on('error', () => undefined)
-  return { db: drizzle({ client: pool, schema }), close: () => pool.end() }
+  // snake_case as drizzle.config.ts writes the migrations: a column is named by its key.
+  return { db: drizzle({ client: pool, schema, casing: 'snake_case' }), close: () => pool.end() }
 }

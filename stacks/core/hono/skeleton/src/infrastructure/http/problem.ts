@@ -74,6 +74,7 @@ const DETAILS: Readonly<Record<number, string>> = {
 const OTHER_CLIENT_ERROR = '無法處理這個請求。'
 const SERVER_ERROR = '系統發生錯誤，請稍後再試。'
 const VALUE_TAKEN = '這個值已被使用。'
+const MODIFIED = '資料已被其他人修改，請重新整理後再試。'
 
 const detailFor = (status: number): string =>
   DETAILS[status] ?? (status < 500 ? OTHER_CLIENT_ERROR : SERVER_ERROR)
@@ -113,6 +114,10 @@ export const problemResponse = (
 // (security.md §6); a unique index mapped to a request field (db/conflicts.ts) marks that field.
 export const conflictResponse = (c: Context, field: string | undefined): Response =>
   problemResponse(c, 409, field === undefined ? {} : { errors: { [field]: [VALUE_TAKEN] } })
+
+// A PUT that brought a version the row has moved past (db/rows.ts updateVersioned).
+export const versionConflictResponse = (c: Context): Response =>
+  problemResponse(c, 409, { detail: MODIFIED })
 
 export const appErrorResponse = (c: Context, error: AppError): Response => {
   switch (error.kind) {
