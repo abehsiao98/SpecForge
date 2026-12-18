@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from 'hono'
+import { HEALTH_PATHS } from './health.ts'
 import { problemResponse } from './problem.ts'
 
 // One window for the whole instance, not per IP: behind a proxy every client shares the proxy's IP.
@@ -9,8 +10,7 @@ export const globalRateLimit = (opts: {
   let windowStart = Number.NEGATIVE_INFINITY
   let count = 0
   return async (c, next) => {
-    // Not counted: a 429 on /health would read as unhealthy and trigger restarts.
-    if (c.req.path !== '/health') {
+    if (!HEALTH_PATHS.has(c.req.path)) {
       // Monotonic, unlike Date.now(): a wall-clock step back (NTP, VM resume) cannot freeze a window.
       const now = performance.now()
       if (now - windowStart >= opts.windowMs) {
@@ -21,7 +21,7 @@ export const globalRateLimit = (opts: {
       if (count > opts.limit) {
         const seconds = Math.ceil((windowStart + opts.windowMs - now) / 1000)
         c.header('Retry-After', String(Math.max(1, seconds)))
-        return problemResponse(c, 429, { detail: 'Rate limit exceeded. Retry later.' })
+        return problemResponse(c, 429)
       }
     }
     // Not `return next()`: Hono would take the resolved Context for a route's missing response.

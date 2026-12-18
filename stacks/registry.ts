@@ -54,6 +54,9 @@ export type FrameDefinition = {
   // Run in the project root after the files are written, before the stacks' own install.
   readonly install: readonly string[]
   readonly verify: readonly Check[]
+  // `just audit`: list the packages with known vulnerabilities, from the project root. A failing
+  // command does not stop the next, nor fail the recipe: upgrading is the user's decision.
+  readonly audit: readonly string[]
   // Globs from the project root that Claude Code may change only after the user agrees. One that
   // starts with **/ also guards files that do not exist yet.
   readonly protected: readonly string[]
@@ -98,6 +101,8 @@ export type StackDefinition = {
   readonly testServer?: TestServer
   readonly install: readonly string[]
   readonly verify: readonly Check[]
+  // Like FrameDefinition.audit, for the packages the frame's commands do not reach.
+  readonly audit?: readonly string[]
   // Pieces of specs/truth/techstack.md (frame/techstack.template.md).
   readonly techstack: {
     readonly bdd: string
@@ -130,6 +135,9 @@ const subdirs = (dir: string): readonly string[] =>
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.trim() !== ''
 const isTextList = (value: unknown): boolean => Array.isArray(value) && value.every(isText)
+// Each is one line of a justfile recipe.
+const isCommandList = (value: unknown): boolean =>
+  Array.isArray(value) && value.every((command) => isText(command) && !/[\r\n]/.test(command))
 const isTextMap = (value: unknown): boolean =>
   value !== null && typeof value === 'object' && Object.values(value).every((v) => typeof v === 'string')
 const isCheck = (value: unknown): boolean => {
@@ -157,6 +165,7 @@ const frameProblems = (frame: Partial<FrameDefinition> | undefined): readonly st
     fills: isTextList(frame?.fills),
     install: isTextList(frame?.install),
     verify: isChecks(frame?.verify),
+    audit: isCommandList(frame?.audit),
     // Already from the project root: a leading / would make an absolute path of the rule.
     protected: isTextList(frame?.protected) && !(frame?.protected ?? []).some((glob) => glob.startsWith('/')),
     packageCommands: isTextList(frame?.packageCommands),
@@ -201,6 +210,7 @@ const stackProblems = (
     testServer: end === 'core' ? isTestServer(stack?.testServer) : stack?.testServer === undefined,
     install: isTextList(stack?.install),
     verify: isChecks(stack?.verify),
+    audit: stack?.audit === undefined || isCommandList(stack.audit),
     'techstack.bdd': isText(techstack?.bdd),
     'techstack.end': isText(techstack?.end),
     'techstack.features': isText(techstack?.features),

@@ -1,6 +1,10 @@
 import { sValidator } from '@hono/standard-validator'
 import type { ValidationTargets } from 'hono'
+import { z } from 'zod'
 import { problemResponse } from './problem.ts'
+
+// Field messages in the interface language (techstack.md), as the web's own validation writes them.
+z.config(z.locales.zhTW())
 
 type Schema = Parameters<typeof sValidator>[1]
 type Issue = {

@@ -14,6 +14,8 @@ ProblemDetails:
     - type
     - title
     - status
+    - detail
+    - traceId
   properties:
     type:
       type: string
@@ -23,11 +25,13 @@ ProblemDetails:
       type: integer
     detail:
       type: string
-      nullable: true
+      description: 給使用者看的錯誤文字，用介面語言寫；web 照原樣顯示。
+    traceId:
+      type: string
+      description: 這個請求的追蹤編號（W3C trace id，32 個十六進位字元），和回應標頭 `X-Request-Id` 相同；log 用它查。
     errors:
       type: object
-      nullable: true
-      description: 欄位驗證錯誤。key 是契約的欄位路徑（巢狀用 `.`、陣列用 `[i]`，例如 `address.street`、`items[0].name`），缺必填欄位時一定有；value 是該欄位的錯誤訊息，文字由框架決定。
+      description: 欄位錯誤，只在有欄位錯誤時出現（400，或唯一鍵衝突標出欄位的 409）。key 是契約的欄位路徑（巢狀用 `.`、陣列用 `[i]`，例如 `address.street`、`items[0].name`），缺必填欄位時一定有；value 是該欄位的錯誤訊息。
       additionalProperties:
         type: array
         items:

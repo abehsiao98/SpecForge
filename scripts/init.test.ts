@@ -259,6 +259,8 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.ok(ask.includes('Edit(/compose.yaml)'))
   const dotnetJustfile = dotnet.find((o) => o.path.replaceAll('\\', '/') === '/p/justfile')?.text ?? ''
   assert.match(dotnetJustfile, /\nmigration name:\n {4}dotnet ef migrations add \{\{name\}\} --project services\/core\/Api /)
+  // The frame's audit, then the stack's; each line may fail without stopping the next.
+  assert.match(dotnetJustfile, /\naudit:\n {4}-pnpm audit\n {4}-dotnet package list --project services\/core --vulnerable --include-transitive\n/)
   // The project's names are filled into the core's test server too.
   assert.match(
     dotnetJustfile,
@@ -275,6 +277,7 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.match(text('.claude/rules/typescript.md'), /`@my-shop\/contracts\/zod`/)
 
   assert.match(text('justfile'), /\ncheck:\n {4}just lint-contracts\n {4}just generate\n {4}pnpm --filter core lint\n/)
+  assert.match(text('justfile'), /\naudit:\n {4}-pnpm audit\n$/)
   assert.match(text('justfile'), /\n\[parallel\]\n\[private\]\nservers: dev-core dev-web\n/)
   assert.match(text('justfile'), /\ndev-core:\n {4}pnpm --filter core dev\n\n# .*\ndev-web:\n {4}pnpm --filter web dev\n/)
   assert.match(text('justfile'), /\nmigration name:\n {4}pnpm --filter core exec drizzle-kit generate --name \{\{name\}\}\n/)

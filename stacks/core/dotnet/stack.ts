@@ -25,6 +25,7 @@ export default {
   protected: [
     'Api/Program.cs',
     'Api/Infrastructure/ErrorHandling/**',
+    'Api/Infrastructure/Observability/**',
     'Api/Infrastructure/Routing/**',
     // appsettings*.json, and Api.settings*.json, which .NET 10 also reads.
     'Api/*settings*.json',
@@ -65,6 +66,8 @@ export default {
     },
   },
   install: ['dotnet restore services/core', 'dotnet tool restore'],
+  // The NuGet packages, the ones they bring in included.
+  audit: ['dotnet package list --project services/core --vulnerable --include-transitive'],
   // Counted apart, so the architecture tests cannot stand in for zero scenarios.
   verify: [
     {
@@ -87,8 +90,8 @@ export default {
 | 架構 | Vertical Slice Architecture | 依功能切片，切片只依賴共用層與 codegen 產物 |
 | 執行環境 | \`.NET\` Minimal API | 後端執行環境與路由（\`IEndpointModule\` 自動註冊） |
 | Request 驗證 | \`NSwag\` DTO（由契約生成）+ \`AddValidation()\` | API 邊界的格式與必填驗證 |
-| 錯誤格式 | ProblemDetails（RFC 9457） | \`AppExceptionHandler\` 將領域例外轉成標準錯誤回應 |
-| 日誌 | \`ILogger\` | 結構化日誌 |`,
+| 錯誤格式 | ProblemDetails（RFC 9457） | \`AppExceptionHandler\` 將領域例外轉成標準錯誤回應；資料衝突回 409 |
+| 日誌 | \`ILogger\`（console 每行一個 JSON） | 每個請求一行，帶追蹤編號；未預期錯誤帶例外 |`,
     data: [
       '| 主鍵產生 | `Guid.CreateVersion7()` | UUID v7，應用層產生 |',
       '| ORM | `EF Core` + `Npgsql` | 資料存取與 entity configuration |',

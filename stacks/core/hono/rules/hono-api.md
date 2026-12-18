@@ -16,14 +16,14 @@
 | 主鍵 | **UUID v7**——`randomUUIDv7()`（`import { randomUUIDv7 } from 'node:crypto'`；全域的 `crypto` 是 Web Crypto，沒有這個函式） |
 | 契約 | **`packages/contracts`**——`@hey-api/openapi-ts` 生成的 TS 型別（`@{{PROJECT_NAME}}/contracts`）與 Zod schema（`@{{PROJECT_NAME}}/contracts/zod`） |
 | Request 驗證 | **`@hono/standard-validator`**——骨架包成 `validate()`，搭配契約的 Zod |
-| 錯誤格式 | **RFC 9457 ProblemDetails**——骨架的 `problem.ts`（`type`／`title` 依狀態碼對照表） |
+| 錯誤格式 | **RFC 9457 ProblemDetails**——骨架的 `problem.ts`（`type`／`title` 依狀態碼對照表，`detail` 的固定文字） |
 | CORS | **Hono 內建**（`hono/cors`） |
 | Rate limit | 骨架內建（`infrastructure/http/rate-limit.ts`）——全域固定時間窗，in-process |
 | Linter | **ESLint**（共用 `packages/eslint-config`）+ **Biome** |
 | Architecture Guard | **eslint-plugin-boundaries** |
 | BDD Acceptance | **cucumber-js + Hono `app.request()`** |
 | Formatter | **Biome** |
-| Logging | **`console`** |
+| Logging | **`console`**——每行一個 JSON（`infrastructure/http/trace.ts` 的 `log`） |
 
 ---
 
@@ -40,19 +40,23 @@ services/core/
 │   │   └── errors.ts                     # AppError union（not_found／conflict／validation）＋建構函式
 │   ├── infrastructure/
 │   │   ├── db/
-│   │   │   ├── client.ts                 # createDatabase(url)：pg Pool＋Drizzle；Database 型別
+│   │   │   ├── client.ts                 # createDatabase(url, poolMax)：pg Pool（連線與查詢逾時）＋Drizzle；Database 型別
+│   │   │   ├── conflicts.ts              # reportConflictsOn：唯一索引或約束對應的請求欄位
 │   │   │   ├── migrate.ts                # applyMigrations(db)：套用 drizzle/ 裡還沒套用的 migration
 │   │   │   └── schema/
 │   │   │       └── index.ts              # Drizzle 資料表定義（由 /build 新增，一表一 export）
 │   │   ├── http/
-│   │   │   ├── problem.ts                # problemResponse／appErrorResponse：ProblemDetails（型別取自 contracts）
-│   │   │   ├── security-headers.ts       # security.md §3 標頭＋CSP；HSTS
+│   │   │   ├── health.ts                 # /health、/health/ready（資料庫檢查，結果重用 1 秒）
+│   │   │   ├── problem.ts                # problemResponse／appErrorResponse／conflictResponse：ProblemDetails（型別取自 contracts）＋固定文字
+│   │   │   ├── request-log.ts            # 每個請求：追蹤編號、X-Request-Id、一行 log
+│   │   │   ├── security-headers.ts       # security.md §3 標頭＋CSP；HSTS；預設 no-store
 │   │   │   ├── rate-limit.ts             # 全域粗上限＋429 ProblemDetails＋Retry-After
+│   │   │   ├── trace.ts                  # traceIdOf(c)：這個請求的追蹤編號；log(level, fields)：一行 JSON
 │   │   │   └── validate.ts               # validate(target, schema)：讀 request 輸入的唯一方式
 │   │   └── routing/
 │   │       ├── types.ts                  # AppDeps、RouteFactory
 │   │       └── register-routes.ts        # 掃描 features/*/*/route.ts 並掛載
-│   ├── app.ts                            # createApp(deps)：Tier 1 管線＋/health＋auto-discovery（不手動掛路由）
+│   ├── app.ts                            # createApp(deps)：Tier 1 管線（log、標頭、CORS、限流、body 上限、逾時）＋健康檢查＋auto-discovery（不手動掛路由）
 │   ├── config.ts                         # loadConfig(env)：環境變數經 Zod 驗證
 │   └── server.ts                         # 進入點：loadConfig → createDatabase → createApp → serve
 ├── tests/
@@ -140,13 +144,17 @@ services/core/
 
 | 守護項 | 實作位置 | 說明 |
 |:---|:---|:---|
-| **安全標頭** | `infrastructure/http/security-headers.ts`（`app.ts` 的第一個 middleware） | security.md §3 全套＋CSP `default-src 'none'; frame-ancestors 'none'`；在 `await next()` 之後寫入，所以 `onError`／`notFound` 產生的錯誤回應也帶齊 |
+| **安全標頭** | `infrastructure/http/security-headers.ts`（`app.ts` 緊接在 `requestLog` 之後的 middleware） | security.md §3 全套＋CSP `default-src 'none'; frame-ancestors 'none'`；在 `await next()` 之後寫入，所以 `onError`／`notFound` 產生的錯誤回應也帶齊；`Cache-Control` 沒設時補 `no-store` |
 | **HSTS** | 同上 | `max-age=31536000; includeSubDomains`。只在 `NODE_ENV=production`、且只對 HTTPS 請求（排除 localhost）送出。TLS 在 proxy 終結時請求以 http 到達、不會送出（部署議題，骨架刻意不處理） |
-| **錯誤回應格式** | `infrastructure/http/problem.ts`＋`app.ts` 的 `onError`／`notFound` | 所有 4xx/5xx 都是 `application/problem+json`；`type`／`title` 依狀態碼對照表，表外的碼是 `type: about:blank`；`HTTPException` 用它的狀態碼，其餘錯誤一律 500，不分環境都不帶 detail 與 stack（例外只寫進 log，開發時看 console）；回 500 時丟掉 route 在丟出例外前設的標頭（`Set-Cookie`、快取、`ETag` 等）、保留 CORS，並加 `Cache-Control: no-cache,no-store`、`Pragma: no-cache`、`Expires: -1`；body 的型別取自 `@{{PROJECT_NAME}}/contracts` 的 `ProblemDetails`。注意：`HTTPException` 自帶的標頭（例如 401 的 `WWW-Authenticate`）不會帶到回應上，接 auth 時要處理 |
-| **輸入驗證** | `infrastructure/http/validate.ts` | `validate(target, schema)` 包 `@hono/standard-validator`：失敗回 400，`errors` 以欄位完整路徑為 key（`name`、`address.street`、`items[0].name`）；JSON body 以其他 media type 送來回 415；JSON 壞掉回 400；沒有 body（或 body 為空）時以 `undefined` 驗證：選填的 body 照常進 handler，缺必填 body 回 400 |
+| **錯誤回應格式** | `infrastructure/http/problem.ts`＋`app.ts` 的 `onError`／`notFound` | 所有 4xx/5xx 都是 `application/problem+json`，欄位照 security.md §6；`type`／`title` 依狀態碼對照表，表外的碼是 `type: about:blank`；`detail` 沒給時補固定文字；`traceId` 是這個請求的追蹤編號；`HTTPException` 用它的狀態碼，資料衝突回 409（見下），其餘錯誤一律 500，不分環境都不帶例外訊息與 stack（例外寫進 log）；`onError` 回的錯誤都丟掉 route 在丟出例外前設的標頭（`Set-Cookie`、快取、`ETag` 等）、保留 CORS；回 500 時再加 `Cache-Control: no-cache,no-store`、`Pragma: no-cache`、`Expires: -1`；body 的型別取自 `@{{PROJECT_NAME}}/contracts` 的 `ProblemDetails`。注意：`HTTPException` 自帶的標頭（例如 401 的 `WWW-Authenticate`）不會帶到回應上，接 auth 時要處理 |
+| **輸入驗證** | `infrastructure/http/validate.ts` | `validate(target, schema)` 包 `@hono/standard-validator`：失敗回 400，`errors` 以欄位完整路徑為 key（`name`、`address.street`、`items[0].name`），訊息是 Zod 的 zh-TW 文字；JSON body 以其他 media type 送來回 415；JSON 壞掉回 400；沒有 body（或 body 為空）時以 `undefined` 驗證：選填的 body 照常進 handler，缺必填 body 回 400 |
 | **禁讀未驗證的輸入** | `eslint.rules.ts` | `src/features/**` 禁止 `c.req.json()`／`text()`／`parseBody()`／`formData()`／`arrayBuffer()`／`blob()`／`param()`／`query()`／`queries()`（含 `c.req.raw.*` 與解構出的 `req.*`）：只能讀 `c.req.valid(...)`，漏掛 `validate()` 就 lint 失敗 |
 | **Body Size 限制** | `app.ts` 的 `bodyLimit` | 預設 1MB（`BODY_LIMIT_BYTES` 可調）；超過回 413，並帶 `Connection: close`（不讀完超大上傳，該連線不再重用） |
-| **Rate limit** | `infrastructure/http/rate-limit.ts` | 洪水保護：整個實例一個固定時間窗（不讀 IP），預設每秒 100（`RATE_LIMIT_PER_SECOND` 可調）；`/health` 與 CORS preflight 不計；超過回 429 ProblemDetails＋`Retry-After`（至少 1 秒）。per-IP 分流與多實例的共享 store 屬 Tier 2；改 per-IP 前要先取得真實 client IP（security.md §0） |
+| **Rate limit** | `infrastructure/http/rate-limit.ts` | 洪水保護：整個實例一個固定時間窗（不讀 IP），預設每秒 100（`RATE_LIMIT_PER_SECOND` 可調）；`/health`、`/health/ready` 與 CORS preflight 不計；超過回 429 ProblemDetails＋`Retry-After`（至少 1 秒）。per-IP 分流與多實例的共享 store 屬 Tier 2；改 per-IP 前要先取得真實 client IP（security.md §0） |
+| **追蹤編號與 log** | `infrastructure/http/request-log.ts`（`app.ts` 的第一個 middleware）＋`trace.ts` | 每個請求用 `randomBytes(16)` 產生 W3C trace id（不採用請求帶來的），回應帶 `X-Request-Id`；請求結束時記一行 JSON（方法、路由樣板、狀態碼、耗時、編號；健康檢查不記）。未預期的錯誤也是一行 JSON，帶編號與 stack；查詢失敗只記查詢本身（值都是佔位符）、資料庫的代碼與表、欄位、約束名稱，連不上這類沒有代碼的錯誤改記底層的錯誤；不記 Drizzle 的錯誤訊息（裡面列著參數的值） |
+| **健康檢查** | `infrastructure/http/health.ts` | `/health` 只看程式活著；`/health/ready` 跑 `select 1`、結果重用 1 秒，連不上回 503 ProblemDetails。兩個都回契約的 `Health`，不限流、不記 log |
+| **逾時與連線池** | `app.ts` 的 `timeout`＋`infrastructure/db/client.ts` | 每個請求 30 秒，逾時回 504 ProblemDetails（handler 不會被中斷，只是不再等它）；等連線（含等空出來的連線）最多 15 秒，每個查詢最多 30 秒（資料庫自己停下；連線斷了，35 秒放棄等回應）；連線數上限 `DATABASE_POOL_MAX`（預設 10） |
+| **資料衝突** | `app.ts` 的 `onError`＋`infrastructure/db/conflicts.ts` | 唯一鍵、外鍵衝突回 409（固定文字，不帶表名、索引名稱與資料值），約束名稱進 log；沿著 `cause` 找資料庫的錯誤，包過幾層都認得。唯一索引或約束以 `reportConflictsOn` 對應到請求欄位時，`errors` 標出那個欄位 |
 | **CORS 收窄** | `app.ts` 的 `cors` | origin 白名單（`CORS_ORIGIN`，空字串或含 `*` 時 `loadConfig` 拒絕啟動）、headers `Content-Type`、methods GET/POST/PUT/DELETE/PATCH、maxAge 86400（security.md §4）；錯誤回應也帶 CORS header |
 | **監聽位址** | `config.ts`＋`server.ts` | 預設只聽 `127.0.0.1`（用 `localhost` 連也通，Android 模擬器的 `10.0.2.2` 對應的正是主機的 `127.0.0.1`。不寫成 `localhost`：Node 可能只綁 `::1`，`127.0.0.1` 就連不到）；`HOST` 可改：容器部署、或讓區網上的實體手機連 dev server 時設 `HOST=0.0.0.0` |
 | **設定與密鑰** | `config.ts` 的 `loadConfig` | 環境變數經 Zod 驗證，不合法就拒絕啟動並說明原因；production 缺 `DATABASE_URL` 即失敗（security.md §1） |
@@ -156,9 +164,12 @@ services/core/
 
 - 每個 action 一個 `src/features/<Feature>/<Action>/route.ts`（auto-discovery，**禁止修改 `app.ts` 掛載路由**）。
 - 所有 request 輸入（body、path、query）都經 `validate()`，只讀 `c.req.valid(...)`；schema 取自 `@{{PROJECT_NAME}}/contracts/zod`（非字串的 path／query 參數照上方地雷轉型）。
-- 可預期的失敗是值，不是例外：service 回 `Result<T, AppError>`（`@{{PROJECT_NAME}}/shared/result`＋`src/domain/errors.ts`），路由以 `appErrorResponse(c, error)` 轉成 ProblemDetails；只有未預期的錯誤才 throw（由 `onError` 回 500）。
+- 可預期的失敗是值，不是例外：service 回 `Result<T, AppError>`（`@{{PROJECT_NAME}}/shared/result`＋`src/domain/errors.ts`），路由以 `appErrorResponse(c, error)` 轉成 ProblemDetails；只有未預期的錯誤才 throw（由 `onError` 回 500）。`AppError` 的 `message` 就是回應的 `detail`，給使用者看：用介面語言寫（security.md §6）。
+- 資料庫的錯誤不轉成 `AppError`：唯一鍵、外鍵衝突由 `onError` 回 409，其餘回 500。包進 `Result` 的，到邊界丟回例外時帶著原本的錯誤（`cause`，typescript.md 的範例），`onError` 才找得到它。唯一性也不先查再新增。
+- 唯一鍵衝突要指出欄位時（例如「email 已被使用」），在資料表的 schema 檔、表的旁邊寫明唯一索引對應的請求欄位（契約的欄位名）：`reportConflictsOn(users, { users_email_unique: 'email' })`（`infrastructure/db/conflicts.ts`；索引用 `uniqueIndex('users_email_unique')` 明寫名稱；表上沒有這個名稱，app 載入時就停下）。
+- 新增時引用的資料不存在，外鍵衝突一樣回 409；驗收要求回 404 時，先查它存不存在再新增。
 - 子路由不呼叫 `.use()`／`.onError()`／`.notFound()`；只給某條路由的 middleware 寫在該路由上（見〈Route Auto-Discovery〉）。
 - 不用 `sql.raw`（G-7）；查詢走 Drizzle 的 query builder 或 `sql` 樣板（值自動參數化）。`db.execute()` 只接 `` sql`…` `` 樣板，不接字串。
 - 設定只經 `loadConfig` 取得：新設定加進 `config.ts` 的 schema（它放資安預設值，受保護，改時會跳確認），不在其他地方直接讀 `process.env`。
-- log 不帶密鑰、token 與連線字串（G-5）。
+- 要記 log 用 `log(level, fields)`（`infrastructure/http/trace.ts`），帶 `traceId: traceIdOf(c)`；不帶密鑰、token、連線字串（G-5）與資料值。
 - 若設定 `Set-Cookie`，必須符合 security.md §2 Cookie 規範。

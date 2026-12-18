@@ -1,47 +1,28 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.Threading.RateLimiting;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Data;
 using {{PROJECT_NAMESPACE}}.Infrastructure.ErrorHandling;
+using {{PROJECT_NAMESPACE}}.Infrastructure.Observability;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Routing;
-using Microsoft.EntityFrameworkCore;
-using System.Threading.RateLimiting;
-using System.Globalization;
-using System.Text.Json;
+using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Health = {{PROJECT_NAMESPACE}}.Generated.Health;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddProblemDetails(options =>
-    options.CustomizeProblemDetails = context =>
-    {
-        var problem = context.ProblemDetails;
-        // The contract's ProblemDetails requires `type`; .NET's built-in defaults have none for 413/429.
-        problem.Type ??= problem.Status switch
-        {
-            StatusCodes.Status413PayloadTooLarge => "https://tools.ietf.org/html/rfc9110#section-15.5.14",
-            StatusCodes.Status429TooManyRequests => "https://tools.ietf.org/html/rfc6585#section-4",
-            _ => "about:blank",
-        };
-        // RFC 9110's name for 413, as the type above names it; .NET still says "Payload Too Large".
-        if (problem.Status == StatusCodes.Status413PayloadTooLarge)
-        {
-            problem.Title = "Content Too Large";
-        }
-
-        // `errors` keys are the contract's field names (JSON camelCase), not C# property names.
-        if (problem is HttpValidationProblemDetails validation)
-        {
-            var renamed = validation.Errors.ToDictionary(
-                e => string.Join('.', e.Key.Split('.').Select(JsonNamingPolicy.CamelCase.ConvertName)),
-                e => e.Value,
-                StringComparer.Ordinal);
-            validation.Errors.Clear();
-            foreach (var (key, messages) in renamed)
-            {
-                validation.Errors[key] = messages;
-            }
-        }
-    });
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ProblemShape.Apply);
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddEndpointModules();
+
+// A client cannot pick the trace id: hosting starts every request's trace afresh (RequestLog).
+builder.Services.AddSingleton<DistributedContextPropagator, IgnoreIncomingTraceContext>();
+
+// After 30 seconds a request's CancellationToken fires and it answers 504 ProblemDetails: an endpoint
+// stops then only where it passes the token on (EF Core's queries do).
+builder.Services.AddRequestTimeouts(options =>
+    options.DefaultPolicy = new RequestTimeoutPolicy { Timeout = TimeSpan.FromSeconds(30) });
 
 // security.md §1: the dev connection string lives only in appsettings.Development.json.
 if (!builder.Environment.IsDevelopment()
@@ -60,6 +41,7 @@ builder.Services.AddDbContext<AppDbContext>((sp, options) =>
 });
 
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<ReadinessCheck>();
 builder.Services.AddValidation();
 
 // security.md §3: the default HSTS (30 days, no subdomains) is weaker.
@@ -123,7 +105,6 @@ builder.Services.AddRateLimiter(options =>
             {
                 Status = StatusCodes.Status429TooManyRequests,
                 Title = "Too Many Requests",
-                Detail = "Rate limit exceeded. Retry later.",
             },
         });
     };
@@ -139,9 +120,12 @@ if (app.Environment.IsDevelopment())
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
 }
 
+// Outermost, so its log line has the final status, the exception handler's 500 included.
+app.UseMiddleware<RequestLog>();
+
 app.UseExceptionHandler();
 
-// Errors that leave no body (unknown route, malformed JSON, 415, 413) get a ProblemDetails body too.
+// Errors that leave no body (unknown route, malformed JSON, 415, 413, 504) get a ProblemDetails body too.
 app.UseStatusCodePages();
 
 // No UseHttpsRedirection: TLS ends at the proxy in front of the app.
@@ -170,6 +154,12 @@ app.Use(async (context, next) =>
         headers["X-Permitted-Cross-Domain-Policies"] = "none";
         // A pure JSON API: an endpoint that serves HTML needs its own CSP.
         headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
+        // Nothing is cached unless the endpoint says so (security.md §3).
+        if (headers.CacheControl.Count == 0)
+        {
+            headers.CacheControl = "no-store";
+        }
+
         return Task.CompletedTask;
     });
     await next();
@@ -193,8 +183,16 @@ app.Use(async (context, next) =>
     await next();
 });
 
-// Not limited: a 429 on /health would read as unhealthy and trigger restarts.
-app.MapGet("/health", () => Results.Ok(new { status = "ok" })).DisableRateLimiting();
+app.UseRequestTimeouts();
+
+// Not limited: a 429 would read as down and take the instance out of service. Not logged either
+// (RequestLog): a probe every few seconds would bury the rest.
+app.MapGet("/health", () => Results.Ok(new Health { Status = "ok" })).DisableRateLimiting();
+app.MapGet("/health/ready", async (ReadinessCheck readiness) =>
+        await readiness.IsReadyAsync()
+            ? Results.Ok(new Health { Status = "ok" })
+            : Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable))
+    .DisableRateLimiting();
 
 app.MapEndpointModules();
 

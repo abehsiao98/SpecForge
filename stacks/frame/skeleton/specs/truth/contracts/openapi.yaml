@@ -16,6 +16,24 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Health"
+  /health/ready:
+    get:
+      operationId: getHealthReady
+      summary: 服務是否準備好接受請求（資料庫連得上）
+      security: []
+      responses:
+        "200":
+          description: 準備好了
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        "503":
+          description: 資料庫連不上
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetails"
 components:
   schemas:
     Health:

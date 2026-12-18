@@ -141,50 +141,21 @@ public sealed class AppValidationException(IReadOnlyDictionary<string, string[]>
 
 - 放在 `Domain/Exceptions/`，一檔一型別。
 - 只新增「全域處理器需要區分」的例外類型；不要為每個 use case 各開子類別。
-
-### 全域例外處理器：`IExceptionHandler` + `ProblemDetails`
-
-```csharp
-public sealed class AppExceptionHandler(IProblemDetailsService problemDetailsService) : IExceptionHandler
-{
-    public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken ct)
-    {
-        if (exception is not AppException appException) return false;
-
-        httpContext.Response.StatusCode = appException switch
-        {
-            NotFoundException => StatusCodes.Status404NotFound,
-            ConflictException => StatusCodes.Status409Conflict,
-            AppValidationException => StatusCodes.Status400BadRequest,
-            _ => StatusCodes.Status500InternalServerError,
-        };
-
-        var problemDetails = new ProblemDetails
-        {
-            Status = httpContext.Response.StatusCode,
-            Title = ReasonPhrases.GetReasonPhrase(httpContext.Response.StatusCode),
-            Detail = appException.Message,
-        };
-
-        if (appException is AppValidationException { Errors: var errors })
-            problemDetails.Extensions["errors"] = errors;
-
-        return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
-        {
-            HttpContext = httpContext, Exception = appException, ProblemDetails = problemDetails,
-        });
-    }
-}
-```
+- `NotFoundException`、`ConflictException` 的 message 就是回應的 `detail`，給使用者看：用介面語言寫（security.md §6）。`AppValidationException` 的欄位訊息也是。
 
 ### 例外 → HTTP 狀態碼
+
+骨架的 `Infrastructure/ErrorHandling/AppExceptionHandler.cs`（受保護）接住每個例外：
 
 | 例外 | 狀態碼 |
 | :--- | :--- |
 | `NotFoundException` | 404 |
 | `ConflictException` | 409 |
-| `AppValidationException` | 400 |
-| 其他 | 500（`AddProblemDetails()` 預設） |
+| `AppValidationException` | 400，`errors` 是它的欄位訊息 |
+| 資料庫的唯一鍵、外鍵衝突；`DbUpdateConcurrencyException` | 409（固定文字；唯一鍵要指出欄位見 dotnet-api.md） |
+| 其他 | 500（固定文字；例外進 log） |
+
+Handler 不 `catch` 資料庫的例外：交給全域處理器。
 
 ### 輸入驗證
 

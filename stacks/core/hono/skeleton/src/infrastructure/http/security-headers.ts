@@ -26,6 +26,8 @@ export const securityHeaders =
   async (c, next) => {
     await next()
     for (const [name, value] of Object.entries(HEADERS)) c.res.headers.set(name, value)
+    // Nothing is cached unless the route says so (security.md §3).
+    if (!c.res.headers.has('Cache-Control')) c.res.headers.set('Cache-Control', 'no-store')
     if (opts.isProduction && wantsHsts(c.req.url)) {
       c.res.headers.set('Strict-Transport-Security', HSTS)
     }

@@ -52,6 +52,8 @@ export default {
   install: ['pnpm install'],
   // The checks read the contract's generated code: regenerate it in case the hook didn't run.
   verify: [{ run: 'just lint-contracts' }, { run: 'just generate' }],
+  // Every end's npm packages, the whole workspace's lockfile.
+  audit: ['pnpm audit'],
   // The guards every stack is held to: baseline features, lint and type settings, versions, the
   // checks themselves and Claude Code's own settings and rules.
   protected: [

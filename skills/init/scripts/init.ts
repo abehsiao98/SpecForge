@@ -425,6 +425,8 @@ const assemble = (
     CHECK_COMMANDS: checks(frame, stacks)
       .map((check) => check.run)
       .join('\n'),
+    // just goes on past a line marked `-` when it fails, and the recipe still succeeds.
+    AUDIT_COMMANDS: [...frame.audit, ...stacks.flatMap((s) => s.audit ?? [])].map((command) => `-${command}`).join('\n'),
   }
   const copies = copiesOf(frame, stacks, target).map((c) => ({ ...c, text: readFileSync(c.from, 'utf8') }))
   const verbatim = copies.filter((c) => !PLACEHOLDER.test(c.text) && !sources.some((s) => s.holds(c.to)))

@@ -8,6 +8,10 @@ savePrefix: ""
 catalogMode: strict
 # --filter 對不到任何套件時要失敗，不能什麼都沒跑就算通過。
 failIfNoMatch: true
+# 不裝發布未滿 1 天的版本：被植入惡意程式的版本通常很快就下架。明寫才是嚴格模式，找不到夠舊的版本就停下。
+minimumReleaseAge: 1440
+# 發布方式比之前的版本不可信（例如少了來源證明）就不裝。
+trustPolicy: no-downgrade
 catalog:
   # typescript-eslint 8 的 peer 範圍只到 typescript <6.1；升 TS 7 要等 typescript-eslint 支援（更新走 upgrade-stacks skill）。
   typescript: 6.0.3

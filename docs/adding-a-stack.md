@@ -12,6 +12,7 @@
   - core 也寫 `testServer`，前端的測試用 `just core-for-tests` 起它：`run` 在專案根目錄執行，`env` 讓它聽 port 5100、連 `compose.yaml` 的 `db-test`（localhost:5433，每次重建）、允許 `http://localhost:3100` 呼叫，並在啟動時套用 migration。前端的測試在每個 scenario 前清空 `public` 裡的表，只留名稱以 `__` 開頭的，所以 migration 歷史表要放在 `public` 以外，或名稱以 `__` 開頭。
   - `protected`：從 slot 起算的 glob；以 `/` 開頭的從專案根目錄起算，用來保護 `root/` 的檔案。init 寫進專案的 `.claude/settings.json`，Claude Code 改這些檔案前會先問使用者。至少包含資安管線、執行資安基線的步驟、測試 harness，以及 lint、型別、架構測試的設定；不要包含 /build 日常要改的檔案（例如資料表定義、step 共用的狀態）；/build 每個功能都要做的事（例如註冊新的 handler）要讓骨架自動處理。以 `**/` 開頭的 glob 連還不存在的檔案也保護：能關掉 lint 或 analyzer 的設定檔（例如 .NET 的 `**/.editorconfig`）用這種寫法。frame 已保護任何深度的 ESLint、Biome、tsconfig 設定與 `package.json`。
   - `packageCommands`：這個 stack 自己的套件工具裡，會加套件或升版本的指令，寫法同 Claude Code 的 Bash 權限規則（`*` 比對任意文字）。init 寫成 Bash 與 PowerShell 兩種 `ask` 規則（Windows 上 Claude 也用 PowerShell 跑指令），執行前先問使用者。只有一個 `*`、而且是結尾的 ` *` 時，也會比對到不帶參數的指令：不想擋不帶參數的就寫兩個 `*`（例如 `pnpm* install *`）。pnpm 與 npm 的 frame 已列。
+  - `audit`（可省略）：列出這個 stack 的套件裡有已知漏洞的指令，`just audit` 從專案根目錄照順序跑；frame 已有 `pnpm audit`，npm 以外的生態系才要寫。只列出、不改版本；一行失敗不擋下一行，`just audit` 也不算失敗。
   - `ignore`：骨架在本機可能有的建置與測試輸出（例如 `bin`、`obj`），init 不複製。不含 `/` 的比對任何深度的名稱，含 `/` 的比對從骨架根目錄起算的路徑。
 - `skeleton/`：init 複製到 slot。專案名稱寫成變數（清單見 `skills/init/scripts/init.ts` 的 `nameValues`）。建置與測試輸出寫在骨架自己的 `.gitignore`；frame 的 `.gitignore` 只放共通的項目。
 - `root/`（可省略）：init 複製到專案根目錄，放工具只在那裡找的檔案（例如 .NET 的 `global.json`：dotnet 從執行指令的目錄往上找）。和專案裡任何其他檔案同路徑（不分大小寫）時，init 與 check-registry 都會報錯。

@@ -17,7 +17,7 @@
 - 版本一律寫精確版號；新增套件動手前先列給使用者確認。
 - 模板註解只在「不寫會被改壞」的地方留一行原因。
 - 規則搬進模板（lint、測試、骨架）後，同時從 stack 規範刪掉。
-- 每段的閘門：靜態（`node --test "scripts/*.test.ts" "skills/gherkin-and-dsl/scripts/*.test.ts"`、`node scripts/check-skills.ts`、`node scripts/check-registry.ts`）＋ `node scripts/real-run.ts` 全綠 → subagent 審查 → commit 到本機 `main`；push 要使用者另外同意。
+- 每段的閘門：靜態（`node --test "scripts/*.test.ts" "skills/gherkin-and-dsl/scripts/*.test.ts"`、`node scripts/check-skills.ts`、`node scripts/check-registry.ts`）＋ `node scripts/real-run.ts` 全綠 → subagent 審查 → commit 到本機 `main` → push（使用者 2026-12-18 決定：每段 commit 後直接 push）。
 
 ## 路線
 
@@ -31,6 +31,8 @@
 | 5 | ④ 契約慣例（body 回歸自然語意）＋ real-run 的固定探測。探測檔要在 init 之後加進專案：先 commit 它，或在加之前就驗完 git，否則 git 檢查必紅 | 無 |
 | 6 | 登入預留：core 只驗 JWT Bearer，測試用對稱 dev key 簽假 token；401／403 的固定出口。endpoint 若預設要驗章，第 5 段的探測要跟著帶 dev token | .NET 的 `Microsoft.AspNetCore.Authentication.JwtBearer` |
 | 7 | ⑤ web | 表單套件（推薦 TanStack Form）；TanStack Query 已在 catalog |
+
+表中的套件使用者 2026-12-18 已一次確認（表單用 TanStack Form）；實作時發現用不到的就不加，並回報。
 
 順序的理由：①～⑤ 照設計文件的相依（③ 的時間欄位要 ② 的時鐘、③④ 的 409 要 ① 的錯誤格式、⑤ 要 ①②④ 與登入的出口）。
 
@@ -152,3 +154,97 @@ git commit -m "feat(G0): scripts/real-run.ts builds a fresh project per core and
     - 兩份規範的「已擋」清單照實寫：屬性與 lambda 只要寫得成 `=>` 就要寫（不論幾行），只有方法限一行；`const` 與 `static readonly` 欄位用 PascalCase；常數寫 `MaxRetryCount`；sealed 也管 record。TS 的清單只寫真的擋的（snake_case、型別大小寫），其餘命名留在正文。
     - SOLID 表刪掉後，`NotImplementedException` 這條沒有別處擋，暫時留一行在 `csharp.md`，第 ② 段用 BannedApiAnalyzers 禁掉後再刪。
     - `dotnet-api.md` 的目錄樹加上 `SealedTests.cs`。
+
+---
+
+### 段 2：① 錯誤、追蹤與維運
+
+照設計文件 §G ① 做。不加套件：.NET 用內建的 health check、request timeout、JSON console log；Hono 用內建的 console 與 `hono/timeout`。分批做，每批 real-run 全綠才往下；整段做完派 subagent 審查，修完再 commit。
+
+決定（技術）：
+- **ProblemDetails**：`type`、`title`、`status`、`detail`、`traceId` 必有，`errors` 只在有欄位錯誤時出現。`detail` 一定有，web 才能照原樣顯示。
+- **基礎設施錯誤的固定文字**（介面語言 zh-TW，兩個 core 一字不差）：
+
+  | 狀態 | `detail` |
+  | --- | --- |
+  | 400（格式錯、欄位錯） | 送出的資料有誤，請檢查後再試。 |
+  | 404 | 找不到要求的資源。 |
+  | 405 | 不支援這個操作。 |
+  | 409（唯一鍵、外鍵） | 資料和現有的資料衝突，請確認後再試。 |
+  | 409（版本不符） | 資料已被其他人修改，請重新整理後再試。 |
+  | 413 | 送出的資料太大。 |
+  | 415 | 不支援這種資料格式。 |
+  | 429 | 請求太頻繁，請稍後再試。 |
+  | 500 | 系統發生錯誤，請稍後再試。 |
+  | 503（`/health/ready`） | 服務暫時無法使用，請稍後再試。 |
+  | 504（逾時） | 處理時間太長，請稍後再試。 |
+
+  業務的拒絕（AI 依驗收寫的 404、409 等）照樣自己寫 `detail`；上表只在沒寫時補上。
+- **追蹤編號**：W3C trace id（32 個小寫十六進位字元）。.NET 取 `Activity.Current.TraceId`，在 DI 換掉 hosting 用的 `DistributedContextPropagator`，不讀請求帶來的 trace context（送出去的照舊）；Hono 每個請求在第一個 middleware 用 `randomBytes(16)` 產生。每個回應都帶 `X-Request-Id`。
+- **健康檢查**：`/health` 回契約的 `Health`；`/health/ready` 跑 `SELECT 1`，結果重用 1 秒，成功回 200 `Health`、失敗回 503 ProblemDetails。兩個都不限流、不記 log。
+- **log**：每行一個 JSON，欄位名各平台照自己的。Hono 自己寫：`time`、`level`、`traceId`，請求再加 `method`、`route`（路由樣板，沒對到路由時是 `null`）、`status`、`durationMs`。.NET 用內建的 JSON console formatter：`Timestamp`、`LogLevel`、`Category`、`Message`，值在 `State`（`Method`、`Route`、`Status`、`DurationMs`、`TraceId`）。例外再加錯誤細節。資料庫錯誤只記代碼與約束名稱（Drizzle 把參數寫在訊息裡）。.NET 在受保護的 `appsettings.json` 關掉 EF Core 記失敗 SQL 的兩個類別（`Database.Command`、`Update`），例外由 `AppExceptionHandler` 記（查詢逐筆讀取結果時失敗，EF Core 另記一行）；`ConfigureWarnings` 會被 SuppressionTests 擋，所以不用它。
+- **逾時**：每個請求 30 秒，逾時回 504 ProblemDetails。Hono 的連線池：等連線 15 秒（和 Npgsql 的預設一樣，也管等空出來的連線）、查詢逾時 30 秒（`statement_timeout`；`query_timeout` 35 秒，管連線斷掉），連線數上限讀 `DATABASE_POOL_MAX`（預設 10）；.NET 寫在連線字串（`Timeout`、`Command Timeout`、`Maximum Pool Size`），規範記下來。
+- **欄位訊息的語言**：Hono 的 schema 驗證用 Zod 的 zh-TW 訊息（`z.config(z.locales.zhTW())`）；.NET 的是框架的英文，先不翻。.NET 的 `AppValidationException` 的 `detail` 用 400 的固定文字（它的 message 是寫死的英文）。
+- **`no-store`**：回應沒設 `Cache-Control` 時補 `no-store`。
+- **409**：唯一鍵（23505）與外鍵（23503）由基礎設施轉 409，`detail` 用上表、約束名稱只進 log；.NET 的 `DbUpdateConcurrencyException` 也轉 409。唯一索引要對到請求欄位時，在表定義旁寫明（.NET：EF Core 索引的 annotation，`ReportsConflictOn("email")`，不進 migration；Hono：schema 檔裡、表的旁邊呼叫 `reportConflictsOn(users, { users_email_unique: 'email' })`，寫錯索引名稱啟動就失敗），基礎設施把那個欄位放進 `errors`。
+- **`just audit`**：frame 宣告 `pnpm audit`，.NET stack 再加 `dotnet package list --vulnerable --include-transitive`；只列出、不讓檢查變紅。/build 收尾呼叫它是 C 的事，這段只做指令。
+- **供應鏈**：frame 的 `pnpm-workspace.yaml` 明寫 `minimumReleaseAge: 1440`（明寫才是嚴格模式）與 `trustPolicy: no-downgrade`；兩個 csproj 加 `WarningsNotAsErrors` NU1900–NU1905。
+
+2.1–2.3 的程式互相牽動（每個 ProblemDetails 都要帶追蹤編號），一起做、一起驗。
+
+#### Task 2.1：契約、健康檢查與固定文字
+- [x] 契約：`ProblemDetails` 加 `traceId`、`detail` 改必有；`/health/ready`（200 `Health`、503 `ProblemDetails`）。
+  - `errors` 改成選填、不再可為 null（只在有欄位錯誤時出現）。`/health/ready` 不會回 4xx，`.redocly.lint-ignore.yaml` 放行它的 `operation-4xx-response`。
+- [x] 兩個 core：`/health` 回契約型別；`/health/ready`；固定文字補進每個 ProblemDetails。
+- [x] 資安基線：資料庫正常時 `/health/ready` 回 200；未知路由的 404 帶固定的 `detail`。
+  - 每個 ProblemDetails 的步驟都多驗：`detail` 不是空的、`traceId` 是 trace id 而且等於 `X-Request-Id`。
+- [x] real-run 全綠。
+  - 一次性探測：沒有資料庫時 `/health/ready` 回 503 ProblemDetails（固定文字），兩個 core 都是；.NET 的檢查失敗不寫 error log。
+
+#### Task 2.2：追蹤編號與 JSON log
+- [x] 兩個 core：`X-Request-Id`＝`traceId`；.NET 不採用請求的 `traceparent`；每個請求一行 JSON log、例外也是 JSON、資料庫錯誤只記代碼與約束；健康檢查不記。
+- [x] 資安基線：`X-Request-Id` 與 `traceId` 相同；請求帶了 `traceparent`，回應的編號不是它。
+  - 突變測試：拿掉 .NET 換 propagator 的那行，「client 不能指定追蹤編號」的 scenario 變紅。
+- [x] real-run 全綠；一次性探測：`just dev` 打幾個請求看 log 的形狀、故意弄一個資料庫錯誤看 log 不含資料值。
+  - 結果：.NET 每個請求一行（`State` 裡有 `Method`、`Route`（樣板，例如 `/slow/{id}`；沒對到是 null）、`Status`、`DurationMs`、`TraceId`），500 多一行帶例外與 stack 的 error，409 多一行 `Data conflict 23505 on probe_code_unique`；Hono 的請求行與衝突行（`code`、`constraint`）同樣不含值。故意的唯一鍵衝突：回應不含表名、索引名稱與資料值；log 只有代碼與約束名稱，沒有資料值。
+
+#### Task 2.3：逾時、連線池與 `no-store`
+- [x] 兩個 core 的請求逾時；Hono 的連線池設定與 `DATABASE_POOL_MAX`；.NET 的連線字串寫進規範。
+- [x] `no-store`；資安基線：回應帶 `Cache-Control: no-store`。
+  - 例外轉成的錯誤回應照舊是 `no-cache,no-store`（框架清掉 header 後加的），不被 `no-store` 蓋掉。
+- [x] `security.md` §6 的框架錯誤清單補上逾時。
+  - §6 整段改寫：不再分 Development／Production，`detail` 的來源分「業務的拒絕」與「基礎設施的錯誤」兩列；框架錯誤也補上 405、429。
+- [x] real-run 全綠；一次性探測：故意慢的 endpoint 回 504 ProblemDetails。
+  - 結果：兩個 core 都在約 30 秒（30014、30015 ms）回 504 ProblemDetails（固定文字、`no-store`）。
+
+#### Task 2.4：資料衝突回 409
+- [x] 兩個 core 的轉換（含唯一索引對應欄位、約束名稱進 log）；各一個不依賴業務資料表的測試（測試自己建表、觸發真的錯誤）。
+  - 測試的表放在自己的 schema（`conflict_probe`），每個 scenario 前清空 public 的 hook 碰不到它。.NET 用 `WithWebHostBuilder` 加一個 DbContext 與 `IStartupFilter` 的 endpoint，跑在 app 自己的例外處理之內；Hono 在 scenario 的 app 上加一條路由。
+  - .NET 的對應寫在索引的 annotation，實測不進 migration（改值時 `has-pending-model-changes` 也說沒有變更）；Hono 在 schema 檔呼叫 `reportConflictsOn`，實測 drizzle-kit 讀得了這種 schema 檔、照樣產出唯一索引。
+- [x] 規範：寫明唯一索引怎麼對應欄位、AI 不自己抓資料庫例外。
+  - 另寫明：外鍵衝突（引用不存在的資料）一樣回 409，驗收要 404 時先查再新增；Hono 包進 `Result` 的資料庫錯誤丟回例外時要帶 `cause`。
+- [x] real-run 全綠。
+
+#### Task 2.5：`just audit` 與供應鏈設定
+- [x] registry 加 `audit`、frame 與 .NET stack 宣告指令、justfile 加 `audit`；check-registry 與 init.test 跟著改。
+  - init 在每行前加 just 的 `-`：一行失敗不擋下一行，`just audit` 也不算失敗。`adding-a-stack.md` 補上 `audit`。
+- [x] `minimumReleaseAge`、`trustPolicy`、`WarningsNotAsErrors`。
+- [x] real-run 全綠；`just audit` 在兩個專案都跑得出結果。
+  - 結果：兩個專案的 `just audit` 都 exit 0。.NET 專案：pnpm 7 個（1 critical、5 high、1 moderate，全在 `@hey-api/openapi-ts` 帶進來的 `cross-spawn`、`js-yaml`、`semver`），NuGet 沒有；Hono 專案多一個 moderate（drizzle-kit 帶進來的 `esbuild`）。都是開發時的工具，要不要升版由使用者用 `/upgrade-stacks` 決定。
+
+#### Task 2.6：收尾
+- [x] 規範（`dotnet-api.md`、`hono-api.md`、`security.md`）照實寫、刪掉被模板取代的條文；設計文件記進度。
+  - `csharp.md` 刪掉舊的 `AppExceptionHandler` 全文，改成對照表；techstack 的錯誤格式與日誌兩列；受保護清單加 .NET 的 `Observability/**` 與 Hono 的 `db/client.ts`、`db/conflicts.ts`。
+- [x] real-run 全綠 → subagent 審查 → 修完 commit。
+  - 審查（修完才能 commit）找到的，都先寫會紅的測試或探測再修：
+    - Hono 的查詢失敗不是資料庫回的錯誤時（連不上、等不到連線、`query_timeout`），500 的 log 帶著 Drizzle 的錯誤訊息，裡面列著參數的值。探測：資料庫連不上時新增一筆，修前 log 有 `params: …,carol@example.com,c`；修後只記查詢本身（值都是佔位符）與底層錯誤 `connect ECONNREFUSED`，資料庫回的錯誤記代碼與表、欄位、約束名稱。`query_timeout` 改成 35 秒，讓資料庫的 `statement_timeout` 先停（探測：`pg_sleep(40)` 在 30 秒回 504，接著一行只有查詢與 `57014` 的 log）。
+    - .NET 的 `ExecuteUpdate`／`ExecuteDelete` 不包成 `DbUpdateException`，直接丟 `PostgresException`，衝突原本回 500。資安基線加「刪除還被引用的資料回 409」（.NET 的測試 endpoint 用 `ExecuteDeleteAsync` 刪），修前紅、修後綠；唯一索引對應的欄位改從 model 找。
+    - 資安基線再加：未知路由的 `detail` 是固定文字；資料庫連不上時 `/health/ready` 回 503（兩個 core 各自換一個連不上的資料庫）。突變測試：檢查永遠回 ready 時，兩個 core 都只有這個 scenario 紅。
+    - Hono：`onError` 每種錯誤都丟掉 route 設的標頭（原本只有 500；探測：409 不再帶 route 設的 `Set-Cookie`）；`reportConflictsOn` 也認唯一約束與欄位的 `.unique()`，名稱不在表上就在載入時停下；`server.ts` 改記 JSON log，關閉流程改用 `async`／`await`（規範不准 `.then()`；探測：連續兩個訊號只關一次、exit 0）。
+    - .NET：readiness 改從連線池拿連線跑 `SELECT 1`（`CanConnect` 開的是池外的新連線），`Database.Connection` 類別的 log 也關掉（探測：Production、資料庫連不上時回 503、約 2 秒、沒有 error log）；`RequestLog` 沒有 `Activity` 時自己產生同格式的編號，例外穿過 handler 也記一行。
+    - `security.md` §6 的框架錯誤清單拿掉 405（Hono 方法不符回 404）；外鍵衝突寫明含刪除還被引用的資料。兩個 core 規範的 log、健康檢查、資料衝突、連線池各列照實改。
+  - 確認審查（只看上面的修正）：「修完就能 commit」，五個小地方，修法同樣先探測：
+    - .NET：slice 自己建的 context（`await using`）在例外到 handler 前已 dispose，`entry.Context.Model` 丟 `ObjectDisposedException`，衝突回 500。改用 `entry.Metadata.Model`；資安基線的測試 endpoint 改成自己建、自己 dispose context（修前唯一鍵與外鍵兩個 409 scenario 紅、修後 13 個全綠），之後就由基線守住。
+    - Hono：`cause` 串成環時 `causeOf` 無限迴圈，在 `onError` 裡卡死整個程序。改成遇到看過的錯誤就停（探測：修前逾時、修後回 `undefined`）。
+    - `hono-api.md` 安全標頭不是第一個 middleware（`requestLog` 才是）；`security.md` §6 的版本不符只有 .NET 有，Hono 的在第 4 段隨樂觀鎖加上；`server.ts` 關閉順序的註解寫反了。
+    - 另記：Hono 以連線參數送 `statement_timeout`，core 前面放 PgBouncer 時預設會被拒絕連線；部署未定，記進 `重構計畫.md` §10。

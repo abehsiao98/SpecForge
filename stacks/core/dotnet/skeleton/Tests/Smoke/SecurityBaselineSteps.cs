@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using {{PROJECT_NAMESPACE}}.Tests.Fixtures;
 using Reqnroll;
 using Xunit;
@@ -8,8 +9,22 @@ namespace {{PROJECT_NAMESPACE}}.Tests.Smoke;
 
 // security.md G-8: never edit this class or specs/baseline/ to make a test pass.
 [Binding]
-public sealed class SecurityBaselineSteps(AppFactory factory, ResponseContext context)
+public sealed partial class SecurityBaselineSteps(AppFactory factory, ResponseContext context)
 {
+    // A W3C trace id: 32 lowercase hex digits, not all zero.
+    [GeneratedRegex("^(?!0{32})[0-9a-f]{32}$")]
+    private static partial Regex TraceId();
+
+    [When(@"I send a GET request to ""([^""]*)"" with the trace id ""([^""]*)"" in a traceparent header")]
+    public async Task WhenISendAGetRequestWithATraceparent(string path, string traceId)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Add("traceparent", $"00-{traceId}-b7ad6b7169203331-01");
+        var client = factory.CreateClient();
+        context.Response = await client.SendAsync(request);
+        context.Body = await context.Response.Content.ReadAsStringAsync();
+    }
+
     [When(@"I send a GET request to ""([^""]*)"" from origin ""([^""]*)""")]
     public async Task WhenISendAGetRequestFromOrigin(string path, string origin)
     {
@@ -52,6 +67,33 @@ public sealed class SecurityBaselineSteps(AppFactory factory, ResponseContext co
         Assert.Equal(type, root.GetProperty("type").GetString());
         Assert.Equal(title, root.GetProperty("title").GetString());
         Assert.Equal((int)response.StatusCode, root.GetProperty("status").GetInt32());
+        // The text the web shows as it is, and the trace id the log is searched by.
+        Assert.False(string.IsNullOrEmpty(root.GetProperty("detail").GetString()), "A detail for the user");
+        var traceId = root.GetProperty("traceId").GetString() ?? string.Empty;
+        Assert.Matches(TraceId(), traceId);
+        Assert.Equal(HeaderValue(response, "X-Request-Id"), traceId);
+    }
+
+    // Every core says it in the same words.
+    [Then(@"the problem detail should be ""([^""]*)""")]
+    public void ThenTheProblemDetailShouldBe(string detail)
+    {
+        using var body = JsonDocument.Parse(context.Body);
+        Assert.Equal(detail, body.RootElement.GetProperty("detail").GetString());
+    }
+
+    [Then(@"the response header ""([^""]*)"" should be a trace id")]
+    public void ThenTheResponseHeaderShouldBeATraceId(string name)
+    {
+        var response = context.Response ?? throw new InvalidOperationException("No response captured");
+        Assert.Matches(TraceId(), HeaderValue(response, name) ?? "(none)");
+    }
+
+    [Then(@"the response header ""([^""]*)"" should not be ""([^""]*)""")]
+    public void ThenTheResponseHeaderShouldNotBe(string name, string value)
+    {
+        var response = context.Response ?? throw new InvalidOperationException("No response captured");
+        Assert.NotEqual(value, HeaderValue(response, name));
     }
 
     [Then(@"the response header ""([^""]*)"" should be ""([^""]*)""")]

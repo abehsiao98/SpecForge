@@ -24,6 +24,8 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
     'src/app.ts',
     'src/server.ts',
     'src/config.ts',
+    'src/infrastructure/db/client.ts',
+    'src/infrastructure/db/conflicts.ts',
     'src/infrastructure/db/migrate.ts',
     // Where migrations go and how names are cased: the migration check reads it too.
     'drizzle.config.ts',
@@ -68,9 +70,9 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
 | 架構 | Vertical Slice Architecture | 依功能切片，切片只依賴共用層與契約生成物；路由由 \`src/features/<Feature>/<Action>/route.ts\` 自動註冊 |
 | 執行環境 | \`Hono\` on \`Node\`（直接執行 TS、\`@hono/node-server\`） | 後端執行環境與路由 |
 | Request 驗證 | \`@hono/standard-validator\` + \`packages/contracts\` 生成的 Zod | API 邊界的格式與必填驗證 |
-| 錯誤格式 | ProblemDetails（RFC 9457） | 領域錯誤 union 與 \`onError\`／\`notFound\` 轉成標準錯誤回應 |
+| 錯誤格式 | ProblemDetails（RFC 9457） | 領域錯誤 union 與 \`onError\`／\`notFound\` 轉成標準錯誤回應；資料衝突回 409 |
 | 限流 | 骨架內建（\`infrastructure/http/rate-limit.ts\`） | 全域固定時間窗（單一實例、in-process） |
-| 日誌 | \`console\` | 未預期錯誤寫到標準錯誤輸出 |`,
+| 日誌 | \`console\`（每行一個 JSON） | 每個請求一行，帶追蹤編號；未預期錯誤帶 stack |`,
     data: [
       '| 主鍵產生 | `randomUUIDv7()`（`node:crypto` 內建） | UUID v7，應用層產生 |',
       '| ORM | `Drizzle ORM` + `pg`（`drizzle-kit`） | 資料存取與 schema |',

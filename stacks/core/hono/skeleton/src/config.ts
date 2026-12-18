@@ -9,6 +9,7 @@ export type AppConfig = {
   readonly host: string
   readonly port: number
   readonly databaseUrl: string
+  readonly databasePoolMax: number
   readonly corsOrigin: string
   readonly bodyLimitBytes: number
   readonly rateLimitPerSecond: number
@@ -20,6 +21,8 @@ const envSchema = z.object({
   HOST: z.string().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65_535).default(5000),
   DATABASE_URL: z.string().min(1).optional(),
+  // Connections per instance: the database's own limit, shared by every instance, bounds the sum.
+  DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
   CORS_ORIGIN: z.string().min(1).default('http://localhost:3000'),
   BODY_LIMIT_BYTES: z.coerce.number().int().positive().default(1_048_576),
   RATE_LIMIT_PER_SECOND: z.coerce.number().int().positive().default(100),
@@ -43,6 +46,7 @@ export const loadConfig = (env: Readonly<Record<string, string | undefined>>): A
     host: values.HOST,
     port: values.PORT,
     databaseUrl: values.DATABASE_URL ?? DEV_DATABASE_URL,
+    databasePoolMax: values.DATABASE_POOL_MAX,
     corsOrigin: values.CORS_ORIGIN,
     bodyLimitBytes: values.BODY_LIMIT_BYTES,
     rateLimitPerSecond: values.RATE_LIMIT_PER_SECOND,

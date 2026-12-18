@@ -3,6 +3,7 @@ import type { ProblemDetails } from '@{{PROJECT_NAME}}/contracts'
 import type { Context } from 'hono'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import type { AppError } from '../../domain/errors.ts'
+import { traceIdOf } from './trace.ts'
 
 type ProblemMeta = { readonly type: string; readonly title: string }
 
@@ -57,6 +58,26 @@ export const PROBLEM_META: Readonly<Record<number, ProblemMeta>> = {
   },
 }
 
+// The `detail` of what the infrastructure answers, in the interface language (techstack.md). A
+// business rejection writes its own.
+const DETAILS: Readonly<Record<number, string>> = {
+  400: '送出的資料有誤，請檢查後再試。',
+  404: '找不到要求的資源。',
+  405: '不支援這個操作。',
+  409: '資料和現有的資料衝突，請確認後再試。',
+  413: '送出的資料太大。',
+  415: '不支援這種資料格式。',
+  429: '請求太頻繁，請稍後再試。',
+  503: '服務暫時無法使用，請稍後再試。',
+  504: '處理時間太長，請稍後再試。',
+}
+const OTHER_CLIENT_ERROR = '無法處理這個請求。'
+const SERVER_ERROR = '系統發生錯誤，請稍後再試。'
+const VALUE_TAKEN = '這個值已被使用。'
+
+const detailFor = (status: number): string =>
+  DETAILS[status] ?? (status < 500 ? OTHER_CLIENT_ERROR : SERVER_ERROR)
+
 export type ProblemExtras = {
   readonly title?: string
   readonly detail?: string
@@ -81,11 +102,17 @@ export const problemResponse = (
     type: meta.type,
     title: extras.title ?? meta.title,
     status,
-    ...(extras.detail === undefined ? {} : { detail: extras.detail }),
+    detail: extras.detail ?? detailFor(status),
+    traceId: traceIdOf(c),
     ...(extras.errors === undefined ? {} : { errors: copyErrors(extras.errors) }),
   }
   return c.body(JSON.stringify(body), status, { 'Content-Type': 'application/problem+json' })
 }
+
+// A row that breaks a unique index or a foreign key. The detail names no index and no value
+// (security.md §6); a unique index mapped to a request field (db/conflicts.ts) marks that field.
+export const conflictResponse = (c: Context, field: string | undefined): Response =>
+  problemResponse(c, 409, field === undefined ? {} : { errors: { [field]: [VALUE_TAKEN] } })
 
 export const appErrorResponse = (c: Context, error: AppError): Response => {
   switch (error.kind) {

@@ -3,32 +3,42 @@ import { createApp } from './app.ts'
 import { loadConfig } from './config.ts'
 import { createDatabase } from './infrastructure/db/client.ts'
 import { applyMigrations } from './infrastructure/db/migrate.ts'
+import { log } from './infrastructure/http/trace.ts'
 
 const config = loadConfig(process.env)
-const { db, close } = createDatabase(config.databaseUrl)
+const { db, close } = createDatabase(config.databaseUrl, config.databasePoolMax)
 // So `just dev` runs the current schema.
 if (config.nodeEnv === 'development') await applyMigrations(db)
 const app = await createApp({ config, db })
 
 const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, (info) => {
-  console.log(`core listening on http://localhost:${info.port}`)
+  log('info', { message: `core listening on http://localhost:${info.port}` })
 })
+
+// Stops taking new connections, then waits for the requests in flight.
+const closeServer = (): Promise<Error | undefined> =>
+  new Promise((resolve) => {
+    server.close(resolve)
+  })
 
 // Once only: a second signal (Ctrl+C, then SIGTERM) must not close the server and pool again.
 let closing = false
-const shutdown = (): void => {
+const shutdown = async (): Promise<void> => {
   if (closing) return
   closing = true
-  server.close((serverError) => {
-    if (serverError) console.error(serverError)
-    close().then(
-      () => process.exit(serverError ? 1 : 0),
-      (poolError: unknown) => {
-        console.error(poolError)
-        process.exit(1)
-      },
-    )
-  })
+  const serverError = await closeServer()
+  if (serverError) {
+    log('error', { message: 'Closing the server failed', error: serverError.stack })
+  }
+  try {
+    await close()
+  } catch (poolError) {
+    const error = poolError instanceof Error ? poolError.stack : String(poolError)
+    log('error', { message: 'Closing the database pool failed', error })
+    process.exit(1)
+  }
+  process.exit(serverError ? 1 : 0)
 }
-process.once('SIGINT', shutdown)
-process.once('SIGTERM', shutdown)
+// Not awaited: a signal handler cannot wait, and shutdown ends the process itself.
+process.once('SIGINT', () => void shutdown())
+process.once('SIGTERM', () => void shutdown())

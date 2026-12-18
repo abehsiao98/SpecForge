@@ -20,7 +20,7 @@
 | Architecture Guard | **ArchUnitNET** |
 | BDD Acceptance | **xUnit + Reqnroll + WebApplicationFactory**——`Reqnroll.Tools.MsBuild.Generation` 必須安裝 |
 | Formatter | **`dotnet format`**——SDK 內建，依 `.editorconfig` 排版；不另裝工具 |
-| Logging | **Microsoft.Extensions.Logging（ILogger）** |
+| Logging | **Microsoft.Extensions.Logging（ILogger）**——console 每行一個 JSON（`appsettings.json`） |
 
 ### 版本
 
@@ -52,7 +52,14 @@ services/core/
 │   │   │   ├── Entities/
 │   │   │   └── Migrations/              # `just migration <名稱>` 產生，不手改
 │   │   ├── ErrorHandling/
-│   │   │   └── AppExceptionHandler.cs   # IExceptionHandler：AppException → ProblemDetails
+│   │   │   ├── AppExceptionHandler.cs   # IExceptionHandler：每個例外 → ProblemDetails（其他例外 500＋log）
+│   │   │   ├── ConflictFields.cs        # ReportsConflictOn：唯一索引對應的請求欄位
+│   │   │   ├── ProblemShape.cs          # 每個 ProblemDetails 的 type、detail、traceId 與 errors 的 key
+│   │   │   └── ProblemTexts.cs          # 基礎設施錯誤的固定文字
+│   │   ├── Observability/
+│   │   │   ├── RequestLog.cs            # 追蹤編號、X-Request-Id、每個請求一行 log
+│   │   │   ├── IgnoreIncomingTraceContext.cs  # 不採用請求帶來的 traceparent
+│   │   │   └── ReadinessCheck.cs        # /health/ready 的資料庫檢查（結果重用 1 秒）
 │   │   └── Routing/
 │   │       ├── IEndpointModule.cs       # 每個 Slice 實作此介面：AddServices 註冊 Handler、MapEndpoints 掛 route
 │   │       └── EndpointModuleExtensions.cs  # Assembly 掃描自動發現所有 IEndpointModule——新增 feature 不需改 Program.cs
@@ -130,18 +137,24 @@ services/core/
 
 | 守護項 | 實作位置 | 說明 |
 |:---|:---|:---|
-| **安全標頭** | `Program.cs` inline middleware（`Response.OnStarting`） | security.md §3 全套＋CSP `default-src 'none'; frame-ancestors 'none'`；在回應開始時才寫入，所以例外轉成的錯誤回應（`UseExceptionHandler` 會先清空 response）也帶齊 |
+| **安全標頭** | `Program.cs` inline middleware（`Response.OnStarting`） | security.md §3 全套＋CSP `default-src 'none'; frame-ancestors 'none'`；在回應開始時才寫入，所以例外轉成的錯誤回應（`UseExceptionHandler` 會先清空 response）也帶齊；`Cache-Control` 沒設時補 `no-store` |
 | **HSTS** | `Program.cs` `AddHsts`（365 天、`includeSubDomains`）＋`UseHsts()` | 僅 `!IsDevelopment()`、且只對 HTTPS 請求（排除 localhost）送出；header middleware 保留它，錯誤回應也帶。TLS 在 proxy 終結時要另配 ForwardedHeaders 才看得到 HTTPS（部署議題，骨架刻意不加） |
-| **錯誤回應格式** | `Program.cs` `AddProblemDetails`（`CustomizeProblemDetails`）＋`UseStatusCodePages()` | 所有 4xx/5xx 都是 `application/problem+json`：沒有 body 的錯誤（未知路由 404、壞 JSON 400、Content-Type 不符 415、超過上限 413）也補上；補契約必填的 `type`（.NET 預設對 413、429 沒有）；413 的 `title` 用 RFC 9110 的 `Content Too Large`（.NET 仍是舊稱）；驗證錯誤 `errors` 的 key 用契約欄位名（camelCase），不是 C# 屬性名。`AppExceptionHandler` 只處理 `AppException` 子類別；其他例外落入 `AddProblemDetails()` 的預設 500，production 不帶 stack trace |
+| **錯誤回應格式** | `Program.cs` `AddProblemDetails`（`ErrorHandling/ProblemShape.cs`）＋`UseStatusCodePages()`＋`AppExceptionHandler` | 所有 4xx/5xx 都是 `application/problem+json`，欄位照 security.md §6：沒有 body 的錯誤（未知路由 404、壞 JSON 400、Content-Type 不符 415、超過上限 413、逾時 504）也補上；`detail` 沒寫時補 `ProblemTexts.cs` 的固定文字；`traceId` 是這個請求的追蹤編號；補契約必填的 `type`（.NET 預設對 413、429 沒有）；413 的 `title` 用 RFC 9110 的 `Content Too Large`（.NET 仍是舊稱）；驗證錯誤 `errors` 的 key 用契約欄位名（camelCase），不是 C# 屬性名（schema 驗證的欄位訊息是框架的英文）。`AppExceptionHandler` 接住每個例外：對照見 csharp.md，其他例外回 500 並寫進 log |
+| **追蹤編號與 log** | `Infrastructure/Observability/` | `RequestLog` 把 `Activity` 的 W3C trace id 當成這個請求的編號（`TraceIdentifier`），回應帶 `X-Request-Id`，請求結束時記一行 log（方法、路由樣板、狀態碼、耗時、編號；健康檢查不記）；`IgnoreIncomingTraceContext` 讓請求帶來的 `traceparent` 不被採用。EF Core 自己記失敗 SQL、更新與連線的類別在 `appsettings.json` 關掉，例外由 `AppExceptionHandler` 記（查詢逐筆讀取結果時失敗，EF Core 另記一行） |
+| **健康檢查** | `Program.cs`＋`Observability/ReadinessCheck.cs` | `/health` 只看程式活著；`/health/ready` 從連線池拿連線跑 `SELECT 1`、結果重用 1 秒，資料庫連不上或等不到連線回 503 ProblemDetails。兩個都回契約的 `Health`，不限流、不記 log |
+| **逾時** | `Program.cs` 的 `AddRequestTimeouts` | 每個請求 30 秒，逾時回 504 ProblemDetails；靠 `CancellationToken` 停下，所以一路傳下去（csharp.md）。掛著 debugger 時不生效。資料庫的逾時與連線池在連線字串，部署時在那裡調：`Timeout`（等連線，預設 15 秒）、`Command Timeout`（每個指令，預設 30 秒）、`Maximum Pool Size`（預設 100） |
+| **資料衝突** | `AppExceptionHandler`＋`ErrorHandling/ConflictFields.cs` | 唯一鍵、外鍵衝突（`SaveChanges` 包成 `DbUpdateException`，`ExecuteUpdate`／`ExecuteDelete` 直接丟 `PostgresException`，兩種都認得）與 `DbUpdateConcurrencyException` 回 409（固定文字，不帶表名、索引名稱與資料值），約束名稱進 log；唯一索引以 `ReportsConflictOn` 對應到請求欄位時，`errors` 標出那個欄位 |
 | **輸入驗證** | NSwag DTO（由契約生成）＋`AddValidation()` | body 在框架層驗證；path／query 由 binding 轉型並驗證 |
 | **Body Size 限制** | `Program.cs` | 預設 1MB（`Security:BodyLimit:MaxSize` 可調）：宣告的長度超過就在 endpoint 執行前回 413，並帶 `Connection: close`；沒宣告長度的 body 由 Kestrel 的 `MaxRequestBodySize` 在讀取時擋下 |
-| **Rate limit** | `Program.cs` 的 `AddRateLimiter` | 洪水保護：整個實例一個固定時間窗（不讀 IP），預設每秒 100（`RATE_LIMIT_PER_SECOND` 可調，不是正整數就拒絕啟動）；`/health` 不計（`DisableRateLimiting`），CORS preflight 在限流之前就回應；超過回 429 ProblemDetails＋`Retry-After`。per-IP 分流與多實例的共享 store 屬 Tier 2；改 per-IP 前要先取得真實 client IP（security.md §0） |
+| **Rate limit** | `Program.cs` 的 `AddRateLimiter` | 洪水保護：整個實例一個固定時間窗（不讀 IP），預設每秒 100（`RATE_LIMIT_PER_SECOND` 可調，不是正整數就拒絕啟動）；`/health` 與 `/health/ready` 不計（`DisableRateLimiting`），CORS preflight 在限流之前就回應；超過回 429 ProblemDetails＋`Retry-After`。per-IP 分流與多實例的共享 store 屬 Tier 2；改 per-IP 前要先取得真實 client IP（security.md §0） |
 | **CORS 收窄** | `Program.cs` | `WithOrigins(CORS_ORIGIN)`（空字串或含 `*` 就拒絕啟動，security.md §4）+ `WithHeaders("Content-Type")` + `WithMethods(...)` 取代 `AllowAnyHeader/Method` |
 
 ### `/build` 產出時必須遵守
 
 - 每個 endpoint 實作 `IEndpointModule`（auto-discovery，**不為了註冊服務或掛載路由修改 Program.cs**）
 - 不用 `FromSqlRaw`／`ExecuteSqlRaw`（G-7）；查詢走 LINQ，或 `FromSql`／`ExecuteSql` 的插值字串（自動參數化）。
+- 唯一性不先查再新增，也不 `catch` 資料庫的例外：衝突由 `AppExceptionHandler` 回 409。要指出欄位時（例如「email 已被使用」），在 entity 的 configuration 寫明索引對應的請求欄位（契約的欄位名）：`builder.HasIndex(u => u.Email).IsUnique().ReportsConflictOn("email");`（`Infrastructure.ErrorHandling`）。
+- 新增時引用的資料不存在，外鍵衝突一樣回 409；驗收要求回 404 時，先查它存不存在再新增。
 - 若設定 `Set-Cookie`，必須符合 security.md §2 Cookie 規範：
 
   ```csharp

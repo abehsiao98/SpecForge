@@ -42,6 +42,19 @@
     - 規範：`typescript.md`、`csharp.md` 開頭各一段「已擋」清單，刪掉被擋的長文、SOLID 表與 TS 速查表，章節改用標題引用。順手刪掉三條不成立的例外：`declare global` 裡可用 `interface`、function overload 要用 `function`（兩條 lint 照樣擋、又不能用註解關）、step definitions 不必 `sealed`（骨架的 step 本來就 sealed）。SOLID 表裡的「不寫 `NotImplementedException`」沒有別處擋，暫時留一行，第 ② 段用 BannedApiAnalyzers 禁掉後再刪。
     - 擋不住、留在規範裡的：布林前綴、`.then()`、named export、`let` 只限迴圈、LINQ query syntax、一檔一型別等。
     - subagent 審查「修完就能 commit」，修正都探測過（細節見計畫的 Task 1.4）。實機：兩個 core 全綠。
+  - **第 2 段（① 錯誤、追蹤與維運）完成**，細部與探測結果見計畫的段 2：
+    - ProblemDetails 固定六個欄位；`detail` 是給使用者看的 zh-TW 文字，基礎設施的錯誤用兩個 core 一字不差的固定文字。`traceId`＝`X-Request-Id`＝log 的編號，由 core 產生：.NET 換掉 hosting 讀 trace context 的 propagator，請求帶來的 `traceparent` 不被採用（拿掉那行，基線就紅）。
+    - 每個請求一行 JSON log，資料庫錯誤只記代碼與約束名稱。.NET 用內建的 JSON console formatter，欄位名照平台；EF Core 記失敗 SQL 的類別在受保護的 `appsettings.json` 關掉（`ConfigureWarnings` 被 SuppressionTests 擋）。
+    - `/health/ready` 檢查資料庫、結果重用 1 秒，連不上回 503；兩個健康檢查都寫進契約、不限流、不記 log。每個請求 30 秒逾時回 504；Hono 的連線池加逾時與 `DATABASE_POOL_MAX`，.NET 的寫在規範（連線字串）。回應預設 `no-store`。
+    - 唯一鍵與外鍵衝突（.NET 加並行衝突）由基礎設施回 409；唯一索引可以對應請求欄位（.NET `ReportsConflictOn`、Hono `reportConflictsOn`），`errors` 標出那個欄位。兩個 core 各一個自己建表的基線測試。
+    - `just audit`：registry 加 `audit`（frame 的 `pnpm audit`、.NET 的 `dotnet package list --vulnerable --include-transitive`），每行失敗都不擋下一行、也不算失敗。`minimumReleaseAge: 1440`、`trustPolicy: no-downgrade`；兩個 csproj 讓 NU1900–NU1905 維持警告。
+    - 全新專案的 `just audit` 列出 pnpm 的 7 個已知漏洞（1 critical、5 high、1 moderate），全在 `@hey-api/openapi-ts` 帶進來的 `cross-spawn`、`js-yaml`、`semver`；Hono 專案另有 drizzle-kit 帶進來的 `esbuild`（moderate）。都是開發時的工具；要不要升版由使用者用 `/upgrade-stacks` 決定。NuGet 沒有。
+    - 規範照實寫：`security.md` §6 不再分環境、改成 `detail` 的兩種來源；§3 加 `no-store`；兩個 core 的規範補上模板已做的事與唯一索引的寫法；`csharp.md` 刪掉舊的例外處理器全文。
+    - subagent 審查「修完才能 commit」，修正都先寫會紅的測試或探測（細節見計畫的 Task 2.6）：Hono 連不上資料庫這類錯誤的 log 帶著 Drizzle 列出的參數值，改成只記查詢本身與底層錯誤；.NET `ExecuteUpdate`／`ExecuteDelete` 的衝突回 500，改成 409。資安基線因此多三句：未知路由的固定文字、資料庫連不上時 readiness 回 503、刪除還被引用的資料回 409。
+    - 確認審查（只看上面的修正）「修完就能 commit」，五個小地方：.NET 的衝突處理改從索引的 metadata 拿 model（slice 自己建的 context 在例外到 handler 前已 dispose，原本變 500；基線的測試 endpoint 改成自己建、自己 dispose context，守住這個情況）；Hono 的 `causeOf` 遇到 `cause` 串成環時停下（原本在 `onError` 裡卡死整個程序）；兩處規範文字與一處註解。Hono 以連線參數送 `statement_timeout`，core 前面放 PgBouncer 時預設會被拒絕連線，記進 `重構計畫.md` §10 的部署。
+  - 2026-12-18 使用者決定：
+    - 第 3～7 段要新增的套件照計畫一次確認、全部加入：.NET 的 `Microsoft.Extensions.TimeProvider.Testing`、`Microsoft.CodeAnalysis.BannedApiAnalyzers`（第 3 段）、`EFCore.NamingConventions`（第 4 段）、`Microsoft.AspNetCore.Authentication.JwtBearer`（第 6 段），web 表單用 TanStack Form（`@tanstack/react-form`，第 7 段）。實作時發現用不到的就不加，並回報。
+    - 每段 commit 後直接 push 到 `origin/main`，不再每次另問。
 - A：完成（2026-12-13）。兩輪審查的問題都已修：
   - .NET 測試摘要固定用英文（`DOTNET_CLI_UI_LANGUAGE=en`，寫在 stack 的 `env`）；.NET 檢查拆成架構測試與 scenario 兩項，各自至少 1 個。
   - `git init` 移到所有檢查之後，第一個 commit 失敗時顯示 ⚠ 與修法。

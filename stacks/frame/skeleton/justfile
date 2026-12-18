@@ -49,3 +49,7 @@ migration name:
 
 install:
     pnpm install
+
+# List the packages with known vulnerabilities; it changes nothing and never fails
+audit:
+    {{AUDIT_COMMANDS}}
