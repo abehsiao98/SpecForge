@@ -101,6 +101,30 @@ const sliceHookBan = {
     'A slice is mounted at "/", so .use()/.onError()/.notFound() here reaches every slice: put middleware inline, e.g. .post(path, mw, handler).',
 }
 
+const RESPONSE_MESSAGE =
+  "Answer with respond(c, zXxxResponse, value) or noContent(c) (http/respond.ts): the contract's schema decides which fields go out."
+const rawResponseBans = [
+  {
+    selector:
+      'CallExpression[callee.object.name=/^(c|ctx|context|Response)$/][callee.property.name=/^(json|body|text|html|newResponse)$/]',
+    message: RESPONSE_MESSAGE,
+  },
+  { selector: "NewExpression[callee.name='Response']", message: RESPONSE_MESSAGE },
+]
+
+const putBodyBan = {
+  selector:
+    'CallExpression[callee.property.name="put"] > CallExpression[callee.name="validate"][arguments.0.value="json"]:not([arguments.1.callee.name="replacement"])',
+  message:
+    "A PUT replaces the whole resource: validate('json', replacement(zXxxBody)) clears an optional field it leaves out.",
+}
+
+const zodImportBan = {
+  regex: '^zod(/|$)',
+  message:
+    "Take schemas from the contract package's /zod export: a schema written here is not the contract.",
+}
+
 export default [
   ...sharedConfig,
   {
@@ -154,10 +178,16 @@ export default [
         rawSqlExecuteBan,
         ...transactionBans,
         ...rawInputBans,
+        ...rawResponseBans,
+        putBodyBan,
         sliceHookBan,
         ...clockSyntaxBans,
       ],
       'no-restricted-properties': ['error', sqlRawBan, envBan, ...clockPropertyBans],
+      'no-restricted-imports': [
+        'error',
+        { paths: [...envImportBans, pgEnumBan], patterns: [zodImportBan] },
+      ],
     },
   },
   {

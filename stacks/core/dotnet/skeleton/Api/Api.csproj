@@ -40,9 +40,16 @@
   <Target Name="NSwagGenerateContracts"
           BeforeTargets="CoreCompile"
           Inputs="nswag.json;@(ContractFile)"
-          Outputs="Generated/Contracts.g.cs">
+          Outputs="Generated/Contracts.g.cs;obj/contract.json">
+    <!-- One bundled file: NSwag looks up a $ref in a split contract from the root file's folder, and the app
+         checks route and query values against it (Infrastructure/Http/Contract.cs). -->
+    <Exec Command="pnpm exec redocly bundle specs/truth/contracts/openapi.yaml --ext json --output &quot;$(MSBuildProjectDirectory)/obj/contract.json&quot;"
+          WorkingDirectory="$(MSBuildProjectDirectory)/../../.." />
     <Exec Command="$(NSwagExe_Net100) run nswag.json" />
   </Target>
+  <ItemGroup>
+    <EmbeddedResource Include="obj/contract.json" LogicalName="contract.json" />
+  </ItemGroup>
   <!-- The default glob sees only files that exist when the build starts: not this one on a fresh clone. -->
   <ItemGroup Condition="!Exists('Generated/Contracts.g.cs')">
     <Compile Include="Generated/Contracts.g.cs" />

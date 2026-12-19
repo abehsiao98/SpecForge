@@ -29,6 +29,7 @@ export default {
     'Api/Infrastructure/Settings/**',
     'Api/Infrastructure/Time/**',
     'Api/Infrastructure/ErrorHandling/**',
+    'Api/Infrastructure/Http/**',
     'Api/Infrastructure/Observability/**',
     'Api/Infrastructure/Routing/**',
     // The data conventions, the row stamps and the shared writes; the tables' configurations are not.
@@ -47,6 +48,8 @@ export default {
     'Core.slnx',
     '/global.json',
     '/.config/dotnet-tools.json',
+    // How the contract becomes the C# types the endpoints read and answer.
+    'Api/nswag.json',
     // At any depth: build and analyzer settings (SuppressionTests also checks the folders above the
     // slot) and the version list.
     '**/*.csproj',

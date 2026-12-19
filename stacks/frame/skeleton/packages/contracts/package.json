@@ -13,13 +13,14 @@
     }
   },
   "scripts": {
-    "generate": "openapi-ts && tsc -p tsconfig.build.json"
+    "generate": "redocly bundle ../../specs/truth/contracts/openapi.yaml --output dist/openapi.yaml && openapi-ts && tsc -p tsconfig.build.json"
   },
   "dependencies": {
     "zod": "catalog:"
   },
   "devDependencies": {
     "@hey-api/openapi-ts": "catalog:",
+    "@redocly/cli": "catalog:",
     "@{{PROJECT_NAME}}/tsconfig": "workspace:*",
     "typescript": "catalog:"
   }

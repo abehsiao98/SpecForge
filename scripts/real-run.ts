@@ -1,18 +1,21 @@
 // The maintainer's real run (not shipped in product projects): for every core, init builds a fresh
-// project (each other end takes its only stack) and runs every check. Then the project's own
-// `just check` must pass and leave git clean, and init's first commit must hold exactly the files
-// init wrote plus the lockfile. Docker is cleared after each project. The templates are sound when
-// this is all green.
+// project (each other end takes its only stack) and runs every check, and its first commit must hold
+// exactly the files init wrote plus the lockfile. Then the probe (scripts/probe/) goes in with its
+// migration and a commit, the project's own `just check` must pass and leave git clean, and the
+// core that `just core-for-tests` starts must answer each of the probe's cases as the contract says.
+// Docker is cleared after each project, and only each core's newest project is kept. The templates
+// are sound when this is all green.
 //
 //   node scripts/real-run.ts [--core <id>]
 
-import { spawnSync } from 'node:child_process'
-import { appendFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, relative } from 'node:path'
+import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assemble, deriveNames, STACKS, sourcesOf } from '../skills/init/scripts/init.ts'
+import { assemble, deriveNames, filesUnder, fill, projectValues, STACKS, sourcesOf } from '../skills/init/scripts/init.ts'
 import { type Frame, loadFrame, loadStacks, type Stack } from '../stacks/registry.ts'
+import { addProbe, runProbe } from './probe/probe.ts'
 
 const INIT = fileURLToPath(new URL('../skills/init/scripts/init.ts', import.meta.url))
 // Windows stops at 260 characters, and the deepest file in node_modules is already over 200 inside
@@ -20,12 +23,28 @@ const INIT = fileURLToPath(new URL('../skills/init/scripts/init.ts', import.meta
 const ROOT = join(tmpdir(), 'sfr')
 // Written by the install, not by init.
 const LOCKFILE = 'pnpm-lock.yaml'
+// Where `just core-for-tests` serves (registry.ts, TestServer).
+const CORE = 'http://localhost:5100'
+// dotnet run may build first.
+const START_SECONDS = 180
 
 // The name after the highest <prefix><n> among entries, ignoring case, as Windows does.
 export const nextName = (entries: readonly string[], prefix: string): string => {
   const pattern = new RegExp(`^${prefix}(\\d+)$`, 'i')
   const numbers = entries.map((entry) => Number(pattern.exec(entry)?.[1] ?? 0))
   return `${prefix}${Math.max(0, ...numbers) + 1}`
+}
+
+// The cores whose first letter an earlier core already has: a project is named by that letter, so
+// one core's run would delete the other's projects (olderRuns).
+export const sharedLetters = (ids: readonly string[]): readonly string[] =>
+  ids.filter((id, i) => ids.findIndex((other) => other.slice(0, 1).toLowerCase() === id.slice(0, 1).toLowerCase()) !== i)
+
+// A core's earlier projects and their logs, all but the one to keep.
+export const olderRuns = (entries: readonly string[], prefix: string, keep: string): readonly string[] => {
+  const pattern = new RegExp(`^${prefix}\\d+(\\.log)?$`, 'i')
+  const kept = [keep, `${keep}.log`].map((name) => name.toLowerCase())
+  return entries.filter((entry) => pattern.test(entry) && !kept.includes(entry.toLowerCase()))
 }
 
 // What the first commit holds beyond the files init wrote (a check's output that .gitignore misses
@@ -68,17 +87,61 @@ const writtenBy = (frame: Frame, all: readonly Stack[], core: Stack, title: stri
   return [...verbatim.map((c) => c.to), ...outputs.map((o) => o.path)].map((path) => relative(dir, path).replaceAll('\\', '/'))
 }
 
+// The core's probe files (stacks/core/<id>/probe/, laid out as its slot), filled in as init fills a
+// skeleton.
+const probeFiles = (core: Stack, title: string): readonly (readonly [string, string])[] => {
+  const from = join(dirname(core.skeleton), 'probe')
+  const values = projectValues(deriveNames(title))
+  return filesUnder(from).map((path) => [`${core.slot}/${path}`, fill(readFileSync(join(from, path), 'utf8'), values)])
+}
+
+const answers = async (url: string): Promise<boolean> => {
+  try {
+    return (await fetch(url, { signal: AbortSignal.timeout(2000) })).ok
+  } catch {
+    return false
+  }
+}
+
+// Stops the server and everything it started (just, then dotnet or node).
+const stop = (server: ChildProcess): void => {
+  if (server.pid === undefined || server.exitCode !== null) return
+  if (process.platform === 'win32') spawnSync(`taskkill /pid ${server.pid} /t /f`, { shell: true, stdio: 'ignore' })
+  else process.kill(-server.pid, 'SIGTERM')
+}
+
+// Starts the core as the web tests do, sends the probe's cases, and stops it.
+const probeCore = async (dir: string, log: string): Promise<string | undefined> => {
+  if (await answers(`${CORE}/health`)) return failure(`${CORE} 已經有服務在跑，先停掉它`, '')
+  appendFileSync(log, '\n$ just core-for-tests\n')
+  const server = spawn('just core-for-tests', { cwd: dir, shell: true, detached: process.platform !== 'win32' })
+  server.stdout?.on('data', (chunk: Buffer) => appendFileSync(log, chunk))
+  server.stderr?.on('data', (chunk: Buffer) => appendFileSync(log, chunk))
+  try {
+    const deadline = Date.now() + START_SECONDS * 1000
+    while (!(await answers(`${CORE}/health`))) {
+      if (server.exitCode !== null || Date.now() > deadline) {
+        return failure('just core-for-tests 沒有起來', readFileSync(log, 'utf8'))
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500))
+    }
+    const failures = await runProbe(CORE)
+    if (failures.length > 0) return failure(`探測有 ${failures.length} 項不對`, failures.join('\n'))
+    console.log('  ✔ 探測：每一項都照契約回應')
+    return undefined
+  } finally {
+    stop(server)
+  }
+}
+
 // The step that failed, or undefined when all passed.
-const checks = (frame: Frame, all: readonly Stack[], core: Stack, dir: string, log: string): string | undefined => {
+const checks = async (frame: Frame, all: readonly Stack[], core: Stack, dir: string, log: string): Promise<string | undefined> => {
   const title = `Real Run ${core.id}`
   const init = run(`"${process.execPath}" "${INIT}" create "${title}" --core ${core.id} --dir "${dir}" 2>&1`, ROOT, log)
   for (const line of linesOf(init.stdout).filter((l) => /^[✔⚠✘]/.test(l))) console.log(`  ${line}`)
   if (!init.ok) return failure('init 失敗', init.stdout)
-  const check = run('just check 2>&1', dir, log)
-  if (!check.ok) return failure('just check 失敗', check.stdout)
-  console.log('  ✔ just check：通過')
-  const status = run('git status --porcelain', dir, log)
-  if (!status.ok || status.stdout.trim() !== '') return failure('just check 之後 git 不乾淨', status.stdout)
+  const first = run('git status --porcelain', dir, log)
+  if (!first.ok || first.stdout.trim() !== '') return failure('init 之後 git 不乾淨', first.stdout)
   const tracked = run('git ls-files', dir, log)
   const { extra, missing } = commitMismatch(linesOf(tracked.stdout), writtenBy(frame, all, core, title, dir))
   if (!tracked.ok || extra.length > 0 || missing.length > 0) {
@@ -86,13 +149,25 @@ const checks = (frame: Frame, all: readonly Stack[], core: Stack, dir: string, l
     return failure('第一個 commit 和 init 寫的檔案對不上', listed.join('\n'))
   }
   console.log('  ✔ git 乾淨，第一個 commit 只有 init 寫的檔案與 lockfile')
-  return undefined
+  addProbe(dir, probeFiles(core, title))
+  const migration = run('just migration AddProbeItems 2>&1', dir, log)
+  if (!migration.ok) return failure('探測的 migration 失敗', migration.stdout)
+  const commit = run('git add -A && git commit -q -m "test: add the real-run probe" 2>&1', dir, log)
+  if (!commit.ok) return failure('探測的 commit 失敗', commit.stdout)
+  console.log('  ✔ 加了探測的契約、實作與 migration')
+  const check = run('just check 2>&1', dir, log)
+  if (!check.ok) return failure('just check 失敗', check.stdout)
+  console.log('  ✔ just check：通過')
+  const status = run('git status --porcelain', dir, log)
+  if (!status.ok || status.stdout.trim() !== '') return failure('just check 之後 git 不乾淨', status.stdout)
+  console.log('  ✔ git 乾淨')
+  return probeCore(dir, log)
 }
 
 // A step that throws counts as failed, so Docker is still cleared and the next core still runs.
-const guarded = (step: () => string | undefined): string | undefined => {
+const guarded = async (step: () => Promise<string | undefined>): Promise<string | undefined> => {
   try {
-    return step()
+    return await step()
   } catch (error) {
     return failure('real-run 本身出錯', error instanceof Error ? (error.stack ?? error.message) : String(error))
   }
@@ -108,15 +183,23 @@ const clearDocker = (dir: string, log: string): boolean => {
 
 type Outcome = { readonly id: string; readonly dir: string; readonly log: string; readonly failed?: string; readonly minutes: number }
 
-const realRun = (frame: Frame, all: readonly Stack[], core: Stack): Outcome => {
+const realRun = async (frame: Frame, all: readonly Stack[], core: Stack): Promise<Outcome> => {
   const started = Date.now()
   const name = nextName(readdirSync(ROOT), core.id.slice(0, 1))
   const dir = join(ROOT, name)
   const log = join(ROOT, `${name}.log`)
   // Made here, so the name is taken even when init stops before writing anything.
   mkdirSync(dir)
+  // /upgrade-stacks inventories the newest project; each one holds a full install.
+  for (const entry of olderRuns(readdirSync(ROOT), core.id.slice(0, 1), name)) {
+    try {
+      rmSync(join(ROOT, entry), { recursive: true, force: true, maxRetries: 3 })
+    } catch (error) {
+      console.log(`  ⚠ 舊的 ${entry} 沒刪掉：${error instanceof Error ? error.message : String(error)}`)
+    }
+  }
   console.log(`\n→ ${core.id}：${dir}（log：${log}）`)
-  const failed = guarded(() => checks(frame, all, core, dir, log))
+  const failed = await guarded(() => checks(frame, all, core, dir, log))
   const cleared = clearDocker(dir, log)
   return {
     id: core.id,
@@ -140,12 +223,18 @@ const main = async (): Promise<void> => {
     console.error(`用法：node scripts/real-run.ts [--core <${cores.map((s) => s.id).join('|')}>]`)
     process.exit(1)
   }
+  const shared = sharedLetters(cores.map((s) => s.id))
+  if (shared.length > 0) {
+    console.error(`✘ ${shared.join('、')} 和另一個 core 的開頭字母相同：real-run 用開頭字母替專案命名，先改這裡的命名。`)
+    process.exit(1)
+  }
   if (spawnSync('docker info', { shell: true, stdio: 'ignore' }).status !== 0) {
     console.error('✘ Docker 沒有在執行：先啟動 Docker 再跑。')
     process.exit(1)
   }
   mkdirSync(ROOT, { recursive: true })
-  const outcomes = chosen.map((core) => realRun(frame, all, core))
+  const outcomes: Outcome[] = []
+  for (const core of chosen) outcomes.push(await realRun(frame, all, core))
   console.log(['', '摘要：', ...outcomes.map(summary)].join('\n'))
   process.exitCode = outcomes.every((o) => o.failed === undefined) ? 0 : 1
 }

@@ -9,7 +9,7 @@
 ## 核心原則
 
 1. **組合優於繼承**：跨類別共享邏輯用「依賴介面 + DI 容器注入」，不用基底類別繼承。
-2. **不可變優先**：DTO / Command / Query 用 `record`；資料實體用 `required` + `init`。
+2. **不可變優先**：DTO / Command / Query 用 `record`；資料實體用 `required` + `init`（存檔時才填的 `CreatedAt`、`UpdatedAt`、`Version` 除外）。
 3. **顯式 nullable**：Nullable reference types 全面開啟，`!` 視為例外需註解原因。
 4. **型別安全**：禁止 `dynamic`；型別未知用 `object`／`JsonElement` 加 `is` pattern 縮窄。
 5. **註解只寫為什麼**：只在不寫原因就容易被改壞的地方留一行。
@@ -32,22 +32,26 @@
 
 ```csharp
 public sealed record CreateItemCommand(string Name, int Quantity);
-public sealed record CreateItemResult(Guid Id, string Name);
+public sealed record CreateItemResult(Guid Id, string Name, int Quantity);
 ```
 
 ### 資料實體：`required` + `init`
 
 ```csharp
-public sealed class Item
+public sealed class ItemRow
 {
     public required Guid Id { get; init; }
-    public required string Name { get; set; }                // 生命週期內會合法變動
-    public required DateTimeOffset CreatedAt { get; init; }  // 建立後不變
+    public required string Name { get; set; }    // 生命週期內會合法變動
+    public required int Quantity { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public int Version { get; set; }             // 契約有 PUT 的表才有
 }
 ```
 
-- `CreatedAt` 由注入的 `TimeProvider` 賦值；業務上的「今天」用 `time.GetBusinessToday()`（業務時區的日期）。
+- `CreatedAt`、`UpdatedAt`、`Version` 由 `RowStamps` 在存檔時填，slice 不寫。業務上的其他時間（例如付款時間）從注入的 `TimeProvider` 拿；「今天」用 `time.GetBusinessToday()`（業務時區的日期）。
 - `Id` 用 `Guid.CreateVersion7()`（UUID v7，PostgreSQL `uuid` 欄位）。
+- 資料表的 entity（`Infrastructure/Data/Entities/`）名稱以 `Row` 結尾（`ItemRow`），和契約產生的型別（`Item`）分開：endpoint 兩個都會用到。
 
 ### 屬性可變性：逐級解鎖
 
@@ -107,19 +111,19 @@ public sealed class CreateItemEndpoint : IEndpointModule
         services.AddScoped<CreateItemHandler>();
 
     public void MapEndpoints(IEndpointRouteBuilder app) =>
-        app.MapPost("/api/v1/items", Handle);
+        app.MapPost("/items", Handle);
 
-    private static async Task<IResult> Handle(
-        CreateItemRequest request, CreateItemHandler handler, CancellationToken ct)
+    private static async Task<Created<Item>> Handle(
+        ItemInput request, CreateItemHandler handler, CancellationToken ct)
     {
-        var command = new CreateItemCommand(request.Name, request.Quantity);
-        CreateItemResult result = await handler.HandleAsync(command, ct);
-        return TypedResults.Created($"/api/v1/items/{result.Id}", result);
+        CreateItemResult result = await handler.HandleAsync(new CreateItemCommand(request.Name, request.Quantity), ct);
+        var item = new Item { Id = result.Id, Name = result.Name, Quantity = result.Quantity };
+        return TypedResults.Created($"/items/{item.Id}", item);
     }
 }
 ```
 
-`CreateItemRequest` = NSwag 產出的合約型別；`CreateItemCommand` = Handler 輸入。Endpoint 負責兩者間的映射。
+`ItemInput`、`Item` 是 NSwag 從契約產生的型別（`Generated/`），route 寫契約的路徑；`CreateItemCommand`、`CreateItemResult` 是 Handler 的輸入與輸出。Endpoint 負責兩邊的轉換，回傳型別寫出來，回應只用契約型別。
 
 ---
 
@@ -160,7 +164,7 @@ Handler 不 `catch` 資料庫的例外：交給全域處理器。
 
 | 層級 | 機制 |
 | :--- | :--- |
-| **Schema 層**（格式、必填） | OpenAPI → NSwag 生成帶 `DataAnnotations` 的 DTO；`AddValidation()` 自動驗證，失敗回 400 + ProblemDetails |
+| **Schema 層**（契約寫的格式、範圍、必填） | body：NSwag 生成帶 `DataAnnotations` 的 DTO，`AddValidation()` 自動驗證，列舉、時間、必填與陣列裡的 null 由 `Infrastructure/Http/ContractJson.cs` 讀；path／query：`Infrastructure/Http/ContractParameters.cs` 照契約驗。失敗回 400 + ProblemDetails |
 | **業務規則**（需查狀態） | Handler 內檢查，丟自訂例外 |
 
 ---

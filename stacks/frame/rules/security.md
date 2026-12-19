@@ -96,7 +96,7 @@ paths:
 |:---|:---|:---|
 | `origin` | 白名單（`CORS_ORIGIN` 環境變數） | **嚴禁 `*`**：core 的 `CORS_ORIGIN` 是空字串或含 `*` 就拒絕啟動 |
 | `allowHeaders` | `Content-Type` | 僅允許必要 header |
-| `allowMethods` | `GET`, `POST`, `PUT`, `DELETE`, `PATCH` | 僅允許必要 method |
+| `allowMethods` | `GET`, `POST`, `PUT`, `DELETE` | 僅允許必要 method；更新一律 PUT 送整筆，契約寫 PATCH 由契約 lint 擋 |
 | `maxAge` | `86400`（24 小時） | 減少 preflight 請求 |
 
 CSP 高度依賴應用內容，故骨架**只預設與內容無關的指令**：web 端 `frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'`（不碰 script／style 的載入）；要收嚴（`script-src`／`style-src` + nonce）時照該端規範的做法。後端 API（無 HTML）用 `default-src 'none'`（**骨架已預設**，見 §0 core delta；某端點改供 HTML 時該端點自己放寬、別繼承）。
@@ -110,6 +110,7 @@ CSP 高度依賴應用內容，故骨架**只預設與內容無關的指令**：
 | HTTP Body（後端） | 依契約生成的 schema 在框架層驗證；產品碼讀不到未經驗證的輸入（做法見該 stack 的規範） |
 | Body Size（後端） | 限制 1MB |
 | Path/Query Param | 同 HTTP Body：經驗證、轉成契約宣告的型別後才進產品碼 |
+| HTTP 回應（後端） | 只送契約列出的欄位：一律經契約生成的型別或 schema 輸出（照原樣送出查到的資料列，會帶出內部欄位）；做法見該 stack 的規範 |
 | BFF 的 Route Handler | 必須驗證 request body |
 
 ---

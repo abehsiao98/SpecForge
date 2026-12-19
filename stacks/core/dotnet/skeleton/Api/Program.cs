@@ -3,16 +3,19 @@ using System.Globalization;
 using System.Threading.RateLimiting;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Data;
 using {{PROJECT_NAMESPACE}}.Infrastructure.ErrorHandling;
+using {{PROJECT_NAMESPACE}}.Infrastructure.Http;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Observability;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Routing;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Settings;
 using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Http.Timeouts;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Health = {{PROJECT_NAMESPACE}}.Generated.Health;
+using HealthStatus = {{PROJECT_NAMESPACE}}.Generated.HealthStatus;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,12 +26,17 @@ builder.Services.AddOptions<AppSettings>()
 
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = ProblemShape.Apply);
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
+builder.Services.ConfigureHttpJsonOptions(options => ContractJson.Configure(options.SerializerOptions));
+
+// Outside Development a request minimal API cannot read is a bare 400: as an exception, it names the field.
+builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.AddEndpointModules();
 
 builder.Services.AddSingleton<DistributedContextPropagator, IgnoreIncomingTraceContext>();
 
-builder.Services.AddRequestTimeouts(options =>
-    options.DefaultPolicy = new RequestTimeoutPolicy { Timeout = TimeSpan.FromSeconds(30) });
+builder.Services.AddRequestTimeouts();
+builder.Services.AddOptions<RequestTimeoutOptions>().Configure<IOptions<AppSettings>>((timeouts, settings) =>
+    timeouts.DefaultPolicy = new RequestTimeoutPolicy { Timeout = TimeSpan.FromSeconds(settings.Value.RequestTimeoutSeconds) });
 
 builder.Services.AddSingleton<RowStamps>();
 builder.Services.AddDbContext<AppDbContext>((sp, options) =>
@@ -52,7 +60,7 @@ builder.Services.AddOptions<CorsOptions>().Configure<IOptions<AppSettings>>((cor
     cors.AddDefaultPolicy(policy =>
         policy.WithOrigins(settings.Value.CorsOrigin)
             .WithHeaders("Content-Type")
-            .WithMethods("GET", "POST", "PUT", "DELETE", "PATCH")
+            .WithMethods("GET", "POST", "PUT", "DELETE")
             .SetPreflightMaxAge(TimeSpan.FromHours(24))));
 
 builder.Services.AddOptions<KestrelServerOptions>().Configure<IOptions<AppSettings>>((kestrel, settings) =>
@@ -166,12 +174,14 @@ app.Use(async (context, next) =>
 
 app.UseRequestTimeouts();
 
+app.UseMiddleware<ContractParameters>();
+
 // Not rate limited: a 429 would read as down and take the instance out of service.
-app.MapGet("/health", () => Results.Ok(new Health { Status = "ok" })).DisableRateLimiting();
-app.MapGet("/health/ready", async (ReadinessCheck readiness) =>
+app.MapGet("/health", () => TypedResults.Ok(new Health { Status = HealthStatus.Ok })).DisableRateLimiting();
+app.MapGet("/health/ready", async Task<Results<Ok<Health>, ProblemHttpResult>> (ReadinessCheck readiness) =>
         await readiness.IsReadyAsync()
-            ? Results.Ok(new Health { Status = "ok" })
-            : Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable))
+            ? TypedResults.Ok(new Health { Status = HealthStatus.Ok })
+            : TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable))
     .DisableRateLimiting();
 
 app.MapEndpointModules();

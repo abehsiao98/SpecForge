@@ -7,7 +7,7 @@ import { log } from './infrastructure/http/trace.ts'
 import { systemClock } from './infrastructure/time/clock.ts'
 
 const config = loadConfig(process.env)
-const { db, close } = createDatabase(config.databaseUrl, config.databasePoolMax)
+const { db, close } = createDatabase(config)
 // So `just dev` runs the current schema.
 if (config.nodeEnv === 'development') await applyMigrations(db)
 const app = await createApp({ config, db, clock: systemClock })

@@ -8,6 +8,10 @@ public static class ProblemTexts
 
     public const string Taken = "這個值已被使用。";
 
+    public const string Invalid = "格式或值不符合規定。";
+
+    public const string Missing = "這個欄位必填。";
+
     public static string For(int status) => status switch
     {
         StatusCodes.Status400BadRequest => "送出的資料有誤，請檢查後再試。",

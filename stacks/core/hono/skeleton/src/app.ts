@@ -26,8 +26,6 @@ import { log, traceIdOf } from './infrastructure/http/trace.ts'
 import { registerFeatureRoutes } from './infrastructure/routing/register-routes.ts'
 import type { AppDeps } from './infrastructure/routing/types.ts'
 
-const REQUEST_TIMEOUT_MS = 30_000
-
 export const createApp = async (deps: AppDeps): Promise<Hono> => {
   const { config, db, clock } = deps
   setRowClock(clock)
@@ -68,7 +66,7 @@ export const createApp = async (deps: AppDeps): Promise<Hono> => {
     cors({
       origin: [config.corsOrigin],
       allowHeaders: ['Content-Type'],
-      allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
+      allowMethods: ['GET', 'POST', 'PUT', 'DELETE'],
       maxAge: 86_400,
     }),
   )
@@ -83,7 +81,7 @@ export const createApp = async (deps: AppDeps): Promise<Hono> => {
       },
     }),
   )
-  app.use(timeout(REQUEST_TIMEOUT_MS))
+  app.use(timeout(config.requestTimeoutSeconds * 1000))
 
   registerHealthRoutes(app, db)
   await registerFeatureRoutes(app, deps, fileURLToPath(new URL('./features/', import.meta.url)))

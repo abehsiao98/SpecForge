@@ -580,6 +580,7 @@ export {
   sourcesOf,
   filesUnder,
   fill,
+  projectValues,
   justRecipes,
   passedIn,
   renderMigrations,

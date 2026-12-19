@@ -1,0 +1,21 @@
+# 每個列表都引用 Limit 與 Offset（contract/paging 會檢查）：每頁的預設與上限只改這裡。
+Limit:
+  name: limit
+  in: query
+  description: 一頁最多幾筆。
+  schema:
+    type: integer
+    format: int32
+    minimum: 1
+    maximum: 100
+    default: 20
+Offset:
+  name: offset
+  in: query
+  description: 跳過前面幾筆。
+  schema:
+    type: integer
+    format: int32
+    minimum: 0
+    maximum: 2147483647
+    default: 0

@@ -28,6 +28,11 @@ public sealed class AppSettings : IValidatableObject
     [Range(1, int.MaxValue, ErrorMessage = "RATE_LIMIT_PER_SECOND must be a whole number above 0.")]
     public int RateLimitPerSecond { get; init; } = 100;
 
+    // At most a day: past .NET's timer limit (about 49 days) every request would fail.
+    [ConfigurationKeyName("REQUEST_TIMEOUT_SECONDS")]
+    [Range(1, 86_400, ErrorMessage = "REQUEST_TIMEOUT_SECONDS must be a whole number from 1 to 86400 (a day).")]
+    public int RequestTimeoutSeconds { get; init; } = 30;
+
     // A container image may lack the zone's data: checked here, so the app stops when it starts.
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext) =>
         TimeZoneInfo.TryFindSystemTimeZoneById(BusinessTimeZone, out _)

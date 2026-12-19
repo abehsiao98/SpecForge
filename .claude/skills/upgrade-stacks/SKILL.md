@@ -46,7 +46,7 @@ disable-model-invocation: true
 
 ## 關卡 4 — 驗證
 
-- **實機**：`scripts/real-run.ts` 兩個 core＋web 全綠，含固定探測（G⓪／G④）。需要網路與 Docker。
+- **實機**：`scripts/real-run.ts` 兩個 core＋web 全綠，含固定探測（`scripts/probe/`：照契約收送，最容易隨新版本悄悄改變的行為）。需要網路與 Docker。
 - **靜態**：`node --test "scripts/*.test.ts" "skills/gherkin-and-dsl/scripts/*.test.ts"`、`node scripts/check-skills.ts`、`node scripts/check-registry.ts` 全綠。
 - 沒 Docker 的機器只能先跑靜態；實機複驗要留到有 Docker 的機器。
 

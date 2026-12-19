@@ -1,0 +1,133 @@
+listProbeItems:
+  get:
+    operationId: listProbeItems
+    summary: 列出探測項目
+    security: []
+    parameters:
+      - $ref: ../components/parameters.yaml#/Limit
+      - $ref: ../components/parameters.yaml#/Offset
+      - name: status
+        in: query
+        schema:
+          $ref: ../components/schemas/probe.yaml#/ProbeStatus
+      - name: updatedSince
+        in: query
+        schema:
+          type: string
+          format: date-time
+      - name: minQuantity
+        in: query
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 1000
+      - name: name
+        in: query
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: '^\S(.*\S)?$'
+    responses:
+      '200':
+        description: 一頁探測項目
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/probe.yaml#/ProbeItemPage
+      '400':
+        description: 查詢條件有誤
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/shared.yaml#/ProblemDetails
+  post:
+    operationId: createProbeItem
+    summary: 新增探測項目
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/probe.yaml#/ProbeItemInput
+    responses:
+      '201':
+        description: 新增的探測項目
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/probe.yaml#/ProbeItem
+      '400':
+        description: 欄位有誤
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/shared.yaml#/ProblemDetails
+getProbeItem:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  get:
+    operationId: getProbeItem
+    summary: 讀一筆探測項目
+    security: []
+    responses:
+      '200':
+        description: 探測項目
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/probe.yaml#/ProbeItem
+      '400':
+        description: id 格式有誤
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/shared.yaml#/ProblemDetails
+      '404':
+        description: 沒有這筆
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/shared.yaml#/ProblemDetails
+  put:
+    operationId: updateProbeItem
+    summary: 更新探測項目（送整筆）
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/probe.yaml#/ProbeItemChange
+    responses:
+      '200':
+        description: 更新後的探測項目
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/probe.yaml#/ProbeItem
+      '400':
+        description: 欄位有誤
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/shared.yaml#/ProblemDetails
+      '404':
+        description: 沒有這筆
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/shared.yaml#/ProblemDetails
+      '409':
+        description: 資料已被別人修改
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/shared.yaml#/ProblemDetails

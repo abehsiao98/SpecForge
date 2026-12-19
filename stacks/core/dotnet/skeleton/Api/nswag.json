@@ -2,7 +2,7 @@
   "runtime": "Net100",
   "documentGenerator": {
     "fromDocument": {
-      "url": "../../../specs/truth/contracts/openapi.yaml",
+      "url": "obj/contract.json",
       "newLineBehavior": "Auto"
     }
   },
@@ -14,6 +14,10 @@
       "generateDtoTypes": true,
       "generateDataAnnotations": true,
       "jsonLibrary": "SystemTextJson",
+      "dateType": "System.DateOnly",
+      "useRequiredKeyword": true,
+      "generateOptionalPropertiesAsNullable": true,
+      "generateNullableReferenceTypes": true,
       "injectHttpClient": false,
       "disposeHttpClient": false,
       "useBaseUrl": false,

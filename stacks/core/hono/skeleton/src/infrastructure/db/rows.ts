@@ -47,11 +47,13 @@ export class VersionConflict extends Error {}
 
 type Versioned = PgTable & { readonly version: PgColumn }
 
-const keyOf = (table: PgTable): [string, PgColumn] => {
+export const keyOf = (table: PgTable): [string, PgColumn] => {
   const keys = Object.entries(getTableColumns(table)).filter(([, column]) => column.primary)
   const [key] = keys
   if (key === undefined || keys.length > 1) {
-    throw new Error('updateVersioned needs a table whose key is one column marked .primaryKey()')
+    throw new Error(
+      'updateVersioned and readPage need a table whose key is one column marked .primaryKey()',
+    )
   }
   return key
 }

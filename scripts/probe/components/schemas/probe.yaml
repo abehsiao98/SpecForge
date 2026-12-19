@@ -1,0 +1,179 @@
+ProbeStatus:
+  type: string
+  description: 探測項目的狀態。
+  enum: [active, archived]
+ProbeLine:
+  type: object
+  description: 探測項目的一行。
+  additionalProperties: false
+  required: [name]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 255
+      pattern: '^\S(.*\S)?$'
+ProbeItemInput:
+  type: object
+  description: 新增探測項目。
+  additionalProperties: false
+  required: [name, status, quantity, points, ratio, dueDate, remindAt, lines]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 255
+      pattern: '^\S(.*\S)?$'
+    note:
+      type: string
+      minLength: 1
+      maxLength: 2000
+    status:
+      $ref: '#/ProbeStatus'
+    quantity:
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 1000
+    points:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 9007199254740991
+    ratio:
+      type: number
+      minimum: 0
+      maximum: 100
+    dueDate:
+      type: string
+      format: date
+    remindAt:
+      type: string
+      format: date-time
+      nullable: true
+    lines:
+      type: array
+      maxItems: 100
+      items:
+        $ref: '#/ProbeLine'
+ProbeItemChange:
+  type: object
+  description: 更新探測項目：送整筆，帶讀到的版本。
+  additionalProperties: false
+  required: [name, status, quantity, points, ratio, dueDate, remindAt, lines, version]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 255
+      pattern: '^\S(.*\S)?$'
+    note:
+      type: string
+      minLength: 1
+      maxLength: 2000
+    status:
+      $ref: '#/ProbeStatus'
+    quantity:
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 1000
+    points:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 9007199254740991
+    ratio:
+      type: number
+      minimum: 0
+      maximum: 100
+    dueDate:
+      type: string
+      format: date
+    remindAt:
+      type: string
+      format: date-time
+      nullable: true
+    lines:
+      type: array
+      maxItems: 100
+      items:
+        $ref: '#/ProbeLine'
+    version:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 2147483647
+ProbeItem:
+  type: object
+  description: 探測項目。
+  additionalProperties: false
+  required: [id, name, status, quantity, points, ratio, dueDate, remindAt, lines, version, createdAt, updatedAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      minLength: 1
+      maxLength: 255
+      pattern: '^\S(.*\S)?$'
+    note:
+      type: string
+      minLength: 1
+      maxLength: 2000
+    status:
+      $ref: '#/ProbeStatus'
+    quantity:
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 1000
+    points:
+      type: integer
+      format: int64
+      minimum: 0
+      maximum: 9007199254740991
+    ratio:
+      type: number
+      minimum: 0
+      maximum: 100
+    dueDate:
+      type: string
+      format: date
+    remindAt:
+      type: string
+      format: date-time
+      nullable: true
+    lines:
+      type: array
+      maxItems: 100
+      items:
+        $ref: '#/ProbeLine'
+    version:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 2147483647
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+ProbeItemPage:
+  type: object
+  description: 一頁探測項目。
+  additionalProperties: false
+  required: [items, total]
+  properties:
+    items:
+      type: array
+      maxItems: 100
+      items:
+        $ref: '#/ProbeItem'
+    total:
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 2147483647

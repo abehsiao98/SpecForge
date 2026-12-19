@@ -1,6 +1,7 @@
 import { drizzle, type NodePgDatabase, type NodePgQueryResultHKT } from 'drizzle-orm/node-postgres'
 import type { PgDatabase } from 'drizzle-orm/pg-core'
 import { Pool } from 'pg'
+import type { AppConfig } from '../../config.ts'
 import * as schema from './schema/index.ts'
 
 export type Database = NodePgDatabase<typeof schema>
@@ -8,16 +9,15 @@ export type Database = NodePgDatabase<typeof schema>
 export type Executor = PgDatabase<NodePgQueryResultHKT, typeof schema>
 
 export const createDatabase = (
-  url: string,
-  poolMax = 10,
+  config: AppConfig,
 ): { readonly db: Database; readonly close: () => Promise<void> } => {
   const pool = new Pool({
-    connectionString: url,
-    max: poolMax,
+    connectionString: config.databaseUrl,
+    max: config.databasePoolMax,
+    connectionTimeoutMillis: config.databaseConnectTimeoutSeconds * 1000,
     // query_timeout, a little after statement_timeout, covers a network that lost the server.
-    connectionTimeoutMillis: 15_000,
-    statement_timeout: 30_000,
-    query_timeout: 35_000,
+    statement_timeout: config.databaseQueryTimeoutSeconds * 1000,
+    query_timeout: config.databaseQueryTimeoutSeconds * 1000 + 5000,
   })
   // Without a listener, a dropped idle connection would crash the process.
   pool.on('error', () => undefined)

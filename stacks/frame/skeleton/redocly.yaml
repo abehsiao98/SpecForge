@@ -1,6 +1,200 @@
 extends:
   - recommended
+plugins:
+  - ./tools/contract-rules.ts
 rules:
   # The contract is a codegen source: each client sets the API base URL itself.
   no-empty-servers: off
   info-license: off
+  # techstack.md's design conventions, which both cores rely on to check their input.
+  contract/paging: error
+  contract/request-arrays: error
+  rule/text-max-length:
+    subject:
+      type: Schema
+    where:
+      - subject:
+          type: Schema
+          property: type
+        assertions:
+          defined: true
+          const: string
+    assertions:
+      requireAny: [enum, format, maxLength]
+    message: Text needs maxLength (64 for codes and short names, 255 for one line, 2000 for longer text).
+  rule/text-min-length:
+    subject:
+      type: Schema
+    where:
+      - subject:
+          type: Schema
+          property: type
+        assertions:
+          defined: true
+          const: string
+    assertions:
+      requireAny: [enum, format, minLength]
+    message: Text needs minLength 1, or an empty string passes as a value.
+  rule/text-format-length:
+    subject:
+      type: Schema
+    where:
+      - subject:
+          type: Schema
+          property: format
+        assertions:
+          defined: true
+          notPattern: /^(uuid|date|date-time|int32|int64|float|double)$/
+    assertions:
+      required: [minLength, maxLength]
+    message: Only uuid, date and date-time text goes without minLength and maxLength.
+  rule/text-min-length-value:
+    subject:
+      type: Schema
+      property: minLength
+    assertions:
+      pattern: /^[1-9][0-9]*$/
+    message: minLength is at least 1.
+  rule/single-line-pattern:
+    subject:
+      type: Schema
+    where:
+      - subject:
+          type: Schema
+          property: maxLength
+        assertions:
+          defined: true
+          pattern: /^([0-9]{1,2}|1[0-9]{2}|2[0-4][0-9]|25[0-5])$/
+    assertions:
+      required: [pattern]
+    message: "Text of up to 255 characters is one line: give it a pattern such as '^\\S(.*\\S)?$', which refuses blank, padded and multi-line values."
+  rule/array-max-items:
+    subject:
+      type: Schema
+    where:
+      - subject:
+          type: Schema
+          property: type
+        assertions:
+          defined: true
+          const: array
+    assertions:
+      required: [maxItems]
+    message: Arrays need maxItems (100).
+  rule/number-bounds:
+    subject:
+      type: Schema
+    where:
+      - subject:
+          type: Schema
+          property: type
+        assertions:
+          defined: true
+          pattern: /^(integer|number)$/
+    assertions:
+      required: [minimum, maximum]
+    message: Numbers need minimum and maximum.
+  rule/integer-format:
+    subject:
+      type: Schema
+      property: format
+    where:
+      - subject:
+          type: Schema
+          property: type
+        assertions:
+          const: integer
+    assertions:
+      defined: true
+      enum: [int32, int64]
+    message: Integers are format int32 or int64, as DBML's int or bigint.
+  # JavaScript reads a larger integer inexactly. A number of 16 digits or more is 2^53-1 itself.
+  rule/int64-maximum:
+    subject:
+      type: Schema
+      property: maximum
+    where:
+      - subject:
+          type: Schema
+          property: format
+        assertions:
+          const: int64
+    assertions:
+      pattern: /^(-?[0-9]{1,15}|9007199254740991)$/
+    message: An int64 maximum is at most 9007199254740991 (2^53-1).
+  rule/int64-minimum:
+    subject:
+      type: Schema
+      property: minimum
+    where:
+      - subject:
+          type: Schema
+          property: format
+        assertions:
+          const: int64
+    assertions:
+      pattern: /^(-?[0-9]{1,15}|-9007199254740991)$/
+    message: An int64 minimum is at least -9007199254740991.
+  # An id with a pattern (another system's, or a trace id) says its own format.
+  rule/id-uuid:
+    subject:
+      type: Schema
+      property: format
+      matchParentKeys: /^(id|.+Id)$/
+    # The same keys again: a where on the subject's own node drops the subject's matchParentKeys.
+    where:
+      - subject:
+          type: Schema
+          property: pattern
+          matchParentKeys: /^(id|.+Id)$/
+        assertions:
+          defined: false
+    assertions:
+      defined: true
+      const: uuid
+    message: Ids are format uuid.
+  rule/id-uuid-parameter:
+    subject:
+      type: Schema
+      property: format
+    where:
+      - subject:
+          type: Parameter
+          property: name
+        assertions:
+          pattern: /^(id|.+Id)$/
+      - subject:
+          type: Schema
+          property: pattern
+        assertions:
+          defined: false
+    assertions:
+      defined: true
+      const: uuid
+    message: Ids are format uuid.
+  rule/closed-objects:
+    subject:
+      type: Schema
+      property: additionalProperties
+    where:
+      - subject:
+          type: Schema
+          property: properties
+        assertions:
+          defined: true
+    assertions:
+      defined: true
+      const: false
+    message: "An object lists all its fields: additionalProperties: false."
+  rule/status-codes:
+    subject:
+      type: Responses
+    assertions:
+      enum: ['200', '201', '204', '400', '404', '409', '413', '415', '429', '503', '504']
+    message: A refusal is 400, 404 or 409; 413, 415, 429, 503 and 504 come from the infrastructure.
+  rule/no-patch:
+    subject:
+      type: PathItem
+    assertions:
+      disallowed: [patch]
+    message: An update is a PUT of the whole resource; CORS does not allow PATCH.

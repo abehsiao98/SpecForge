@@ -28,6 +28,7 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
     'src/infrastructure/db/client.ts',
     'src/infrastructure/db/conflicts.ts',
     'src/infrastructure/db/migrate.ts',
+    'src/infrastructure/db/paging.ts',
     'src/infrastructure/db/rows.ts',
     // Written by `just migration`; a hand edit (a value for the rows already there) is the user's call.
     'drizzle/**',

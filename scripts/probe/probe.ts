@@ -1,0 +1,248 @@
+// real-run's fixed probe (design §G ④, ⓪): a contract that keeps the conventions, what each core
+// must refuse and accept, and what it must answer. The contract and the cases are written once, here.
+// Each core's stack module holds only the table and endpoints that serve them, written as /build
+// writes a feature (stacks/core/<id>/probe/, laid out as the stack's slot); no product project gets
+// them.
+
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
+
+const CONTRACTS = 'specs/truth/contracts'
+// Split as api-plan splits a contract: the root file's paths and schemas are $refs to the group's
+// operations and its schemas.
+const GROUP = 'groups/probe.yaml'
+const SCHEMAS = 'components/schemas/probe.yaml'
+const PATHS: Readonly<Record<string, string>> = { '/probe-items': 'listProbeItems', '/probe-items/{id}': 'getProbeItem' }
+
+// The project's root contract with the probe's paths and schemas in front of its own.
+export const withProbe = (openapi: string, schemas: string): string => {
+  if (!/^paths:\r?\n/m.test(openapi) || !/^ {2}schemas:\r?\n/m.test(openapi)) {
+    throw new Error(`${CONTRACTS}/openapi.yaml has no "paths:" or "  schemas:" line to put the probe under`)
+  }
+  const paths = Object.entries(PATHS)
+    .map(([path, key]) => `  ${path}:\n    $ref: ./${GROUP}#/${key}\n`)
+    .join('')
+  const refs = [...schemas.matchAll(/^(\w+):\r?$/gm)].map(([, name]) => `    ${name}:\n      $ref: ./${SCHEMAS}#/${name}\n`).join('')
+  return openapi.replace(/^paths:\r?\n/m, (line) => `${line}${paths}`).replace(/^ {2}schemas:\r?\n/m, (line) => `${line}${refs}`)
+}
+
+const write = (path: string, text: string): void => {
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, text)
+}
+
+// Adds the probe to a project init made: the contract's parts, and the core's files (filled in as
+// init fills a skeleton) under its slot.
+export const addProbe = (dir: string, files: readonly (readonly [path: string, text: string])[]): void => {
+  const schemas = readFileSync(join(import.meta.dirname, SCHEMAS), 'utf8')
+  write(join(dir, CONTRACTS, GROUP), readFileSync(join(import.meta.dirname, GROUP), 'utf8'))
+  write(join(dir, CONTRACTS, SCHEMAS), schemas)
+  const root = join(dir, CONTRACTS, 'openapi.yaml')
+  writeFileSync(root, withProbe(readFileSync(root, 'utf8'), schemas))
+  for (const [path, text] of files) write(join(dir, path), text)
+}
+
+export type Answer = { readonly status: number; readonly body: unknown }
+type Fields = Readonly<Record<string, unknown>>
+
+const ITEMS = '/probe-items'
+const UNKNOWN_ID = '0190c9b0-8d41-7f4e-9a52-3c1d2e4f5a6b'
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+const UTC_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,7})?Z$/
+const ITEM_FIELDS = ['id', 'name', 'note', 'status', 'quantity', 'points', 'ratio', 'dueDate', 'remindAt', 'lines', 'version', 'createdAt', 'updatedAt']
+const NULLABLE = ['remindAt']
+const OPTIONAL = ['note']
+const TIMES = ['remindAt', 'createdAt', 'updatedAt']
+
+const VALID = {
+  name: 'Probe item',
+  note: 'First line\nsecond line',
+  status: 'active',
+  quantity: 3,
+  points: 9007199254740991,
+  ratio: 12.5,
+  dueDate: '2026-03-01',
+  remindAt: '2026-03-01T09:30:00Z',
+  lines: [{ name: 'First line' }],
+} as const
+
+const without = (fields: Fields, key: string): Fields => Object.fromEntries(Object.entries(fields).filter(([k]) => k !== key))
+
+// Each differs from VALID in one field, which the 400's errors must name as the contract spells it.
+const BAD_BODIES: readonly (readonly [name: string, body: Fields, field: string])[] = [
+  ['超長的單行文字', { ...VALID, name: 'x'.repeat(256) }, 'name'],
+  ['空字串', { ...VALID, name: '' }, 'name'],
+  ['只有空白的單行文字', { ...VALID, name: '   ' }, 'name'],
+  ['前後有空白的單行文字', { ...VALID, name: ' Probe item ' }, 'name'],
+  ['換行的單行文字', { ...VALID, name: 'Probe\nitem' }, 'name'],
+  ['超長的多行文字', { ...VALID, note: 'x'.repeat(2001) }, 'note'],
+  ['缺必填欄位', without(VALID, 'name'), 'name'],
+  ['超出範圍的整數', { ...VALID, quantity: 1001 }, 'quantity'],
+  ['超出 int32 的整數', { ...VALID, quantity: 2147483648 }, 'quantity'],
+  ['不是整數的整數', { ...VALID, quantity: 1.5 }, 'quantity'],
+  ['超過 2^53−1 的 int64', { ...VALID, points: 9007199254740992 }, 'points'],
+  ['超出範圍的小數', { ...VALID, ratio: 100.5 }, 'ratio'],
+  ['沒列出的列舉值', { ...VALID, status: 'paused' }, 'status'],
+  ['大小寫不同的列舉值', { ...VALID, status: 'Active' }, 'status'],
+  ['數字的列舉值', { ...VALID, status: 0 }, 'status'],
+  ['不存在的日期', { ...VALID, dueDate: '2026-02-30' }, 'dueDate'],
+  ['沒帶時區的時間', { ...VALID, remindAt: '2026-03-01T09:30:00' }, 'remindAt'],
+  ['帶偏移的時間', { ...VALID, remindAt: '2026-03-01T09:30:00+08:00' }, 'remindAt'],
+  ['超過上限的陣列', { ...VALID, lines: Array.from({ length: 101 }, () => ({ name: 'Line' })) }, 'lines'],
+  ['陣列裡物件的欄位', { ...VALID, lines: [{ name: 'Line' }, { name: ' Line ' }] }, 'lines[1].name'],
+  ['陣列裡的 null', { ...VALID, lines: [null] }, 'lines[0]'],
+]
+
+const BAD_QUERIES: readonly (readonly [name: string, query: string, field: string])[] = [
+  ['limit=101', 'limit=101', 'limit'],
+  ['limit=0', 'limit=0', 'limit'],
+  ['不是數字的 limit', 'limit=ten', 'limit'],
+  ['重複的 limit', 'limit=1&limit=2', 'limit'],
+  ['負的 offset', 'offset=-1', 'offset'],
+  ['minQuantity=-1', 'minQuantity=-1', 'minQuantity'],
+  ['minQuantity=1001', 'minQuantity=1001', 'minQuantity'],
+  ['空字串的 name', 'name=', 'name'],
+  ['前後有空白的 name', `name=${encodeURIComponent(' Probe item ')}`, 'name'],
+  ['結尾換行的 name', `name=${encodeURIComponent('Probe item\n')}`, 'name'],
+  ['超長的 name', `name=${'x'.repeat(256)}`, 'name'],
+  ['沒列出的列舉值', 'status=paused', 'status'],
+  ['數字的列舉值', 'status=0', 'status'],
+  ['沒帶時區的時間', 'updatedSince=2026-03-01T09:30:00', 'updatedSince'],
+  ['帶偏移的時間', `updatedSince=${encodeURIComponent('2026-03-01T09:30:00+08:00')}`, 'updatedSince'],
+]
+
+const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const send = async (base: string, method: string, path: string, body?: unknown): Promise<Answer> => {
+  const response = await fetch(`${base}${path}`, {
+    method,
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  const text = await response.text()
+  try {
+    return { status: response.status, body: text === '' ? undefined : JSON.parse(text) }
+  } catch {
+    return { status: response.status, body: text }
+  }
+}
+
+const shown = (value: unknown): string => JSON.stringify(value)?.slice(0, 200) ?? 'undefined'
+
+const statusOf = (answer: Answer, expected: number): string | undefined =>
+  answer.status === expected ? undefined : `回 ${answer.status}，應該是 ${expected}：${shown(answer.body)}`
+
+// A 400 whose errors name exactly this field.
+export const refusalProblem = (answer: Answer, field: string): string | undefined => {
+  const status = statusOf(answer, 400)
+  if (status !== undefined) return status
+  const keys = isFields(answer.body) && isFields(answer.body.errors) ? Object.keys(answer.body.errors) : []
+  return keys.length === 1 && keys[0] === field ? undefined : `errors 的 key 是 ${shown(keys)}，應該只有 ${field}`
+}
+
+// Times are compared as instants: either core may write fractions of a second.
+const sameTime = (actual: unknown, expected: unknown): boolean =>
+  typeof actual === 'string' && typeof expected === 'string' && UTC_TIME.test(actual) && Date.parse(actual) === Date.parse(expected)
+
+const differs = (actual: unknown, expected: unknown, key: string): boolean =>
+  TIMES.includes(key) && typeof expected === 'string' ? !sameTime(actual, expected) : !isDeepStrictEqual(actual, expected)
+
+// What is wrong with an item: a field the contract does not list, null where it does not allow
+// null, an id that is no uuid, a time without Z. Given what was sent (or read before), also each
+// field that differs from it, and an optional field it left out that the item still has.
+export const itemProblems = (actual: unknown, expected?: Fields): readonly string[] => {
+  if (!isFields(actual)) return [`不是物件：${shown(actual)}`]
+  const keys = Object.keys(actual)
+  const shape = [
+    ...keys.filter((key) => !ITEM_FIELDS.includes(key)).map((key) => `多了契約沒列的 ${key}`),
+    ...keys.filter((key) => actual[key] === null && !NULLABLE.includes(key)).map((key) => `${key} 是 null：沒有值的選填欄位應該不送`),
+    ...(typeof actual.id === 'string' && UUID.test(actual.id) ? [] : [`id 是 ${shown(actual.id)}`]),
+    ...['createdAt', 'updatedAt']
+      .filter((key) => typeof actual[key] !== 'string' || !UTC_TIME.test(actual[key]))
+      .map((key) => `${key} 是 ${shown(actual[key])}，應該是 Z 結尾的 UTC`),
+  ]
+  if (expected === undefined) return shape
+  const values = Object.keys(expected)
+    .filter((key) => differs(actual[key], expected[key], key))
+    .map((key) => (key in actual ? `${key} 是 ${shown(actual[key])}，應該是 ${shown(expected[key])}` : `少了 ${key}`))
+  const left = OPTIONAL.filter((key) => !(key in expected) && key in actual && actual[key] !== null)
+  return [...shape, ...values, ...left.map((key) => `${key} 應該不送，卻是 ${shown(actual[key])}`)]
+}
+
+const pageOf = (answer: Answer): { readonly items: readonly unknown[]; readonly total: number } | undefined =>
+  isFields(answer.body) && Array.isArray(answer.body.items) && typeof answer.body.total === 'number'
+    ? { items: answer.body.items, total: answer.body.total }
+    : undefined
+
+// Sends every case to the core at base; what it got wrong, each line naming the case.
+export const runProbe = async (base: string): Promise<readonly string[]> => {
+  const failures: string[] = []
+  const expect = (name: string, problems: string | readonly string[] | undefined): void => {
+    for (const problem of typeof problems === 'string' ? [problems] : (problems ?? [])) failures.push(`${name}：${problem}`)
+  }
+
+  for (const [name, body, field] of BAD_BODIES) expect(`新增時${name}`, refusalProblem(await send(base, 'POST', ITEMS, body), field))
+  for (const [name, query, field] of BAD_QUERIES) expect(`列表的${name}`, refusalProblem(await send(base, 'GET', `${ITEMS}?${query}`), field))
+  expect('讀取時格式錯的 id', refusalProblem(await send(base, 'GET', `${ITEMS}/not-a-uuid`), 'id'))
+  expect('讀取不存在的 id', statusOf(await send(base, 'GET', `${ITEMS}/${UNKNOWN_ID}`), 404))
+
+  const all = await send(base, 'GET', `${ITEMS}?limit=100`)
+  const before = pageOf(all)
+  if (before === undefined) return [...failures, `列表沒有回 { items, total }，後面的項目沒辦法比對：回 ${all.status}：${shown(all.body)}`]
+  // The development database keeps earlier runs' items. The filters' own cases below name it when
+  // these are no page.
+  const archived = 'status=archived&limit=100'
+  const named = `name=${encodeURIComponent(VALID.name)}&limit=100`
+  const archivedBefore = pageOf(await send(base, 'GET', `${ITEMS}?${archived}`))?.total ?? 0
+  const namedBefore = pageOf(await send(base, 'GET', `${ITEMS}?${named}`))?.total ?? 0
+
+  const created = await send(base, 'POST', ITEMS, VALID)
+  expect('新增', statusOf(created, 201) ?? itemProblems(created.body, { ...VALID, version: 1 }))
+  const bare = { ...without(VALID, 'note'), status: 'archived', remindAt: null }
+  const createdBare = await send(base, 'POST', ITEMS, bare)
+  expect('新增時選填欄位不送、可空的欄位送 null', statusOf(createdBare, 201) ?? itemProblems(createdBare.body, { ...bare, version: 1 }))
+  if (!isFields(created.body) || typeof created.body.id !== 'string') return [...failures, '新增沒有回 id，後面的項目沒辦法比對']
+  const item = `${ITEMS}/${created.body.id}`
+
+  const read = await send(base, 'GET', item)
+  expect('讀取', statusOf(read, 200) ?? itemProblems(read.body, created.body))
+
+  const change = { ...without(VALID, 'note'), name: 'Renamed', remindAt: null, version: 1 }
+  const updated = await send(base, 'PUT', item, change)
+  const kept = { id: created.body.id, createdAt: created.body.createdAt }
+  expect('更新（沒送的選填欄位清掉）', statusOf(updated, 200) ?? itemProblems(updated.body, { ...change, ...kept, version: 2 }))
+  expect('版本對不上的更新', statusOf(await send(base, 'PUT', item, { ...change, name: 'Stale' }), 409))
+  const after = await send(base, 'GET', item)
+  expect('版本對不上的更新之後', statusOf(after, 200) ?? itemProblems(after.body, { ...change, ...kept, version: 2 }))
+  expect('更新時缺 version', refusalProblem(await send(base, 'PUT', item, without(change, 'version')), 'version'))
+  expect('更新時 version 是 0', refusalProblem(await send(base, 'PUT', item, { ...change, version: 0 }), 'version'))
+  expect('更新時格式錯的 id', refusalProblem(await send(base, 'PUT', `${ITEMS}/not-a-uuid`, change), 'id'))
+  expect('更新不存在的 id', statusOf(await send(base, 'PUT', `${ITEMS}/${UNKNOWN_ID}`, change), 404))
+
+  // The first item was renamed above; the bare one still has VALID's name.
+  const lists: readonly (readonly [name: string, query: string, items: number, total: number, keeps?: (entry: Fields) => boolean])[] = [
+    ['列表', '', Math.min(20, before.total + 2), before.total + 2],
+    ['列表的 limit=1', 'limit=1', 1, before.total + 2],
+    ['列表的 limit=100', 'limit=100', Math.min(100, before.total + 2), before.total + 2],
+    ['列表的 offset 超過總數', `offset=${before.total + 2}`, 0, before.total + 2],
+    ['列表的列舉篩選', archived, Math.min(100, archivedBefore + 1), archivedBefore + 1, (entry) => entry.status === 'archived'],
+    ['列表的文字篩選', named, Math.min(100, namedBefore + 1), namedBefore + 1, (entry) => entry.name === VALID.name],
+    ['列表的整數篩選', 'minQuantity=1000', 0, 0],
+    ['列表的時間篩選', `updatedSince=${encodeURIComponent('2999-01-01T00:00:00Z')}`, 0, 0],
+  ]
+  for (const [name, query, items, total, keeps] of lists) {
+    const answer = await send(base, 'GET', `${ITEMS}${query === '' ? '' : `?${query}`}`)
+    const page = pageOf(answer)
+    if (answer.status !== 200 || page === undefined) {
+      expect(name, statusOf(answer, 200) ?? `不是 { items, total }：${shown(answer.body)}`)
+      continue
+    }
+    if (page.items.length !== items || page.total !== total) expect(name, `${page.items.length} 筆、total ${page.total}，應該是 ${items} 筆、total ${total}`)
+    for (const entry of page.items) {
+      expect(name, itemProblems(entry))
+      if (keeps !== undefined && isFields(entry) && !keeps(entry)) expect(name, `篩出了不符合的 ${shown(entry)}`)
+    }
+  }
+  return failures
+}

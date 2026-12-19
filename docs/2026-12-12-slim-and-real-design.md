@@ -7,6 +7,8 @@
 - 用最少內容把 AI 導到對的路。硬性約束只放在產品上（lint、架構測試、真實環境測試、Tier 1 smoke），不放在流程文件上；不加文件格式稽核。
 - 固定、可重現的工作交給 script，需要判斷的才交給 AI。
 - lint 或骨架已經擋下的規則，stack 規範不再寫成長文。
+- 模板已做的事，規範只寫一行「已做 X（在哪個受保護的檔案），功能裡不要再做」，不描述模板內部怎麼做；規範只寫 AI 寫功能時要照做或要避開的事（使用者 2026-12-19）。
+- 可以調整的參數不寫死，各只有一個地方管：API 的限制寫在契約（例如每頁上限在共用參數 `Limit`），程式照契約讀；執行環境的設定走環境變數，有預設值、不合法就拒絕啟動（使用者 2026-12-19）。
 - 模板用高槓桿的現代寫法：優先用平台原生的新機制（例如 pnpm catalog、`devEngines`），不自造機制（使用者 2026-12-12）。
 
 執行順序：A → F → D 的清理（多餘註解、過期文件；使用者 2026-12-12 要求提前）→ B → **精簡 G → C → E → H**（2026-12-17 使用者決定，取代 G → C → D 其餘 → E → H；G 砍到精實核心見 2026-12-17 進度，規範瘦身即原 D 其餘併進 G，E 提前到 C 之後）。A 先做，因為之後每批都用它建全新專案來驗證；F 緊接在 A 之後，因為它要搬動 A 剛做好的模板與 init。G 排在 C 之前（使用者 2026-12-14 決定）：先把固定基線與插槽收進模板，C 改 skill 時正好納入模板帶來的測試句子。H 排在 E 之後：它用 G ⓪ 的 real-run 驗證，第一次用是 E 之後評估 TypeScript 7 與 .NET 11（見 E）；但 H 的連帶修改＝版本治理落實，與 G 無依賴，已核准先做（見 2026-12-17 進度「線一」）。每批合併前派 subagent 審查該批改動。
@@ -73,6 +75,15 @@
     - subagent 審查：第一次在額度用完時中斷，從它的紀錄取出已探測的問題，修正都先確認會紅。Hono 的 `updateVersioned` 只認名叫 `id` 的主鍵；lint 誤擋 `save({ db: tx })`，也沒擋表裡手寫、讀系統時鐘的時間欄位；.NET 的 `db.Update(new …)` 把 `created_at` 寫成 0001-01-01；只改到子列時父層的版本不動，第二個用戶會蓋掉第一個的修改；專案放在另一個 git repo 裡時，報告漏列改過的 migration；Hono 一次新增讀兩次時鐘。
     - 第二次審查「修完就能 commit」，修正都先確認會紅：.NET 的 probe 改走 `AppDbContext` 自己的 model（原本 `AppDbContext` 拿掉慣例照綠）；有 `Version` 的資料不經 `ExpectVersion` 就存檔改成丟錯（原本漏呼叫或直接設版本時，版本檢查悄悄失效）；Hono 的 `updateVersioned` 不寫 body 裡的主鍵與時間；schema 檔的 lint 擋換名的時間欄位與讀時鐘；資料慣例的檢查涵蓋 public 以外的 schema；報告在還沒有 commit 的 repo 裡也能用。使用者決定（2026-12-19）既有的表加唯一鍵或外鍵也列為危險，同一個 migration 建的表不列。
   - 2026-12-19 清理（使用者要求刪掉不需要的文件與註解）：第 1～4 段加的模板註解照 §D 的規則再清一次：說明寫法、規範已寫或測試已守住的刪掉，其餘縮成一行拿掉就會被改壞的原因；justfile 兩個 migration 指令的說明跟上唯一鍵與外鍵。計畫刪掉已完成各段的細部，只留帶到第 5 段的事與接受不修。
+  - **第 5 段（④ 契約慣例＋real-run 的固定探測）完成**，細部與探測結果見計畫的段 5。開工與併進來的修正都由另一個 session 轉達使用者的選擇：
+    - 契約：`redocly.yaml` 十五條規則（長度、pattern、數字範圍、uuid、`additionalProperties: false`、狀態碼清單、不准 PATCH）＋分頁格式的外掛（`tools/contract-rules.ts`）。NSwag 與 hey-api 都改讀 `redocly bundle` 打包的單一檔：NSwag 讀不了 api-plan 的拆檔，hey-api 的型別名稱會帶檔名。
+    - 固定探測：`scripts/probe/` 一份契約、輸入與預期，兩個 core 各在 `stacks/core/<id>/probe/` 放實作；real-run 加上它、跑完 `just check` 再起 core 送輸入。修之前 Hono 紅 17 項（全在回應）、.NET 紅 64 項，修完全綠。
+    - .NET：`Infrastructure/Http/` 讓 body 與 path／query 都照契約讀（列舉只收契約的字串、時間只收 `Z`、缺欄位標出路徑），回應的選填沒值不送；`Results`、`[AsParameters]` 與解析時間字串的 API 進 `BannedSymbols.txt`；`EndpointContractTests` 查收送的型別；分頁用 `Paging`。
+    - Hono：回應一律 `respond`／`noContent`（過契約的 schema），`validate` 轉 path／query 的型別，PUT 的 body 用 `replacement`，分頁用 `readPage`；lint 擋 features 直接送回應、引用 `zod`、PUT 沒用 `replacement`。
+    - 兩個 core 的 CORS 拿掉 PATCH。規範照新原則改寫：「模板已做」每項一行。G0–G4 審查的修正一起做：`csharp.md` 的資料表時間、Hono 測試另建 app 的時鐘、real-run 每個 core 只留最新的專案。
+    - subagent 審查 10 項，使用者選 A：.NET 的架構測試改看 handler 的回傳型別；陣列的 null 元素回 400；請求 body 的陣列元素只能是物件、列舉或 uuid／日期／時間字串（契約規則：.NET 產生的型別掛不了元素的長度與 pattern）；GET 回陣列要分頁；`nswag.json`、`openapi-ts.config.ts` 受保護；規範跟上。資料庫的列舉另外做。
+    - 可以調整的參數不寫死（使用者 2026-12-19）：每頁的預設與上限只在契約的共用參數 `Limit`、`Offset`；.NET 讀打包進程式的契約，照它驗 path／query 並補預設值。逾時走環境變數（`REQUEST_TIMEOUT_SECONDS`，Hono 另有資料庫的兩個），上限一天。
+    - 確認審查「可以 commit」。另提的項目中，csharp.md 的範例先修；其餘七項（架構測試比對每個 endpoint 自己的型別、請求裡的物件要列欄位、route constraint、時間字串的禁用、`style`／`explode`、探測讀契約的分頁值、會關掉檢查的指令先問）照計畫的 Task 5.8 另一個 commit 修。
 - A：完成（2026-12-13）。兩輪審查的問題都已修：
   - .NET 測試摘要固定用英文（`DOTNET_CLI_UI_LANGUAGE=en`，寫在 stack 的 `env`）；.NET 檢查拆成架構測試與 scenario 兩項，各自至少 1 個。
   - `git init` 移到所有檢查之後，第一個 commit 失敗時顯示 ⚠ 與修法。
@@ -226,7 +237,7 @@
 - **設計階段要知道的慣例**（分頁格式與預設筆數；字串的長度上限與不收空字串、空白；數字的上下限；id、時間、日期、列舉的寫法；body 欄位的寫法；更新方式、版本與成功時回整筆；刪除被引用的資料預設擋下；拒絕用哪些狀態碼，給使用者看的錯誤文字寫在 `detail`；不可重複靠唯一索引；列表的篩選與排序欄位要有索引；業務時區，畫面上的時間與輸入都依它；介面語言）寫進 frame 的 `techstack.md` 模板，和 PostgreSQL、UUID v7 放在一起（`重構計畫.md` §4.1）；各項內容見 ①～⑤。data-plan 每次寫 DBML 都會讀的範例（`skills/data-plan/templates/data-model.example.dbml`）在 ③④ 一起改成照這些慣例寫：它現在的列舉用 DBML 的 `Enum`、時間欄位不帶時區、多數表沒有 `created_at`／`updated_at`（之後還要加 `version`）、長度不在階梯上。
 - **已經有的，不重做**：所有錯誤都是同一種 ProblemDetails；Hono 啟動時用 Zod 驗證設定；.NET 查詢預設不追蹤、沒開延遲載入；測試資料庫隔離（真的 PostgreSQL、套用 migration、每個 scenario 前 `TRUNCATE … RESTART IDENTITY CASCADE`。在之前清，前一個失敗時資料還留著方便查）。
 - **新增的套件**（動手前再確認）：.NET 的 EFCore.NamingConventions（snake_case）、Microsoft.Extensions.TimeProvider.Testing（測試控制時間）與 Microsoft.CodeAnalysis.BannedApiAnalyzers（§24 翻案一，`BannedSymbols.txt` 宣告禁用 API，取代自寫正則掃描）；web 的表單套件（G ⑤）。TanStack Query 已在 catalog，改成一開始就裝。
-- **.NET 擋用法的機制**（2026-12-17，§24 翻案一；調和下面各段）：下面寫「.NET 用架構測試／由測試擋 <某 API>」的（讀本機時區＋`DateTime.Now`／`Today`〔②〕、裸 `Results.*`〔④〕、直呼 `ExecuteUpdate`〔③〕、raw SQL〔③〕、Features 讀 `Environment`／`IConfiguration`〔②〕等），機制改用 `Microsoft.CodeAnalysis.BannedApiAnalyzers`（`BannedSymbols.txt`）宣告禁用 API、取代自寫正則掃描；`#pragma`／`SuppressMessage` 蓋不到的那塊由 `SuppressionTests` 保留。哪些搬得過去、哪些仍是讀中繼資料的架構測試（例如 ④ 檢查 request／response 用契約型別、沒宣告回應型別也算失敗），落實時確認。BannedApiAnalyzers 管整個專案、不能限定命名空間，所以「只有某些資料夾不能用」的規則留在架構測試（② 的 `IConfiguration`）。
+- **.NET 擋用法的機制**（2026-12-17，§24 翻案一；調和下面各段）：下面寫「.NET 用架構測試／由測試擋 <某 API>」的（讀本機時區＋`DateTime.Now`／`Today`〔②〕、裸 `Results.*`〔④〕、直呼 `ExecuteUpdate`〔③〕、raw SQL〔③〕、Features 讀 `Environment`／`IConfiguration`〔②〕等），機制改用 `Microsoft.CodeAnalysis.BannedApiAnalyzers`（`BannedSymbols.txt`）宣告禁用 API、取代自寫正則掃描；`#pragma`／`SuppressMessage` 蓋不到的那塊由 `SuppressionTests` 保留。哪些搬得過去、哪些仍是讀中繼資料的架構測試（例如 ④ 檢查 request／response 用契約型別、沒宣告回應型別也算失敗），落實時確認（④：`Results`、`[AsParameters]` 進 `BannedSymbols.txt`，契約型別的檢查是架構測試 `EndpointContractTests`）。BannedApiAnalyzers 管整個專案、不能限定命名空間，所以「只有某些資料夾不能用」的規則留在架構測試（② 的 `IConfiguration`）。
 - **不放進模板**（要用時由 /build 提出選項）：背景工作、OpenTelemetry 匯出、冪等鍵、API 版本、功能旗標、多租戶、操作紀錄、多語系、軟刪除、金額、cursor 分頁的程式。每個系統都要、但要先由使用者決定的，先不放：登入（`重構計畫.md` §10，G ⑤ 之前決定）與部署（CI、Dockerfile、正式環境怎麼跑等，`重構計畫.md` §10）。
 
 ### G ⓪ 一鍵實機
@@ -240,7 +251,7 @@
 - **追蹤編號只由 core 產生**：回應的 `X-Request-Id`、ProblemDetails 的 `traceId` 與 log 是同一個值，格式用 W3C trace id（32 個十六進位字元；.NET 本來就產生這種編號，之後接 OpenTelemetry 也不用換）。瀏覽器不送，CORS 不變。ASP.NET Core 預設會沿用請求帶來的 `traceparent`，client 能自己指定編號，部署前先關掉。部署在會自己產生編號的 proxy 後面時要不要沿用它，和「取得真實 client IP」（security.md §0）一起在部署時決定（`重構計畫.md` §10）。
 - **每個請求一行 JSON log**：方法、路由樣板（例如 `GET /todos/{id}`）、狀態碼、耗時、追蹤編號；不記 query string（裡面可能有個資）、body 與登入資訊。未預期的錯誤也記成 JSON，帶追蹤編號與例外細節（Hono 現在只有 `console.error`），錯誤畫面上的編號才查得到原因。log 不含資料值：資料庫錯誤只記錯誤代碼與約束名稱，不記錯誤訊息裡的 SQL 參數與資料庫附的細節（Hono 用的 Drizzle 0.45 把參數寫在查詢失敗的訊息裡，PostgreSQL 唯一鍵錯誤的細節也帶著值，例如 `Key (email)=(…)`；.NET 的 Npgsql 與 EF Core 預設已遮掉）。健康檢查不記，免得定時探測把 log 洗掉。Hono 用內建的 console，不加套件。
 - **健康檢查分兩種**：`/health` 只看程式活著，`/health/ready` 檢查資料庫。兩個都寫進契約，回應用契約的型別（現在的 `/health` 回的是臨時拼出來的物件）。兩個都不算進限流，`/health/ready` 的資料庫檢查結果重用 1 秒，一直打它也打不到資料庫。不算進限流的原因：額度被灌滿時它也會回 429，負載平衡器會以為這台沒準備好而移出服務，部分請求被擋就變成整個服務停擺。
-- **逾時與連線池**：每個請求都有逾時上限，逾時的回應也是 ProblemDetails（security.md §6 的框架錯誤清單補上這一項）。Hono 的連線池加連線與查詢逾時，連線數上限可用環境變數調；.NET 的連線池設定寫在連線字串。
+- **逾時與連線池**：每個請求都有逾時上限，逾時的回應也是 ProblemDetails（security.md §6 的框架錯誤清單補上這一項）。Hono 的連線池加連線與查詢逾時，連線數上限可用環境變數調；.NET 的連線池設定寫在連線字串。請求與 Hono 資料庫的逾時也走環境變數，有預設值（2026-12-19：可以調整的參數不寫死）。
 - **預設不快取**：回應預設帶 `Cache-Control: no-store`，能快取的 endpoint 由 AI 自己打開。
 - **資料衝突回 409**：唯一鍵與外鍵衝突（包括刪除被引用的資料，見 ③）、版本對不上（③；.NET 是並行衝突例外）都轉成 409。`detail` 只寫通用說明，不帶索引名稱與資料值（security.md §6）；版本對不上時說明資料已被別人修改、請重新整理。約束名稱寫進 log（不含資料值，見上），用 `traceId` 查。兩個 core 各用一個不依賴業務資料表的測試把關。
   - 新增時引用了不存在的資料，外鍵衝突一樣回 409。驗收要求回 404 時，AI 可以先查是否存在再新增；兩個請求撞在一起時，資料庫一樣保證不會寫壞。
@@ -289,7 +300,7 @@
 
 ### G ④ 契約慣例
 
-- **分頁**：預設 offset 格式（傳 `limit`＋`offset`，回 `items`＋`total`），每頁預設 20 筆、最多 100 筆。兩個 core 提供分頁的共用輸入型別（轉型與上限都寫好）與回應格式，排序最後一律加上 id；AI 只決定排序與篩選。cursor 格式（傳 `limit`＋`cursor`，回 `items`＋`nextCursor`）只寫格式說明，第一個需要的功能出現時再加程式。
+- **分頁**：預設 offset 格式（傳 `limit`＋`offset`，回 `items`＋`total`），每頁預設 20 筆、最多 100 筆。每頁的預設與上限只寫在契約的共用參數 `Limit`、`Offset`，列表 API 都引用它們，兩個 core 照契約驗（2026-12-19 改，原本把上限寫在 core 的分頁型別裡：可以調整的參數不寫死）；兩個 core 提供分頁的寫法，排序最後一律加上 id；AI 只決定排序與篩選。cursor 格式（傳 `limit`＋`cursor`，回 `items`＋`nextCursor`）只寫格式說明，第一個需要的功能出現時再加程式。
 - **長度上限**：代碼與短名稱 64、單行文字 255、多行文字 2000、陣列 100，契約與 DBML 共用。uuid、日期時間這類有固定格式的字串免填；要用其他值，在欄位旁寫原因。數字直接寫在欄位上（OpenAPI 3.0.3 的 `$ref` 旁不能加屬性），由 Redocly 規則擋。文字欄位也一律寫 `minLength: 1`，同一組規則擋：契約的必填只要求欄位存在，不寫的話空字串照收，名稱可以是空白。選填而沒值的欄位就不送（④ 的 body 慣例，2026-12-17 回歸自然語意）。單行文字（64、255 兩級）另寫 `pattern: '^\S(.*\S)?$'`，不收只有空白、前後空白與換行，同一組規則擋：web 送出前已去空白，這條擋直接打 API 的呼叫者，也讓唯一索引不會因為多一個空白就失效。
 - **數字與列舉**：
   - 數字一律寫 `minimum`、`maximum`，整數另寫 `format`（int32 或 int64，和 DBML 的 `int`／`bigint` 對應），用和長度上限同一組 Redocly 規則擋。沒寫的話，超出資料庫欄位範圍的整數 Hono 會一路寫到資料庫才失敗（500），.NET 在解析時就擋下（400），兩個 core 不一致；小數超出範圍，兩個 core 都是 500。int64 的上限不超過 2^53−1（9007199254740991），否則 web（JavaScript）讀到的值會失準。
@@ -298,7 +309,7 @@
 - **拒絕用哪些狀態碼**：業務上的拒絕只有三種：400（欄位錯誤）、404、409（和目前狀態衝突，例如庫存不足；唯一鍵衝突、版本對不上、刪除被引用的資料也是，見 ①③）。契約不用 422 這類其他狀態碼，否則 core 要多開一種例外。這條原本只寫在 stack 規範，設計階段讀不到。401／403 跟登入一起定；413、415、429、逾時與 5xx 由基礎設施回。
 - **id、時間、日期、列舉在契約的寫法**：id 一律 `format: uuid`，由 Redocly 規則擋（沒寫的話，Hono 收到 `/todos/abc` 會一路打到資料庫才失敗，回 500）；時間是 `format: date-time`，只收 `Z` 結尾的 UTC，沒帶時區或帶其他偏移的回 400（.NET 收到 `+08:00` 會一路存到資料庫才被 Npgsql 拒絕，回 500；沒帶時區的會依伺服器所在的時區解讀，開發機和 UTC 伺服器結果不同；Hono 產生的 Zod 預設就擋）；只有日期是 `format: date`，列舉是字串。
 - **請求與回應都用契約產生的型別，回應只送出契約列出的欄位**（資安：直接回傳查出來的整列，會把內部欄位一起送出）：
-  - .NET：測試讀 endpoint 的中繼資料，request body 與宣告的回應型別都必須是契約產生的；沒宣告回應型別也算失敗。回應一律用 `TypedResults`，回傳型別就是宣告，由編譯器保證送出的是契約型別；用 `Results.*` 由測試擋下。
+  - .NET：測試讀 endpoint 的中繼資料，request body 與宣告的回應型別都必須是契約產生的；沒宣告回應型別也算失敗。回應一律用 `TypedResults`，回傳型別就是宣告，由編譯器保證送出的是契約型別；`Results` 由 `BannedSymbols.txt` 禁掉，用了 build 就失敗。
   - Hono：lint 擋 feature 直接引用 `zod`，schema 只能從契約套件拿。回應一律經契約的 schema 輸出，契約沒列的欄位自動去掉：TypeScript 不擋多出來的欄位，只靠型別檢查擋不住。
 - **實機**（做成 real-run 的固定項目，見 ⓪）：兩個 core 收到超長字串、空字串、只有空白或前後有空白的單行文字、`limit=101`、超出範圍的整數與小數、契約沒列出的列舉值（含數字）、格式錯的 id、沒帶時區或帶偏移的時間都回 400；選填欄位不送、`nullable` 欄位送 null，兩個 core 都接受；版本對不上的 PUT 回 409，資料沒被改；欄位錯誤的 key 都是契約的路徑（例如 `items[0].name`）；回應不帶契約沒列的欄位。hey-api 與 NSwag 產生的型別要乾淨（契約放一個 int64 欄位一起看）。分頁回應用 `allOf` 的產出太囉嗦，就改成每個 API 各寫完整形狀，再用 Redocly 規則檢查格式一致。
 

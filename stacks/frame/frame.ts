@@ -61,6 +61,8 @@ export default {
     'specs/baseline/**',
     'packages/eslint-config/**',
     'packages/tsconfig/**',
+    // How the contract becomes the TypeScript types and Zod schemas every end reads.
+    'packages/contracts/openapi-ts.config.ts',
     // Every manifest: a dependency written into one by hand would skip the package-command prompt.
     '**/package.json',
     'pnpm-workspace.yaml',

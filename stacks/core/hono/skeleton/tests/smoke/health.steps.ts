@@ -3,7 +3,6 @@ import { Given, Then, When } from '@cucumber/cucumber'
 import { createApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { createDatabase } from '../../src/infrastructure/db/client.ts'
-import { systemClock } from '../../src/infrastructure/time/clock.ts'
 import type { AppWorld } from '../support/world.ts'
 
 const UNREACHABLE = 'postgres://postgres:none@127.0.0.1:1/none'
@@ -21,13 +20,12 @@ When(
   'I send a GET request to {string} while the database cannot be reached',
   { timeout: 20_000 },
   async function (this: AppWorld, path: string) {
-    const unreachable = createDatabase(UNREACHABLE)
+    assert.ok(this.clock, 'No clock: the Before hook did not run')
+    const config = loadConfig({ NODE_ENV: 'test', DATABASE_URL: UNREACHABLE })
+    const unreachable = createDatabase(config)
     try {
-      const app = await createApp({
-        config: loadConfig({ NODE_ENV: 'test', DATABASE_URL: UNREACHABLE }),
-        db: unreachable.db,
-        clock: systemClock,
-      })
+      // createApp sets the row clock for the whole process: the scenario's clock keeps it.
+      const app = await createApp({ config, db: unreachable.db, clock: this.clock })
       this.response = await app.request(path)
     } finally {
       await unreachable.close()

@@ -1,15 +1,18 @@
 Health:
   type: object
   description: 健康檢查的回應。
+  additionalProperties: false
   required:
     - status
   properties:
     status:
       type: string
+      enum: [ok]
       description: 服務在運作時是 `ok`。
 ProblemDetails:
   type: object
   description: RFC 9457 錯誤回應；所有 4xx / 5xx response 共用此形狀。
+  additionalProperties: false
   required:
     - type
     - title
@@ -19,20 +22,36 @@ ProblemDetails:
   properties:
     type:
       type: string
+      minLength: 1
+      maxLength: 2000
     title:
       type: string
+      minLength: 1
+      maxLength: 255
+      pattern: '^\S(.*\S)?$'
     status:
       type: integer
+      format: int32
+      minimum: 400
+      maximum: 599
     detail:
       type: string
+      minLength: 1
+      maxLength: 2000
       description: 給使用者看的錯誤文字，用介面語言寫；web 照原樣顯示。
     traceId:
       type: string
+      minLength: 32
+      maxLength: 32
+      pattern: '^[0-9a-f]{32}$'
       description: 這個請求的追蹤編號（W3C trace id，32 個十六進位字元），和回應標頭 `X-Request-Id` 相同；log 用它查。
     errors:
       type: object
       description: 欄位錯誤，只在有欄位錯誤時出現（400，或唯一鍵衝突標出欄位的 409）。key 是契約的欄位路徑（巢狀用 `.`、陣列用 `[i]`，例如 `address.street`、`items[0].name`），缺必填欄位時一定有；value 是該欄位的錯誤訊息。
       additionalProperties:
         type: array
+        maxItems: 100
         items:
           type: string
+          minLength: 1
+          maxLength: 2000
