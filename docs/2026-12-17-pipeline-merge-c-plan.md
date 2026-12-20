@@ -12,7 +12,7 @@
 
 ## Global Constraints
 - 結果恰好 **13 支**：api-plan、build、constitution、data-plan、dsl-refine、implement、init、spec-by-example、specify、system-analysis、technical-research、ui-plan、write-spec。
-- 所有 skill 照 `docs/skill-template.md`（不是設計文件 §C〈skill 的新寫法〉的四塊——那條已被 2026-12-17 取代；本計畫順手改掉）。
+- 所有 skill 照 `docs/skill-template.md`。
 - 檔名／目錄名 ASCII；script 一律 TS。
 - 靜態閘門（**每個 milestone 都跑**）：`node --test "scripts/*.test.ts" "skills/dsl-refine/scripts/*.test.ts"`、`node scripts/check-skills.ts`、`node scripts/check-registry.ts` 全綠。（gherkin 併入 dsl-refine 後測試路徑改 dsl-refine，見 M4，M4 之前仍用舊路徑。）
 - `check-skills` 擋**懸空 `specforge:`／`_shared/` 參照**＝刪／併 skill 的安全網。
@@ -33,7 +33,7 @@
 - [ ] api-plan／data-plan／dsl-refine／technical-research：Phase 4 去掉 truth-delta 委派，改直接向呼叫者回報本輪改動列；frontmatter desc 同步
 - [ ] `/build`：開頭記 base commit；續跑看 `git diff <base> -- specs/truth` + 測試結果（不看勾選）；收尾白話列出本輪 specs 改了什麼
 - [ ] `/build` 加規格結構變更的確認（觸發條件見 `重構計畫.md` §5）：API 與資料設計做完、寫介面 Gherkin 前（system-analysis 之後、dsl-refine 之前），有新增資料表、破壞性資料變更或契約結構變更，就停下來列出白話摘要與實際 diff 給使用者確認；實作途中碰到也停
-- [ ] `/build` 收尾報告也列出 `just audit`（有已知漏洞的套件；離線查不到就照實寫，不算失敗）與 `just migration-report <base>`（這一輪有風險的 migration：破壞性的、要先處理舊資料的）；只列出、不讓檢查變紅，skill 只呼叫 just 指令（設計文件 G ①③）
+- [ ] `/build` 收尾報告也列出 `just audit`（有已知漏洞的套件；離線查不到就照實寫，不算失敗）與 `just migration-report <base>`（這一輪有風險的 migration：破壞性的、要先處理舊資料的）；只列出、不讓檢查變紅，skill 只呼叫 just 指令
 - [ ] write-spec：`new` 不再建 `truth-delta.md` 骨架、handoff 不報它
 - [ ] 清掉**所有** `specforge:truth-delta` / `truth-delta.md` 參照（含 bdd/implement/tasks 的 rule）
 - [ ] 靜態閘門綠 → commit
@@ -68,12 +68,12 @@
 ### M5 — 清過度設計 + spec 模板 + 其餘 §C + 文件
 - [ ] 各 skill 刪「停下來問技術問題」條文（只留 techstack 衝突、規格結構變更兩個停點）
 - [ ] write-spec spec 模板縮三塊（故事／規則與邊界／關鍵實體）；範例只留電商；拿掉 NFR-002 本機時間
-- [ ] constitution 讀取統一「存在才讀」；`_shared` 加「誰決定」表；G② 「現在時間是…」測試句的 DSL 落點
+- [ ] constitution 讀取統一「存在才讀」；`_shared` 加「誰決定」表；模板的「現在時間是…」測試句的 DSL 落點
 - [ ] ui-plan 只在 /specify 跑：system-analysis 不再把 UI 介面交給 ui-plan；/build 發現缺雛形時當成 ③，停下來問使用者
 - [ ] techstack.md 只有 init 產生的那一份格式：刪 technical-research 的 `templates/techstack.md`；technical-research 只在需要新技術時提出選項，使用者決定後才增修
 - [ ] /build 鏈的 skill（technical-research、system-analysis、api-plan、data-plan、dsl-refine、implement）最後回報給呼叫它的 skill，不直接對使用者（2026-12-13 定案）
 - [ ] /build 最後一步改成 `just check` 全綠（現在是「跑全部測試」）
-- [ ] 更新 docs：`重構計畫.md` 的 skill 對應（`/build` 那行）標合併完成；設計文件 §C〈skill 的新寫法〉改指 `docs/skill-template.md`、§C 標完成；`CLAUDE.md`（skill 數）
+- [ ] 更新 docs：`重構計畫.md` 的 skill 對應（`/build` 那行）標合併完成；設計文件 §C 標完成；`CLAUDE.md`（skill 數）
 - [ ] 靜態閘門綠 → commit
 
 ### M6 — eval 回歸 + 收尾

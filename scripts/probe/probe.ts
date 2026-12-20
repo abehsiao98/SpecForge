@@ -1,4 +1,4 @@
-// real-run's fixed probe (design §G ④, ⓪): a contract that keeps the conventions, what each core
+// real-run's fixed probe: a contract that keeps the conventions, what each core
 // must refuse and accept, and what it must answer. The contract and the cases are written once, here.
 // Each core's stack module holds only the table and endpoints that serve them, written as /build
 // writes a feature (stacks/core/<id>/probe/, laid out as the stack's slot); no product project gets

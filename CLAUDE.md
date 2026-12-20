@@ -5,7 +5,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者以 `init` �
 ## 內容
 
 - `docs/重構計畫.md`：已核准的設計，只記錄定案內容；§10 是尚未決定的事項、§11 是減重候選 backlog。
-- `docs/2026-12-12-slim-and-real-design.md`：進行中的改造、執行順序與進度。
+- `docs/2026-12-12-slim-and-real-design.md`：還沒做的工作、執行順序與下一階段的方向；細部計畫在同目錄的 `2026-12-17-*-plan.md`。
 - `docs/adding-a-stack.md`：維護者新增 stack 的步驟。
 - `skills/`：plugin 的 skill，不含技術名稱。`skills/init/scripts/init.ts` 建立專案。
 - `stacks/`：stack 模組，目錄即 registry（說明在 `stacks/registry.ts` 開頭）：`shared/` 是共用層，依領域分資料夾（語言在 `shared/languages/<語言>/`，專案只拿用到的語言），`<端>/<id>/` 是各 stack 的 `stack.ts`、骨架與規範（只放這個 stack 特有的）。版本寫死在這裡的精確版號，`init` 只照抄。
