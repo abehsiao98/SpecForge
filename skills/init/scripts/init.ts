@@ -4,8 +4,9 @@
 //   node init.ts names <title> [--name <kebab-name>]    the names derived from the project title
 //   node init.ts create <title> --<end> <id> … [--name <kebab-name>] [--dir <path>]
 //
-// `create` copies the frame, the chosen skeletons and their norms, fills in the project names and the
-// exact versions the stacks pin, writes the justfile recipes, techstack.md, PREREQUISITES.md,
+// `create` copies the shared modules (every area of stacks/shared/ and the languages the project
+// uses), the chosen skeletons and their norms, fills in the project names and the exact versions the
+// modules and the stacks pin, writes the justfile recipes, techstack.md, PREREQUISITES.md,
 // .claude/settings.json and the migration report's rules (tools/migrations.json), installs, runs every check and, in a directory that was
 // not a git repository yet, makes the first commit. What differs between stacks or ecosystems comes
 // from stacks/ (see stacks/registry.ts).
@@ -17,10 +18,11 @@ import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   type Check,
-  type Frame,
   isIgnored,
-  loadFrame,
+  loadShared,
   loadStacks,
+  type Module,
+  modulesFor,
   type PackageSource,
   type Stack,
   type ToolSpec,
@@ -79,9 +81,10 @@ const checkTool = (spec: ToolSpec): ToolStatus => {
   }
 }
 
-const toolsOf = (frame: Frame, stacks: readonly Stack[]): readonly ToolSpec[] => [
-  ...new Map([...frame.tools, ...stacks.flatMap((s) => s.tools)].map((tool) => [tool.id, tool])).values(),
-]
+const toolsOf = (modules: readonly Module[], stacks: readonly Stack[]): readonly ToolSpec[] => {
+  const tools = [...modules.flatMap((m) => m.tools ?? []), ...stacks.flatMap((s) => s.tools)]
+  return [...new Map(tools.map((tool) => [tool.id, tool])).values()]
+}
 
 const endsOf = (stacks: readonly Stack[]): readonly string[] => [...new Set(stacks.map((s) => s.end))].sort()
 
@@ -91,8 +94,8 @@ const reservedNames = (stacks: readonly Stack[]): readonly string[] => [
 ]
 
 // init needs the tools of every stack, chosen or not, so a missing one stops it before the user picks.
-const probe = (frame: Frame, stacks: readonly Stack[]): void => {
-  const tools = toolsOf(frame, stacks).map(checkTool)
+const probe = (modules: readonly Module[], stacks: readonly Stack[]): void => {
+  const tools = toolsOf(modules, stacks).map(checkTool)
   const ends = endsOf(stacks).map((end) => ({
     end,
     stacks: stacks.filter((s) => s.end === end).map((s) => ({ id: s.id, title: s.title, summary: s.summary })),
@@ -106,10 +109,10 @@ const probe = (frame: Frame, stacks: readonly Stack[]): void => {
 
 type Output = { readonly path: string; readonly text: string }
 
-// Every source the frame and the stacks know, chosen or not: a version file no source reads would
+// Every source the modules and the stacks know, used or not: a version file no source reads would
 // reach the project unchecked.
-const sourcesOf = (frame: Frame, stacks: readonly Stack[]): readonly PackageSource[] => [
-  ...new Set([...frame.packages, ...stacks.flatMap((s) => (s.packages === undefined ? [] : [s.packages]))]),
+const sourcesOf = (modules: readonly Module[], stacks: readonly Stack[]): readonly PackageSource[] => [
+  ...new Set([...modules.flatMap((m) => m.packages ?? []), ...stacks.flatMap((s) => s.packages ?? [])]),
 ]
 
 // Any dependency still written as a range, as "path：name spec": init's guard that the stacks pinned every version.
@@ -201,10 +204,12 @@ const fill = (text: string, values: Readonly<Record<string, string>>): string =>
     })
     .replace(/\{\{([A-Z][A-Z0-9_]*)\}\}/g, (match, key: string) => values[key] ?? match)
 
-// The lines each stack adds to the frame's placeholders, in the order of the stacks.
-const fillValues = (frame: Frame, stacks: readonly Stack[]): Readonly<Record<string, string>> =>
+// The lines the modules and then the stacks add to the modules' placeholders, each in its order.
+const fillValues = (modules: readonly Module[], stacks: readonly Stack[]): Readonly<Record<string, string>> =>
   Object.fromEntries(
-    frame.fills.map((key) => [key, stacks.flatMap((s) => (s.fills?.[key] === undefined ? [] : [s.fills[key]])).join('\n')]),
+    modules
+      .flatMap((m) => m.placeholders ?? [])
+      .map((key) => [key, [...modules, ...stacks].flatMap((x) => (x.fills?.[key] === undefined ? [] : [x.fills[key]])).join('\n')]),
   )
 
 const justRecipes = (stacks: readonly Stack[]): string => {
@@ -230,14 +235,14 @@ const coreForTests = (stacks: readonly Stack[], names: Names): Readonly<Record<s
 }
 
 // `just check` runs what init runs to verify a new project.
-const checks = (frame: Frame, stacks: readonly Stack[]): readonly Check[] => [
-  ...frame.verify,
+const checks = (modules: readonly Module[], stacks: readonly Stack[]): readonly Check[] => [
+  ...modules.flatMap((m) => m.verify ?? []),
   ...stacks.flatMap((s) => s.verify),
 ]
 
 // Fills the techstack template. A row placeholder stands alone on its line: with no rows the line
 // goes, and a table left with only its header goes together with its ### heading.
-const renderTechstack = (template: string, names: Names, stacks: readonly Stack[]): string => {
+const renderTechstack = (template: string, names: Names, modules: readonly Module[], stacks: readonly Stack[]): string => {
   const pieces = stacks.map((s) => s.techstack)
   const values: Record<string, string> = {
     PROJECT_TITLE: names.title,
@@ -250,7 +255,7 @@ const renderTechstack = (template: string, names: Names, stacks: readonly Stack[
   const rows: Record<string, readonly string[]> = {
     DATA_ROWS: pieces.flatMap((p) => p.data),
     TEST_ROWS: pieces.flatMap((p) => p.tests),
-    TOOLCHAIN_ROWS: pieces.flatMap((p) => p.toolchain),
+    TOOLCHAIN_ROWS: [...modules.flatMap((m) => m.toolchain ?? []), ...pieces.flatMap((p) => p.toolchain)],
   }
   const lines = template
     .replace(/\r\n/g, '\n')
@@ -283,16 +288,22 @@ const renderPrerequisites = (tools: readonly ToolSpec[]): string =>
 // Claude Code asks the user before it changes a protected file, runs a command that writes one, or
 // runs one that adds or upgrades a package, so the guards and the version list stay as the user set
 // them. A Bash rule does not cover the PowerShell tool, which Claude uses on Windows.
-const renderSettings = (frame: Frame, stacks: readonly Stack[]): string => {
+const renderSettings = (modules: readonly Module[], stacks: readonly Stack[]): string => {
   const fromRoot = (s: Stack, glob: string): string => (glob.startsWith('/') ? glob.slice(1) : `${s.slot}/${glob}`)
-  const globs = [...frame.protected, ...stacks.flatMap((s) => s.protected.map((glob) => fromRoot(s, glob)))]
-  const commands = [...frame.packageCommands, ...frame.protectedCommands, ...stacks.flatMap((s) => s.packageCommands ?? [])]
+  const globs = [
+    ...modules.flatMap((m) => m.protected ?? []),
+    ...stacks.flatMap((s) => s.protected.map((glob) => fromRoot(s, glob))),
+  ]
+  const commands = [
+    ...modules.flatMap((m) => [...(m.packageCommands ?? []), ...(m.protectedCommands ?? [])]),
+    ...stacks.flatMap((s) => s.packageCommands ?? []),
+  ]
   const ask = [...globs.map((glob) => `Edit(/${glob})`), ...commands.flatMap((command) => [`Bash(${command})`, `PowerShell(${command})`])]
   return `${JSON.stringify({ permissions: { ask } }, null, 2)}\n`
 }
 
-// tools/migration-report.ts reads each core's migrations from here: the frame's script stays the same
-// whatever the stacks, and a RegExp becomes its source and flags.
+// tools/migration-report.ts reads each core's migrations from here: the database module's script
+// stays the same whatever the stacks, and a RegExp becomes its source and flags.
 const renderMigrations = (stacks: readonly Stack[]): string => {
   const rules = stacks.flatMap(({ slot, migration }) =>
     migration === undefined
@@ -312,9 +323,11 @@ const renderMigrations = (stacks: readonly Stack[]): string => {
 
 const RULES = join('.claude', 'rules')
 
-// The frame's norms carry their own `paths:`; a stack's load when Claude Code works on its slot.
-const renderRules = (frame: Frame, stacks: readonly Stack[], target: string): readonly Output[] => [
-  ...filesUnder(frame.rules).map((p) => ({ path: join(target, RULES, p), text: readFileSync(join(frame.rules, p), 'utf8') })),
+// The modules' norms carry their own `paths:`; a stack's load when Claude Code works on its slot.
+const renderRules = (modules: readonly Module[], stacks: readonly Stack[], target: string): readonly Output[] => [
+  ...modules.flatMap((m) =>
+    filesUnder(m.rules).map((p) => ({ path: join(target, RULES, p), text: readFileSync(join(m.rules, p), 'utf8') })),
+  ),
   ...stacks.flatMap((s) =>
     filesUnder(s.rules).map((p) => ({
       path: join(target, RULES, s.end, p),
@@ -335,14 +348,19 @@ const filesUnder = (dir: string, ignore: readonly string[] = [], rel = ''): read
 
 type Copy = { readonly from: string; readonly to: string }
 
-// Where each file of the frame, the stacks' skeletons and their root/ goes.
-const copiesOf = (frame: Frame, stacks: readonly Stack[], target: string): readonly Copy[] => [
-  ...filesUnder(frame.skeleton, frame.ignore).map((p) => ({ from: join(frame.skeleton, p), to: join(target, p) })),
-  ...stacks.flatMap((s) => [
-    ...filesUnder(s.skeleton, [...frame.ignore, ...(s.ignore ?? [])]).map((p) => ({ from: join(s.skeleton, p), to: join(target, s.slot, p) })),
-    ...filesUnder(s.root, frame.ignore).map((p) => ({ from: join(s.root, p), to: join(target, p) })),
-  ]),
-]
+// Where each file of the modules, the stacks' skeletons and their root/ goes.
+const copiesOf = (modules: readonly Module[], stacks: readonly Stack[], target: string): readonly Copy[] => {
+  const ignore = modules.flatMap((m) => m.ignore ?? [])
+  return [
+    ...modules.flatMap((m) =>
+      filesUnder(m.skeleton, ignore).map((p) => ({ from: join(m.skeleton, p), to: join(target, p) })),
+    ),
+    ...stacks.flatMap((s) => [
+      ...filesUnder(s.skeleton, [...ignore, ...(s.ignore ?? [])]).map((p) => ({ from: join(s.skeleton, p), to: join(target, s.slot, p) })),
+      ...filesUnder(s.root, ignore).map((p) => ({ from: join(s.root, p), to: join(target, p) })),
+    ]),
+  ]
+}
 
 // ── Commands ───────────────────────────────────────────────────────────────────────────────────
 
@@ -433,35 +451,38 @@ type Assembly = { readonly verbatim: readonly Copy[]; readonly outputs: readonly
 // Everything the project gets, before pinning. A file with nothing to fill in or pin is copied byte
 // for byte, so images and the like survive.
 const assemble = (
-  frame: Frame,
+  all: readonly Module[],
   stacks: readonly Stack[],
   sources: readonly PackageSource[],
   names: Names,
   target: string,
 ): Assembly => {
+  const modules = modulesFor(all, stacks)
   const values = {
     ...projectValues(names),
-    ...fillValues(frame, stacks),
+    ...fillValues(modules, stacks),
     TEST_RECIPES: justRecipes(stacks),
     DEV_SERVERS: stacks.map((s) => `dev-${s.end}`).join(' '),
     DEV_RECIPES: devRecipes(stacks),
     MIGRATION_COMMAND: stacks.flatMap((s) => s.migration?.add ?? []).join('\n'),
     ...coreForTests(stacks, names),
-    CHECK_COMMANDS: checks(frame, stacks)
+    CHECK_COMMANDS: checks(modules, stacks)
       .map((check) => check.run)
       .join('\n'),
     // just goes on past a line marked `-` when it fails, and the recipe still succeeds.
-    AUDIT_COMMANDS: [...frame.audit, ...stacks.flatMap((s) => s.audit ?? [])].map((command) => `-${command}`).join('\n'),
+    AUDIT_COMMANDS: [...modules.flatMap((m) => m.audit ?? []), ...stacks.flatMap((s) => s.audit ?? [])]
+      .map((command) => `-${command}`)
+      .join('\n'),
   }
-  const copies = copiesOf(frame, stacks, target).map((c) => ({ ...c, text: readFileSync(c.from, 'utf8') }))
+  const copies = copiesOf(modules, stacks, target).map((c) => ({ ...c, text: readFileSync(c.from, 'utf8') }))
   const verbatim = copies.filter((c) => !PLACEHOLDER.test(c.text) && !sources.some((s) => s.holds(c.to)))
-  const template = readFileSync(join(dirname(frame.skeleton), 'techstack.template.md'), 'utf8')
+  const template = readFileSync(modules.find((m) => m.techstack !== undefined)?.techstack ?? '', 'utf8')
   const outputs = [
       ...copies.filter((c) => !verbatim.includes(c)).map((c) => ({ path: c.to, text: fill(c.text, values) })),
-      ...renderRules(frame, stacks, target).map((r) => ({ ...r, text: fill(r.text, projectValues(names)) })),
-      { path: join(target, 'specs', 'truth', 'techstack.md'), text: renderTechstack(template, names, stacks) },
-      { path: join(target, 'PREREQUISITES.md'), text: renderPrerequisites(toolsOf(frame, stacks)) },
-      { path: join(target, '.claude', 'settings.json'), text: renderSettings(frame, stacks) },
+      ...renderRules(modules, stacks, target).map((r) => ({ ...r, text: fill(r.text, projectValues(names)) })),
+      { path: join(target, 'specs', 'truth', 'techstack.md'), text: renderTechstack(template, names, modules, stacks) },
+      { path: join(target, 'PREREQUISITES.md'), text: renderPrerequisites(toolsOf(modules, stacks)) },
+      { path: join(target, '.claude', 'settings.json'), text: renderSettings(modules, stacks) },
       { path: join(target, 'tools', 'migrations.json'), text: renderMigrations(stacks) },
   ]
   // Two sources for one path would leave whichever init writes last. Windows and macOS ignore case.
@@ -474,19 +495,20 @@ const assemble = (
   return { verbatim, outputs }
 }
 
-const create = (frame: Frame, all: readonly Stack[], title: string, options: ReadonlyMap<string, string>): void => {
+const create = (shared: readonly Module[], all: readonly Stack[], title: string, options: ReadonlyMap<string, string>): void => {
   const stacks = choose(all, options)
+  const modules = modulesFor(shared, stacks)
   const names = deriveNames(title, options.get('name'), reservedNames(all))
   const target = resolve(options.get('dir') ?? '.')
-  const sources = sourcesOf(frame, all)
-  const { verbatim, outputs } = assemble(frame, stacks, sources, names, target)
+  const sources = sourcesOf(shared, all)
+  const { verbatim, outputs } = assemble(shared, stacks, sources, names, target)
 
   // Nothing that exists is overwritten, and a stack's slot must not exist.
   const paths = [...stacks.map((s) => join(target, s.slot)), ...verbatim.map((c) => c.to), ...outputs.map((o) => o.path)]
   const conflicts = paths.filter((p) => existsSync(p))
   if (conflicts.length > 0) fail(`以下檔案或目錄已存在，init 不覆寫：\n${listed(target, conflicts)}`)
 
-  const missing = toolsOf(frame, all)
+  const missing = toolsOf(shared, all)
     .map(checkTool)
     .filter((t) => !t.ok)
   if (missing.length > 0) {
@@ -511,12 +533,12 @@ const create = (frame: Frame, all: readonly Stack[], title: string, options: Rea
 
   console.log('→ 安裝依賴')
   const values = projectValues(names)
-  for (const command of frame.install) run(fill(command, values), target)
+  for (const command of modules.flatMap((m) => m.install ?? [])) run(fill(command, values), target)
   for (const stack of stacks) for (const command of stack.install) run(fill(command, values), target, stack.env)
 
   console.log('→ 驗證')
   const results = [
-    ...frame.verify.map((check) => verify(check, target)),
+    ...modules.flatMap((m) => m.verify ?? []).map((check) => verify(check, target)),
     ...stacks.flatMap((s) => s.verify.map((check) => verify(check, target, s.env))),
   ]
   const git = initGit(target)
@@ -556,14 +578,14 @@ const main = async (): Promise<void> => {
   const [command, ...rest] = process.argv.slice(2)
   const { positional, options } = parseOptions(rest)
   try {
-    const frame = await loadFrame(STACKS)
-    const stacks = await loadStacks(STACKS, frame)
+    const shared = await loadShared(STACKS)
+    const stacks = await loadStacks(STACKS, shared)
     if (command === 'names') {
       console.log(JSON.stringify(deriveNames(positional[0] ?? '', options.get('name'), reservedNames(stacks)), null, 2))
       return
     }
-    if (command === 'probe') return probe(frame, stacks)
-    if (command === 'create') return create(frame, stacks, positional[0] ?? '', options)
+    if (command === 'probe') return probe(shared, stacks)
+    if (command === 'create') return create(shared, stacks, positional[0] ?? '', options)
   } catch (error) {
     fail(error instanceof Error ? error.message : String(error))
   }

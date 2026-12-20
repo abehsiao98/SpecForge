@@ -1,9 +1,14 @@
-// The stack registry is this directory tree. frame/ is what every project gets: frame.ts (a
-// default-exported FrameDefinition), skeleton/ (copied to the project root) and rules/ (norms that
-// carry their own `paths:`). Every other <end>/<id>/ is a stack: stack.ts (a default-exported
-// StackDefinition), skeleton/ (copied to the stack's slot), an optional root/ (copied to the project
-// root, for files a tool looks for there) and rules/ (norms that load for files in the slot). Adding
-// a stack adds a directory; nothing here, in init.ts or in the skills changes.
+// The stack registry is this directory tree.
+// - shared/ is what every project gets, whichever stacks it takes: one folder per area (project,
+//   contract, security, …), and under languages/ one per language, which a project gets only when one
+//   of its stacks or areas declares it. Each has an optional module.ts (a default-exported
+//   ModuleDefinition), skeleton/ (copied to the project root) and rules/ (norms that carry their own
+//   `paths:`).
+// - Every other <end>/<id>/ is a stack: stack.ts (a default-exported StackDefinition), skeleton/
+//   (copied to the stack's slot), an optional root/ (copied to the project root, for files a tool
+//   looks for there) and rules/ (norms that load for files in the slot).
+// Adding a stack, an area or a language adds a directory; nothing here, in init.ts or in the skills
+// changes.
 
 import { existsSync, readdirSync } from 'node:fs'
 import { join, matchesGlob } from 'node:path'
@@ -38,7 +43,7 @@ export type Spec = readonly [name: string, spec: string]
 
 // What in a migration loses data or needs the rows already there seen to first, and in plain words
 // (the interface language) what it does. A change the user agreed to is fine: `just migration` and
-// `just migration-report` only list these (frame/skeleton/tools/migration-report.ts).
+// `just migration-report` only list these (shared/database/skeleton/tools/migration-report.ts).
 export type MigrationRisk = { readonly pattern: RegExp; readonly means: string }
 
 export type Migration = {
@@ -61,54 +66,64 @@ export type PackageSource = {
   readonly ranges: (path: string, text: string) => readonly Spec[]
 }
 
-export type FrameDefinition = {
-  // Tools every project needs.
-  readonly tools: readonly ToolSpec[]
-  readonly packages: readonly PackageSource[]
-  // Placeholders in the frame's files that the stacks fill (StackDefinition.fills).
-  readonly fills: readonly string[]
+// What one area or language of shared/ brings; it leaves out what it has none of.
+export type ModuleDefinition = {
+  readonly tools?: readonly ToolSpec[]
+  // The version files of an ecosystem this module brings.
+  readonly packages?: readonly PackageSource[]
+  // Placeholders in this module's files, which the other modules and the stacks fill (their `fills`).
+  readonly placeholders?: readonly string[]
+  // Lines for the placeholders, such as this module's catalog entries.
+  readonly fills?: Readonly<Record<string, string>>
   // Run in the project root after the files are written, before the stacks' own install.
-  readonly install: readonly string[]
-  readonly verify: readonly Check[]
+  readonly install?: readonly string[]
+  readonly verify?: readonly Check[]
   // `just audit`: list the packages with known vulnerabilities, from the project root. A failing
   // command does not stop the next, nor fail the recipe: upgrading is the user's decision.
-  readonly audit: readonly string[]
+  readonly audit?: readonly string[]
   // Globs from the project root that Claude Code may change only after the user agrees. One that
   // starts with **/ also guards files that do not exist yet.
-  readonly protected: readonly string[]
+  readonly protected?: readonly string[]
   // Commands that add or upgrade packages, and so change the version list: Claude Code asks the user
   // before it runs one. Written as Claude Code's Bash permission rules (* is any text); init writes
   // each for the PowerShell tool too.
-  readonly packageCommands: readonly string[]
+  readonly packageCommands?: readonly string[]
   // Commands that write a protected file themselves, which no Edit rule covers: Claude Code asks the
   // user before it runs one too. Written as packageCommands are.
-  readonly protectedCommands: readonly string[]
+  readonly protectedCommands?: readonly string[]
   // Build and test output any skeleton may hold locally, which init does not copy (see isIgnored).
-  readonly ignore: readonly string[]
+  readonly ignore?: readonly string[]
+  // The languages this module's own files are written in (folders of shared/languages/).
+  readonly languages?: readonly string[]
+  // Rows of techstack.md's toolchain table.
+  readonly toolchain?: readonly string[]
 }
 
 export type StackDefinition = {
   readonly title: string
   readonly summary: string
   readonly slot: string
-  // Tools beyond the frame's. init checks every stack's at the start and stops if one is missing,
-  // whichever stack the user picks.
+  // The languages of this stack's code (folders of shared/languages/), whose norms and settings the
+  // project gets.
+  readonly languages: readonly string[]
+  // Tools beyond the shared modules'. init checks every stack's at the start and stops if one is
+  // missing, whichever stack the user picks.
   readonly tools: readonly ToolSpec[]
   // Environment for the commands init runs for this stack.
   readonly env?: Readonly<Record<string, string>>
   // Kebab-case project names this skeleton cannot take, beyond the ends' own package names.
   readonly reservedNames?: readonly string[]
-  // The ecosystem of this stack's version files, when the frame's does not read them.
+  // The ecosystem of this stack's version files, when no shared module reads them.
   readonly packages?: PackageSource
-  // Lines for the frame's placeholders (FrameDefinition.fills), such as this stack's catalog entries.
+  // Lines for the shared modules' placeholders, such as this stack's catalog entries.
   readonly fills?: Readonly<Record<string, string>>
   // Globs from the slot that Claude Code may change only after the user agrees; one that starts
   // with / is from the project root, for a file of root/. One that starts with **/ also guards files
   // that do not exist yet.
   readonly protected: readonly string[]
-  // Like FrameDefinition.packageCommands, for this stack's own package tools.
+  // Like ModuleDefinition.packageCommands, for this stack's own package tools.
   readonly packageCommands?: readonly string[]
-  // Build and test output this skeleton may hold locally, beyond the frame's (see isIgnored).
+  // Build and test output this skeleton may hold locally, beyond the shared modules' (see isIgnored).
   readonly ignore?: readonly string[]
   readonly test: string
   // This end's dev server, for `just dev`, which starts the development database first.
@@ -119,9 +134,9 @@ export type StackDefinition = {
   readonly testServer?: TestServer
   readonly install: readonly string[]
   readonly verify: readonly Check[]
-  // Like FrameDefinition.audit, for the packages the frame's commands do not reach.
+  // Like ModuleDefinition.audit, for the packages the shared modules' commands do not reach.
   readonly audit?: readonly string[]
-  // Pieces of specs/truth/techstack.md (frame/techstack.template.md).
+  // Pieces of specs/truth/techstack.md (shared/project/techstack.template.md).
   readonly techstack: {
     readonly bdd: string
     readonly end: string
@@ -133,7 +148,15 @@ export type StackDefinition = {
   }
 }
 
-export type Frame = FrameDefinition & { readonly skeleton: string; readonly rules: string }
+export type Module = ModuleDefinition & {
+  // Its folder under shared/: contract, languages/typescript.
+  readonly id: string
+  readonly language: boolean
+  readonly skeleton: string
+  readonly rules: string
+  // techstack.template.md, which one area holds: init fills it in as specs/truth/techstack.md.
+  readonly techstack?: string
+}
 
 export type Stack = StackDefinition & {
   readonly end: string
@@ -143,7 +166,8 @@ export type Stack = StackDefinition & {
   readonly rules: string
 }
 
-const FRAME = 'frame'
+const SHARED = 'shared'
+const LANGUAGES = 'languages'
 
 const subdirs = (dir: string): readonly string[] =>
   readdirSync(dir, { withFileTypes: true })
@@ -174,21 +198,26 @@ const failed = (fields: Record<string, boolean>): readonly string[] =>
     .filter(([, ok]) => !ok)
     .map(([field]) => field)
 
-// frame.ts and stack.ts are only type-checked by an editor; Node strips the types, so the shapes are
+const optional = (value: unknown, check: (v: unknown) => boolean): boolean => value === undefined || check(value)
+
+// module.ts and stack.ts are only type-checked by an editor; Node strips the types, so the shapes are
 // checked here.
-const frameProblems = (frame: Partial<FrameDefinition> | undefined): readonly string[] =>
+const moduleProblems = (module: Partial<ModuleDefinition> | undefined): readonly string[] =>
   failed({
-    tools: Array.isArray(frame?.tools),
-    packages: Array.isArray(frame?.packages) && frame.packages.every(isPackageSource),
-    fills: isTextList(frame?.fills),
-    install: isTextList(frame?.install),
-    verify: isChecks(frame?.verify),
-    audit: isCommandList(frame?.audit),
+    tools: optional(module?.tools, Array.isArray),
+    packages: optional(module?.packages, (v) => Array.isArray(v) && v.every(isPackageSource)),
+    placeholders: optional(module?.placeholders, isTextList),
+    fills: optional(module?.fills, isTextMap),
+    install: optional(module?.install, isTextList),
+    verify: optional(module?.verify, isChecks),
+    audit: optional(module?.audit, isCommandList),
     // Already from the project root: a leading / would make an absolute path of the rule.
-    protected: isTextList(frame?.protected) && !(frame?.protected ?? []).some((glob) => glob.startsWith('/')),
-    packageCommands: isTextList(frame?.packageCommands),
-    protectedCommands: isTextList(frame?.protectedCommands),
-    ignore: isTextList(frame?.ignore),
+    protected: optional(module?.protected, (v) => isTextList(v) && !(v as string[]).some((glob) => glob.startsWith('/'))),
+    packageCommands: optional(module?.packageCommands, isTextList),
+    protectedCommands: optional(module?.protectedCommands, isTextList),
+    ignore: optional(module?.ignore, isTextList),
+    languages: optional(module?.languages, isTextList),
+    toolchain: optional(module?.toolchain, isTextList),
   })
 
 const isMigration = (value: unknown): boolean => {
@@ -221,7 +250,8 @@ const isTestServer = (value: unknown): boolean => {
 
 const stackProblems = (
   stack: Partial<StackDefinition> | undefined,
-  fills: readonly string[],
+  placeholders: readonly string[],
+  languages: readonly string[],
   end: string,
 ): readonly string[] => {
   const { techstack } = stack ?? {}
@@ -229,11 +259,12 @@ const stackProblems = (
     title: isText(stack?.title),
     summary: isText(stack?.summary),
     slot: isText(stack?.slot),
+    languages: isTextList(stack?.languages) && (stack?.languages ?? []).every((l) => languages.includes(l)),
     tools: Array.isArray(stack?.tools),
     env: stack?.env === undefined || isTextMap(stack.env),
     reservedNames: stack?.reservedNames === undefined || isTextList(stack.reservedNames),
     packages: stack?.packages === undefined || isPackageSource(stack.packages),
-    fills: stack?.fills === undefined || (isTextMap(stack.fills) && Object.keys(stack.fills).every((k) => fills.includes(k))),
+    fills: stack?.fills === undefined || (isTextMap(stack.fills) && Object.keys(stack.fills).every((k) => placeholders.includes(k))),
     protected: isTextList(stack?.protected),
     packageCommands: stack?.packageCommands === undefined || isTextList(stack.packageCommands),
     ignore: stack?.ignore === undefined || isTextList(stack.ignore),
@@ -271,22 +302,78 @@ const definitionOf = async (file: string): Promise<unknown> => {
   return ((await import(pathToFileURL(file).href)) as { default?: unknown }).default
 }
 
-export const loadFrame = async (stacksDir: string): Promise<Frame> => {
-  const dir = join(stacksDir, FRAME)
-  const frame = (await definitionOf(join(dir, 'frame.ts'))) as FrameDefinition
-  const problems = frameProblems(frame)
-  if (problems.length > 0) throw new Error(`stacks/frame/frame.ts 的欄位缺少或寫錯：${problems.join('、')}`)
-  return { ...frame, skeleton: join(dir, 'skeleton'), rules: join(dir, 'rules') }
+// A language's name, as the stacks and the areas declare it: typescript for languages/typescript.
+export const languageOf = (module: Module): string => module.id.slice(LANGUAGES.length + 1)
+
+const placeholdersOf = (modules: readonly Module[]): readonly string[] => modules.flatMap((m) => m.placeholders ?? [])
+
+const loadModule = async (shared: string, id: string, language: boolean): Promise<Module> => {
+  const dir = join(shared, ...id.split('/'))
+  const file = join(dir, 'module.ts')
+  const definition = (existsSync(file) ? await definitionOf(file) : {}) as ModuleDefinition
+  if (definition === null || typeof definition !== 'object') throw new Error(`stacks/shared/${id}/module.ts 沒有 default export`)
+  const problems = moduleProblems(definition)
+  if (problems.length > 0) throw new Error(`stacks/shared/${id}/module.ts 的欄位缺少或寫錯：${problems.join('、')}`)
+  if (![file, join(dir, 'skeleton'), join(dir, 'rules')].some(existsSync)) {
+    throw new Error(`stacks/shared/${id} 沒有 module.ts、skeleton/ 或 rules/`)
+  }
+  const techstack = join(dir, 'techstack.template.md')
+  return {
+    ...definition,
+    id,
+    language,
+    skeleton: join(dir, 'skeleton'),
+    rules: join(dir, 'rules'),
+    ...(existsSync(techstack) ? { techstack } : {}),
+  }
 }
 
-export const loadStacks = async (stacksDir: string, frame: Frame): Promise<readonly Stack[]> => {
-  const ends = subdirs(stacksDir).filter((end) => end !== FRAME)
+// Every area of shared/, then every language, each in name order.
+export const loadShared = async (stacksDir: string): Promise<readonly Module[]> => {
+  const shared = join(stacksDir, SHARED)
+  const areas = subdirs(shared).filter((name) => name !== LANGUAGES)
+  const languages = existsSync(join(shared, LANGUAGES)) ? subdirs(join(shared, LANGUAGES)) : []
+  const modules = await Promise.all([
+    ...areas.map((name) => loadModule(shared, name, false)),
+    ...languages.map((name) => loadModule(shared, `${LANGUAGES}/${name}`, true)),
+  ])
+  const placeholders = placeholdersOf(modules)
+  const problems = [
+    ...modules.flatMap((m) =>
+      (m.languages ?? []).filter((l) => !languages.includes(l)).map((l) => `${m.id} 用的語言 ${l} 不在 shared/languages/`),
+    ),
+    ...placeholders.filter((p, i) => placeholders.indexOf(p) !== i).map((p) => `placeholder ${p} 有兩個模組宣告`),
+    ...modules.flatMap((m) =>
+      Object.keys(m.fills ?? {})
+        .filter((key) => !placeholders.includes(key))
+        .map((key) => `${m.id} 的 fills 有沒人宣告的 placeholder ${key}`),
+    ),
+    ...(modules.filter((m) => m.techstack !== undefined).length === 1 ? [] : ['techstack.template.md 要恰好有一份']),
+  ]
+  if (problems.length > 0) throw new Error(`stacks/shared/：${problems.join('；')}`)
+  return modules
+}
+
+// What a project with these stacks gets from shared/: every area, and the languages the areas and the
+// stacks are written in.
+export const modulesFor = (
+  modules: readonly Module[],
+  stacks: readonly Pick<StackDefinition, 'languages'>[],
+): readonly Module[] => {
+  const areas = modules.filter((m) => !m.language)
+  const used = new Set([...areas, ...stacks].flatMap((x) => x.languages ?? []))
+  return [...areas, ...modules.filter((m) => m.language && used.has(languageOf(m)))]
+}
+
+export const loadStacks = async (stacksDir: string, modules: readonly Module[]): Promise<readonly Stack[]> => {
+  const ends = subdirs(stacksDir).filter((end) => end !== SHARED)
   const dirs = ends.flatMap((end) => subdirs(join(stacksDir, end)).map((id) => ({ end, id })))
+  const languages = modules.filter((m) => m.language).map(languageOf)
   return Promise.all(
     dirs.map(async ({ end, id }) => {
       const dir = join(stacksDir, end, id)
       const stack = (await definitionOf(join(dir, 'stack.ts'))) as StackDefinition
-      const problems = stackProblems(stack, frame.fills, end)
+      const problems = stackProblems(stack, placeholdersOf(modules), languages, end)
       if (problems.length > 0) {
         throw new Error(`stacks/${end}/${id}/stack.ts 的欄位缺少或寫錯：${problems.join('、')}`)
       }

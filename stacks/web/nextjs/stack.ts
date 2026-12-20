@@ -4,6 +4,7 @@ export default {
   title: 'Next.js App Router (playwright-bdd)',
   summary: 'Next.js 16 App Router；畫面以 playwright-bdd 驗收',
   slot: 'apps/web',
+  languages: ['typescript'],
   tools: [],
   fills: {
     CATALOG: `next: 16.5.2

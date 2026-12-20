@@ -4,6 +4,7 @@ export default {
   title: 'Hono on Node 26 (cucumber-js)',
   summary: 'TypeScript / Node 26；core 與 web 同一套工具鏈、共用契約型別與 Zod',
   slot: 'services/core',
+  languages: ['typescript'],
   tools: [],
   fills: {
     CATALOG: `hono: 5.0.3

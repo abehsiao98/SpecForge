@@ -12,22 +12,7 @@ minimumReleaseAge: 1440
 # 發布方式比之前的版本不可信（例如少了來源證明）就不裝。
 trustPolicy: no-downgrade
 catalog:
-  # typescript-eslint 8 的 peer 範圍只到 typescript <6.1：升 TS 7 要等 typescript-eslint 支援。
-  typescript: 6.0.3
-  typescript-eslint: 8.76.0
-  eslint: 10.17.0
-  eslint-plugin-boundaries: 7.4.5
-  # eslint-plugin-boundaries 靠它解析 TS import；少了它，分層檢查會靜默通過。
-  eslint-import-resolver-typescript: 4.4.6
-  "@biomejs/biome": 2.6.11
-  "@types/node": 26.6.12
-  "@redocly/cli": 2.94.0
-  zod: 4.6.7
-  "@hey-api/openapi-ts": 0.99.0
-  pg: 8.23.1
-  "@types/pg": 8.23.1
   {{CATALOG}}
 # 依賴的 build script 預設被擋：每個都要在這裡寫明跑（true）或不跑（false）。
 allowBuilds:
-  "@biomejs/biome": false
   {{ALLOW_BUILDS}}

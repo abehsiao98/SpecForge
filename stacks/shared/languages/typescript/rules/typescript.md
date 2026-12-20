@@ -72,7 +72,7 @@ const updated: User = { ...user, roles: [...user.roles, 'admin'] }
 
 ## 函式、模組與非同步
 
-- 需要 `this` 的地方用 `function` 表達式：cucumber 的 step 與 hook 寫成 `function (this: AppWorld) { … }`，因為箭頭函式沒有自己的 `this`。
+- 需要 `this` 的地方（框架把 context 放在 `this` 傳給 callback 時）用 `function` 表達式，因為箭頭函式沒有自己的 `this`。
 - 用 named export；只有框架規定要 default export 的檔案例外（見例外清單）。
 - 非同步一律 `async`／`await`，不寫 `.then()`／`.catch()` 串接。刻意不等的 Promise 用 `void` 標記，並加註解說明為什麼不等。
 - 命名：變數與函式 camelCase，React 元件 PascalCase，真常數 UPPER_SNAKE_CASE（`MAX_RETRY_COUNT`），Boolean 用 `is`／`has`／`should` 開頭（`isLoading`）。
@@ -190,7 +190,7 @@ export const createItemService =
 | 層級 | 機制 |
 | :--- | :--- |
 | **API 契約**（格式、必填） | 型別由 `@hey-api/openapi-ts` 從 OpenAPI 生成（在 `packages/contracts`），**嚴禁手寫重複型別**；Zod schema 也在 `packages/contracts` 生成（`@{{PROJECT_NAME}}/contracts/zod`），驗證契約形狀時 import 它，不另寫 |
-| **Route Handler / 表單輸入** | 用 Zod validate，型別以 `z.infer` 推導 |
+| **契約以外的輸入**（表單、第三方 webhook） | 用 Zod validate，型別以 `z.infer` 推導 |
 | **業務規則**（需查狀態） | service 內檢查，走 `Result` |
 
 ---
@@ -199,9 +199,9 @@ export const createItemService =
 
 | 路徑 | 例外 |
 | :--- | :--- |
-| `packages/contracts/{generated,dist}/**` | `@hey-api/openapi-ts` 生成碼（型別、sdk、client，以及 Zod schema `zod.gen`）+ `tsc` 編譯產物；相對 specifier 一律帶 `.js`（`output.module.extension`），`dist` 才能被 Node 直接 import；web 消費 `dist` 的 `.d.ts`（`skipLibCheck` 跳過），不經 web 嚴格 type-check，不手改 |
-| `page.tsx` / `layout.tsx` / `route.ts` | 允許 `export default` |
-| 該端規範標為生成的目錄（例如 web 的 `components/ui/**`、`hooks/**`） | 保留生成的寫法（`function` 宣告、`interface`），lint 已放行 |
+| `packages/contracts/{generated,dist}/**` | 從契約生成的程式（`@hey-api/openapi-ts`）與它的編譯產物：不受本規範限制，不手改 |
+| 該端規範列出、框架規定要 default export 的檔案 | 允許 `export default` |
+| 該端規範標為生成的目錄 | 保留生成的寫法（`function` 宣告、`interface`），lint 已放行 |
 
 ---
 
@@ -213,7 +213,7 @@ export const createItemService =
 - **相對 import 寫實際副檔名 `.ts`**（`module`／`moduleResolution: NodeNext`＋`allowImportingTsExtensions`）：Node 不補副檔名，也不會把 `.js` 對回 `.ts`。
 - **型別一律 `import type`**（`verbatimModuleSyntax`）：混在值 import 裡的型別，Node 會當成執行期匯出去找而失敗。
 - **不用 tsconfig `paths`**：Node 不讀 tsconfig。要別名用 `package.json` 的 `imports`（`#` 開頭），tsc 與 Node 都認得。
-- 這類套件的 `package.json` 標 `"type": "module"`（frame 的 `packages/*` 與 web 都已標），Node 才直接當 ESM 載入，不會先當 CommonJS 失敗、再重解析並印 `MODULE_TYPELESS_PACKAGE_JSON` 警告。
+- 這類套件的 `package.json` 標 `"type": "module"`（骨架裡的這類套件都已標），Node 才直接當 ESM 載入，不會先當 CommonJS 失敗、再重解析並印 `MODULE_TYPELESS_PACKAGE_JSON` 警告。
 
 ---
 

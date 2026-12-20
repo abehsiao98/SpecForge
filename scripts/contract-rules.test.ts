@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { pagingProblems, requestProblems, type Resolve } from '../stacks/frame/skeleton/tools/contract-rules.ts'
+import { pagingProblems, requestProblems, type Resolve } from '../stacks/shared/contract/skeleton/tools/contract-rules.ts'
 
 const SHARED = 'components/parameters.yaml'
 const GROUP = 'groups/items.yaml'

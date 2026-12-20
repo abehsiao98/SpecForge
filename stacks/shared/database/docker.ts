@@ -3,7 +3,7 @@
 // upgrade-stacks skill ask Docker Hub which major.minor tags a major has.
 
 import { basename } from 'node:path'
-import type { PackageSource, Spec } from '../registry.ts'
+import type { PackageSource, Spec } from '../../registry.ts'
 
 // Loose on purpose: a quoted image or one with a comment after it is still reported.
 const IMAGE = /^[ \t]*image:[ \t]*["']?([^\s:"'#]+)(?::([^\s"'#]+))?/gm

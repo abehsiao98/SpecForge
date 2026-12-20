@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assemble, deriveNames, filesUnder, fill, projectValues, STACKS, sourcesOf } from '../skills/init/scripts/init.ts'
-import { type Frame, loadFrame, loadStacks, type Stack } from '../stacks/registry.ts'
+import { loadShared, loadStacks, type Module, type Stack } from '../stacks/registry.ts'
 import { addProbe, limitOf, runProbe } from './probe/probe.ts'
 
 const INIT = fileURLToPath(new URL('../skills/init/scripts/init.ts', import.meta.url))
@@ -81,9 +81,9 @@ const failure = (step: string, output: string): string => {
 }
 
 // The files init wrote for this core, '/'-separated as git lists them: the same assembly init made.
-const writtenBy = (frame: Frame, all: readonly Stack[], core: Stack, title: string, dir: string): readonly string[] => {
+const writtenBy = (shared: readonly Module[], all: readonly Stack[], core: Stack, title: string, dir: string): readonly string[] => {
   const stacks = [core, ...all.filter((s) => s.end !== core.end)]
-  const { verbatim, outputs } = assemble(frame, stacks, sourcesOf(frame, all), deriveNames(title), dir)
+  const { verbatim, outputs } = assemble(shared, stacks, sourcesOf(shared, all), deriveNames(title), dir)
   return [...verbatim.map((c) => c.to), ...outputs.map((o) => o.path)].map((path) => relative(dir, path).replaceAll('\\', '/'))
 }
 
@@ -140,7 +140,7 @@ const probeCore = async (dir: string, log: string): Promise<string | undefined> 
 }
 
 // The step that failed, or undefined when all passed.
-const checks = async (frame: Frame, all: readonly Stack[], core: Stack, dir: string, log: string): Promise<string | undefined> => {
+const checks = async (shared: readonly Module[], all: readonly Stack[], core: Stack, dir: string, log: string): Promise<string | undefined> => {
   const title = `Real Run ${core.id}`
   const init = run(`"${process.execPath}" "${INIT}" create "${title}" --core ${core.id} --dir "${dir}" 2>&1`, ROOT, log)
   for (const line of linesOf(init.stdout).filter((l) => /^[✔⚠✘]/.test(l))) console.log(`  ${line}`)
@@ -148,7 +148,7 @@ const checks = async (frame: Frame, all: readonly Stack[], core: Stack, dir: str
   const first = run('git status --porcelain', dir, log)
   if (!first.ok || first.stdout.trim() !== '') return failure('init 之後 git 不乾淨', first.stdout)
   const tracked = run('git ls-files', dir, log)
-  const { extra, missing } = commitMismatch(linesOf(tracked.stdout), writtenBy(frame, all, core, title, dir))
+  const { extra, missing } = commitMismatch(linesOf(tracked.stdout), writtenBy(shared, all, core, title, dir))
   if (!tracked.ok || extra.length > 0 || missing.length > 0) {
     const listed = [...extra.map((path) => `多了 ${path}`), ...missing.map((path) => `少了 ${path}`)]
     return failure('第一個 commit 和 init 寫的檔案對不上', listed.join('\n'))
@@ -188,7 +188,7 @@ const clearDocker = (dir: string, log: string): boolean => {
 
 type Outcome = { readonly id: string; readonly dir: string; readonly log: string; readonly failed?: string; readonly minutes: number }
 
-const realRun = async (frame: Frame, all: readonly Stack[], core: Stack): Promise<Outcome> => {
+const realRun = async (shared: readonly Module[], all: readonly Stack[], core: Stack): Promise<Outcome> => {
   const started = Date.now()
   const name = nextName(readdirSync(ROOT), core.id.slice(0, 1))
   const dir = join(ROOT, name)
@@ -204,7 +204,7 @@ const realRun = async (frame: Frame, all: readonly Stack[], core: Stack): Promis
     }
   }
   console.log(`\n→ ${core.id}：${dir}（log：${log}）`)
-  const failed = await guarded(() => checks(frame, all, core, dir, log))
+  const failed = await guarded(() => checks(shared, all, core, dir, log))
   const cleared = clearDocker(dir, log)
   return {
     id: core.id,
@@ -220,8 +220,8 @@ const summary = (o: Outcome): string =>
 
 const main = async (): Promise<void> => {
   const [flag, only, ...rest] = process.argv.slice(2)
-  const frame = await loadFrame(STACKS)
-  const all = await loadStacks(STACKS, frame)
+  const modules = await loadShared(STACKS)
+  const all = await loadStacks(STACKS, modules)
   const cores = all.filter((s) => s.end === 'core')
   const chosen = flag === undefined ? cores : cores.filter((s) => s.id === only)
   if ((flag !== undefined && flag !== '--core') || rest.length > 0 || chosen.length === 0) {
@@ -239,7 +239,7 @@ const main = async (): Promise<void> => {
   }
   mkdirSync(ROOT, { recursive: true })
   const outcomes: Outcome[] = []
-  for (const core of chosen) outcomes.push(await realRun(frame, all, core))
+  for (const core of chosen) outcomes.push(await realRun(modules, all, core))
   console.log(['', '摘要：', ...outcomes.map(summary)].join('\n'))
   process.exitCode = outcomes.every((o) => o.failed === undefined) ? 0 : 1
 }

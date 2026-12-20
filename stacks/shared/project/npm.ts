@@ -2,7 +2,7 @@
 // refer to it as "catalog:" (or to a workspace package as "workspace:*"), so a range there fails init.
 
 import { basename } from 'node:path'
-import type { PackageSource, Spec } from '../registry.ts'
+import type { PackageSource, Spec } from '../../registry.ts'
 
 const isRange = (spec: string): boolean => !/^\d+(\.\d+)*$/.test(spec) && !/^(workspace|catalog):/.test(spec)
 

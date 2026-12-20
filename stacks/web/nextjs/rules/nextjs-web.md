@@ -14,7 +14,7 @@
 | State Management | **Zustand** |
 | Validation | **Zod**——Route Handler request body 驗證；型別以 `z.infer` 推導 |
 | Client-Side Fetching | **TanStack Query**——僅 Client Component（Server Component 直接呼叫 `lib/api.ts` 匯出的函式） |
-| API Client | **`@{{PROJECT_NAME}}/contracts`**（frame 共用套件）——由 `@hey-api/openapi-ts` + `plugins: ['@hey-api/client-fetch']` 從契約生成；client 已內建打包不需另裝；web 只消費、不自生，一律經 `lib/api.ts` 使用 |
+| API Client | **`@{{PROJECT_NAME}}/contracts`**（共用套件）——由 `@hey-api/openapi-ts` + `plugins: ['@hey-api/client-fetch']` 從契約生成；client 已內建打包不需另裝；web 只消費、不自生，一律經 `lib/api.ts` 使用 |
 | Linter / Formatter | **Biome + ESLint**——Biome 排版、ESLint 架構糾察 |
 | Architecture Guard | **eslint-plugin-boundaries** |
 | E2E / BDD Testing | **playwright-bdd**（Playwright + Gherkin feature） |
@@ -54,7 +54,7 @@ apps/web/
 └── tsconfig.json                   # 排除 .features-gen 的 type-check
 ```
 
-> 契約 client 不在 `apps/web` 內：由 frame 的 `packages/contracts` 生成，web 以 workspace 依賴 `@{{PROJECT_NAME}}/contracts` 消費。
+> 契約 client 不在 `apps/web` 內：由 `packages/contracts` 生成，web 以 workspace 依賴 `@{{PROJECT_NAME}}/contracts` 消費。
 >
 > ESLint 設定為何拆兩個檔：ESLint 讀 `.ts` 設定需要 `jiti` 或實驗旗標，兩者都不用；`eslint.config.mjs` 只 re-export，規則寫在 `eslint.rules.ts`，由 Node 原生載入（type stripping，所以只能寫可擦除的 TS）。`package.json` 的 `"type": "module"` 讓 Node 直接把它當 ESM 載入，少一次重新解析、也不會每次 lint 都印 `MODULE_TYPELESS_PACKAGE_JSON` 警告。`eslint.rules.ts` 刻意不標 `Linter.Config[]`：typescript-eslint 的設定型別在 `exactOptionalPropertyTypes` 下對不上 ESLint 的；設定形狀由 ESLint 載入時自行驗證。
 
@@ -64,7 +64,7 @@ apps/web/
 
 以下都已在骨架實作。設定值以 `apps/web` 內的實際檔案為準；本文只記原則與地雷，不重抄程式碼。
 
-- **契約 client 由 `packages/contracts` 生成並編譯**（web 不自生）：frame 的 `@{{PROJECT_NAME}}/contracts` 的 `generate` = `openapi-ts`（`openapi-ts.config.ts`：input `../../specs/truth/contracts/openapi.yaml`、output `generated/`、`clean: true`、`module.extension: '.js'`〔相對 specifier 帶 `.js`，`dist` 才能被 Node 直接 import〕；plugins `@hey-api/typescript`、`@hey-api/sdk`、`@hey-api/client-fetch`〔`includeInEntry: true`：client 也匯出，`lib/api.ts` 才設定得到它〕、`zod`〔`requests: true`〕）**接著** `tsc -p tsconfig.build.json` 把 `generated/` 編譯成 `dist/`（`.js` + `.d.ts`）。兩個入口：`@{{PROJECT_NAME}}/contracts`（型別＋sdk＋client）與 `@{{PROJECT_NAME}}/contracts/zod`（Zod schema，例如 request body 的 `z<OperationId>Body`）；`zod` 是 contracts 的 dependency。`generated/` 與 `dist/` 皆 gitignore、禁止手改；web `package.json` 以 workspace 依賴 `@{{PROJECT_NAME}}/contracts`、消費其 `dist`，契約一改，plugin 的 hook 在契約 lint 通過後跑 `just generate`；`pnpm install`（根目錄的 `postinstall`）與 `just check` 也會跑，新 clone 不必另外產生。
+- **契約 client 由 `packages/contracts` 生成並編譯**（web 不自生）：`@{{PROJECT_NAME}}/contracts` 的 `generate` = `openapi-ts`（`openapi-ts.config.ts`：input `../../specs/truth/contracts/openapi.yaml`、output `generated/`、`clean: true`、`module.extension: '.js'`〔相對 specifier 帶 `.js`，`dist` 才能被 Node 直接 import〕；plugins `@hey-api/typescript`、`@hey-api/sdk`、`@hey-api/client-fetch`〔`includeInEntry: true`：client 也匯出，`lib/api.ts` 才設定得到它〕、`zod`〔`requests: true`〕）**接著** `tsc -p tsconfig.build.json` 把 `generated/` 編譯成 `dist/`（`.js` + `.d.ts`）。兩個入口：`@{{PROJECT_NAME}}/contracts`（型別＋sdk＋client）與 `@{{PROJECT_NAME}}/contracts/zod`（Zod schema，例如 request body 的 `z<OperationId>Body`）；`zod` 是 contracts 的 dependency。`generated/` 與 `dist/` 皆 gitignore、禁止手改；web `package.json` 以 workspace 依賴 `@{{PROJECT_NAME}}/contracts`、消費其 `dist`，契約一改，plugin 的 hook 在契約 lint 通過後跑 `just generate`；`pnpm install`（根目錄的 `postinstall`）與 `just check` 也會跑，新 clone 不必另外產生。
 - **playwright-bdd 設定**（`playwright.config.ts`）：`defineBddConfig` 的 `steps` 必須包含 `e2e/fixtures.ts`——bddgen 從它取得 `createBdd` 的自訂 `test`，漏列會報「Can't guess test instance」；`e2e/hooks.ts` 也要列，hook 才會註冊；`features` 指向 `../../specs/truth/features/web/**` 與資安基線 `../../specs/baseline/web/**`，兩者都在 `apps/web` 之外，所以 `featuresRoot` 設為 `../../specs`（產生的測試才留在 `.features-gen` 底下）。流程：先 `bddgen` 由 feature 產生 Playwright 測試，再 `playwright test`。
 - **為何 `packages/contracts` 要編譯**（而非像 `packages/shared` 直接匯出 `.ts`）：web 以 sibling workspace 依賴 import 它，TS 會把被 import 的 `.ts` 併進 web 的嚴格 program 且**無法** `exclude`（放在 web 裡的生成碼才排除得掉）。hey-api 捆進的 client-fetch runtime（`generated/core/*.gen.ts`）不符 web 的 `exactOptionalPropertyTypes` → 直接 import 源碼會讓 `web typecheck` 紅。故 contracts 用 `tsc -p tsconfig.build.json`（放寬 `exactOptionalPropertyTypes` 等 pedantic flag）編成 `dist/` 的 `.d.ts`+`.js`；web 消費 `dist`，`skipLibCheck` 會跳過生成的 `.d.ts`、runtime `.js` 不被 typecheck，但 web 對 client 的**用法**仍照型別檢查。`tsconfig.json`（extends 嚴格 base）只用來**引導 openapi-ts 輸出風格**（`import type`、乾淨 optional），不做獨立 typecheck。web `tsconfig.json` 的 `exclude` 仍含 playwright-bdd 產測試的 `.features-gen`。
 - **之後才裝的 UI 套件**：Tailwind、TanStack Query、shadcn 與它加元件時裝的基礎依賴，版本都已在 catalog，用 `pnpm --filter web add <名稱>` 加。shadcn 要先有 Tailwind（照 Tailwind 的 Next.js 指南：`tailwindcss`、`@tailwindcss/postcss`、`postcss.config.mjs`、`app/globals.css` 的 `@import 'tailwindcss'`，`app/layout.tsx` 引入它）；再把 `shadcn` 加為 devDependency，第一次跑 `pnpm --filter web exec shadcn init --defaults --base radix --no-monorepo`（不會停下來問；`@/*` 別名與 Biome 讀 Tailwind 的 CSS 骨架已設好），之後用 `pnpm --filter web exec shadcn add <元件>`，不用 `npx shadcn@latest`。加完跑 `pnpm --filter web exec biome check --write .`，把產生的檔案排成專案的格式。它會順便用 pnpm 裝元件的依賴，沒列的也會直接加進 catalog：裝完看 `pnpm-workspace.yaml`，多了沒列過的套件就先問使用者要不要留。
@@ -106,3 +106,4 @@ pnpm --filter web exec bddgen && pnpm --filter web exec playwright test --grep "
 - 只寫 TypeScript：`next.config.ts` 的 `pageExtensions` 只認 `.tsx`／`.ts`，lint 與型別檢查也只讀它們
 - 時間依業務時區（`lib/config.ts` 的 `BUSINESS_TIME_ZONE`，techstack.md）顯示與解讀，不用瀏覽器或伺服器的時區。跟時間有關的業務規則（到期、營業時段等）由 core 判斷：web 的測試調不到 core 的時鐘
 - Route Handler 必須用 Zod validate request body
+- `page.tsx`、`layout.tsx` 這類 Next.js 規定要 default export 的檔案用 `export default`；其他檔案照 typescript.md 用 named export

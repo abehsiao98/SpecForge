@@ -9,7 +9,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { hubTags } from '../stacks/frame/docker.ts'
+import { hubTags } from '../stacks/shared/database/docker.ts'
 
 export type Newer = {
   readonly ecosystem: string

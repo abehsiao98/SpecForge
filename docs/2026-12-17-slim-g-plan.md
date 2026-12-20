@@ -28,7 +28,7 @@
 | 2 | ① 錯誤、追蹤與維運 | 無 | 完成 `614aa58` |
 | 3 | ② 設定與時間 | `Microsoft.Extensions.TimeProvider.Testing`、`Microsoft.CodeAnalysis.BannedApiAnalyzers` | 完成 `b646835` |
 | 4 | ③ 資料存取（`version` 只給契約有 PUT 的表） | `EFCore.NamingConventions` | 完成 `7b9d3c6`、`56407e4` |
-| 5 | ④ 契約慣例（body 回歸自然語意）＋ real-run 的固定探測。探測檔要在 init 之後加進專案：先 commit 它，或在加之前就驗完 git，否則 git 檢查必紅 | 無 | 完成；確認審查的後續修正（Task 5.8）完成，驗證時另外發現的兩件待決定 |
+| 5 | ④ 契約慣例（body 回歸自然語意）＋ real-run 的固定探測。探測檔要在 init 之後加進專案：先 commit 它，或在加之前就驗完 git，否則 git 檢查必紅 | 無 | 完成；確認審查的後續修正（Task 5.8）與共用層與語言（Task 5.9）完成；接著修 5.8 驗證時另外發現的兩件 |
 | 6 | 登入預留：core 只驗 JWT Bearer，測試用對稱 dev key 簽假 token；401／403 的固定出口。endpoint 若預設要驗章，第 5 段的探測要跟著帶 dev token | .NET 的 `Microsoft.AspNetCore.Authentication.JwtBearer` | |
 | 7 | ⑤ web | 表單套件（推薦 TanStack Form）；TanStack Query 已在 catalog | |
 
@@ -194,6 +194,27 @@
 - [ ] 驗證時另外發現，待使用者決定：
   - 參數用 `content` 而不是 `schema` 寫，契約 lint 照過；.NET 的 `Contract.ParametersOf` 讀不到 `schema` 就丟例外：那個 endpoint 每個請求都回 500，架構測試也以例外失敗，而不是說明。
   - `rule/integer-format` 的 `where` 少了 `defined: true`：沒寫 `type` 的 schema（`{}`、只寫 `enum`、`nullable` 加 `allOf` 的引用）都報「整數要寫 format」，訊息誤導。可為 null 的引用怎麼寫，techstack.md 的慣例也沒寫：照 Redocly 要求補上 `type` 之後，物件的引用能過，列舉的引用（`type: string`）被文字長度的規則擋。
+  - 排在 Task 5.9 之後；動手前把修法列給使用者確認。
+
+### Task 5.9：共用層與語言（使用者 2026-12-20 決定，見 `重構計畫.md` §7「共用層與 stack 的分工」）
+
+`stacks/frame/` 改成共用層 `stacks/shared/`，依領域分資料夾；語言的規範與設定搬進 `shared/languages/<語言>/`。建出來的專案檔案位置不變（只有下面兩處設定檔拆開），檢查一條都不少。
+
+- [x] 搬檔：`project`（package.json、pnpm-workspace.yaml、justfile、.gitattributes、.gitignore、constitution、techstack.md 範本、npm 版本來源）、`languages/typescript`（typescript.md、eslint-config、tsconfig、shared，加上根目錄的 biome.json）、`languages/csharp`（csharp.md、根目錄的 `.editorconfig`）、`contract`（契約骨架、redocly 設定、contract-rules.ts、packages/contracts）、`security`（security.md）、`baseline`（specs/baseline/）、`database`（compose.yaml、migration-report.ts、Docker 版本來源）。
+- [x] registry：每個領域自己的定義（工具、版本來源、placeholder、fill、install、verify、audit、受保護的檔案與指令、ignore、用到的語言、techstack 的工具鏈列），全部欄位選填；stack 加 `languages`。init 照 stack 與領域宣告的語言複製；check-registry 跟著改（catalog 的每個名稱只在一個 fill、受保護的 glob 對得到檔案、基線只在共用層）。
+- [x] 版本：共用層的 npm 版本搬進各領域的 `CATALOG` fill（TypeScript 的工具鏈在 `languages/typescript`、Redocly 與 hey-api、Zod 在 `contract`、pg 在 `database`）；`pnpm-workspace.yaml` 只留設定與 placeholder。
+- [x] Biome：規則放根目錄的 biome.json（`languages/typescript`），兩個 stack 的 biome.json 只寫 `"extends": "//"`、掃描範圍，web 另加 Tailwind 的 CSS 設定。
+- [x] `.editorconfig`：C# 的命名與寫法搬到根目錄那份（`root = true`，只有 `[*.cs]`）；dotnet 的只留 `[*]` 排版、ASP.NET Core 的 ConfigureAwait 與指到骨架路徑的幾段，不再 `root = true`。`SuppressionTests` 加查 slot 與專案根目錄之間的資料夾沒有 `.editorconfig`；`**/.editorconfig`、`**/.globalconfig` 改由 `languages/csharp` 從專案根目錄保護。
+- [x] 規範：typescript.md 拿掉 cucumber 的範例、Next 的 default export 與 Route Handler（移到 nextjs-web.md）；csharp.md 只留 C# 本身，Minimal API、例外與對照表、輸入驗證、EF Core、entity、`ConfigureAwait`、架構測試與 `BannedSymbols.txt` 擋的項目移到 dotnet-api.md；hono-api.md 刪掉照抄的「Node 直接執行 TS」四條；security.md 的「Route Handler」改成 BFF 的說法。
+- [x] 文件：CLAUDE.md、`adding-a-stack.md`（宣告語言；TS stack 的 Biome 繼承根目錄那份；C# stack 要在 build 時強制 `.editorconfig` 的規則）、upgrade-stacks skill 的版本位置。
+- [x] 靜態＋real-run 全綠；確認還會紅：Hono 的命名、web 的檔名、C# 私有欄位沒加底線。→ commit。
+- 結果：
+  - 每個領域一個選填的 `module.ts`（`ModuleDefinition`），registry 的 `loadShared` 依名稱載入領域、再載入語言，檢查宣告的語言存在、placeholder 只有一個領域宣告、fill 只填有人宣告的 placeholder、techstack 範本恰好一份；`modulesFor` 給一個專案：所有領域，加上領域與 stack 宣告的語言。stack 的 `languages` 必填、要是 `shared/languages/` 裡的資料夾。
+  - `tools/**` 整個資料夾仍由 `project` 保護（檢查工具放這裡，不論哪個領域帶來的），contract 與 database 不另列。
+  - check-registry：manifest 的 `catalog:` 只能用「這個檔案所在的專案一定有」的 fill（領域的檔案：所有領域與它們的語言；stack 的：它會拿到的領域與語言，加上自己的）；同一個名稱不能在兩個領域，stack 不能重列領域已有的；領域的受保護 glob 對每個組出來的專案的檔案比對（有專案組不起來時先不比，免得連帶誤報）；語言一定要有規範。
+  - 專案裡的位置不變：規範在 `.claude/rules/`（csharp.md 只到用 C# 的專案，`paths: **/*.cs`）；hono 專案沒有根目錄的 `.editorconfig`；catalog 的內容和之前一樣，只是順序變成各領域、再各 stack。
+  - 靜態全綠（80 項）、check-skills 0、check-registry OK；real-run 兩個 core 全綠含探測（d38、h33）。
+  - 確認會紅（d38、h33）：Hono 的 snake_case 變數（useNamingConvention，規則來自根目錄的 biome.json）、web 的檔名（useFilenamingConvention）、C# 私有欄位沒加底線（IDE1006，規則只在根目錄的 `.editorconfig`）、slot 與專案根目錄之間多一份 `.editorconfig`（`BuildSettingsStayInTheProjectFiles`）；放回後兩個專案 git 乾淨。
 
 ## 已完成的段留下的事
 

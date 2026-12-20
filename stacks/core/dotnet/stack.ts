@@ -5,6 +5,7 @@ export default {
   title: '.NET 10 Minimal API (Reqnroll)',
   summary: 'C# / .NET 10 Minimal API；編譯期分析器與內建輸入驗證',
   slot: 'services/core',
+  languages: ['csharp'],
   tools: [
     {
       id: 'dotnet',
@@ -21,8 +22,8 @@ export default {
   reservedNames: ['program'],
   packages: nuget,
   // The Tier 1 pipeline, the settings, the clock and the banned APIs, the data access, the migrations,
-  // the baseline steps, the test
-  // harness, the architecture tests and the analyzer, warning and package settings.
+  // the baseline steps, the test harness, the architecture tests and the build, warning and package
+  // settings. The analyzers' .editorconfig and .globalconfig are the C# module's.
   protected: [
     'Api/Program.cs',
     'Api/BannedSymbols.txt',
@@ -50,14 +51,12 @@ export default {
     '/.config/dotnet-tools.json',
     // How the contract becomes the C# types the endpoints read and answer.
     'Api/nswag.json',
-    // At any depth: build and analyzer settings (SuppressionTests also checks the folders above the
-    // slot) and the version list.
+    // At any depth: build settings (SuppressionTests also checks the folders above the slot) and the
+    // version list.
     '**/*.csproj',
     '**/*.rsp',
     '**/Directory.Build.*',
     '**/Directory.Packages.props',
-    '**/.editorconfig',
-    '**/.globalconfig',
   ],
   // Each writes a version into Directory.Packages.props or the tool manifest.
   packageCommands: ['dotnet add *package *', 'dotnet package add *', 'dotnet package update*', 'dotnet tool install*', 'dotnet tool update*'],

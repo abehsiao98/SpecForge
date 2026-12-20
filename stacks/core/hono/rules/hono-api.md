@@ -96,13 +96,7 @@ services/core/
 
 以下都已在骨架實作。寫法以 `services/core` 內的實際檔案為準；本文只記原則與地雷，不重抄程式碼。
 
-- **Node 直接執行 TS**（typescript.md「Node 直接執行的 TS」）：`node src/server.ts` 直接跑，沒有建置步驟。四條規則：
-  1. 只用可抹除的語法（`erasableSyntaxOnly`：`enum`、`namespace`、parameter properties 在 typecheck 就失敗）；
-  2. 相對 import 寫 `.ts` 副檔名；
-  3. 只當型別用的 import 寫 `import type`；
-  4. 不用 tsconfig `paths`，要別名用 `package.json` 的 `imports`。
-
-  違反前三條的都由 typecheck 擋下，不會到執行期才爆。
+- **Node 直接執行 TS**：`node src/server.ts` 直接跑，沒有建置步驟：整個 `services/core` 都照 typescript.md「Node 直接執行的 TS」寫。
 - **開發執行**：`pnpm --filter core dev`（`node --watch`）。`.env` 由 Node 內建的 `--env-file-if-exists` 載入，不用 dotenv。
 - **契約改了，`packages/contracts/dist` 自動重產**：改到 `specs/truth/contracts/` 後，plugin 的 hook 在契約 lint 通過時跑 `just generate`；`pnpm install`（根目錄的 `postinstall`）與 `just check` 也會跑。core 讀的是 `dist`：hook 沒跑（例如手動改檔、`git pull`）又只跑單項檢查時，先跑 `just generate`，否則拿到舊的型別與 Zod。
 - **Zod schema 從 `@{{PROJECT_NAME}}/contracts/zod` 取，不另寫**（typescript.md「輸入驗證」）。命名：

@@ -85,6 +85,7 @@
     - 可以調整的參數不寫死（使用者 2026-12-19）：每頁的預設與上限只在契約的共用參數 `Limit`、`Offset`；.NET 讀打包進程式的契約，照它驗 path／query 並補預設值。逾時走環境變數（`REQUEST_TIMEOUT_SECONDS`，Hono 另有資料庫的兩個），上限一天。
     - 確認審查「可以 commit」。另提的項目中，csharp.md 的範例先修；其餘七項（架構測試比對每個 endpoint 自己的型別、請求裡的物件要列欄位、route constraint、時間字串的禁用、`style`／`explode`、探測讀契約的分頁值、會關掉檢查的指令先問）照計畫的 Task 5.8 另一個 commit 修。
     - Task 5.8 完成（2026-12-20）：架構測試照契約比對每個 endpoint 的 body、成功回應與參數（JSON body 一律引用 `components/schemas` 裡有名字的 schema，由契約規則擋），不收 `HttpContext`、`HttpRequest`，route 不加 constraint；請求裡的物件都列出欄位、參數不寫 `style`／`explode`（契約規則）；解析時間字串的禁用補齊；探測從專案的契約讀每頁的預設與上限；Redocly 與 ESLint 會寫忽略檔的指令先問使用者。每項都先確認會紅，real-run 兩個 core 全綠。驗證時另外發現兩件（`content` 寫的參數、沒寫 `type` 的 schema 與可為 null 的引用），待使用者決定，見計畫的 Task 5.8。
+    - 共用層與語言（2026-12-20 使用者決定，計畫的 Task 5.9，排在第 6 段之前）：`stacks/frame/` 改成依領域分資料夾的共用層 `stacks/shared/`，語言的寫法規範與檢查設定（Biome、ESLint、tsconfig、`packages/shared`、C# 的 `.editorconfig`）放 `shared/languages/<語言>/`，stack 只放自己特有的做法；npm 版本由用到它的領域寫。分工原則記在 `重構計畫.md` §7。完成（2026-12-20）：建出來的專案檔案位置不變，只有 Biome 與 `.editorconfig` 拆成根目錄的語言規則加 stack 自己的設定；靜態與 real-run 全綠，Biome 與 C# 的命名規則照樣擋。
 - A：完成（2026-12-13）。兩輪審查的問題都已修：
   - .NET 測試摘要固定用英文（`DOTNET_CLI_UI_LANGUAGE=en`，寫在 stack 的 `env`）；.NET 檢查拆成架構測試與 scenario 兩項，各自至少 1 個。
   - `git init` 移到所有檢查之後，第一個 commit 失敗時顯示 ⚠ 與修法。
@@ -189,7 +190,7 @@
 
 目標：加一個 stack，只要在 `stacks/` 加一個目錄；skills、init、hooks 都不用改。
 
-- **目錄**：plugin 根目錄 `stacks/`，`frame/` 加上 `core/dotnet/`、`core/hono/`、`web/nextjs/`，各自放 `stack.ts`、`skeleton/` 與規範。`skills/init/templates/` 與 `tech-specs/` 併進來；共通規範（security、typescript）依適用範圍歸 frame 或各 stack。
+- **目錄**：plugin 根目錄 `stacks/`，`frame/` 加上 `core/dotnet/`、`core/hono/`、`web/nextjs/`，各自放 `stack.ts`、`skeleton/` 與規範。`skills/init/templates/` 與 `tech-specs/` 併進來；共通規範（security、typescript）依適用範圍歸 frame 或各 stack。（2026-12-20 起 `frame/` 改成依領域分資料夾的共用層 `shared/`，見 G 的進度。）
 - **skill 不碰技術**：清掉 skill 裡的技術名稱（讀規範順序、implement 規則的例子、implement 完成條件裡的 `npx @redocly/cli`、STANDARDS.md 與範例的 Playwright、init 的 C# namespace），刪除 `_shared/tech-reference-reading-order.md`。skill 只用端、`specs/truth/`、`techstack.md` 與 `just` 指令。
 - **規範依路徑載入**：init 把所選 stack 的規範複製進專案 `.claude/rules/`，每份標上 `paths:`（例：`services/core/**`）。
 - **init 只剩通用流程**：npm 與 NuGet 的版號查詢、改寫搬進 stack 模組（npm 由 frame 提供，NuGet 由 .NET 提供）；只屬於某個 stack 的 `allowBuilds` 搬進該 stack。

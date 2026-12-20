@@ -2,19 +2,19 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { renderMigrations } from '../skills/init/scripts/init.ts'
-import { loadFrame, loadStacks } from '../stacks/registry.ts'
+import { loadShared, loadStacks } from '../stacks/registry.ts'
 import {
   isMigration,
   type MigrationRules,
   report,
   risksIn,
-} from '../stacks/frame/skeleton/tools/migration-report.ts'
+} from '../stacks/shared/database/skeleton/tools/migration-report.ts'
 
 const STACKS_DIR = join(import.meta.dirname, '..', 'stacks')
 
 // Each core's rules as init writes them to tools/migrations.json.
 const rulesOf = async (id: string): Promise<MigrationRules> => {
-  const stacks = await loadStacks(STACKS_DIR, await loadFrame(STACKS_DIR))
+  const stacks = await loadStacks(STACKS_DIR, await loadShared(STACKS_DIR))
   const core = stacks.filter((s) => s.end === 'core' && s.id === id)
   const [rules] = JSON.parse(renderMigrations(core)) as MigrationRules[]
   assert.ok(rules, `core/${id} declares its migrations`)

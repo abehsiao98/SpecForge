@@ -53,9 +53,6 @@
 | 類別 | 採用技術 | 用途 |
 | --- | --- | --- |
 | Monorepo | `pnpm` workspace + `just` | 套件管理與任務入口（`just check` 跑全部檢查）；npm 套件的版本在 `pnpm-workspace.yaml` 的 catalog |
-| 共用套件 | `packages/shared` | Result、assert、ValueOf 等跨 app 的非契約型別與工具 |
-| TypeScript | `TypeScript` strict | 共用 `packages/tsconfig` 嚴格設定 |
-| 契約 codegen（TS） | `@hey-api/openapi-ts`（`packages/contracts`） | 由 `specs/truth/contracts/openapi.yaml` 生成 TS 型別、client 與 Zod schema，供用 TS 寫的各端共用 |
 {{TOOLCHAIN_ROWS}}
 
 ## 範圍外

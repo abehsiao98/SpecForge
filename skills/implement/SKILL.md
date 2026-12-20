@@ -30,7 +30,7 @@ user-invocable: false
 
 ## Phase 2 -- 執行前置（repo hygiene 僅在必要時）
 
-1. baseline 的 ignore surfaces（git／editor／各 stack 工具鏈）由 `init` 從 frame 骨架一次建好；implement **不**每輪重新全面審查 hygiene。
+1. baseline 的 ignore surfaces（git／editor／各 stack 工具鏈）由 `init` 從共用層與各 stack 的骨架一次建好；implement **不**每輪重新全面審查 hygiene。
 2. 僅當本次 One-Shot 會做到 setup／toolchain 類 task、或首次引入新工具鏈時，才讀取 `rules/repo-hygiene-and-ignore.md`，並只為該工具鏈增補缺少的 ignore 條目（保留使用者既有內容、不擴張到無關工具鏈）。否則本階段無事可做，直接進 Phase 3。
 
 ## Phase 3 -- 收斂本輪任務集（不能跳步驟）

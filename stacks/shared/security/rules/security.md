@@ -111,7 +111,7 @@ CSP 高度依賴應用內容，故骨架**只預設與內容無關的指令**：
 | Body Size（後端） | 限制 1MB |
 | Path/Query Param | 同 HTTP Body：經驗證、轉成契約宣告的型別後才進產品碼 |
 | HTTP 回應（後端） | 只送契約列出的欄位：一律經契約生成的型別或 schema 輸出（照原樣送出查到的資料列，會帶出內部欄位）；做法見該 stack 的規範 |
-| BFF 的 Route Handler | 必須驗證 request body |
+| BFF（web 自己的伺服器端點） | 必須驗證 request body |
 
 ---
 

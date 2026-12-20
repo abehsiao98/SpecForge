@@ -13,9 +13,9 @@ import {
   STACKS,
   unpinned,
 } from '../skills/init/scripts/init.ts'
-import { loadFrame, loadStacks } from '../stacks/registry.ts'
-import { docker, hubTags } from '../stacks/frame/docker.ts'
-import { npm } from '../stacks/frame/npm.ts'
+import { loadShared, loadStacks } from '../stacks/registry.ts'
+import { docker, hubTags } from '../stacks/shared/database/docker.ts'
+import { npm } from '../stacks/shared/project/npm.ts'
 import { nuget } from '../stacks/core/dotnet/nuget.ts'
 
 const INIT = join(import.meta.dirname, '..', 'skills', 'init', 'scripts', 'init.ts')
@@ -207,8 +207,8 @@ test('unpinned reports any dependency still written as a range, and nothing when
 })
 
 test('every check that counts reads its own sample summary', async () => {
-  const frame = await loadFrame(STACKS)
-  for (const stack of await loadStacks(STACKS, frame)) {
+  const shared = await loadShared(STACKS)
+  for (const stack of await loadStacks(STACKS, shared)) {
     for (const { run, count } of stack.verify) {
       if (count !== undefined) assert.ok(passedIn(`\x1b[32m${count.sample}\x1b[0m`, count.pattern) > 0, `${stack.id}: ${run}`)
     }
@@ -216,20 +216,28 @@ test('every check that counts reads its own sample summary', async () => {
 })
 
 test("a project gets its norms, protected paths, checks, root files and every stack's catalog entries", async () => {
-  const frame = await loadFrame(STACKS)
-  const all = await loadStacks(STACKS, frame)
+  const shared = await loadShared(STACKS)
+  const all = await loadStacks(STACKS, shared)
   assert.deepEqual(all.map((s) => `${s.end}/${s.id}`), ['core/dotnet', 'core/hono', 'web/nextjs'])
   const build = (core: string) =>
-    assemble(frame, all.filter((s) => s.end !== 'core' || s.id === core), [npm, docker, nuget], deriveNames('My Shop'), '/p')
+    assemble(shared, all.filter((s) => s.end !== 'core' || s.id === core), [npm, docker, nuget], deriveNames('My Shop'), '/p')
   const dotnetProject = build('dotnet')
   const dotnet = dotnetProject.outputs
-  const outputs = build('hono').outputs
+  const honoProject = build('hono')
+  const outputs = honoProject.outputs
   assert.ok(dotnetProject.verbatim.some((c) => c.to.replaceAll('\\', '/') === '/p/global.json'))
   // Its versions are pinned, so it is no plain copy.
   assert.ok(dotnet.some((o) => o.path.replaceAll('\\', '/') === '/p/.config/dotnet-tools.json'))
   for (const { path, text: body } of [...dotnet, ...outputs]) assert.doesNotMatch(body, /\{\{[A-Z]/, path)
-  const csharp = dotnet.find((o) => o.path.replaceAll('\\', '/') === '/p/.claude/rules/core/csharp.md')
-  assert.match(csharp?.text ?? '', /^---\npaths:\n {2}- "services\/core\/\*\*"\n---\n\n# /)
+  // A language's norms and settings reach only the projects written in it; its norms keep their own paths.
+  const csharp = dotnet.find((o) => o.path.replaceAll('\\', '/') === '/p/.claude/rules/csharp.md')
+  assert.match(csharp?.text ?? '', /^---\npaths:\n {2}- "\*\*\/\*\.cs"\n---\n\n# /)
+  const copied = (project: typeof honoProject, path: string): boolean => project.verbatim.some((c) => c.to.replaceAll('\\', '/') === path)
+  assert.ok(copied(dotnetProject, '/p/.editorconfig'))
+  assert.ok(!copied(honoProject, '/p/.editorconfig'))
+  assert.ok(!outputs.some((o) => o.path.replaceAll('\\', '/') === '/p/.claude/rules/csharp.md'))
+  // The contract's code is TypeScript, so every project gets the TypeScript module.
+  assert.ok(copied(dotnetProject, '/p/biome.json') && copied(honoProject, '/p/biome.json'))
 
   const text = (path: string): string => {
     const found = outputs.find((o) => o.path.replaceAll('\\', '/') === `/p/${path}`)
@@ -253,7 +261,7 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.ok(ask.includes('Bash(npx *shadcn*)'))
   assert.ok(!ask.some((rule) => rule.includes('(dotnet')))
   const dotnetSettings = dotnet.find((o) => o.path.replaceAll('\\', '/') === '/p/.claude/settings.json')?.text ?? ''
-  assert.ok(dotnetSettings.includes('"Edit(/services/core/**/.editorconfig)"'))
+  assert.ok(dotnetSettings.includes('"Edit(/**/.editorconfig)"'))
   assert.ok(dotnetSettings.includes('"Edit(/global.json)"'))
   assert.ok(dotnetSettings.includes('"Edit(/services/core/Api/Program.cs)"'))
   assert.ok(dotnetSettings.includes('"Edit(/services/core/**/Infrastructure/Data/Migrations/**)"'))
@@ -264,7 +272,7 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.ok(ask.includes('Edit(/compose.yaml)'))
   const dotnetJustfile = dotnet.find((o) => o.path.replaceAll('\\', '/') === '/p/justfile')?.text ?? ''
   assert.match(dotnetJustfile, /\nmigration name:\n {4}dotnet ef migrations add \{\{name\}\} --project services\/core\/Api /)
-  // The frame's audit, then the stack's; each line may fail without stopping the next.
+  // The shared modules' audit, then the stack's; each line may fail without stopping the next.
   assert.match(dotnetJustfile, /\naudit:\n {4}-pnpm audit\n {4}-dotnet package list --project services\/core --vulnerable --include-transitive\n/)
   // The project's names are filled into the core's test server too.
   assert.match(
@@ -272,7 +280,8 @@ test("a project gets its norms, protected paths, checks, root files and every st
     /\ncore-for-tests \$ASPNETCORE_ENVIRONMENT='Development' [^\n]*\$ConnectionStrings__DefaultConnection='Host=localhost;Port=5433;Database=my_shop_dev;[^']*' [^\n]*: db-test\n {4}dotnet run --project services\/core\/Api --no-launch-profile\n/,
   )
   const dotnetWorkspace = dotnet.find((o) => o.path.replaceAll('\\', '/') === '/p/pnpm-workspace.yaml')?.text ?? ''
-  // The frame's catalog reaches the dotnet project too, pinned to an exact version (a digit, not ^/~).
+  // The shared modules' catalog entries reach the dotnet project too, pinned to an exact version (a
+  // digit, not ^/~).
   assert.match(dotnetWorkspace, /\n {2}pg: \d/)
 
   assert.match(text('.claude/rules/core/hono-api.md'), /^---\npaths:\n {2}- "services\/core\/\*\*"\n---\n\n# /)
@@ -311,13 +320,17 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.match(text('apps/web/e2e/hooks.ts'), /\n {2}database: 'my_shop_dev',\n/)
   const workspace = text('pnpm-workspace.yaml')
   assert.match(workspace, /\n {2}hono: \d/)
-  // pg is in the frame's catalog once: the web tests need it whatever the core.
+  // pg is in the database module's fill, once: the web tests need it whatever the core.
   assert.equal(workspace.match(/\n {2}pg: /g)?.length, 1)
   assert.match(workspace, /\n {2}next: \d/)
   assert.match(workspace, /\n {2}sharp: true\n/)
   assert.match(text('specs/truth/techstack.md'), /cucumber-js/)
-  // The fixed design conventions (G) are static in the frame template, so they reach every project.
+  // The fixed design conventions (G) are static in the shared template, so they reach every project.
   assert.match(text('specs/truth/techstack.md'), /### 設計慣例[^]*業務時區[^]*Asia\/Taipei/)
+  // The modules' toolchain rows follow the template's, and the stacks' follow them.
+  assert.match(text('specs/truth/techstack.md'), /\n\| Monorepo \|[^\n]*\n\| 契約 codegen（TS） \|[^\n]*\n\| 共用套件 \|[^\n]*\n\| TypeScript \|[^\n]*\n\n/)
+  const dotnetTechstack = dotnet.find((o) => o.path.replaceAll('\\', '/') === '/p/specs/truth/techstack.md')?.text ?? ''
+  assert.match(dotnetTechstack, /\n\| TypeScript \|[^\n]*\n\| 契約 codegen（後端） \|/)
   // The business's time zone reaches the core's and the web's settings too.
   assert.match(text('services/core/src/config.ts'), /BUSINESS_TIME_ZONE = 'Asia\/Taipei'/)
   assert.match(text('apps/web/lib/config.ts'), /BUSINESS_TIME_ZONE = 'Asia\/Taipei'/)
@@ -329,11 +342,11 @@ test("a project gets its norms, protected paths, checks, root files and every st
 })
 
 test('the web tests, the core they start and the test database agree, apart from the dev database', async () => {
-  const frame = await loadFrame(STACKS)
-  const all = await loadStacks(STACKS, frame)
+  const shared = await loadShared(STACKS)
+  const all = await loadStacks(STACKS, shared)
   for (const core of ['dotnet', 'hono']) {
     const chosen = all.filter((s) => s.end !== 'core' || s.id === core)
-    const { outputs, verbatim } = assemble(frame, chosen, [npm, docker, nuget], deriveNames('My Shop'), '/p')
+    const { outputs, verbatim } = assemble(shared, chosen, [npm, docker, nuget], deriveNames('My Shop'), '/p')
     // A file with no names to fill is copied as it is.
     const text = (path: string): string =>
       [...outputs.map((o) => ({ at: o.path, text: o.text })), ...verbatim.map((c) => ({ at: c.to, text: c.text }))].find(

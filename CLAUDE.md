@@ -8,7 +8,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者以 `init` �
 - `docs/2026-12-12-slim-and-real-design.md`：進行中的改造、執行順序與進度。
 - `docs/adding-a-stack.md`：維護者新增 stack 的步驟。
 - `skills/`：plugin 的 skill，不含技術名稱。`skills/init/scripts/init.ts` 建立專案。
-- `stacks/`：stack 模組，目錄即 registry（說明在 `stacks/registry.ts` 開頭）：`frame/` 是每個專案都有的部分，`<端>/<id>/` 是各 stack 的 `stack.ts`、骨架與規範。版本寫死在這裡的精確版號，`init` 只照抄。
+- `stacks/`：stack 模組，目錄即 registry（說明在 `stacks/registry.ts` 開頭）：`shared/` 是共用層，依領域分資料夾（語言在 `shared/languages/<語言>/`，專案只拿用到的語言），`<端>/<id>/` 是各 stack 的 `stack.ts`、骨架與規範（只放這個 stack 特有的）。版本寫死在這裡的精確版號，`init` 只照抄。
 - `.claude/skills/upgrade-stacks/`：維護者更新 stack 版本或技術的 skill（放本機、不隨 plugin 出貨；只有它會改 stack 寫死的版本）。
 - `ref/`：使用者放的參考素材（aixbdd 原版 skill），只供參考，不進版控。
 

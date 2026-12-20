@@ -9,7 +9,7 @@ disable-model-invocation: true
 
 更新 SpecForge 技術的 skill。什麼時候更新由使用者決定：想更新時才跑這個 skill，平常不查、也不主動提。放在 SpecForge repo 本機（`.claude/skills/`），不隨 plugin 發給產品專案。
 
-- **範圍**：只改 SpecForge 的 stack 模組——`stacks/` 底下的套件、寫死的版本與模板（骨架 `skeleton/`、`root/`、規範 `rules/`、`stack.ts`）。已經建好的專案不管，不會跟著更新。
+- **範圍**：只改 SpecForge 的 stack 模組——`stacks/` 底下的套件、寫死的版本與模板（共用層 `shared/` 與各 stack 的骨架 `skeleton/`、`root/`、規範 `rules/`、`module.ts`、`stack.ts`）。已經建好的專案不管，不會跟著更新。
 - **版本寫死在 stack**：stack 模組直接寫上次驗證過的精確版號；`init` 只照抄、不上網查。**只有跑這個 skill，版本才會變。** 不要改 `init.ts` 的查版行為（它已經不查了）。
 - **固定工作交給 script**：查版本是確定性的工作，由 script 做；你負責問使用者、判斷替代技術、照官方說明改模板。
 
@@ -40,7 +40,7 @@ disable-model-invocation: true
 
 對使用者選「更新」或「替換」的項目：
 
-- 用 Context7 查**那個新版本**的官方升級說明，照著改 stack 模組裡寫死的版本（catalog、`Directory.Packages.props`、`compose.yaml`、`dotnet-tools.json`、`stack.ts` 的 `CATALOG` fill 等）、骨架與規範。
+- 用 Context7 查**那個新版本**的官方升級說明，照著改 stack 模組裡寫死的版本（npm 套件在用到它的共用領域 `module.ts` 或 `stack.ts` 的 `CATALOG` fill；`Directory.Packages.props`、`compose.yaml`、`dotnet-tools.json` 等）、骨架與規範。
 - 替換技術時，`stack.ts` 的宣告、受保護路徑與規範一起改，照樣要符合 `docs/adding-a-stack.md` 的合格清單（對齊單一 OpenAPI 契約、通過資安基線與該 stack 自己的檢查）。
 - 版本一律寫**精確**版號（`check-registry` 會擋範圍）。不要改 `init.ts`，也不要動已建好的專案。
 
