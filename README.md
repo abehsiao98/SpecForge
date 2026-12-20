@@ -16,11 +16,4 @@ claude --plugin-dir C:\SpecForge
 
 ## 前置需求
 
-`/specforge:init` 一開始就會一次檢查下面全部的工具，缺什麼會告訴你怎麼裝。
-
-- Node.js 26 以上
-- pnpm 11 以上
-- Docker Desktop（要先啟動）
-- Git
-- just 1.42 以上
-- .NET 10 SDK
+要裝 Node.js、pnpm、Docker Desktop（要先啟動）、Git、just，以及各 stack 的 SDK（例如 .NET SDK）。`/specforge:init` 一開始就會一次檢查全部，缺的或版本太舊的都會告訴你怎麼裝。
