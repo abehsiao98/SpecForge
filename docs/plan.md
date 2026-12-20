@@ -4,18 +4,25 @@
 
 ## 現在在哪
 
-框架已寫出：init、`/specify`、`/build` 與內部 skill，以及 .NET 與 Hono 的 core、Next.js 的 web 的模板。模板由 real-run 驗證；skill 的端到端要到 E 才驗。第 1 次試跑（原版 aixbdd）的問題已修進定案。現在做 E 之前的模板收尾。
+框架已寫出：init、`/specify`、`/build` 與內部 skill，以及 .NET 與 Hono 的 core、Next.js 的 web 的模板。模板由 real-run 驗證；skill 的端到端要到 E 才驗。第 1 次試跑（原版 aixbdd）的問題已修進定案。模板收尾做到一半先停，現在要和使用者討論審視 skill 的 skill。
 
 ## 順序
 
-1. 審視 skill 的 skill：下一個 session 開始和使用者討論怎麼做（下一節）。
-2. 其餘的先後在那時一起定（「待決定」第 3 項）。目前排的是 G 收尾 → C → E → H → E 之後的工作。
+1. 審視 skill 的 skill：和使用者討論怎麼做（下一節）。
+2. 其餘的先後在那時一起定（「待決定」第 3 項）。目前排的是模板收尾（G）→ pipeline 合併（C）→ 第 2 次試跑（E）→ 更新技術（H）→ E 之後的工作。
+
+括號裡的字母是使用者常用的代號；沒列出的字母是已經做完的工作。
 
 ## 審視 skill 的 skill
 
-使用者要一支 skill，專門審視這個專案的 skill 寫得夠不夠好（`intent.md`「下一階段的方向」）。怎麼做還沒定，和使用者討論；要一起看的是「待決定」第 1、2、4 項。
+使用者要一支審視 skill 寫得夠不夠好的 skill（原文在 `intent.md`「下一階段的方向」）。怎麼做還沒定，要和使用者討論的：
 
-## G 收尾：模板
+- 審哪些：原文是「審視現有專案的 skill」，指這個 repo 的 `skills/`，還是也包含 stack 規範？`intent.md` 的 todo「stack 寫法不夠好懂」還沒有對應的工作。
+- 放哪：像 upgrade-stacks 一樣放 `.claude/skills/`、不隨 plugin 出貨，還是放 `skills/`？
+- 審視的標準：現在是 `docs/skill-template.md`，但它跟現況與定案都有對不上的地方（還列著 C 要刪的 skill；提到 `STANDARDS.md`，目錄契約裡卻沒有）。skill 的憲法定了以後兩者怎麼分工，憲法要不要隨 plugin 出貨（AI 跑 skill 時要讀它）。
+- 「待決定」第 1、2、4 項。
+
+## 模板收尾（G）
 
 把每個系統都會用到的固定做法寫進 stack 模板（`decisions.md` 原則 7）。照順序：
 
@@ -38,7 +45,7 @@
 - **時間顯示與輸入**：共用元件依業務時區（`techstack.md`）與 `zh-TW` 顯示，時區和語系都寫死，伺服器先產生的頁面和瀏覽器接手後印出的一樣。不依瀏覽器的時區：伺服器不知道瀏覽器在哪個時區，兩邊印出的時間不同，React 會報 hydration 錯誤；部署的伺服器預設語系通常是英文，也一樣對不上。開發機的伺服器與瀏覽器都在台北，測試全綠，部署到 UTC 的伺服器才壞，所以 web 測試的伺服器與瀏覽器改用和業務時區不同的時區，web 測試遇到 hydration 錯誤也直接失敗。只有日期的值維持字串，顯示時不做時區換算；web 也提供依業務時區算的「今天」。輸入也依業務時區：表單輸入的時間（例如「14:00」）由共用函式依業務時區轉成 UTC 再送出，不照瀏覽器的時區。
 - **web 的資安**：web 基線加一條「首頁回應帶有資安標頭」（security.md §3、§4），現在只靠 `next.config.ts` 受保護，沒有測試。lint 擋 `dangerouslySetInnerHTML`（shadcn 產生的元件除外），防 XSS。
 
-## C：pipeline 合併
+## pipeline 合併（C）
 
 讓 skill 符合 `decisions.md` 的「使用者流程」與「驗證關卡」。現在的 skill 還不一樣的地方：
 
@@ -65,7 +72,7 @@
 
 先做 git diff（續跑靠它）與 clarify（影響後面的條文清理）。驗證：靜態檢查（`check-skills.ts` 擋懸空的 skill 與 `_shared` 參照，是刪併 skill 的安全網）、確認剩 13 支、`evals/` 的 scaffold 沒引用被刪的 skill、跑 2 個 eval。real-run 只驗模板、不跑 skill，端到端留給 E。
 
-## E：第 2 次試跑
+## 第 2 次試跑（E）
 
 重建 `C:\specforge-sandbox`，用 init 建立，以 todo list 跑完一輪：init → `/specify` → `/build` → 全綠，再用 `just dev` 實際操作成品；另跑 2 個 eval。
 
@@ -76,7 +83,7 @@
 - 跑完讀那次的 session 紀錄：AI 在哪一步重讀、猜測或走回頭路，讀了哪些沒用到的檔案。
 - 發現的全部記進 `feedback.md`，由使用者決定哪些修回定案。
 
-## H：更新技術
+## 更新技術（H）
 
 E 之後第一次用 `.claude/skills/upgrade-stacks/`，評估兩個先不升的版本：TypeScript 7 要等 typescript-eslint 支援（現在的 peer 範圍擋住），到時一次升，不同時裝兩版；.NET 11 要整個 .NET stack 一起換。
 
@@ -90,7 +97,7 @@ E 之後第一次用 `.claude/skills/upgrade-stacks/`，評估兩個先不升的
 | --- | --- | --- | --- |
 | 1 | skill 的寫法 | 意圖原文（2026-12-14）寫主檔只做導航、按需載入；2026-12-20 的方向也要主流程＋子 skill 按需載入、所有 skill 遵守同一份憲法。定案是沿用兩種版型、不採用只做導航。決定前照定案 | 討論審視 skill 時 |
 | 2 | 步驟的動詞 | 2026-12-20 想討論把 `ref/` 的步驟標記（READ／THINK／WRITE／DELEGATE）的意思寫進憲法；定案是不用標記、步驟用動詞開頭 | 討論審視 skill 時 |
-| 3 | 審視 skill 之後的先後 | 目前排 G 收尾 → C → E → H。使用者說過先把驗證做乾淨、記下回饋，再做審視 skill；意圖原文寫 skill 的拆分搭配實戰逐步收斂，C（大改 skill）卻排在 E（試跑）之前 | 討論審視 skill 時 |
+| 3 | 審視 skill 之後的先後 | 目前的順序見「順序」。使用者說過先把驗證做乾淨、記下回饋，再做審視 skill；意圖原文寫 skill 的拆分搭配實戰逐步收斂，pipeline 合併（C，大改 skill）卻排在第 2 次試跑（E）之前 | 討論審視 skill 時 |
 | 4 | skill 憲法的名字 | 產品已有 `constitution`（專案規範，`.claude/constitution/`），skill 的憲法要另取名字才不會混淆 | 討論審視 skill 時 |
 | 5 | 驗收 Gherkin 要不要升級成長期保留、可執行的規格 | 留在每輪的 plan，不再維護 | E 時觀察 |
 | 6 | 使用者怎麼改專案規範（constitution） | 內部 skill、不在選單；先假設用自然語言請 Claude 改 | E 之後 |

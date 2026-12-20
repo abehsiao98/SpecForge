@@ -16,7 +16,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者以 `init` �
 - 每件事只寫在一個地方；別處要提就指過去，不再寫一遍。計畫只有 `plan.md` 一份。
 - 改就改那一處：定案變了直接改寫成新的，不留舊說法、不加「取代」；做完的從 `plan.md` 刪掉。改程式時，受影響的文件在同一個 commit 一起改。
 - 讀程式就看得出來的不寫進文件；過期、重複或用不到的直接刪，git 留著歷史。
-- `intent.md` 只收使用者的原文，AI 不改寫。
+- `intent.md` 只收使用者的原文與核准過的目標，AI 不改寫。
 
 ## 程式在哪
 
@@ -32,7 +32,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者以 `init` �
 - 實機：`node scripts/real-run.ts [--core <id>]`（需要網路與 Docker）：每個 core 各建一個全新專案，init 全綠、專案裡的 `just check` 綠、git 乾淨，而且第一個 commit 只有 init 寫的檔案與 lockfile，才算模板沒壞。接著加入固定的探測（`scripts/probe/` 的契約與 `stacks/core/<id>/probe/` 的實作），`just check` 再綠一次，起 core 送探測的輸入，每個都要照契約回應。每個 core 只留最新的一個專案。
 - skill 大改後：`claude plugin eval . --scaffold --runs 1 --ablation none --allow-tools Write Edit --max-cost-usd <上限> --no-publish`（`evals/` 的 2 個 case；`evals/results/` 不進版控）。
 
-沿用 `superpowers` 流程（brainstorm→plan→實作）。
+沿用 `superpowers` 流程（brainstorm→plan→實作），但不另開文件：討論的結論寫進 `docs/decisions.md` 或 `docs/plan.md`，細部計畫寫在 `plan.md` 該項底下。
 
 ## 規則
 

@@ -10,7 +10,7 @@
 - 在哪：`stacks/core/dotnet/skeleton/Api/Infrastructure/Http/Contract.cs`（`ContractParameters.cs` 與 `Tests/Architecture/EndpointContractTests.cs` 都經過它）。
 - 怎麼發現的：驗證契約慣例的固定探測時。
 - 影響：/build 寫出這種參數時，那個 endpoint 全壞，錯誤訊息不會指出原因。
-- 修法：待使用者選（`plan.md` G 收尾第 1 項）。
+- 修法：待使用者選（`plan.md` 模板收尾第 1 項）。
 
 ### F2 `rule/integer-format` 對沒寫 `type` 的 schema 誤報；可為 null 的引用沒有寫法
 
@@ -18,7 +18,7 @@
 - 在哪：`stacks/shared/contract/skeleton/redocly.yaml`；`techstack.md` 範本的契約慣例。
 - 怎麼發現的：同 F1。
 - 影響：api-plan 寫可為 null 的引用（尤其是列舉）時，會卡在誤導的 lint 訊息。
-- 修法：待使用者選（`plan.md` G 收尾第 1 項）。
+- 修法：待使用者選（`plan.md` 模板收尾第 1 項）。
 
 ### F3 .NET 把列舉存成 C# 名稱，不是契約的值
 
@@ -26,7 +26,7 @@
 - 在哪：`stacks/core/dotnet/skeleton/Api/Infrastructure/Data/DataConventions.cs`。
 - 怎麼發現的：契約慣例那一段的審查；使用者選擇另外做。
 - 影響：.NET core 的資料與 DBML 對不上。
-- 修法：改存 `ContractEnums` 的字串；只在資料庫用的列舉，值照 DBML 寫。單獨改、單獨審（`plan.md` G 收尾第 2 項）。
+- 修法：改存 `ContractEnums` 的字串；只在資料庫用的列舉，值照 DBML 寫。單獨改、單獨審（`plan.md` 模板收尾第 2 項）。
 
 ## 決定不修
 
