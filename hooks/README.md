@@ -17,8 +17,8 @@ the contracts folder fire it.
 
 After any edit whose `file_path` is under `specs/truth/contracts/`, the hook runs
 the same lint the definition-of-done rule already requires
-(`skills/implement/rules/definition-of-done-verify-and-writeback.md`, and
-`重構計畫.md` §6): the project's own recipe, from the project root (the folder that
+(`skills/implement/rules/definition-of-done-verify-and-writeback.md`): the
+project's own recipe, from the project root (the folder that
 holds `specs/truth/contracts/` and a `justfile`).
 
 ```

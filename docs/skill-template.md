@@ -1,6 +1,6 @@
 # skill 模板
 
-SpecForge 的 skill 分兩種版型，各自定死；新增或修改 skill 時照這份走。`scripts/check-skills.ts` 守結構底線（名稱、frontmatter、無懸空參照），版型本身靠這份文件與審閱維持。決策見 `重構計畫.md` §5（2026-12-17 取代 12-14 的四塊寫法）。
+SpecForge 的 skill 分兩種版型，各自定死；新增或修改 skill 時照這份走。`scripts/check-skills.ts` 守結構底線（名稱、frontmatter、無懸空參照），版型本身靠這份文件與審閱維持。為什麼是這兩種版型，見 `decisions.md` 的「skill」。
 
 ## 共同規則
 

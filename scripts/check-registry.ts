@@ -104,7 +104,7 @@ export const validateStacks = async (stacksDir: string): Promise<string[]> => {
     }
   }
 
-  // Versions are written exact: a range changes only through the upgrade-stacks skill (重構計畫 §7).
+  // Versions are written exact; only the upgrade-stacks skill changes them.
   const sources = sourcesOf(modules, stacks)
   const note = 'write an exact version (ranges change only through the upgrade-stacks skill)'
   const rangeProblems = (owner: string, root: string, paths: readonly string[]): string[] =>
