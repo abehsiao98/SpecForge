@@ -121,10 +121,10 @@ export const pagingProblems = (pathItem: Node, from: string, resolve: Resolve, s
 const isItem = (item: unknown): boolean =>
   isNode(item) && (item.type === 'object' || Array.isArray(item.enum) || (item.type === 'string' && ITEM_FORMATS.includes(item.format)))
 
-// What an array in a request may hold: objects, enum values, or uuid, date or date-time text, never
-// null. Each core checks an object's fields and these values in full, but not every core checks the
-// length, pattern or bounds of each item. Response arrays are the server's own output.
-export const arrayProblems = (schema: Found, resolve: Resolve): readonly string[] => {
+// What a request may hold: objects that list their fields, and arrays of objects, enum values, or
+// uuid, date or date-time text, never of null. Each core checks these in full, but not every core
+// checks each item of other arrays, or the values of a map. Responses are the server's own output.
+export const requestProblems = (schema: Found, resolve: Resolve): readonly string[] => {
   const problems: string[] = []
   const seen = new Set<unknown>()
   const walk = (at: Found, path: string): void => {
@@ -133,6 +133,13 @@ export const arrayProblems = (schema: Found, resolve: Resolve): readonly string[
     if (!isNode(node) || seen.has(node)) return
     seen.add(node)
     const name = path === '' ? 'The request body' : path
+    const isObject = node.type === 'object' || isNode(node.additionalProperties) || node.additionalProperties === true
+    const isComposed = ['allOf', 'oneOf', 'anyOf'].some((key) => Array.isArray(node[key]))
+    if (isObject && !isNode(node.properties) && !isComposed) {
+      problems.push(
+        `${name}: an object in a request lists its fields, since not every core checks the values of a map or of a free-form object; put the entries in an array of objects.`,
+      )
+    }
     if (node.type === 'array') {
       const item = resolve(node.items, found.from).node
       if (!isItem(item)) {
@@ -174,13 +181,13 @@ const paging = () => {
   }
 }
 
-const requestArrays = () => ({
+const requestBodies = () => ({
   RequestBody: {
     enter: (body: Node, ctx: Context): void => {
       const resolve = resolverOf(ctx)
       for (const [media, entry] of Object.entries(isNode(body.content) ? body.content : {})) {
         const schema = childOf({ node: entry, from: ctx.location.source.absoluteRef }, ['schema'], resolve)
-        for (const message of arrayProblems(schema, resolve)) {
+        for (const message of requestProblems(schema, resolve)) {
           ctx.report({ message, location: ctx.location.child(['content', media, 'schema']) })
         }
       }
@@ -188,4 +195,4 @@ const requestArrays = () => ({
   },
 })
 
-export default () => ({ id: 'contract', rules: { oas3: { paging, 'request-arrays': requestArrays } } })
+export default () => ({ id: 'contract', rules: { oas3: { paging, 'request-bodies': requestBodies } } })

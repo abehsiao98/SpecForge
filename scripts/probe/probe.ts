@@ -94,8 +94,8 @@ const BAD_BODIES: readonly (readonly [name: string, body: Fields, field: string]
   ['陣列裡的 null', { ...VALID, lines: [null] }, 'lines[0]'],
 ]
 
+// With one more than the contract's maximum limit, which runProbe adds.
 const BAD_QUERIES: readonly (readonly [name: string, query: string, field: string])[] = [
-  ['limit=101', 'limit=101', 'limit'],
   ['limit=0', 'limit=0', 'limit'],
   ['不是數字的 limit', 'limit=ten', 'limit'],
   ['重複的 limit', 'limit=1&limit=2', 'limit'],
@@ -113,6 +113,22 @@ const BAD_QUERIES: readonly (readonly [name: string, query: string, field: strin
 ]
 
 const isFields = (value: unknown): value is Fields => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const fieldOf = (value: unknown, key: string): unknown => (isFields(value) ? value[key] : undefined)
+
+export type Limit = { readonly default: number; readonly maximum: number }
+
+// The list's page sizes, which each project sets in its contract (components/parameters.yaml): read
+// from the contract bundled with its $refs followed.
+export const limitOf = (contract: unknown): Limit => {
+  const parameters = fieldOf(fieldOf(fieldOf(fieldOf(contract, 'paths'), ITEMS), 'get'), 'parameters')
+  const limit = Array.isArray(parameters) ? parameters.find((p) => fieldOf(p, 'name') === 'limit' && fieldOf(p, 'in') === 'query') : undefined
+  const [byDefault, maximum] = ['default', 'maximum'].map((key) => fieldOf(fieldOf(limit, 'schema'), key))
+  if (typeof byDefault !== 'number' || typeof maximum !== 'number') {
+    throw new Error(`The contract's GET ${ITEMS} has no query parameter limit with a default and a maximum`)
+  }
+  return { default: byDefault, maximum }
+}
 
 const send = async (base: string, method: string, path: string, body?: unknown): Promise<Answer> => {
   const response = await fetch(`${base}${path}`, {
@@ -175,25 +191,29 @@ const pageOf = (answer: Answer): { readonly items: readonly unknown[]; readonly 
     ? { items: answer.body.items, total: answer.body.total }
     : undefined
 
-// Sends every case to the core at base; what it got wrong, each line naming the case.
-export const runProbe = async (base: string): Promise<readonly string[]> => {
+// Sends every case to the core at base, which answers lists with the contract's limit; what it got
+// wrong, each line naming the case.
+export const runProbe = async (base: string, limit: Limit): Promise<readonly string[]> => {
   const failures: string[] = []
   const expect = (name: string, problems: string | readonly string[] | undefined): void => {
     for (const problem of typeof problems === 'string' ? [problems] : (problems ?? [])) failures.push(`${name}：${problem}`)
   }
 
   for (const [name, body, field] of BAD_BODIES) expect(`新增時${name}`, refusalProblem(await send(base, 'POST', ITEMS, body), field))
-  for (const [name, query, field] of BAD_QUERIES) expect(`列表的${name}`, refusalProblem(await send(base, 'GET', `${ITEMS}?${query}`), field))
+  const tooMany = `limit=${limit.maximum + 1}`
+  for (const [name, query, field] of [[tooMany, tooMany, 'limit'] as const, ...BAD_QUERIES]) {
+    expect(`列表的${name}`, refusalProblem(await send(base, 'GET', `${ITEMS}?${query}`), field))
+  }
   expect('讀取時格式錯的 id', refusalProblem(await send(base, 'GET', `${ITEMS}/not-a-uuid`), 'id'))
   expect('讀取不存在的 id', statusOf(await send(base, 'GET', `${ITEMS}/${UNKNOWN_ID}`), 404))
 
-  const all = await send(base, 'GET', `${ITEMS}?limit=100`)
+  const all = await send(base, 'GET', `${ITEMS}?limit=${limit.maximum}`)
   const before = pageOf(all)
   if (before === undefined) return [...failures, `列表沒有回 { items, total }，後面的項目沒辦法比對：回 ${all.status}：${shown(all.body)}`]
   // The development database keeps earlier runs' items. The filters' own cases below name it when
   // these are no page.
-  const archived = 'status=archived&limit=100'
-  const named = `name=${encodeURIComponent(VALID.name)}&limit=100`
+  const archived = `status=archived&limit=${limit.maximum}`
+  const named = `name=${encodeURIComponent(VALID.name)}&limit=${limit.maximum}`
   const archivedBefore = pageOf(await send(base, 'GET', `${ITEMS}?${archived}`))?.total ?? 0
   const namedBefore = pageOf(await send(base, 'GET', `${ITEMS}?${named}`))?.total ?? 0
 
@@ -222,12 +242,12 @@ export const runProbe = async (base: string): Promise<readonly string[]> => {
 
   // The first item was renamed above; the bare one still has VALID's name.
   const lists: readonly (readonly [name: string, query: string, items: number, total: number, keeps?: (entry: Fields) => boolean])[] = [
-    ['列表', '', Math.min(20, before.total + 2), before.total + 2],
+    ['列表', '', Math.min(limit.default, before.total + 2), before.total + 2],
     ['列表的 limit=1', 'limit=1', 1, before.total + 2],
-    ['列表的 limit=100', 'limit=100', Math.min(100, before.total + 2), before.total + 2],
+    [`列表的 limit=${limit.maximum}`, `limit=${limit.maximum}`, Math.min(limit.maximum, before.total + 2), before.total + 2],
     ['列表的 offset 超過總數', `offset=${before.total + 2}`, 0, before.total + 2],
-    ['列表的列舉篩選', archived, Math.min(100, archivedBefore + 1), archivedBefore + 1, (entry) => entry.status === 'archived'],
-    ['列表的文字篩選', named, Math.min(100, namedBefore + 1), namedBefore + 1, (entry) => entry.name === VALID.name],
+    ['列表的列舉篩選', archived, Math.min(limit.maximum, archivedBefore + 1), archivedBefore + 1, (entry) => entry.status === 'archived'],
+    ['列表的文字篩選', named, Math.min(limit.maximum, namedBefore + 1), namedBefore + 1, (entry) => entry.name === VALID.name],
     ['列表的整數篩選', 'minQuantity=1000', 0, 0],
     ['列表的時間篩選', `updatedSince=${encodeURIComponent('2999-01-01T00:00:00Z')}`, 0, 0],
   ]

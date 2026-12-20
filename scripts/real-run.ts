@@ -15,7 +15,7 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assemble, deriveNames, filesUnder, fill, projectValues, STACKS, sourcesOf } from '../skills/init/scripts/init.ts'
 import { type Frame, loadFrame, loadStacks, type Stack } from '../stacks/registry.ts'
-import { addProbe, runProbe } from './probe/probe.ts'
+import { addProbe, limitOf, runProbe } from './probe/probe.ts'
 
 const INIT = fileURLToPath(new URL('../skills/init/scripts/init.ts', import.meta.url))
 // Windows stops at 260 characters, and the deepest file in node_modules is already over 200 inside
@@ -113,6 +113,11 @@ const stop = (server: ChildProcess): void => {
 // Starts the core as the web tests do, sends the probe's cases, and stops it.
 const probeCore = async (dir: string, log: string): Promise<string | undefined> => {
   if (await answers(`${CORE}/health`)) return failure(`${CORE} 已經有服務在跑，先停掉它`, '')
+  // The page sizes the lists answer with, as the project's contract sets them; printed, not written,
+  // so that the project stays clean.
+  const bundle = run('pnpm exec redocly bundle specs/truth/contracts/openapi.yaml --dereferenced --ext json', dir, log)
+  if (!bundle.ok) return failure('契約打包失敗', readFileSync(log, 'utf8'))
+  const limit = limitOf(JSON.parse(bundle.stdout))
   appendFileSync(log, '\n$ just core-for-tests\n')
   const server = spawn('just core-for-tests', { cwd: dir, shell: true, detached: process.platform !== 'win32' })
   server.stdout?.on('data', (chunk: Buffer) => appendFileSync(log, chunk))
@@ -125,7 +130,7 @@ const probeCore = async (dir: string, log: string): Promise<string | undefined> 
       }
       await new Promise((resolve) => setTimeout(resolve, 500))
     }
-    const failures = await runProbe(CORE)
+    const failures = await runProbe(CORE, limit)
     if (failures.length > 0) return failure(`探測有 ${failures.length} 項不對`, failures.join('\n'))
     console.log('  ✔ 探測：每一項都照契約回應')
     return undefined

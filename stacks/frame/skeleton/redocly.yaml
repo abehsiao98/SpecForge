@@ -8,7 +8,7 @@ rules:
   info-license: off
   # techstack.md's design conventions, which both cores rely on to check their input.
   contract/paging: error
-  contract/request-arrays: error
+  contract/request-bodies: error
   rule/text-max-length:
     subject:
       type: Schema
@@ -198,3 +198,17 @@ rules:
     assertions:
       disallowed: [patch]
     message: An update is a PUT of the whole resource; CORS does not allow PATCH.
+  rule/parameter-style:
+    subject:
+      type: Parameter
+    assertions:
+      disallowed: [style, explode]
+    message: "A parameter keeps the default style: each core reads a repeated name (tags=a&tags=b), not tags=a,b."
+  rule/named-bodies:
+    subject:
+      type: MediaType
+      property: schema
+      filterInParentKeys: [application/json]
+    assertions:
+      ref: true
+    message: "A JSON body is a schema named in components/schemas: a core names its type after it and checks each endpoint against it."

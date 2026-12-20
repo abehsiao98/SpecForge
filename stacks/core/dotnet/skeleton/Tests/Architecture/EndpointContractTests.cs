@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text.Json;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Data;
@@ -14,10 +15,12 @@ using Xunit;
 
 namespace {{PROJECT_NAMESPACE}}.Tests.Architecture;
 
-// The compiler holds a TypedResults return to the endpoint's declared type; this holds that type to the contract,
-// and the route and query values the handler takes to the contract's parameters.
+// The compiler holds a TypedResults return to the endpoint's declared type; this holds that type to the
+// contract's operation, and the route and query values the handler takes to the operation's parameters.
 public sealed class EndpointContractTests
 {
+    private const string Components = "#/components/schemas/";
+
     private static readonly string? ContractNamespace = typeof(Generated.Health).Namespace;
 
     [Fact]
@@ -39,10 +42,6 @@ public sealed class EndpointContractTests
     private static IEnumerable<string> AnswerProblems(RouteEndpoint endpoint)
     {
         var name = endpoint.DisplayName ?? endpoint.RoutePattern.RawText;
-        if (endpoint.Metadata.GetMetadata<IAcceptsMetadata>()?.RequestType is { } body && !IsContract(body))
-        {
-            yield return $"{name} reads a {body.Name}, not a contract type";
-        }
 
         // Metadata added by hand, such as .Produces<T>(), says nothing of what the handler returns.
         foreach (var problem in ReturnProblems(name, endpoint.Metadata.GetMetadata<MethodInfo>()?.ReturnType))
@@ -58,9 +57,20 @@ public sealed class EndpointContractTests
             yield return $"{name} declares no answer: make its return type a TypedResults type such as Ok<T>";
         }
 
-        foreach (var answer in answers.Where(answer => answer.Type is { } type && type != typeof(void) && !IsContract(type)))
+        // An endpoint the contract does not have is reported with its parameters.
+        var body = endpoint.Metadata.GetMetadata<IAcceptsMetadata>()?.RequestType;
+        foreach (var method in endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [])
         {
-            yield return $"{name} answers {answer.StatusCode} with a {answer.Type!.Name}, not a contract type";
+            if (Contract.OperationOf(method, endpoint.RoutePattern) is not { } operation)
+            {
+                continue;
+            }
+
+            var where = $"{method} {endpoint.RoutePattern.RawText}";
+            foreach (var problem in BodyProblems(where, body, operation).Concat(answers.SelectMany(answer => StatusProblems(where, answer, operation))))
+            {
+                yield return problem;
+            }
         }
     }
 
@@ -82,9 +92,10 @@ public sealed class EndpointContractTests
             return [$"{name} returns nothing: return a TypedResults type such as NoContent or Ok<T>"];
         }
 
+        // Minimal API answers anything else as 200 with it, which is held to the contract with the other answers.
         if (!typeof(IResult).IsAssignableFrom(returned))
         {
-            return IsContract(returned) ? [] : [$"{name} returns {NameOf(returned)}, not a contract type"];
+            return [];
         }
 
         // Results<A, B> answers as A or as B.
@@ -101,11 +112,74 @@ public sealed class EndpointContractTests
             return [$"{name} returns {NameOf(result)}, which does not declare its answer: return a TypedResults type such as Ok<T>"];
         }
 
-        // JsonHttpResult<T> declares its answer without T.
+        // A success is held to the operation's own schema; the body of any other answer, such as an error's, is still a contract type.
         return result.IsGenericType && result.GetGenericArguments() is [var value] && !IsContract(value)
-            ? [$"{name} returns {NameOf(result)} of {NameOf(value)}, not a contract type"]
+            ? [$"{name} returns {NameOf(result)}: {NameOf(value)} is not a contract type"]
             : [];
     }
+
+    // The body the handler reads is the operation's. A body other than JSON, such as a file, is not checked.
+    private static IEnumerable<string> BodyProblems(string where, Type? body, JsonElement operation)
+    {
+        if (!operation.TryGetProperty("requestBody", out var requestBody))
+        {
+            return body is null ? [] : [$"{where} reads a {NameOf(body)}, but the contract's operation has no body"];
+        }
+
+        if (JsonSchemaOf(requestBody) is not { } schema)
+        {
+            return [];
+        }
+
+        return body is null
+            ? [$"{where} does not take the contract's body, {Named(schema)}: take it as a parameter of the handler"]
+            : Matches(body, schema) ? [] : [$"{where} reads a {NameOf(body)}: the contract's body is {Named(schema)}"];
+    }
+
+    // A success is one the contract writes for the operation, with the contract's body.
+    private static IEnumerable<string> StatusProblems(string where, IProducesResponseTypeMetadata answer, JsonElement operation)
+    {
+        var status = answer.StatusCode.ToString(CultureInfo.InvariantCulture);
+        if (!operation.TryGetProperty("responses", out var responses) || !responses.TryGetProperty(status, out var response))
+        {
+            return [$"{where} answers {status}, which the contract does not write for it"];
+        }
+
+        var sent = answer.Type is { } type && type != typeof(void) ? type : null;
+        return (sent, JsonSchemaOf(response)) switch
+        {
+            (null, { } schema) => [$"{where} answers {status} without a body: the contract's is {Named(schema)}"],
+            ({ } given, null) when !Contract.Resolve(response).TryGetProperty("content", out _) =>
+                [$"{where} answers {status} with a {NameOf(given)}, but the contract's {status} has no body"],
+            ({ } given, { } schema) when !Matches(given, schema) => [$"{where} answers {status} with a {NameOf(given)}: the contract's is {Named(schema)}"],
+            _ => [],
+        };
+    }
+
+    // The JSON schema of a request body or a response, its $ref kept; null when it has none.
+    private static JsonElement? JsonSchemaOf(JsonElement holder) =>
+        Contract.Resolve(holder).TryGetProperty("content", out var content)
+        && content.TryGetProperty("application/json", out var media)
+        && media.TryGetProperty("schema", out var schema)
+            ? schema
+            : null;
+
+    // The contract names each JSON body in components/schemas, and NSwag names its type after it.
+    private static bool Matches(Type type, JsonElement schema) =>
+        ComponentOf(schema) is { } component
+        && IsContract(type)
+        && string.Equals(Plain(type.Name), Plain(component), StringComparison.OrdinalIgnoreCase);
+
+    private static string Named(JsonElement schema) => ComponentOf(schema) ?? "a schema not named in components/schemas";
+
+    private static string? ComponentOf(JsonElement schema) =>
+        schema.TryGetProperty("$ref", out var reference) && reference.GetString() is { } text && text.StartsWith(Components, StringComparison.Ordinal)
+            ? text[Components.Length..]
+            : null;
+
+    private static string Plain(string name) => string.Concat(name.Where(char.IsLetterOrDigit));
+
+    private static bool IsContract(Type type) => type.Namespace == ContractNamespace;
 
     private static IEnumerable<string> ParameterProblems(RouteEndpoint endpoint)
     {
@@ -117,10 +191,22 @@ public sealed class EndpointContractTests
             yield break;
         }
 
+        foreach (var part in endpoint.RoutePattern.Parameters.Where(part => part.ParameterPolicies.Count > 0 || part.IsOptional || part.Default is not null || part.IsCatchAll))
+        {
+            yield return $"{path} writes {{{part.Name}}} with a constraint, a default, ? or *: write {{{part.Name}}} as the contract does, so that its check answers a bad value with 400 (a constraint answers 404)";
+        }
+
         var taken = new List<Taken>();
         var own = new List<string>();
+        var whole = new List<string>();
         foreach (var parameter in endpoint.Metadata.GetMetadata<MethodInfo>()?.GetParameters() ?? [])
         {
+            if (parameter.ParameterType == typeof(HttpContext) || parameter.ParameterType == typeof(HttpRequest))
+            {
+                whole.Add(parameter.ParameterType.Name);
+                continue;
+            }
+
             if (parameter.ParameterType != typeof(Paging)
                 && parameter.ParameterType.GetMethods(BindingFlags.Public | BindingFlags.Static).Any(method => method.Name == "BindAsync"))
             {
@@ -138,6 +224,11 @@ public sealed class EndpointContractTests
             {
                 yield return $"{where} is not in the contract: add the operation to specs/truth/contracts first";
                 continue;
+            }
+
+            foreach (var type in whole)
+            {
+                yield return $"{where} takes the {type}, which reads the request past the contract's checks: take the body and each route and query value as a parameter of the handler (an HttpResponse may set headers and cookies)";
             }
 
             foreach (var parameter in own)
@@ -259,15 +350,11 @@ public sealed class EndpointContractTests
     private static string PlaceOf(bool inPath) => inPath ? "path" : "query";
 
     private static string NameOf(Type type) =>
-        type.IsArray ? $"{NameOf(type.GetElementType()!)}[]" : (Nullable.GetUnderlyingType(type) ?? type).Name.Split('`')[0];
-
-    private static bool IsContract(Type type) =>
-        type.Namespace == ContractNamespace
-        || (type.IsArray && IsContract(type.GetElementType()!))
-        || (type.IsGenericType
-            && type.GetGenericArguments() is [var item]
-            && typeof(IEnumerable<>).MakeGenericType(item).IsAssignableFrom(type)
-            && IsContract(item));
+        type.IsArray
+            ? $"{NameOf(type.GetElementType()!)}[]"
+            : Nullable.GetUnderlyingType(type) is { } underlying
+                ? NameOf(underlying)
+                : type.IsGenericType ? $"{type.Name.Split('`')[0]}<{string.Join(", ", type.GetGenericArguments().Select(NameOf))}>" : type.Name;
 
     private sealed record Taken(string Name, bool InPath, Type Type, bool Optional);
 

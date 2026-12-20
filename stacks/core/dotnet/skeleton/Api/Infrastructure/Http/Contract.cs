@@ -8,28 +8,21 @@ public static class Contract
 {
     private static readonly Lazy<JsonElement> Root = new(Load);
 
+    // The operation the contract writes for the method and route, followed to its node; null when it has none.
+    public static JsonElement? OperationOf(string method, RoutePattern pattern) => Find(method, pattern)?.Operation;
+
     // The route and query parameters of the operation, path-level ones included; null when the contract
     // has no such operation.
     public static IReadOnlyList<ContractParameter>? ParametersOf(string method, RoutePattern pattern)
     {
-        ArgumentNullException.ThrowIfNull(method);
-        ArgumentNullException.ThrowIfNull(pattern);
-        if (!Root.Value.GetProperty("paths").TryGetProperty(PathOf(pattern), out var found))
-        {
-            return null;
-        }
-
-        var path = Resolve(found);
-        var operation = path.EnumerateObject()
-            .FirstOrDefault(property => string.Equals(property.Name, method, StringComparison.OrdinalIgnoreCase));
-        if (operation.Value.ValueKind != JsonValueKind.Object)
+        if (Find(method, pattern) is not { } found)
         {
             return null;
         }
 
         // An operation's parameter replaces the path's of the same name and place.
         var parameters = new Dictionary<(string In, string Name), ContractParameter>();
-        JsonElement[] owners = [path, Resolve(operation.Value)];
+        JsonElement[] owners = [found.Path, found.Operation];
         foreach (var owner in owners)
         {
             if (!owner.TryGetProperty("parameters", out var list))
@@ -67,6 +60,21 @@ public static class Contract
         }
 
         return node;
+    }
+
+    private static (JsonElement Path, JsonElement Operation)? Find(string method, RoutePattern pattern)
+    {
+        ArgumentNullException.ThrowIfNull(method);
+        ArgumentNullException.ThrowIfNull(pattern);
+        if (!Root.Value.GetProperty("paths").TryGetProperty(PathOf(pattern), out var found))
+        {
+            return null;
+        }
+
+        var path = Resolve(found);
+        var operation = path.EnumerateObject()
+            .FirstOrDefault(property => string.Equals(property.Name, method, StringComparison.OrdinalIgnoreCase));
+        return operation.Value.ValueKind == JsonValueKind.Object ? (path, Resolve(operation.Value)) : null;
     }
 
     private static string Unescape(string key) =>

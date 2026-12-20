@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { itemProblems, refusalProblem, withProbe } from './probe/probe.ts'
+import { itemProblems, limitOf, refusalProblem, withProbe } from './probe/probe.ts'
 
 const OPENAPI = `openapi: 3.0.3
 paths:
@@ -38,6 +38,16 @@ components:
 
 test('a contract without a paths: or schemas: line stops the probe', () => {
   assert.throws(() => withProbe('openapi: 3.0.3\n', ''), /paths:/)
+})
+
+test('the page sizes are the limit the list takes in the bundled contract', () => {
+  const limit = (schema: object): object => ({ name: 'limit', in: 'query', schema })
+  const offset = { name: 'offset', in: 'query', schema: { type: 'integer', default: 0, minimum: 0, maximum: 10000 } }
+  const contract = (parameters: readonly object[]): object => ({ paths: { '/probe-items': { get: { parameters } } } })
+  assert.deepEqual(limitOf(contract([offset, limit({ type: 'integer', default: 25, minimum: 1, maximum: 50 })])), { default: 25, maximum: 50 })
+  assert.throws(() => limitOf(contract([offset, limit({ type: 'integer', minimum: 1, maximum: 50 })])), /limit with a default and a maximum/)
+  assert.throws(() => limitOf(contract([offset])), /limit with a default and a maximum/)
+  assert.throws(() => limitOf({ paths: {} }), /limit with a default and a maximum/)
 })
 
 test('a refusal is a 400 whose errors name exactly the field', () => {

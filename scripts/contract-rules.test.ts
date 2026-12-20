@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { arrayProblems, pagingProblems, type Resolve } from '../stacks/frame/skeleton/tools/contract-rules.ts'
+import { pagingProblems, requestProblems, type Resolve } from '../stacks/frame/skeleton/tools/contract-rules.ts'
 
 const SHARED = 'components/parameters.yaml'
 const GROUP = 'groups/items.yaml'
@@ -114,7 +114,7 @@ test('an array in a request holds objects, enum values, or uuid, date or date-ti
       times: { type: 'array', items: { type: 'string', format: 'date-time' } },
     },
   }
-  assert.deepEqual(arrayProblems({ node: body, from: SCHEMAS }, resolverOf(files)), [])
+  assert.deepEqual(requestProblems({ node: body, from: SCHEMAS }, resolverOf(files)), [])
 })
 
 test('an array in a request holds no other text, no numbers and no null, however deep', () => {
@@ -127,20 +127,43 @@ test('an array in a request holds no other text, no numbers and no null, however
         type: 'array',
         items: { type: 'object', properties: { counts: { type: 'array', items: { type: 'integer' } } } },
       },
-      notes: { type: 'array', items: { type: 'object', nullable: true } },
-      byName: { type: 'object', additionalProperties: { type: 'array', items: text } },
+      notes: { type: 'array', items: { type: 'object', nullable: true, properties: { text } } },
     },
   }
-  const problems = arrayProblems({ node: body, from: SCHEMAS }, resolverOf({}))
-  assert.deepEqual(fieldsOf(problems), ['tags', 'lines[].counts', 'notes', 'byName.*'])
+  const problems = requestProblems({ node: body, from: SCHEMAS }, resolverOf({}))
+  assert.deepEqual(fieldsOf(problems), ['tags', 'lines[].counts', 'notes'])
   assert.equal(problems[2], 'notes: an array in a request holds no null.')
+})
+
+test('an object in a request lists its fields: no map and no free-form object, however deep', () => {
+  const text = { type: 'string', minLength: 1, maxLength: 64 }
+  const body = {
+    type: 'object',
+    properties: {
+      labels: { type: 'object', additionalProperties: text },
+      extra: { type: 'object' },
+      loose: { additionalProperties: true },
+      lines: { type: 'array', items: { type: 'object', additionalProperties: { type: 'array', items: text } } },
+    },
+  }
+  const problems = requestProblems({ node: body, from: SCHEMAS }, resolverOf({}))
+  assert.deepEqual(fieldsOf(problems), ['labels', 'extra', 'loose', 'lines[]', 'lines[].*'])
+  const map = { node: { type: 'object', additionalProperties: text }, from: SCHEMAS }
+  assert.deepEqual(fieldsOf(requestProblems(map, resolverOf({}))), ['The request body'])
+})
+
+test('an object made of parts that list their fields passes', () => {
+  const text = { type: 'string', minLength: 1, maxLength: 64 }
+  const files = { [`${SCHEMAS}#/Named`]: { type: 'object', properties: { name: text } } }
+  const body = { type: 'object', allOf: [{ $ref: '#/Named' }, { type: 'object', properties: { note: text } }] }
+  assert.deepEqual(requestProblems({ node: body, from: SCHEMAS }, resolverOf(files)), [])
 })
 
 test('a body that is an array is checked, and a schema that holds itself ends the walk', () => {
   const files = {
     [`${SCHEMAS}#/Node`]: { type: 'object', properties: { children: { type: 'array', items: { $ref: '#/Node' } } } },
   }
-  assert.deepEqual(arrayProblems({ node: { $ref: '#/Node' }, from: SCHEMAS }, resolverOf(files)), [])
+  assert.deepEqual(requestProblems({ node: { $ref: '#/Node' }, from: SCHEMAS }, resolverOf(files)), [])
   const numbers = { node: { type: 'array', items: { type: 'integer' } }, from: SCHEMAS }
-  assert.deepEqual(fieldsOf(arrayProblems(numbers, resolverOf({}))), ['The request body'])
+  assert.deepEqual(fieldsOf(requestProblems(numbers, resolverOf({}))), ['The request body'])
 })

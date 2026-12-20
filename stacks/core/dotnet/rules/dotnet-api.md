@@ -86,7 +86,7 @@ services/core/
 │   └── Properties/launchSettings.json   # `dotnet run` 以 Development 啟動
 ├── Tests/                               # 測試（Tests.csproj，引用 Api）
 │   ├── Architecture/
-│   │   ├── EndpointContractTests.cs     # endpoint 讀的 body 與回應的型別都是契約產生的
+│   │   ├── EndpointContractTests.cs     # endpoint 的 body、成功回應與參數都是契約為它寫的
 │   │   ├── SealedTests.cs               # Api 裡不是 abstract 的 class 都要 sealed
 │   │   ├── SettingsTests.cs             # Features、Domain 不讀 IConfiguration
 │   │   ├── SliceIsolationTests.cs       # ArchUnitNET：Slice 隔離守門
@@ -159,7 +159,7 @@ services/core/
 - 安全標頭、CSP、HSTS（Development 以外）、回應預設 `no-store`：`Program.cs`。
 - 錯誤一律回 ProblemDetails（security.md §6），例外對照見 csharp.md；其他例外回 500、寫進 log：`Program.cs`、`Infrastructure/ErrorHandling/`。
 - 輸入照契約讀（body 的列舉、時間、必填與陣列裡的 null；path／query 的型別、範圍、長度、pattern 與預設值），不合的回 400，`errors` 的 key 是契約的欄位路徑（`lines[1].name`）：`Infrastructure/Http/`。
-- 回應只送契約型別，選填沒值不送；endpoint 都在契約裡、參數和契約一致：`Infrastructure/Http/ContractJson.cs`、`Tests/Architecture/EndpointContractTests.cs`。
+- 回應只送契約型別，選填沒值不送；endpoint 都在契約裡，body、成功回應與參數都是契約為這個 operation 寫的：`Infrastructure/Http/ContractJson.cs`、`Tests/Architecture/EndpointContractTests.cs`。
 - 唯一鍵、外鍵與並行衝突回 409：`Infrastructure/ErrorHandling/`。
 - 追蹤編號、`X-Request-Id`、每個請求一行 log：`Infrastructure/Observability/`。
 - `/health`、`/health/ready`：`Program.cs`、`Infrastructure/Observability/ReadinessCheck.cs`。
@@ -169,10 +169,10 @@ services/core/
 
 - 每個 endpoint 實作 `IEndpointModule`（auto-discovery，**不為了註冊服務或掛載路由修改 Program.cs**）
 - 設定從注入的 `IOptions<AppSettings>` 拿，不讀 `IConfiguration` 或環境變數（build 與架構測試擋）。
-- 回應一律用 `TypedResults`，回傳型別寫出來（`Task<Ok<Product>>`、`Task<Created<Product>>`，幾種結果用 `Results<…>`）；收送的都是 `Generated/` 的契約型別，entity 轉成契約型別再回（`Results` 被 `BannedSymbols.txt` 禁掉，型別由 `EndpointContractTests` 檢查）。找不到、衝突照舊丟例外。
+- 回應一律用 `TypedResults`，回傳型別寫出來（`Task<Ok<Product>>`、`Task<Created<Product>>`，幾種結果用 `Results<…>`）；body 與成功回應都是契約為這個 operation 寫的 `Generated/` 型別（列表回 `ProductPage`，不回 `List<Product>`），entity 轉成契約型別再回（`Results` 被 `BannedSymbols.txt` 禁掉，型別由 `EndpointContractTests` 檢查）。找不到、衝突照舊丟例外。
 - 回應預設 `no-store`：能快取的 endpoint 自己設 `Cache-Control`。
-- path／query 的值直接寫成 handler 的參數，名稱與型別和契約一致（`Guid id`、`ProductStatus? status`、`DateTimeOffset? updatedSince`；契約沒給預設值的選填參數要能是 null），不用 `[AsParameters]`（禁掉）：`ContractParameters` 照契約檢查值、補預設值，`EndpointContractTests` 檢查參數。列表加一個 `Paging paging` 參數（就是契約的 `limit`、`offset`），查詢用 `await paging.ReadAsync(rows.OrderBy…(…), ct)`：排序最後加 id，回這一頁與總筆數。
-- 時間從注入的 `TimeProvider` 拿（`time.GetUtcNow()`）；業務上的「今天」用 `time.GetBusinessToday()`（業務時區的日期，techstack.md）。讀系統時間與本機時區的 API 被 `BannedSymbols.txt` 禁掉；時間字串只用 `ContractTime.TryParse`（只收 `Z`；`DateTime`／`DateTimeOffset` 的 `Parse`／`TryParse` 被禁）。驗收提到時間時，用「現在時間是 "2026-01-31 09:30"」（業務時區）設定；沒設的 scenario 停在 2000-01-01 00:00 UTC。
+- body 與 path／query 的值直接寫成 handler 的參數，名稱與型別和契約一致（`Guid id`、`ProductStatus? status`、`DateTimeOffset? updatedSince`；契約沒給預設值的選填參數要能是 null），不用 `[AsParameters]`（禁掉），也不收 `HttpContext`、`HttpRequest`（自己讀就繞過檢查；設標頭、cookie 收 `HttpResponse`）。路由照契約寫 `{id}`，不加 constraint（`{id:guid}` 讓格式錯的 id 回 404，契約要 400）：`ContractParameters` 照契約檢查值、補預設值，`EndpointContractTests` 檢查參數。列表加一個 `Paging paging` 參數（就是契約的 `limit`、`offset`），查詢用 `await paging.ReadAsync(rows.OrderBy…(…), ct)`：排序最後加 id，回這一頁與總筆數。
+- 時間從注入的 `TimeProvider` 拿（`time.GetUtcNow()`）；業務上的「今天」用 `time.GetBusinessToday()`（業務時區的日期，techstack.md）。讀系統時間與本機時區的 API 被 `BannedSymbols.txt` 禁掉；時間字串只用 `ContractTime.TryParse`（只收 `Z`）：`DateTime`、`DateTimeOffset` 的 `Parse`、`TryParse`、`ParseExact`，`DateTime.TryParseExact` 與 `Convert.ToDateTime` 都被禁（剩下的 `DateTimeOffset.TryParseExact` 是 `ContractTime` 自己用的）。驗收提到時間時，用「現在時間是 "2026-01-31 09:30"」（業務時區）設定；沒設的 scenario 停在 2000-01-01 00:00 UTC。
 - 不用 `FromSqlRaw`／`ExecuteSqlRaw`／`SqlQueryRaw`（G-7，`BannedSymbols.txt` 禁掉）；查詢走 LINQ，或 `FromSql`／`ExecuteSql`／`SqlQuery` 的插值字串（自動參數化）。
 - 資料表：entity 放 `Infrastructure/Data/Entities/`，設定類別放 `Configurations/`，`builder.ToTable("…")` 寫 DBML 的表名；欄位名由 snake_case 慣例從屬性名轉換，不另寫。slice 用 `db.Set<T>()`，不改 `AppDbContext`。每個 entity 都有 `DateTimeOffset CreatedAt`、`UpdatedAt`，契約有 PUT 的再加 `int Version`：存檔時由 `RowStamps` 填，slice 不寫。列舉直接用 C# enum，存成文字。
 - 更新（PUT）：`.AsTracking()` 讀出來（找不到回 404），改屬性，`db.ExpectVersion(entity, request.Version)`，`SaveChangesAsync`；版本已經不是最新時 `AppExceptionHandler` 回 409。回應用存檔後的 entity（`Version` 已經加一）。有 `Version` 的資料，每次修改都經過 `ExpectVersion`，`Version` 不自己設：app 自己的修改（例如付款後改狀態）帶讀到的 `entity.Version`；沒呼叫就存檔，`RowStamps` 丟錯。只改到子列（DBML 裡隨父層更新、沒有 `version` 的表，例如 `cart_items`）時，一樣對父層呼叫：父層的版本照樣檢查、加一。不用 `db.Update(new …)` 把請求整筆蓋上去：請求沒帶的欄位會被寫成預設值（`CreatedAt` 是預設值時 `RowStamps` 擋下）。
@@ -180,13 +180,13 @@ services/core/
 - 外鍵預設不連帶刪除：刪除還被引用的資料回 409。DBML 的關聯寫明連帶刪除時，在設定類別寫 `OnDelete(DeleteBehavior.Cascade)`。
 - 唯一性不先查再新增，也不 `catch` 資料庫的例外：衝突由 `AppExceptionHandler` 回 409。要指出欄位時（例如「email 已被使用」），在 entity 的 configuration 寫明索引對應的請求欄位（契約的欄位名）：`builder.HasIndex(u => u.Email).IsUnique().ReportsConflictOn("email");`（`Infrastructure.ErrorHandling`）。
 - 新增時引用的資料不存在，外鍵衝突一樣回 409；驗收要求回 404 時，先查它存不存在再新增。
-- 若設定 `Set-Cookie`，必須符合 security.md §2 Cookie 規範：
+- 若設定 `Set-Cookie`（handler 收 `HttpResponse response` 與 `IHostEnvironment env`），必須符合 security.md §2 Cookie 規範：
 
   ```csharp
-  context.Response.Cookies.Append("name", value, new CookieOptions
+  response.Cookies.Append("name", value, new CookieOptions
   {
       HttpOnly = true,
-      Secure = !app.Environment.IsDevelopment(),
+      Secure = !env.IsDevelopment(),
       SameSite = SameSiteMode.Lax,
       Path = "/",
       MaxAge = TimeSpan.FromDays(1),

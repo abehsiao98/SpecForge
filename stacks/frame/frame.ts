@@ -74,6 +74,8 @@ export default {
     '.redocly.lint-ignore.yaml',
     // At any depth: ESLint uses the config nearest to each file, so a new one would override these.
     '**/eslint.config.*',
+    // What ESLint's --suppress-all and --suppress-rule write, and then apply on every run.
+    '**/eslint-suppressions.json',
     '**/biome.json',
     '**/biome.jsonc',
     '**/.biome.json',
@@ -93,5 +95,8 @@ export default {
     'npm install*',
     'npm i *',
   ],
+  // Redocly's --generate-ignore-file writes .redocly.lint-ignore.yaml; ESLint's suppress flags write
+  // eslint-suppressions.json, or the file --suppressions-location names.
+  protectedCommands: ['*--generate-ignore-file*', '*--suppress-all*', '*--suppress-rule*', '*--suppressions-location*'],
   ignore: ['node_modules', 'packages/contracts/generated', 'packages/contracts/dist'],
 } satisfies FrameDefinition

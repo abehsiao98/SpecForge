@@ -84,6 +84,7 @@
     - subagent 審查 10 項，使用者選 A：.NET 的架構測試改看 handler 的回傳型別；陣列的 null 元素回 400；請求 body 的陣列元素只能是物件、列舉或 uuid／日期／時間字串（契約規則：.NET 產生的型別掛不了元素的長度與 pattern）；GET 回陣列要分頁；`nswag.json`、`openapi-ts.config.ts` 受保護；規範跟上。資料庫的列舉另外做。
     - 可以調整的參數不寫死（使用者 2026-12-19）：每頁的預設與上限只在契約的共用參數 `Limit`、`Offset`；.NET 讀打包進程式的契約，照它驗 path／query 並補預設值。逾時走環境變數（`REQUEST_TIMEOUT_SECONDS`，Hono 另有資料庫的兩個），上限一天。
     - 確認審查「可以 commit」。另提的項目中，csharp.md 的範例先修；其餘七項（架構測試比對每個 endpoint 自己的型別、請求裡的物件要列欄位、route constraint、時間字串的禁用、`style`／`explode`、探測讀契約的分頁值、會關掉檢查的指令先問）照計畫的 Task 5.8 另一個 commit 修。
+    - Task 5.8 完成（2026-12-20）：架構測試照契約比對每個 endpoint 的 body、成功回應與參數（JSON body 一律引用 `components/schemas` 裡有名字的 schema，由契約規則擋），不收 `HttpContext`、`HttpRequest`，route 不加 constraint；請求裡的物件都列出欄位、參數不寫 `style`／`explode`（契約規則）；解析時間字串的禁用補齊；探測從專案的契約讀每頁的預設與上限；Redocly 與 ESLint 會寫忽略檔的指令先問使用者。每項都先確認會紅，real-run 兩個 core 全綠。驗證時另外發現兩件（`content` 寫的參數、沒寫 `type` 的 schema 與可為 null 的引用），待使用者決定，見計畫的 Task 5.8。
 - A：完成（2026-12-13）。兩輪審查的問題都已修：
   - .NET 測試摘要固定用英文（`DOTNET_CLI_UI_LANGUAGE=en`，寫在 stack 的 `env`）；.NET 檢查拆成架構測試與 scenario 兩項，各自至少 1 個。
   - `git init` 移到所有檢查之後，第一個 commit 失敗時顯示 ⚠ 與修法。

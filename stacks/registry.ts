@@ -80,6 +80,9 @@ export type FrameDefinition = {
   // before it runs one. Written as Claude Code's Bash permission rules (* is any text); init writes
   // each for the PowerShell tool too.
   readonly packageCommands: readonly string[]
+  // Commands that write a protected file themselves, which no Edit rule covers: Claude Code asks the
+  // user before it runs one too. Written as packageCommands are.
+  readonly protectedCommands: readonly string[]
   // Build and test output any skeleton may hold locally, which init does not copy (see isIgnored).
   readonly ignore: readonly string[]
 }
@@ -184,6 +187,7 @@ const frameProblems = (frame: Partial<FrameDefinition> | undefined): readonly st
     // Already from the project root: a leading / would make an absolute path of the rule.
     protected: isTextList(frame?.protected) && !(frame?.protected ?? []).some((glob) => glob.startsWith('/')),
     packageCommands: isTextList(frame?.packageCommands),
+    protectedCommands: isTextList(frame?.protectedCommands),
     ignore: isTextList(frame?.ignore),
   })
 

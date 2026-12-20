@@ -28,7 +28,7 @@
 | 2 | ① 錯誤、追蹤與維運 | 無 | 完成 `614aa58` |
 | 3 | ② 設定與時間 | `Microsoft.Extensions.TimeProvider.Testing`、`Microsoft.CodeAnalysis.BannedApiAnalyzers` | 完成 `b646835` |
 | 4 | ③ 資料存取（`version` 只給契約有 PUT 的表） | `EFCore.NamingConventions` | 完成 `7b9d3c6`、`56407e4` |
-| 5 | ④ 契約慣例（body 回歸自然語意）＋ real-run 的固定探測。探測檔要在 init 之後加進專案：先 commit 它，或在加之前就驗完 git，否則 git 檢查必紅 | 無 | 完成；確認審查的後續修正見 Task 5.8 |
+| 5 | ④ 契約慣例（body 回歸自然語意）＋ real-run 的固定探測。探測檔要在 init 之後加進專案：先 commit 它，或在加之前就驗完 git，否則 git 檢查必紅 | 無 | 完成；確認審查的後續修正（Task 5.8）完成，驗證時另外發現的兩件待決定 |
 | 6 | 登入預留：core 只驗 JWT Bearer，測試用對稱 dev key 簽假 token；401／403 的固定出口。endpoint 若預設要驗章，第 5 段的探測要跟著帶 dev token | .NET 的 `Microsoft.AspNetCore.Authentication.JwtBearer` | |
 | 7 | ⑤ web | 表單套件（推薦 TanStack Form）；TanStack Query 已在 catalog | |
 
@@ -175,14 +175,25 @@
 ### Task 5.8：確認審查的後續修正
 
 確認審查另提的項目，使用者選擇在第 5 段的 commit 之後另一個 commit 修（2026-12-19）：
-- [ ] 架構測試照契約比對每個 endpoint 自己的型別：body 與每個 2xx 回應，都要是契約為這個 operation、這個狀態碼寫的 schema。現在只查「是契約型別」：列表回 `List<ProbeItem>` 而不是 `ProbeItemPage`、回欄位較多的契約型別都照綠。Features 的 handler 不收 `HttpContext`、`HttpRequest`：自己讀 body 就繞過所有檢查（G0–G4 就有）。`HttpResponse` 可以（標頭、cookie），dotnet-api.md 的 cookie 範例改用它。
-- [ ] 請求裡的物件都要列出欄位：map（`additionalProperties` 是 schema）與沒寫 `properties` 的物件，.NET 都不檢查內容，改用物件陣列（契約規則）。
-- [ ] route constraint（`{id:guid}`）讓格式錯的 id 回 404：架構測試擋。
-- [ ] 時間字串：`BannedSymbols.txt` 補 span 多載與 `ParseExact`（`TryParseExact` 是 `ContractTime` 自己用的，不禁）；規範照實寫禁了哪些。
-- [ ] 參數不寫 `style`／`explode`（契約規則）：`explode: false` 時 `tags=a,b` 被兩個 core 當成一個值。
-- [ ] 探測的每頁預設與上限改從專案的契約讀（現在寫死 20／100／101）。
-- [ ] 會關掉檢查的指令先問使用者：`redocly lint --generate-ignore-file`（Redocly 每次紅都提示它，寫進受保護的忽略檔）；ESLint 的 `--suppress-all`、`--suppress-rule`、`--suppressions-location`（`eslint-suppressions.json` 之後每次 lint 都套用），這個檔也受保護。
-- [ ] 每項先確認會紅；靜態＋real-run 全綠 → commit → push。
+- [x] 架構測試照契約比對每個 endpoint 自己的型別：body 與每個 2xx 回應，都要是契約為這個 operation、這個狀態碼寫的 schema。現在只查「是契約型別」：列表回 `List<ProbeItem>` 而不是 `ProbeItemPage`、回欄位較多的契約型別都照綠。Features 的 handler 不收 `HttpContext`、`HttpRequest`：自己讀 body 就繞過所有檢查（G0–G4 就有）。`HttpResponse` 可以（標頭、cookie），dotnet-api.md 的 cookie 範例改用它。
+- [x] 請求裡的物件都要列出欄位：map（`additionalProperties` 是 schema）與沒寫 `properties` 的物件，.NET 都不檢查內容，改用物件陣列（契約規則）。
+- [x] route constraint（`{id:guid}`）讓格式錯的 id 回 404：架構測試擋。
+- [x] 時間字串：`BannedSymbols.txt` 補 span 多載與 `ParseExact`（`TryParseExact` 是 `ContractTime` 自己用的，不禁）；規範照實寫禁了哪些。
+- [x] 參數不寫 `style`／`explode`（契約規則）：`explode: false` 時 `tags=a,b` 被兩個 core 當成一個值。
+- [x] 探測的每頁預設與上限改從專案的契約讀（現在寫死 20／100／101）。
+- [x] 會關掉檢查的指令先問使用者：`redocly lint --generate-ignore-file`（Redocly 每次紅都提示它，寫進受保護的忽略檔）；ESLint 的 `--suppress-all`、`--suppress-rule`、`--suppressions-location`（`eslint-suppressions.json` 之後每次 lint 都套用），這個檔也受保護。
+- [x] 每項先確認會紅；靜態＋real-run 全綠 → commit → push。
+  - 結果：
+    - 架構測試：endpoint 讀的 body、每個 2xx 回應都比對契約為這個 operation 與狀態碼寫的 schema，回傳不是 `IResult` 的也算。比對靠名稱：新規則 `rule/named-bodies` 要求 JSON body 引用 `components/schemas` 裡有名字的 schema，NSwag 照它替型別命名。handler 收 `HttpContext`、`HttpRequest` 報錯；route 參數寫了 constraint、預設值、`?` 或 `*` 也報錯。
+    - 契約規則：`contract/request-arrays` 改名 `contract/request-bodies`，多查請求裡的物件都列出欄位（`allOf` 這類組合看各部分）；`rule/parameter-style` 擋 `style`、`explode`。
+    - `BannedSymbols.txt` 補 span 多載、`ParseExact`、`DateTime.TryParseExact` 與 `Convert.ToDateTime`。
+    - 探測：real-run 打包專案的契約，從列表的 `limit` 讀每頁的預設與上限。
+    - frame 加 `protectedCommands`（四個旗標），init 和加套件的指令一樣寫成 Bash 與 PowerShell 的 `ask`；`**/eslint-suppressions.json` 受保護。`--suppressions-location` 要在寫入與之後每次執行都帶上才有作用（ESLint 文件），專案的 lint 指令在受保護的檔案裡，照清單一起擋。
+    - 確認會紅（d37）：架構測試一次放 8 種違規（列表回 `List<ProbeItem>`、新增讀 `ProbeItemChange` 又回 `ProbeItemPage`、PUT 多一個契約沒寫的 202、`{id:guid}`、收 `HttpContext`、收 `HttpRequest`），每種都紅在對的訊息，同時收 `HttpResponse` 的照綠；7 種解析時間的寫法 build 都失敗（RS0030），`DateTimeOffset.TryParseExact` 照過；契約放 map、沒列欄位的物件、`style`／`explode`、沒命名的回應 body，各紅在對的規則；契約的每頁改成 10／50，探測照它跑全過，換回寫死的 20／100 則列表回 400。
+    - 靜態全綠（79 項）；real-run 兩個 core 全綠（d37、h32）。
+- [ ] 驗證時另外發現，待使用者決定：
+  - 參數用 `content` 而不是 `schema` 寫，契約 lint 照過；.NET 的 `Contract.ParametersOf` 讀不到 `schema` 就丟例外：那個 endpoint 每個請求都回 500，架構測試也以例外失敗，而不是說明。
+  - `rule/integer-format` 的 `where` 少了 `defined: true`：沒寫 `type` 的 schema（`{}`、只寫 `enum`、`nullable` 加 `allOf` 的引用）都報「整數要寫 format」，訊息誤導。可為 null 的引用怎麼寫，techstack.md 的慣例也沒寫：照 Redocly 要求補上 `type` 之後，物件的引用能過，列舉的引用（`type: string`）被文字長度的規則擋。
 
 ## 已完成的段留下的事
 
