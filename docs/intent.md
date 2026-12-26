@@ -89,3 +89,4 @@ stack寫法不夠好懂
 - 「我目前想做的是 把c:\SpecForge\skills 裡面的概念抽出來重構 因為目前不太好讀 然後也不確定整份skill有沒有問題 我可以接受不按照原來的skill分類 可以重新拆要分幾個skill」
 - 「把18個skill濃縮成只剩3個會不會一個skill做太多事影響到ai?」
 - 「會拆多skill還有讓我可以對某個部位精準修改 所以我覺得把職責切乾淨去分skill會更好 這樣我要對某個職責去做變動才不會一改就讓skill整個壞 有點像是軟體上的ocp」
+- 選技術的 skill（choose-technology）：「我的想法是我直接在 c:\SpecForge\stacks 寫死直到我執行一個 skill c:\SpecForge\.claude\skills\upgrade-stacks 之後我再來看怎麼更新c:\SpecForge\stacks 的技術」

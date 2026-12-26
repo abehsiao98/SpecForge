@@ -17,24 +17,28 @@
 
 把 `skills/` 的概念抽出來，照職責重新拆（原文在 `intent.md`「拆 skill 的方式」）。用 `skill-form-sop/` 做，怎麼拆照它的 `rules/own/files.md`。
 
-**拆法等使用者確認。** 提案是 13 個：
+**拆法與流程等使用者確認。** 提案是 12 個，照執行的順序：
 
 | skill | 只負責 | 內容來自 |
 | --- | --- | --- |
-| `init` | 建立專案 | 不變 |
-| `specify` | 排需求的順序、請使用者審 | specify |
+| `init` | 建立專案，技術從 `stacks/` 照抄 | 不變 |
+| `specify` | 排需求的順序、問清楚需求、請使用者審 | specify、clarify |
 | `write-spec` | 規格 | write-spec |
 | `write-acceptance-gherkin` | 使用者審的驗收 Gherkin | spec-by-example |
-| `draw-prototype` | UI 雛形 | ui-plan |
-| `build` | 排建置的順序、續跑、中途的問題、收尾報告 | build、system-analysis、tasks、truth-delta、implement 的排程 |
-| `choose-technology` | 需要新技術時提出選項 | technical-research |
+| `draw-prototype` | UI 雛形，有畫面才做 | ui-plan |
+| `build` | 排建置的順序、續跑、結構變更的確認、中途的問題、收尾 | build、system-analysis、tasks、truth-delta、implement 的排程 |
 | `design-data` | 資料模型 | data-plan |
-| `design-api` | API 契約 | api-plan |
+| `design-api` | API 契約，檢查並重產程式 | api-plan |
 | `write-interface-gherkin` | 每一端的 Gherkin 與 DSL | dsl-refine、gherkin-and-dsl |
-| `write-tests` | 測試程式 | implement 的測試層、bdd 的紅 |
-| `review-tests` | 另開的 Claude 審測試 | implement 的審測試 |
-| `write-code` | 產品碼 | implement 的產品碼、bdd 的綠與重構 |
+| `write-tests` | 整輪的測試程式，先正確地紅 | implement 的測試層、bdd 的紅 |
+| `review-tests` | 另開的 Claude 審整輪的測試，也對照驗收 Gherkin | implement 的審測試 |
+| `write-code` | 產品碼，一次一個 feature | implement 的產品碼、bdd 的綠與重構 |
 
+- 只有 `specify` 與 `build` 跟使用者說話；其他 skill 只寫自己的產物，缺資訊就回報給它們去問。
+- 每一輪只留四種文件：規格、驗收 Gherkin、雛形、`tasks.md`。`tasks.md` 只由 `build` 寫：起點的 commit、設計時規格的樣子、每個 feature 一行。
+- 續跑：先重跑測試，打勾卻是紅的改回沒打勾，再從第一個沒做完的接著做；規格在設計之後改過，就從設計重新走。
+- 全綠後自動 commit、不 push，下一輪從這個 commit 算起。
+- 技術只由 `stacks/` 決定：沒有 skill 會選技術或改 `techstack.md`。需求要用的技術 `techstack.md` 沒有，`/specify` 就停下來告訴使用者缺什麼。要補的兩塊：`upgrade-stacks` 只會更新與替換，要加上「新增技術」；已建好的專案怎麼拿到新技術，見「待決定」第 15 項。
 - 共用的規定放 `shared-rules/`：憲法、檔案放哪、怎麼問使用者（含 clarify）、Gherkin 怎麼寫。
 - `constitution` 刪掉：沒有 skill 叫它，使用者也看不到；要改專案規範，直接請 Claude 改 `.claude/constitution/`。
 
@@ -44,8 +48,8 @@
 - skill 遵守的那份叫憲法，`.claude/constitution/` 一律叫專案規範，才不會混淆。
 
 確認之後：
-1. 改寫 `decisions.md` 的「skill」：13 支的清單、版型、「不採用主檔只做導航」。
-2. 照 SOP 重寫，先做 `/specify` 這一條的 4 個給使用者看，再做 `/build` 這一條的 8 個。C 的內容與 `feedback.md` 的 F4～F9 一起修。
+1. 改寫 `decisions.md`：「skill」一節（13 支的清單、版型、「不採用主檔只做導航」）、「使用者流程」，以及由 `/build` 提出技術選項的說法（原則 3 與 7、登入）。`stacks/shared/project/techstack.template.md` 開頭寫「之後只由 `technical-research` 依需求增修」，一起改。
+2. 照 SOP 重寫，先做 `/specify` 這一條的 4 個給使用者看，再做 `/build` 這一條的 7 個。C 的內容與 `feedback.md` 的 F4～F9 一起修。
 3. 刪掉 `docs/skill-template.md` 與 `skills/_shared/`；`scripts/check-skills.ts` 改認 `shared-rules/`。
 
 stack 規範（`stacks/**/rules/`）不是 skill，不適用這套格式；`intent.md` 的 todo「stack 寫法不夠好懂」還沒有對應的工作。
@@ -83,7 +87,7 @@ stack 規範（`stacks/**/rules/`）不是 skill，不適用這套格式；`inte
 - 稽核每一端各跑一次（現在整個 `specs/truth/features/` 跑一次）。
 - UI 雛形只在 `/specify` 做：system-analysis 不再把 UI 介面交給 ui-plan；`/build` 缺雛形時當成 ③ 處理。
 - 各 skill 刪掉停下來問技術問題的條文，只留 techstack 衝突與規格結構變更兩個停點。`_shared` 放一張「誰決定」的表：需求與業務規則問使用者；介面數、模組、API 與資料設計、隨已審驗收而來的修改與刪除、refactor 範圍由 AI 決定並揭露。
-- `techstack.md` 只有 init 產生的那一份格式：刪 technical-research 的 `templates/techstack.md`；technical-research 只在需要新技術時提出選項，使用者決定後才增修。
+- `techstack.md` 由 init 從 `stacks/` 寫好，之後沒有 skill 會改；technical-research 整支刪掉。
 - 實作途中發現資料結構要改，一律回 data-plan 先改 DBML（併入 ② 交回上游）。
 - green 的規則換成一句（`decisions.md` 驗證關卡第 4 條）。任務清單縮成每個 feature 檔一行，仍用 `- [ ]`／`- [x]`。拿掉每條 DSL 各開一個 subagent、每類產物各一道 quality gate，以及 Foundational 的「只做／不做」。
 - `/build` 鏈的 skill 回報給呼叫它的 skill；`/build` 最後一步改成 `just check` 全綠（現在是跑全部測試）。
@@ -132,5 +136,5 @@ E 之後第一次用 `.claude/skills/upgrade-stacks/`，評估兩個先不升的
 | 12 | UI 品質的視覺閉環（Playwright 截圖＋多模態比對） | 現在讀 `ui/*.html` 與原始碼比對，web 跑 Playwright 功能測試 | UI 品質成痛點時 |
 | 13 | 長期發布方式 | 只用 `claude --plugin-dir` 測試；正式要走本機 marketplace 還是 git 託管，未定 | MVP 完成後 |
 | 14 | 部署 | 每個要上線的系統都要，要先由使用者決定。要一起定的：CI 與 Dockerfile；正式環境的 migration（現在只在開發環境套用，第一次上線時資料表不會建立）；Hono core 在正式環境怎麼跑（開發與測試期由 Node 直接執行 TS，骨架的 `start` 暫時也直接跑 TS）；在 proxy 後面怎麼拿到真實的 client IP 與追蹤編號（security.md §0），拿到之後限流改成依 IP 計算（現在整台共用一個額度，一個人灌流量就會擋住所有人）；web 伺服器先取資料時，core 看到的是 web 伺服器的 IP，改成依 IP 限流時 web 要把使用者的 IP 帶給 core；web 伺服器呼叫 core 的位址可能和瀏覽器不同（內網位址），現在兩邊共用 `NEXT_PUBLIC_API_BASE_URL`；TLS 與 HSTS；正式環境的映像要不要做漏洞掃描；資料庫備份；log 送到哪裡、出錯時誰會知道；core 前面若放連線池（例如 PgBouncer），Hono 以連線參數送出的 `statement_timeout` 預設會被拒絕連線，到時改由資料庫角色或連線池的設定處理。.NET 從機器的時區資料找業務時區，映像要帶時區資料（Alpine 與 chiseled 映像預設沒有）；缺了 core 會拒絕啟動並說明原因 | E 之後、第一次上線前 |
-| 15 | 已建好的專案怎麼升級（stack 的版本、骨架、規範） | 不跟著 plugin 更新，更新技術的 skill 也不管；升級時照新版本查 Context7、改程式、跑 `just check` | 第一次真的要升級時 |
+| 15 | 已建好的專案怎麼升級（stack 的版本、骨架、規範），或拿到 `stacks/` 後來新增的技術 | 不跟著 plugin 更新，更新技術的 skill 也不管；升級時照新版本查 Context7、改程式、跑 `just check` | 第一次真的要升級時 |
 | 16 | dual-BFF | BFF 可選（`decisions.md`） | 依使用者指示 |
