@@ -4,7 +4,7 @@
 
 ## 現在在哪
 
-模板（init、.NET 與 Hono 的 core、Next.js 的 web）寫好了，由 real-run 驗證；模板收尾做到一半先停，先重寫 skill。
+模板（init、.NET 與 Hono 的 core、Next.js 的 web）能用，由 real-run 驗證；`stacks/` 的寫法之後會重新設計，在那之前不改它。
 
 舊的 skill 全部刪掉了，`skills/` 只剩 `init`：`/specify`、`/build` 要等重寫好才能用。`/specify` 的 4 個有草稿，設計還沒給使用者確認。
 
@@ -12,7 +12,8 @@
 
 1. 重寫 skill（C，下一節）：先 `/specify` 的 4 個，使用者看過才做 `/build` 的 7 個。
 2. `init` 和 `.claude/skills/upgrade-stacks/` 改成 `skill-form-sop/` 的寫法。
-3. 其餘的先後還沒定（「待決定」第 3 項）。目前排的是模板收尾（G）→ 第 2 次試跑（E）→ 更新技術（H）→ E 之後的工作。
+3. 重新設計 `stacks/` 的寫法：怎麼寫還沒討論。
+4. 其餘的先後還沒定（「待決定」第 3 項）。目前排的是模板收尾（G）→ 第 2 次試跑（E）→ 更新技術（H）→ E 之後的工作。
 
 括號裡的字母是使用者常用的代號；沒列出的字母是已經做完的工作。
 
@@ -24,7 +25,7 @@
 
 ### `/specify` 的 4 個
 
-`specify`、`write-spec`、`write-acceptance-gherkin`、`draw-prototype`，加上共用的 `shared-rules/`。做到一半的需求單、草稿和例子在 `skill-temp/specify-group/`（不進版控）；`skill-form-sop/rules/shared/constitution.md` 配合的兩行改動還沒 commit，和設計一起給使用者確認。
+`specify`、`write-spec`、`write-acceptance-gherkin`、`draw-prototype`，加上共用的 `shared-rules/`。做到一半的需求單、草稿和例子在 `skill-temp/specify-group/`（不進版控）。
 
 ### `/build` 的 7 個
 
@@ -67,15 +68,13 @@
 - 先看紅在哪裡才寫，不預做下一個 feature 的東西；刪掉的規則，產品碼也刪。
 - 只讀這個 feature 用到的：feature、用到的 DSL、那一組契約、用到的資料表、雛形那一頁。
 - web 的 feature 綠了之後，拿畫面對照雛形（`ui-plan.md` 和那一頁的 HTML）。
-- 一個 feature 寫到一半只跑它自己的測試，全部做完才跑整套：要讓 `just test-<端>` 收得下 feature 名稱，由各 stack 實作。
+- 一個 feature 寫到一半只跑它自己的測試，全部做完才跑整套。要讓 `just test-<端>` 收得下 feature 名稱，等重新設計 stack 時做，在那之前跑整端的測試。
 
 設計時一起評估：
 - 開工先 commit 審過的規格，當作這一輪的起點：規格之後有沒有改過，直接用 git 比，`tasks.md` 不用另外記。
 - 除了 `build`，其他 skill 都用 `context: fork` 在自己的對話裡跑（加 `background: false` 等它做完）：每個 feature 都從乾淨的對話開始，不會做到後面被壓縮掉規定。先實測 plugin 的 skill 在 fork 裡讀不讀得到 `shared-rules/` 和 `.claude/rules/`。
 
 不要做：每條 DSL 各開一個 subagent、每種文件各一道審查，以及研究、系統分析、truth 變更紀錄這些中間文件。
-
-stack 規範（`stacks/**/rules/`）不是 skill，不適用這套格式；`intent.md` 的 todo「stack 寫法不夠好懂」還沒有對應的工作。
 
 ## 模板收尾（G）
 
@@ -125,7 +124,7 @@ E 之後第一次用 `.claude/skills/upgrade-stacks/`，評估兩個先不升的
 | --- | --- | --- | --- |
 | 3 | 重寫 skill 之後的先後 | 目前的順序見「順序」 | 重寫做完時 |
 | 5 | 驗收 Gherkin 要不要升級成長期保留、可執行的規格 | 留在每輪的 plan，不再維護 | E 時觀察 |
-| 6 | 專案規範放哪裡 | 放 `.claude/constitution/`，`/specify`、`/build` 開始時讀，用自然語言請 Claude 改。可以改放 `.claude/rules/`：Claude Code 碰到對應的檔案就自動載入，skill 不用再有讀它的步驟，少一個概念 | 確認 `/specify` 的設計時 |
+| 6 | 專案規範放哪裡 | 放 `.claude/constitution/`，`/specify`、`/build` 開始時讀，用自然語言請 Claude 改。可以改放 `.claude/rules/`：Claude Code 碰到對應的檔案就自動載入，skill 不用再有讀它的步驟，少一個概念 | 重新設計 stack 的寫法時 |
 | 7 | 產品碼 refactor 要不要加獨立的 review subagent | 刻意不做；機器檢查先頂 | E 時觀察，品質不足再加 |
 | 9 | mobile 何時加入、用什麼測試工具 | 要支援，還沒做 | E 之後 |
 | 10 | skill 的 `allowed-tools` 隔離與模型分級 | `review-tests` 限唯讀；其他 skill 用哪個模型，等 E 看到哪一步慢或貴再定 | E 之後 |
