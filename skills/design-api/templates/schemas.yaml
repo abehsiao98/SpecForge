@@ -1,0 +1,68 @@
+{{Item}}:
+  type: object
+  description: {{meaning}}
+  additionalProperties: false
+  required: [id, {{field}}, version, createdAt, updatedAt]
+  properties:
+    id:
+      type: string
+      format: uuid
+    {{field}}:
+      type: string
+      minLength: 1
+      maxLength: {{max_length}}
+      pattern: '^\S(.*\S)?$'
+    version:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 2147483647
+    createdAt:
+      type: string
+      format: date-time
+    updatedAt:
+      type: string
+      format: date-time
+{{Item}}Page:
+  type: object
+  description: {{meaning}}
+  additionalProperties: false
+  required: [items, total]
+  properties:
+    items:
+      type: array
+      maxItems: 100
+      items:
+        $ref: '#/{{Item}}'
+    total:
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 2147483647
+{{Item}}Input:
+  type: object
+  description: {{meaning}}
+  additionalProperties: false
+  required: [{{field}}]
+  properties:
+    {{field}}:
+      type: string
+      minLength: 1
+      maxLength: {{max_length}}
+      pattern: '^\S(.*\S)?$'
+{{Item}}Change:
+  type: object
+  description: {{meaning}}
+  additionalProperties: false
+  required: [{{field}}, version]
+  properties:
+    {{field}}:
+      type: string
+      minLength: 1
+      maxLength: {{max_length}}
+      pattern: '^\S(.*\S)?$'
+    version:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 2147483647

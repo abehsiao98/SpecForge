@@ -10,9 +10,9 @@ user-invocable: false
 
 ## Phase 1 畫雛形
 
-1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/constitution.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/places.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`、`rules/prototype.md`
+1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/constitution.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/places.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/decide.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`、`rules/prototype.md`
 2. [READ] `specs/plans/{{round}}/acceptance/`：每一份驗收 Gherkin
-3. [FIND] 最新的雛形：找 `specs/plans/` 裡編號最大、有 `ui/` 的那一輪，就是 `{{latest_ui_round}}`
+3. [FIND] 最新的雛形：在 `specs/plans/` 的哪一輪，就是 `{{latest_ui_round}}`
 4. [IF] 最新的雛形是以前的輪的：
    - [COPY] `specs/plans/{{latest_ui_round}}/ui/` 到 `specs/plans/{{round}}/ui/`
 5. [IF] 這一輪已經有雛形，剛複製過來的也算：

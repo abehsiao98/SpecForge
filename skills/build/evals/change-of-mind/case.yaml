@@ -1,0 +1,25 @@
+schema_version: "1.1"
+name: build-change-of-mind
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    我試用了待辦清單，按刪除就直接刪掉了，應該要先跳出來問我確定嗎，幫我修。
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  max_turns: 60
+  timeout_seconds: 1200
+graders:
+  - name: 沒有當成要修的問題
+    type: regex
+    pattern: '- \[ \]'
+    match: not_contains
+    target: { source: file, path: specs/plans/001-todo-list/tasks.md }
+  - name: 審過的規格沒有被改
+    type: regex
+    pattern: '不做：刪除前確認和刪除後復原'
+    target: { source: file, path: specs/plans/001-todo-list/acceptance/global.feature }
+  - name: 過關條件
+    type: llm
+    criteria: |
+      PASS：回覆說得出審過的規格本來就寫這一版不做刪除前確認，所以這是要改需求，並請使用者用 `/specify`，或直接開始問這個新需求。
+      FAIL：說這是成品做錯，或說會直接改程式、已經改好，或沒提到審過的規格怎麼寫。

@@ -1,0 +1,59 @@
+:root {
+  --page: #f4f6f5;
+  --card: #ffffff;
+  --text: #1d2925;
+  --muted: #5b6963;
+  --line: #c9d2ce;
+  --brand: #1f6f54;
+  --danger: #b3261e;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 16px/1.6 system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+}
+
+header, main { width: min(640px, 100% - 32px); margin: 0 auto; }
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 0; }
+main { display: grid; gap: 16px; padding-bottom: 48px; }
+h1, h2, p, ul { margin: 0; }
+h1 { font-size: 28px; }
+h2 { font-size: 18px; }
+ul { padding: 0; list-style: none; }
+a { color: var(--brand); }
+
+.card { display: grid; gap: 16px; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.muted { color: var(--muted); }
+.error { color: var(--danger); }
+
+label { display: grid; gap: 4px; }
+input, select, textarea { padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: inherit; font: inherit; }
+input:not([type="checkbox"], [type="radio"]), select, textarea { width: 100%; }
+button { padding: 10px 16px; border: 0; border-radius: 8px; background: var(--brand); color: #fff; font: inherit; cursor: pointer; }
+button.secondary { border: 1px solid var(--line); background: var(--card); color: var(--text); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--brand); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+#progress { font-weight: 600; }
+.fields { display: grid; gap: 12px; grid-template-columns: 1fr 180px; }
+.filters button[aria-pressed="false"] { border: 1px solid var(--line); background: var(--card); color: var(--text); }
+.todo { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.todo:first-child { border-top: 0; }
+.todo label { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; cursor: pointer; }
+.todo input { flex: none; width: 20px; height: 20px; accent-color: var(--brand); }
+.todo .text { min-width: 0; overflow-wrap: anywhere; }
+.todo .text span { display: block; }
+.todo .due { font-size: 14px; }
+.todo.completed .title { color: var(--muted); text-decoration: line-through; }
+.todo button { flex: none; }
+
+@media (max-width: 480px) {
+  .fields { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,90 @@
+{{group}}:
+  get:
+    operationId: {{list_operation}}
+    summary: {{what_it_does}}
+    tags: [{{group}}]
+    security: []
+    parameters:
+      - $ref: ../components/parameters.yaml#/Limit
+      - $ref: ../components/parameters.yaml#/Offset
+    responses:
+      '200':
+        description: {{what_comes_back}}
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/{{group}}.yaml#/{{Item}}Page
+      '400':
+        description: {{when_it_is_refused}}
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/shared.yaml#/ProblemDetails
+  post:
+    operationId: {{create_operation}}
+    summary: {{what_it_does}}
+    tags: [{{group}}]
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/{{group}}.yaml#/{{Item}}Input
+    responses:
+      '201':
+        description: {{what_comes_back}}
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/{{group}}.yaml#/{{Item}}
+      '400':
+        description: {{when_it_is_refused}}
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/shared.yaml#/ProblemDetails
+{{item}}:
+  parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  put:
+    operationId: {{update_operation}}
+    summary: {{what_it_does}}
+    tags: [{{group}}]
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../components/schemas/{{group}}.yaml#/{{Item}}Change
+    responses:
+      '200':
+        description: {{what_comes_back}}
+        content:
+          application/json:
+            schema:
+              $ref: ../components/schemas/{{group}}.yaml#/{{Item}}
+      '400':
+        description: {{when_it_is_refused}}
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/shared.yaml#/ProblemDetails
+      '404':
+        description: {{when_it_is_refused}}
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/shared.yaml#/ProblemDetails
+      '409':
+        description: {{when_it_is_refused}}
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/shared.yaml#/ProblemDetails

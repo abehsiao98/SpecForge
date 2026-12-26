@@ -28,6 +28,22 @@
 - 影響：.NET core 的資料與 DBML 對不上。
 - 修法：改存 `ContractEnums` 的字串；只在資料庫用的列舉，值照 DBML 寫。單獨改、單獨審（`plan.md` 模板收尾第 2 項）。
 
+### F5 web 的測試準備超過 100 筆資料時，會被 core 的限流擋下
+
+- 現象：web 的測試從 API 準備資料，和畫面共用 core 整台每秒 100 個請求的上限；連續新增超過 100 筆會拿到 429。
+- 在哪：`stacks/shared/project/skeleton/justfile` 的 `core-for-tests`（起測試用 core 的環境變數）。
+- 怎麼發現的：手工做 `/build` 的例子，驗「清單超過一頁也全部顯示」要 101 筆。
+- 影響：AI 要在測試工具裡自己寫「被擋就等一秒再試」，每個專案都要寫一次；沒寫的話測試時過時不過。
+- 修法：重新設計 `stacks/` 時，把測試用 core 的上限調高。
+
+### F6 模板鎖定的契約產生工具帶進 7 個已知漏洞
+
+- 現象：新專案跑 `just audit` 就列出 7 個（1 個 critical、5 個 high、1 個 moderate），全部來自 `@hey-api/openapi-ts` 0.99.0 的 `cross-spawn`、`js-yaml`、`semver`。
+- 在哪：`packages/contracts` 的開發工具，只在開發時把契約變成程式，成品執行時用不到。
+- 怎麼發現的：手工做 `/build` 的例子，跑到完成報告（2026-12-27）。
+- 影響：`/build` 每次的完成報告都會列出來。
+- 修法：下次用 `upgrade-stacks`（`plan.md` 的 H）時更新。
+
 ## 決定不修
 
 - web：用動態 `import()` 引用契約套件，lint 擋不到；但這樣拿到的 client 沒有位址，呼叫不會成功。

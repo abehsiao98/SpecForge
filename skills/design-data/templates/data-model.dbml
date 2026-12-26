@@ -1,0 +1,20 @@
+Project {{project}} {
+  database_type: '{{database}}'
+}
+
+// {{limit_the_database_cannot_hold}}
+Table {{table}} {
+  id uuid [pk]
+  {{column}} {{type}} [not null, note: '{{meaning}}']
+  {{optional_column}} {{type}} [note: '{{what_empty_means}}']
+  {{parent}}_id uuid [not null, ref: > {{parent_table}}.id]
+  version int [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  Indexes {
+    {{parent}}_id [name: 'ix_{{table}}_{{parent}}_id']
+    {{column}} [name: 'ix_{{table}}_{{column}}', note: '{{list_that_filters_or_sorts_by_it}}']
+    ({{column}}, {{another_column}}) [unique, name: 'ux_{{table}}_{{column}}_{{another_column}}', note: '{{request_field_that_gets_the_error}}']
+  }
+}

@@ -9,7 +9,7 @@ description: 把使用者說的需求整理成驗收 Gherkin，有畫面時加�
 
 ## Phase 1 看現況
 
-1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/constitution.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/places.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`
+1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/constitution.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/places.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/decide.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`
 2. [IF] 沒有 `specs/truth/techstack.md`：
    - [SHOW] 接下來怎麼做：這個專案還沒建立，先用 `/specforge:init`
    - [END]
@@ -27,7 +27,7 @@ description: 把使用者說的需求整理成驗收 Gherkin，有畫面時加�
 
 ## Phase 2 問清楚需求
 
-1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`
+1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/decide.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`
 2. [FIND] 這次會碰到的舊功能：找 `specs/truth/`、以前的輪的 `acceptance/` 和最新的雛形
 3. [IF] 使用者說做好的產品有問題，而審過的規則或雛形已經寫了該怎樣：
    - [SHOW] 那幾件：需求不用改，直接用 `/build` 說哪裡不對
@@ -35,7 +35,7 @@ description: 把使用者說的需求整理成驗收 Gherkin，有畫面時加�
    - [END]
 5. [IF] 故事比一輪的上限多，而使用者還沒選過：
    - [ASK] 這一輪先做哪幾個：列出每一個故事
-6. [CHECK] 這一輪的每一個故事：對照「誰決定」的每一條，找出缺的技術和 [UNDECIDED]
+6. [CHECK] 這一輪的每一個故事：對照「誰決定的規定」的每一條，找出缺的技術和 [UNDECIDED]
 7. [IF] 有缺的技術、[UNDECIDED]，或這一輪的檔案裡有「待確認：」的註解：
    - [ASK] 缺的技術、[UNDECIDED] 和「待確認：」的註解：每一件要怎麼決定
 8. [IF] 使用者選先停下來加進缺的技術：

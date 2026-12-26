@@ -10,7 +10,7 @@ user-invocable: false
 
 ## Phase 1 寫驗收 Gherkin
 
-1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/constitution.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/places.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/gherkin.md`、`rules/acceptance.md`、`templates/acceptance.feature`
+1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/constitution.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/places.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/decide.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/gherkin.md`、`rules/acceptance.md`、`templates/acceptance.feature`
 2. [FIND] 這一輪要改掉或刪掉的舊規則：找以前的輪的 `acceptance/`，用最後寫到它的那一份
 3. [IF] 這一輪已經有驗收 Gherkin：
    - [EDIT] `specs/plans/{{round}}/acceptance/`：使用者說要加的、要改的、要拿掉的，回答過的每一題，和 AI 決定、會影響結果的做法

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>待辦清單</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>待辦清單</h1>
+    <p id="progress" role="status"></p>
+  </header>
+  <main>
+    <form id="form" class="card" novalidate>
+      <div class="fields">
+        <label>標題
+          <input id="title" name="title" type="text" placeholder="輸入待辦事項..." autocomplete="off" aria-describedby="title-error" />
+        </label>
+        <label>截止日期（選填）
+          <input id="dueDate" name="dueDate" type="date" />
+        </label>
+      </div>
+      <p id="title-error" class="error" role="alert" hidden></p>
+      <div><button type="submit">新增</button></div>
+    </form>
+    <section class="card" aria-label="待辦事項">
+      <div class="row filters" role="group" aria-label="篩選">
+        <button type="button" data-filter="all">全部</button>
+        <button type="button" data-filter="pending">未完成</button>
+        <button type="button" data-filter="completed">已完成</button>
+      </div>
+      <p id="list-error" class="error" role="alert" hidden></p>
+      <ul id="list" tabindex="-1"></ul>
+      <p id="empty" class="muted" hidden></p>
+    </section>
+  </main>
+  <script src="data.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id)
+    let todos = load('todos', samples.todos)
+    let filter = 'all'
+
+    const showError = (id, message) => {
+      $(id).textContent = message
+      $(id).hidden = !message
+    }
+
+    const make = (tag, className, text) => {
+      const node = document.createElement(tag)
+      node.className = className
+      if (text) node.textContent = text
+      return node
+    }
+
+    const makeRow = (todo) => {
+      const row = make('li', todo.completed ? 'todo completed' : 'todo')
+      const label = make('label', '')
+      const box = make('input', '')
+      box.type = 'checkbox'
+      box.id = `todo-${todo.id}`
+      box.checked = todo.completed
+      box.addEventListener('change', () => toggle(todo))
+      const text = make('span', 'text')
+      text.append(make('span', 'title', todo.title))
+      if (todo.dueDate) text.append(make('span', 'due muted', `截止日期：${todo.dueDate}`))
+      label.append(box, text)
+      const button = make('button', 'secondary', '刪除')
+      button.type = 'button'
+      button.setAttribute('aria-label', `刪除「${todo.title}」`)
+      button.addEventListener('click', () => {
+        showError('list-error', '')
+        remove(todo)
+        $('list').focus()
+      })
+      row.append(label, button)
+      return row
+    }
+
+    const render = () => {
+      const visible = todos
+        .filter((todo) => filter === 'all' || todo.completed === (filter === 'completed'))
+        .sort((a, b) => b.id - a.id)
+      const done = todos.filter((todo) => todo.completed).length
+      $('progress').textContent = `已完成 ${done} / 總共 ${todos.length} 項`
+      $('list').replaceChildren(...visible.map(makeRow))
+      $('empty').hidden = visible.length > 0
+      $('empty').textContent = todos.length ? '沒有符合篩選的待辦事項' : '目前沒有待辦事項'
+      document.querySelectorAll('[data-filter]').forEach((button) => {
+        button.setAttribute('aria-pressed', String(button.dataset.filter === filter))
+      })
+    }
+
+    const update = (next) => {
+      todos = next
+      save('todos', todos)
+      render()
+    }
+
+    const remove = (todo) => update(todos.filter((item) => item.id !== todo.id))
+
+    const toggle = (todo) => {
+      showError('list-error', '')
+      if (todo.deletedByOther) {
+        remove(todo)
+        showError('list-error', '這筆待辦已經被刪除')
+      } else {
+        update(todos.map((item) => (item.id === todo.id ? { ...item, completed: !item.completed } : item)))
+      }
+      const target = $(`todo-${todo.id}`) ?? $('list')
+      target.focus()
+    }
+
+    $('form').addEventListener('submit', (event) => {
+      event.preventDefault()
+      const title = $('title').value.trim()
+      const message = !title ? '請輸入待辦事項標題' : [...title].length > 100 ? '待辦事項標題最多 100 字' : ''
+      showError('title-error', message)
+      $('title').setAttribute('aria-invalid', String(Boolean(message)))
+      $('title').focus()
+      if (message) return
+      const id = load('lastId', 100) + 1
+      save('lastId', id)
+      update([...todos, { id, title, dueDate: $('dueDate').value, completed: false }])
+      $('form').reset()
+    })
+
+    document.querySelectorAll('[data-filter]').forEach((button) => {
+      button.addEventListener('click', () => {
+        filter = button.dataset.filter
+        showError('list-error', '')
+        render()
+      })
+    })
+
+    render()
+  </script>
+</body>
+</html>
