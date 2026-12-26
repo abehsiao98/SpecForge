@@ -6,11 +6,11 @@
 
 模板（init、.NET 與 Hono 的 core、Next.js 的 web）能用，由 real-run 驗證；`stacks/` 的寫法之後會重新設計，在那之前不改它。
 
-舊的 skill 全部刪掉了，`skills/` 只剩 `init`：`/specify`、`/build` 要等重寫好才能用。`/specify` 的 3 個有草稿，設計還沒給使用者確認。
+`/specify` 的 3 個 skill 重寫好了，還沒跑測試、使用者也還沒試跑。`/build` 的 7 個還沒寫，所以現在做得出規格和雛形，做不出成品。
 
 ## 順序
 
-1. 重寫 skill（C，下一節）：先 `/specify` 的 3 個，使用者看過才做 `/build` 的 7 個。
+1. 重寫 skill（C，下一節）：`/specify` 的 3 個跑完測試、使用者試跑過，才做 `/build` 的 7 個。
 2. 第一次整條試跑（E）：`/build` 寫完就跑。排在改 `stacks/` 之前，壞了才分得出是 skill 還是 stack 的問題。
 3. `init` 和 `.claude/skills/upgrade-stacks/` 改成 `skill-form-sop/` 的寫法。
 4. 重新設計 `stacks/` 的寫法：怎麼寫還沒討論。
@@ -26,7 +26,7 @@
 
 ### `/specify` 的 3 個
 
-`specify`、`write-acceptance-gherkin`、`draw-prototype`，加上共用的 `shared-rules/`。做到一半的需求單、草稿和例子在 `skill-temp/specify-group/`（不進版控）。
+剩下付費測試（使用者同意全部加起來最多 10 美元）和使用者試跑。需求單、設計和例子在 `skill-temp/specify-group/`（不進版控），試跑合格就刪掉。
 
 ### `/build` 的 7 個
 
@@ -52,7 +52,7 @@
 `write-interface-gherkin`
 - 驗收 Gherkin 的說明也要讀：「畫面」、「刪除」寫在 Feature 的說明，「原本」寫在 Rule 的說明，都不是 Rule。
 - 一條 Rule 只驗一個結果：只弄壞其中一個結果，這條 Rule 還可能會過，就再拆。
-- 一個 Example 恰好一個 `When`，後面的 `And` 不再做動作；驗收流程前面的步驟，改寫成 `Given` 裡已經完成的狀態。
+- 驗收 Gherkin 不用 Background 和 Scenario Outline；介面 Gherkin 要不要用、怎麼用，設計時一起定。
 - 每一條驗收規則和每一個「什麼沒有變」，至少有一端接住；不多加驗收沒要求的限制。看得到、按得到的由前端接，狀態和契約由 core 接，兩端都有責任的兩端都寫。
 - 拿掉一個功能時，別條規則的例子用到它的就換一個例子，規則不動；驗收 Gherkin 不會寫到這種，要自己找。
 - 模組照系統已有的功能分，都放不進去才新增，不照這一輪的名稱分。

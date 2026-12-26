@@ -21,6 +21,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者以 `init` �
 ## 程式在哪
 
 - `skills/`：plugin 的 skill，不含技術名稱；每個 skill 的測試在它自己的 `evals/`。`skills/init/scripts/init.ts` 建立專案。
+- `shared-rules/`：好幾個 skill 共用的規定（`docs/decisions.md`「skill」）。
 - `stacks/`：stack 模組，目錄即 registry（說明在 `stacks/registry.ts` 開頭）：`shared/` 是共用層，依領域分資料夾（語言在 `shared/languages/<語言>/`），`<端>/<id>/` 是各 stack 的 `stack.ts`、骨架與規範。版本寫死在這裡的精確版號，`init` 只照抄。
 - `scripts/`：維護這個 repo 用的檢查與實機驗證。
 - `skill-form-sop/`：建立、修改、重構 skill 用的 skill（維護者用，plugin 不載入）。`~/.claude/skills/skill-form-sop` 是連到這裡的資料夾連結，改這一份就生效；換電腦要重建連結。

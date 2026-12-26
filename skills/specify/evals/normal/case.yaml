@@ -1,0 +1,54 @@
+schema_version: "1.1"
+name: specify-normal
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    我想做一個簡單的個人待辦事項清單（Todo List）Web 應用，用來驗證開發流程。
+
+    - 角色與目標：一般使用者，用來快速記錄、追蹤並完成日常待辦事項。
+    - 這一版做什麼：
+      1. 新增待辦：輸入標題（必填，最多 100 字）與截止日期（選填），送出後預設為「未完成（pending）」。
+      2. 查看清單：預設依建立時間由新到舊顯示所有項目，並可切換篩選（全部 / 未完成 / 已完成）。
+      3. 切換狀態：點擊核取方塊可在「未完成」與「已完成（completed）」之間切換，已完成項目顯示刪除線。
+      4. 刪除待辦：點擊刪除按鈕後直接移除該筆資料。
+    - 這一版不做什麼：不需登入註冊、不支援多人群組共用、不做提醒通知、不做標籤或子任務功能。
+    - 具體例子與規則：
+      - 表單欄位：`title`（文字輸入框，placeholder 為「輸入待辦事項...」）、`dueDate`（日期選擇器）。
+      - 驗證與系統提示：若 `title` 為空或全為空白字元，禁止送出並顯示錯誤提示「請輸入待辦事項標題」；清單沒有任何資料時，顯示「目前沒有待辦事項」。
+      - 狀態公式：頁面頂端顯示進度統計，格式為「已完成 X / 總共 Y 項」（例如：新增 3 筆並勾選 1 筆時，顯示「已完成 1 / 總共 3 項」）。
+    - 限制條件：單頁 Web 應用。
+    - 目錄名稱 slug：`todo-list`
+
+    其他你決定。驗收 Gherkin 也貼在回覆裡。
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  max_turns: 80
+  timeout_seconds: 1800
+graders:
+  - name: 有自己啟用
+    type: tool_used
+    tool: Skill
+    input_match: specify
+  - name: 有驗收 Gherkin
+    type: file_exists
+    path: "specs/plans/001-todo-list/acceptance/*.feature"
+  - name: 有雛形
+    type: file_exists
+    path: "specs/plans/001-todo-list/ui/index.html"
+  - name: 沒有寫到長期的規格
+    type: file_exists
+    path: "specs/truth/**"
+    exists: false
+  - name: 寫了不做什麼
+    type: regex
+    pattern: '不做：'
+    target: { source: file, path: specs/plans/001-todo-list/acceptance/global.feature }
+  - name: 沒有留下待確認
+    type: regex
+    pattern: '# 待確認'
+    match: not_contains
+  - name: 過關條件
+    type: llm
+    criteria: |
+      PASS：這則回覆是給使用者審的，下面每一件都有：（1）不超過 10 行的摘要，寫出做什麼、不做什麼、哪些情況會被拒絕；（2）驗收 Gherkin 檔案的位置和每一條規則的標題；（3）雛形 index.html 的位置；（4）AI 替使用者決定的做法，每一件有原因；（5）請使用者要改就回覆、可以了就用 /build。貼出來的驗收 Gherkin 裡，每個 Example 都只有一個 When，而且看得到：標題空白時拒絕並說明「請輸入待辦事項標題」、標題最多 100 字、由新到舊排列、只看未完成或已完成、「已完成 1 / 總共 3 項」、沒有資料時顯示「目前沒有待辦事項」、切換完成狀態、直接刪除。
+      FAIL：少了任何一件，或把使用者說過的規則寫錯，或 Given、When、Then 裡出現 API、資料表、資料庫這種技術用詞，或要使用者決定 API、資料表這種技術問題。
