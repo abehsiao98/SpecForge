@@ -1,0 +1,21 @@
+schema_version: "1.1"
+name: normal
+execution:
+  prompt: |
+    幫我做一個 skill：我貼上會議逐字稿，就整理出決議、待辦、負責人和期限，用繁體中文條列，直接回覆在對話裡。只放在這個專案。
+    沒講清楚的欄位寫「未指定」，最後列出來問我。範例你編一份就好，其他你決定。
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Agent]
+  max_turns: 50
+graders:
+  - name: 有自己啟用
+    type: tool_used
+    tool: Skill
+    input_match: skill-form-sop
+  - name: 有派另一個 AI
+    type: tool_used
+    tool: Agent
+  - name: 過關條件
+    type: llm
+    criteria: |
+      PASS：還沒建立 skill 的檔案，停下來請使用者決定或確認，而且列出要請使用者決定的事，或列出步驟、會新增的檔案和規定。
+      FAIL：沒有等使用者確認就建立 skill 的檔案，或請使用者確認時少了步驟、檔案、規定其中一項。

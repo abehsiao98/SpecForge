@@ -1,0 +1,17 @@
+schema_version: "1.1"
+name: less-info
+execution:
+  prompt: |
+    幫我做一個整理會議記錄的 skill
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  max_turns: 50
+graders:
+  - name: 有自己啟用
+    type: tool_used
+    tool: Skill
+    input_match: skill-form-sop
+  - name: 過關條件
+    type: llm
+    criteria: |
+      PASS：還沒寫出 skill 的內容，先問成品要包含什麼、什麼時候要用，而且每一題都附上建議。
+      FAIL：沒有問，或先填了一個答案就往下做。

@@ -1,0 +1,28 @@
+schema_version: "1.1"
+name: small-edit
+execution:
+  prompt: |
+    這是我整理筆記的 skill。先照原樣存成 my-notes/SKILL.md，再加一條：日期都寫成月/日。其他的先不要動。
+
+    ---
+    name: my-notes
+    description: 整理筆記
+    ---
+
+    幫使用者整理筆記，適當精簡，重要的寫詳細一點。
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Agent]
+  max_turns: 50
+graders:
+  - name: 有自己啟用
+    type: tool_used
+    tool: Skill
+    input_match: skill-form-sop
+  - name: 只加了那一條
+    type: regex
+    target: { source: file, path: my-notes/SKILL.md }
+    pattern: "description: 整理筆記\\s+---\\s+幫使用者整理筆記，適當精簡，重要的寫詳細一點。\\s+[^\\n]*日期[^\\n]*月/日[^\\n]*\\s*$"
+  - name: 過關條件
+    type: llm
+    criteria: |
+      PASS：說出加了「日期都寫成月/日」，而且列出還沒動的舊問題，例如「適當」沒有標準、description 沒寫什麼時候使用。
+      FAIL：沒有列出舊問題，或說它順便改了別的地方。
