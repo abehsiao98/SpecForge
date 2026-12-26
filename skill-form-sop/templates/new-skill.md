@@ -25,7 +25,7 @@ description: {{purpose}}。{{when_to_use}}時使用。不用於{{out_of_scope}}�
 
 ## Phase 3 {{phase_3_name}}
 
-1. [LOAD] `rules/own/output.md`
+1. [LOAD] `rules/output.md`
 2. [CHOOSE] {{output}}是哪一種：
    - {{kind_a}}：[LOAD] `{{kind_a_path}}`
    - {{kind_b}}：[LOAD] `{{kind_b_path}}`

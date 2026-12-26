@@ -6,7 +6,7 @@
 - `rules/`：只寫規定，也就是怎樣才算做對
 - `templates/`：只寫格式，也就是長什麼樣子，每次要改的程式碼也放這裡
 - `scripts/`：只放直接執行、不用改的程式碼
-- `rules/own/output.md`：只放 [OUTPUT] 的規定，包含語氣
+- `rules/output.md`：只放 [OUTPUT] 的規定，包含語氣
 
 ## 怎麼拆 skill
 
@@ -32,6 +32,7 @@
 
 ## 存在哪裡
 
+- 這個 skill 自己的規定：直接放 `rules/`，不開子資料夾
 - 暫時檔案：放 `skill-temp/{{skill_name}}/`，最後要 [DELETE]
 - 給其他 skill 用的產物：專案規定過位置的照專案的，沒有的，存和讀都用 `skill-output/{{skill_name}}/{{topic}}.md`
 - 同一個 plugin 好幾個 skill 都要的規定，包含憲法：只放一份在 plugin 的 `shared-rules/`，用 `${CLAUDE_PLUGIN_ROOT}/shared-rules/` 開頭的位置讀

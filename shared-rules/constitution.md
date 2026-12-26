@@ -5,7 +5,6 @@
 - `SKILL.md`：步驟，從第一個 Phase 開始照順序做
 - `rules/`：規定，[LOAD] 之後每一條都要做到
 - `rules/shared/`：每個 skill 都一樣的規定
-- `rules/own/`：只有這個 skill 用的規定
 - `shared-rules/`：同一個 plugin 的 skill 共用的規定，放在 plugin 的根目錄，這次對話讀過就不用再讀
 - `templates/`：格式，只換掉變數，其他照抄
 - `scripts/`：程式，直接 [RUN]，不用讀內容

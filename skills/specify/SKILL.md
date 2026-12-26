@@ -60,7 +60,7 @@ description: 把使用者說的需求整理成驗收 Gherkin，有畫面時加�
 
 ## Phase 4 交給使用者審
 
-1. [LOAD] `rules/own/output.md`
+1. [LOAD] `rules/output.md`
 2. [CHECK] 審查摘要：對照每一條規定
 3. [SHOW] 審查摘要：照規定寫
 4. [ASK] 審查結果：可以了，還是要改哪裡

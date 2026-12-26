@@ -56,7 +56,7 @@ type Route = { phases: Set<Phase>; files: Set<string>; ends: boolean };
 
 const MAIN = "SKILL.md";
 const LAW = "rules/shared/constitution.md";
-const NOUNS = "rules/own/nouns.md";
+const NOUNS = "rules/nouns.md";
 const FOLDERS = ["rules", "templates", "scripts", "evals"];
 const SHARED = "${CLAUDE_PLUGIN_ROOT}/shared-rules/"; // 同一個 plugin 的 skill 共用的規定
 const HOME = fileURLToPath(new URL("..", import.meta.url)); // skill-form-sop 自己的資料夾
@@ -253,9 +253,9 @@ for (const original of copies) {
   else if (read(file).join("\n") !== readLines(path.join(HOME, original)).join("\n")) report(file, 0, "和 skill-form-sop 的不一樣，重新複製一份");
 }
 for (const file of listFiles("rules")) {
-  if (file.startsWith("rules/own/")) continue;
+  if (path.dirname(file) === "rules") continue;
   if (copies.includes(file) && plugin) report(file, 0, "同一個 plugin 只放一份，移到 shared-rules/");
-  else if (!copies.includes(file)) report(file, 0, "放錯地方，這個 skill 自己的規定放 rules/own/");
+  else if (!copies.includes(file)) report(file, 0, "放錯地方，這個 skill 自己的規定直接放 rules/，不開子資料夾");
 }
 
 for (const file of [...listFiles("rules"), ...listFiles("templates")]) {
@@ -423,7 +423,7 @@ function readLines(file: string): string[] {
   return fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "").trimEnd().split(/\r?\n/);
 }
 
-// 子資料夾裡的每個檔案，例如 rules/own/output.md
+// 子資料夾裡的每個檔案，例如 rules/output.md
 function listFiles(sub: string, root = folder): string[] {
   if (!fs.existsSync(path.join(root, sub))) return [];
   return fs

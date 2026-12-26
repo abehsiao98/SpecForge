@@ -9,7 +9,7 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP，也能
 
 ## Phase 1 判斷任務
 
-1. [LOAD] `rules/shared/constitution.md`、`rules/own/nouns.md`
+1. [LOAD] `rules/shared/constitution.md`、`rules/nouns.md`
 2. [FIND] 上次沒做完的工作：找 `skill-temp/`
 3. [IF] 這次要做的 skill 上次沒做完：
    - [READ] `skill-temp/{{job_name}}/`：每一個檔案
@@ -29,7 +29,7 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP，也能
 
 ## Phase 2 小改
 
-1. [LOAD] `rules/own/old-skill.md`、`rules/own/wording.md`、`rules/own/steps.md`、`rules/own/files.md`
+1. [LOAD] `rules/old-skill.md`、`rules/wording.md`、`rules/steps.md`、`rules/files.md`
 2. [IF] [OLD_SKILL] 在 `synced/` 或 `plugins/`：
    - [COPY] [OLD_SKILL] 到 `{{skill_path}}`
 3. [EDIT] `{{skill_path}}`：使用者指定的地方
@@ -42,7 +42,7 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP，也能
 
 ## Phase 3 盤點舊規則
 
-1. [LOAD] `rules/own/old-skill.md`、`rules/own/undecided.md`、`templates/old-rules.md`
+1. [LOAD] `rules/old-skill.md`、`rules/undecided.md`、`templates/old-rules.md`
 2. [IF] 沒有備份，或使用者要重新備份：
    - [WRITE] `skill-temp/{{job_name}}/.gitignore`：只寫一個 `*`
    - [COPY] [OLD_SKILL] 到 `skill-temp/{{job_name}}/backup/skills/`
@@ -59,7 +59,7 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP，也能
 
 ## Phase 4 確認需求
 
-1. [LOAD] `rules/own/requirements.md`、`templates/requirements.md`
+1. [LOAD] `rules/requirements.md`、`templates/requirements.md`
 2. [SHOW] [REQUIREMENTS]：照範本填
 3. [IF] [REQUIREMENTS] 或 [OLD_RULES] 有 [UNDECIDED]：
    - [ASK] [UNDECIDED]：每一件要怎麼決定
@@ -69,9 +69,9 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP，也能
 
 ## Phase 5 設計流程
 
-1. [LOAD] `rules/own/files.md`、`rules/own/phases.md`、`rules/own/steps.md`、`rules/own/wording.md`、`rules/own/tests.md`、`templates/design.md`、`templates/new-skill.md`
+1. [LOAD] `rules/files.md`、`rules/phases.md`、`rules/steps.md`、`rules/wording.md`、`rules/tests.md`、`templates/design.md`、`templates/new-skill.md`
 2. [IF] 重構：
-   - [LOAD] `rules/own/old-skill.md`
+   - [LOAD] `rules/old-skill.md`
 3. [IF] 還沒有這次的 [DESIGN]：
    - [WRITE] [DESIGN]：照範本從上到下填，每一條規定都寫出來
 4. [IF] 回頭來改 [DESIGN]：
@@ -81,7 +81,7 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP，也能
 
 ## Phase 6 問到完整
 
-1. [LOAD] `rules/shared/constitution.md`、`rules/own/undecided.md`
+1. [LOAD] `rules/shared/constitution.md`、`rules/undecided.md`
 2. [DELEGATE] 找 [DESIGN] 的漏洞：
    - [READ] [DESIGN]：每一行
    - [SHOW] 一張清單：拿 [EXAMPLE] 把 [DESIGN] 從頭走一遍，列出每一件 [UNDECIDED] 的事
@@ -99,7 +99,7 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP，也能
 
 ## Phase 7 寫成檔案
 
-1. [LOAD] `rules/own/wording.md`、`rules/own/files.md`、`templates/new-skill.md`、`templates/new-rules.md`
+1. [LOAD] `rules/wording.md`、`rules/files.md`、`templates/new-skill.md`、`templates/new-rules.md`
 2. [WRITE] `{{skill_path}}`：[DESIGN] 列出的每一個檔案
 3. [COPY] `${CLAUDE_SKILL_DIR}/rules/shared/constitution.md` 到 `{{law_path}}`
 4. [IF] 重構：
@@ -110,9 +110,9 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP，也能
 
 ## Phase 8 檢查
 
-1. [LOAD] `rules/own/wording.md`、`rules/own/phases.md`、`rules/own/steps.md`、`rules/own/files.md`
+1. [LOAD] `rules/wording.md`、`rules/phases.md`、`rules/steps.md`、`rules/files.md`
 2. [IF] 重構：
-   - [LOAD] `rules/own/old-skill.md`
+   - [LOAD] `rules/old-skill.md`
 3. [DELEGATE] 逐行檢查新 skill：
    - [READ] `{{skill_path}}`：每一個檔案
    - [SHOW] 有問題的每一行：對照每一條規定，附上行號和原因
@@ -128,7 +128,7 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP，也能
 
 ## Phase 9 測試
 
-1. [LOAD] `rules/own/tests.md`、`templates/new-test.yaml`、`templates/new-unrelated-test.yaml`
+1. [LOAD] `rules/tests.md`、`templates/new-test.yaml`、`templates/new-unrelated-test.yaml`
 2. [IF] 還沒有 `{{skill_path}}/evals/`：
    - [WRITE] `{{skill_path}}/evals/{{test_name}}/case.yaml`：[DESIGN] 的每一句測試，照範本填
 3. [IF] 測試寫錯，或和改過的 skill 對不上：
@@ -150,7 +150,7 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP，也能
 
 ## Phase 10 試跑
 
-1. [LOAD] `rules/shared/constitution.md`、`rules/own/trial.md`
+1. [LOAD] `rules/shared/constitution.md`、`rules/trial.md`
 2. [IF] [OLD_SKILL] 在 `synced/` 或 `plugins/`：
    - [ASK] [OLD_SKILL]：請使用者停用，兩份同時在會測不準
 3. [SHOW] 試跑時會停下來幾次：每次問什麼
