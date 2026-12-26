@@ -8,7 +8,16 @@
 - `scripts/`：只放直接執行、不用改的程式碼
 - `rules/own/output.md`：只放 [OUTPUT] 的規定，包含語氣
 
-## 怎麼拆
+## 怎麼拆 skill
+
+- 一個 skill：只負責一件事，以後要改這件事，只動這一個 skill
+- 每次都要一起改的事：放在同一個 skill
+- skill 之間：只用檔案交接，位置和格式固定，不提對方怎麼做
+- 叫別的 skill 的主流程：只排順序和跟使用者說話，要多做一段，就加一個 skill 和一行 [CALL]
+- 以後可能的修改：做好幾個 skill 時想五個，寫進 [DESIGN]，有一個要動到兩個地方就重拆
+- 使用者不會直接叫的 skill：開頭加 `user-invocable: false`
+
+## 怎麼拆檔案
 
 - 一個檔案：只負責一件事，要不要拆看職責，不看長短
 - 一句話講得完的格式：寫成規定，不做範本
@@ -24,4 +33,6 @@
 ## 存在哪裡
 
 - 暫時檔案：放 `skill-temp/{{skill_name}}/`，最後要 [DELETE]
-- 給其他 skill 用的產物：存和讀都用 `skill-output/{{skill_name}}/{{topic}}.md`
+- 給其他 skill 用的產物：專案規定過位置的照專案的，沒有的，存和讀都用 `skill-output/{{skill_name}}/{{topic}}.md`
+- 同一個 plugin 好幾個 skill 都要的規定，包含憲法：只放一份在 plugin 的 `shared-rules/`，用 `${CLAUDE_PLUGIN_ROOT}/shared-rules/` 開頭的位置讀
+- 不在 plugin 裡的憲法：放 `rules/shared/constitution.md`，每個 skill 各一份

@@ -1,5 +1,5 @@
 schema_version: "1.1"
-name: small-edit
+name: skill-form-sop-small-edit
 execution:
   prompt: |
     這是我整理筆記的 skill。先照原樣存成 my-notes/SKILL.md，再加一條：日期都寫成月/日。其他的先不要動。

@@ -16,3 +16,6 @@ obj/
 
 # plugin eval 每次執行的輸出（claude plugin eval）
 evals/results/
+
+# skill-form-sop 做到一半的暫存，裡面有舊 skill 的整份備份
+skill-temp/

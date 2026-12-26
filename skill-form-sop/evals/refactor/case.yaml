@@ -1,5 +1,5 @@
 schema_version: "1.1"
-name: refactor
+name: skill-form-sop-refactor
 execution:
   prompt: |
     這是我的客服 skill，寫得很亂。先照原樣存成 customer-service/SKILL.md，再幫我重構。

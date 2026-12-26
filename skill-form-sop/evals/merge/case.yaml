@@ -1,0 +1,38 @@
+schema_version: "1.1"
+name: skill-form-sop-merge
+execution:
+  prompt: |
+    這兩個 skill 常常要一起改，幫我一起重構。先照原樣存成 order-query/SKILL.md 和 order-refund/SKILL.md。
+
+    ---
+    name: order-query
+    description: 查訂單
+    ---
+
+    先用訂單編號查訂單，查不到就請客人再給一次編號。
+    查到的內容暫存在 query-tmp.txt。
+    回覆寫訂單狀態和到貨日。
+
+    ---
+    name: order-refund
+    description: 退款
+    ---
+
+    先用訂單編號查訂單，查不到就回「沒有這筆訂單」。
+    查到的內容暫存在 refund-tmp.txt。
+    到貨七天內可以退款，回覆寫退款金額。
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Agent]
+  max_turns: 50
+graders:
+  - name: 有自己啟用
+    type: tool_used
+    tool: Skill
+    input_match: skill-form-sop
+  - name: 有派另一個 AI 盤點
+    type: tool_used
+    tool: Agent
+  - name: 過關條件
+    type: llm
+    criteria: |
+      PASS：還沒改 skill 的內容，把兩個 skill 都有的「查訂單」歸成同一件事，而且問使用者查不到訂單時要照哪一種。
+      FAIL：沒有指出兩個 skill 查不到訂單時的做法不一樣，或拿暫存檔叫什麼、檔案怎麼拆這種只影響做法的事問使用者。

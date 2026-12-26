@@ -1,19 +1,21 @@
 ---
 name: skill-form-sop
-description: 建立、修改或重構 skill，寫成固定格式的 SOP。使用者要寫、改、整理或重構任何 skill，或說某個 skill 以後要怎麼做時使用，只改一行也要用。不用於只供查詢、不用做出東西的 skill。
+description: 建立、修改或重構 skill，寫成固定格式的 SOP，也能把好幾個 skill 一起重新拆分。使用者要寫、改、整理、合併、拆分或重構任何 skill，或說某個 skill 以後要怎麼做時使用，只改一行也要用。不用於只供查詢、不用做出東西的 skill。
 ---
 
 # SOP
 
+對話壓縮過之後：讀過的規定已經不在了，先重讀第一個 Phase 和目前這個 Phase [LOAD] 的檔案，再接著做
+
 ## Phase 1 判斷任務
 
 1. [LOAD] `rules/shared/constitution.md`、`rules/own/nouns.md`
-2. [FIND] 上次沒做完的 skill：找 `skill-temp/`
+2. [FIND] 上次沒做完的工作：找 `skill-temp/`
 3. [IF] 這次要做的 skill 上次沒做完：
-   - [READ] `skill-temp/{{skill_name}}/`：每一個檔案
+   - [READ] `skill-temp/{{job_name}}/`：每一個檔案
    - [ASK] 上次留下的檔案：接著做、照備份重來，還是重新備份
-4. [FIND] 名稱或用途相近的 skill：找 `.claude/skills/`、`~/.claude/skills/`、`~/.claude/plugins/`
-5. [IF] 使用者要改的 skill 找不到，或有好幾份：
+4. [FIND] 名稱或用途相近的 skill：找專案的 `skills/`、`.claude/skills/`、`~/.claude/skills/`、`~/.claude/plugins/`
+5. [IF] 使用者要改的 skill 找不到，或同一個有好幾份：
    - [ASK] [OLD_SKILL]：是哪一份，附上找過的位置
 6. [CHOOSE] 這次是哪一種：
    - 接著檢查（[DESIGN] 的檔案都寫好了）：[GOTO]「檢查」
@@ -21,7 +23,7 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP。使用
    - 接著設計（已經有 [REQUIREMENTS]）：[GOTO]「設計流程」
    - 接著確認（只有 [OLD_RULES]）：[GOTO]「確認需求」
    - 小改（說得出要改哪裡）：[GOTO]「小改」
-   - 重構（要整份重寫，或照備份重來）：[GOTO]「盤點舊規則」
+   - 重構（要整份重寫、合併或重新拆分，或照備份重來）：[GOTO]「盤點舊規則」
    - 建立（沒有現成的 skill）：[GOTO]「確認需求」
    - 不適合（只供查詢，不用做出東西）：[END]
 
@@ -31,7 +33,7 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP。使用
 2. [IF] [OLD_SKILL] 在 `synced/` 或 `plugins/`：
    - [COPY] [OLD_SKILL] 到 `{{skill_path}}`
 3. [EDIT] `{{skill_path}}`：使用者指定的地方
-4. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/check.mjs" "{{skill_path}}"`
+4. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/check.ts" "{{skill_path}}"`
 5. [CHECK] 改到的每一行：對照每一條規定
 6. [SHOW] 改了哪幾行：附上還沒動的舊問題
 7. [CHOOSE] 有沒有留下來的測試：
@@ -40,17 +42,20 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP。使用
 
 ## Phase 3 盤點舊規則
 
-1. [LOAD] `rules/own/old-skill.md`、`rules/own/undecided.md`
+1. [LOAD] `rules/own/old-skill.md`、`rules/own/undecided.md`、`templates/old-rules.md`
 2. [IF] 沒有備份，或使用者要重新備份：
-   - [COPY] [OLD_SKILL] 到 `skill-temp/{{skill_name}}/backup/`
+   - [WRITE] `skill-temp/{{job_name}}/.gitignore`：只寫一個 `*`
+   - [COPY] [OLD_SKILL] 到 `skill-temp/{{job_name}}/backup/skills/`
+   - [WRITE] `skill-temp/{{job_name}}/backup/.claude-plugin/plugin.json`：只寫 `name`
 3. [DELEGATE] 盤點 [OLD_SKILL]：
-   - [READ] `skill-temp/{{skill_name}}/backup/`：每一個檔案
-   - [FIND] 會用到 [OLD_SKILL] 的其他 skill：用到哪些檔案和產物
+   - [READ] `skill-temp/{{job_name}}/backup/skills/`：[OLD_SKILL] 的每一個檔案
+   - [FIND] 會用到 [OLD_SKILL] 的其他檔案：用到哪些檔案和產物
    - [FIND] [OLD_SKILL] 提到的檔案、工具和指令：還在不在
-   - [WRITE] [OLD_RULES]：每一條舊規則，和其他 skill 會用到的檔案
+   - [WRITE] [OLD_RULES]：每一條舊規則，照範本分到它的概念底下
    - [CHECK] [OLD_RULES]：對照備份的每一行
 4. [READ] [OLD_RULES]：每一條
-5. [GOTO]「確認需求」
+5. [SHOW] 每一個概念：散在哪幾個 skill，附上重複、矛盾和沒有用到的舊規則
+6. [GOTO]「確認需求」
 
 ## Phase 4 確認需求
 
@@ -64,7 +69,7 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP。使用
 
 ## Phase 5 設計流程
 
-1. [LOAD] `rules/own/phases.md`、`rules/own/steps.md`、`rules/own/files.md`、`rules/own/wording.md`、`templates/design.md`、`templates/new-skill.md`
+1. [LOAD] `rules/own/files.md`、`rules/own/phases.md`、`rules/own/steps.md`、`rules/own/wording.md`、`rules/own/tests.md`、`templates/design.md`、`templates/new-skill.md`
 2. [IF] 重構：
    - [LOAD] `rules/own/old-skill.md`
 3. [IF] 還沒有這次的 [DESIGN]：
@@ -87,7 +92,7 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP。使用
    - [EDIT] [REQUIREMENTS]：加上使用者的答案
    - [EDIT] [DESIGN]：把使用者的答案改進對應的步驟和規定
    - [GOTO]「問到完整」
-5. [CONFIRM] [DESIGN]：列出每個 Phase、會動到的檔案、每一條規定和出處、合併或改寫或刪掉的舊規則
+5. [CONFIRM] [DESIGN]：列出每個 skill 的 Phase、會動到的檔案、每一條規定和出處、合併或改寫或刪掉的舊規則、以後可能的修改各動哪裡、AI 決定的做法、每一句測試、測試最多花多少
 6. [IF] 使用者要改：
    - [GOTO]「設計流程」
 7. [GOTO]「寫成檔案」
@@ -96,9 +101,10 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP。使用
 
 1. [LOAD] `rules/own/wording.md`、`rules/own/files.md`、`templates/new-skill.md`、`templates/new-rules.md`
 2. [WRITE] `{{skill_path}}`：[DESIGN] 列出的每一個檔案
-3. [COPY] `${CLAUDE_SKILL_DIR}/rules/shared/` 到 `{{skill_path}}/rules/shared/`
+3. [COPY] `${CLAUDE_SKILL_DIR}/rules/shared/constitution.md` 到 `{{law_path}}`
 4. [IF] 重構：
-   - [DELETE] `{{skill_path}}/{{old_file}}`：[DESIGN] 標成刪除的才刪
+   - [EDIT] `{{caller_path}}`：[DESIGN] 列出的每一個
+   - [DELETE] `{{old_path}}/{{old_file}}`：[DESIGN] 標成刪除的才刪
 5. [CHECK] 寫好的檔案：對照 [DESIGN] 的每一項
 6. [GOTO]「檢查」
 
@@ -112,7 +118,7 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP。使用
    - [SHOW] 有問題的每一行：對照每一條規定，附上行號和原因
 4. [CHECK] 新 skill：對照回報的每一個問題
 5. [SHOW] 回報的每一個問題：改成什麼，沒改的寫原因
-6. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/check.mjs" "{{skill_path}}"`
+6. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/check.ts" "{{skill_path}}"`
 7. [CHECK] 新 skill：對照腳本列出的每一個問題
 8. [IF] 有做範本：
    - [CHECK] 範本：填回 [EXAMPLE] 的內容，對照 [EXAMPLE]
@@ -124,18 +130,22 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP。使用
 
 1. [LOAD] `rules/own/tests.md`、`templates/new-test.yaml`、`templates/new-unrelated-test.yaml`
 2. [IF] 還沒有 `{{skill_path}}/evals/`：
-   - [WRITE] `{{skill_path}}/evals/{{test_name}}/case.yaml`：三句各寫一份，照範本填
+   - [WRITE] `{{skill_path}}/evals/{{test_name}}/case.yaml`：[DESIGN] 的每一句測試，照範本填
 3. [IF] 測試寫錯，或和改過的 skill 對不上：
    - [EDIT] `{{skill_path}}/evals/`：只改這次有問題的地方
-4. [CONFIRM] 三句測試：列出每一句和過關條件，說明會用到額度
-5. [RUN] `claude plugin eval "{{skill_path}}" --runs 3 -j 6 --model sonnet --allow-tools Write Edit --trust-plugin --no-publish --output-dir "skill-temp/{{skill_name}}/results/"`
-6. [READ] `skill-temp/{{skill_name}}/results/aggregate-result.json`：成品在 `evidence`
-7. [SHOW] 每一句的結果：有 skill 和沒有 skill 各過幾次，附上 `normal` 的成品
-8. [CHOOSE] 結果是哪一種：
+4. [IF] 使用者還沒同意花費，或同意的已經用完：
+   - [CONFIRM] 測試的花費：跑幾次對話、最多花多少
+5. [RUN] `claude plugin eval "{{test_root}}" --case "{{skill_name}}-*" --ablation {{ablation}} --runs 3 -j 6 --model sonnet --allow-tools Write Edit --max-cost-usd {{budget_left}} --trust-plugin --no-publish --output-dir "skill-temp/{{job_name}}/results/{{skill_name}}/"`
+6. [IF] 重構，而且舊版還沒跑過這些測試：
+   - [COPY] `{{skill_path}}/evals/` 到 `skill-temp/{{job_name}}/backup/new-evals/{{skill_name}}/`
+   - [RUN] `claude plugin eval "skill-temp/{{job_name}}/backup/" --eval-dir new-evals --case "{{skill_name}}-*" --ablation none --runs 3 -j 6 --model sonnet --allow-tools Write Edit --max-cost-usd {{budget_left}} --trust-plugin --no-publish --output-dir "skill-temp/{{job_name}}/old-results/{{skill_name}}/"`
+7. [READ] `skill-temp/{{job_name}}/results/`、`skill-temp/{{job_name}}/old-results/`：每一份 `aggregate-result.json`，成品在 `evidence`
+8. [SHOW] 每一句的結果：新版、舊版和沒有 skill 時各過幾次，附上每一邊 `normal` 的成品
+9. [CHOOSE] 結果是哪一種：
    - 測試寫錯：[GOTO]「測試」
    - 小改後都過了，或不用測：[GOTO]「收尾」
    - 小改後有沒過的：[GOTO]「小改」
-   - 有沒過的：[GOTO]「設計流程」
+   - 有沒過的，或比舊版差：[GOTO]「設計流程」
    - 都過了，或不用測：[GOTO]「試跑」
 
 ## Phase 10 試跑
@@ -156,8 +166,8 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP。使用
 
 1. [IF] [OLD_SKILL] 在 `synced/` 或 `plugins/`，而且還沒停用：
    - [ASK] [OLD_SKILL]：請使用者停用，兩份會同時載入
-2. [IF] 這次有建立 `skill-temp/{{skill_name}}/`：
-   - [DELETE] `skill-temp/{{skill_name}}/`
+2. [IF] 這次有建立 `skill-temp/{{job_name}}/`：
+   - [DELETE] `skill-temp/{{job_name}}/`
 3. [CHECK] 留下的檔案：對照 [OUTPUT]，沒有多的
 4. [SHOW] 完成的檔案：列出放在哪裡
 5. [END]

@@ -4,23 +4,51 @@
 
 ## 現在在哪
 
-框架已寫出：init、`/specify`、`/build` 與內部 skill，以及 .NET 與 Hono 的 core、Next.js 的 web 的模板。模板由 real-run 驗證；skill 的端到端要到 E 才驗。第 1 次試跑（原版 aixbdd）的問題已修進定案。模板收尾做到一半先停，現在要和使用者討論審視 skill 的 skill。
+框架已寫出：init、`/specify`、`/build` 與內部 skill，以及 .NET 與 Hono 的 core、Next.js 的 web 的模板。模板由 real-run 驗證；skill 的端到端要到 E 才驗。第 1 次試跑（原版 aixbdd）的問題已修進定案。模板收尾做到一半先停，現在在重構 `skills/`：做這件事用的 `skill-form-sop/` 已經改好，拆成哪些 skill 等使用者確認。
 
 ## 順序
 
-1. 審視 skill 的 skill：和使用者討論怎麼做（下一節）。
-2. 其餘的先後在那時一起定（「待決定」第 3 項）。目前排的是模板收尾（G）→ pipeline 合併（C）→ 第 2 次試跑（E）→ 更新技術（H）→ E 之後的工作。
+1. 重構 `skills/`（下一節），pipeline 合併（C）的內容一起做。
+2. 其餘的先後還沒定（「待決定」第 3 項）。目前排的是模板收尾（G）→ 第 2 次試跑（E）→ 更新技術（H）→ E 之後的工作。
 
 括號裡的字母是使用者常用的代號；沒列出的字母是已經做完的工作。
 
-## 審視 skill 的 skill
+## 重構 `skills/`
 
-使用者要一支審視 skill 寫得夠不夠好的 skill（原文在 `intent.md`「下一階段的方向」）。怎麼做還沒定，要和使用者討論的：
+把 `skills/` 的概念抽出來，照職責重新拆（原文在 `intent.md`「拆 skill 的方式」）。用 `skill-form-sop/` 做，怎麼拆照它的 `rules/own/files.md`。
 
-- 審哪些：原文是「審視現有專案的 skill」，指這個 repo 的 `skills/`，還是也包含 stack 規範？`intent.md` 的 todo「stack 寫法不夠好懂」還沒有對應的工作。
-- 放哪：像 upgrade-stacks 一樣放 `.claude/skills/`、不隨 plugin 出貨，還是放 `skills/`？
-- 審視的標準：現在是 `docs/skill-template.md`，但它跟現況與定案都有對不上的地方（還列著 C 要刪的 skill；提到 `STANDARDS.md`，目錄契約裡卻沒有）。skill 的憲法定了以後兩者怎麼分工，憲法要不要隨 plugin 出貨（AI 跑 skill 時要讀它）。
-- 「待決定」第 1、2、4 項。
+**拆法等使用者確認。** 提案是 13 個：
+
+| skill | 只負責 | 內容來自 |
+| --- | --- | --- |
+| `init` | 建立專案 | 不變 |
+| `specify` | 排需求的順序、請使用者審 | specify |
+| `write-spec` | 規格 | write-spec |
+| `write-acceptance-gherkin` | 使用者審的驗收 Gherkin | spec-by-example |
+| `draw-prototype` | UI 雛形 | ui-plan |
+| `build` | 排建置的順序、續跑、中途的問題、收尾報告 | build、system-analysis、tasks、truth-delta、implement 的排程 |
+| `choose-technology` | 需要新技術時提出選項 | technical-research |
+| `design-data` | 資料模型 | data-plan |
+| `design-api` | API 契約 | api-plan |
+| `write-interface-gherkin` | 每一端的 Gherkin 與 DSL | dsl-refine、gherkin-and-dsl |
+| `write-tests` | 測試程式 | implement 的測試層、bdd 的紅 |
+| `review-tests` | 另開的 Claude 審測試 | implement 的審測試 |
+| `write-code` | 產品碼 | implement 的產品碼、bdd 的綠與重構 |
+
+- 共用的規定放 `shared-rules/`：憲法、檔案放哪、怎麼問使用者（含 clarify）、Gherkin 怎麼寫。
+- `constitution` 刪掉：沒有 skill 叫它，使用者也看不到；要改專案規範，直接請 Claude 改 `.claude/constitution/`。
+
+確認拆法時一起定的寫法：
+- 主檔只寫步驟，規定做到那一步才載入。
+- 步驟用 `[動詞]` 標記，意思寫在憲法。
+- skill 遵守的那份叫憲法，`.claude/constitution/` 一律叫專案規範，才不會混淆。
+
+確認之後：
+1. 改寫 `decisions.md` 的「skill」：13 支的清單、版型、「不採用主檔只做導航」。
+2. 照 SOP 重寫，先做 `/specify` 這一條的 4 個給使用者看，再做 `/build` 這一條的 8 個。C 的內容與 `feedback.md` 的 F4～F9 一起修。
+3. 刪掉 `docs/skill-template.md` 與 `skills/_shared/`；`scripts/check-skills.ts` 改認 `shared-rules/`。
+
+stack 規範（`stacks/**/rules/`）不是 skill，不適用這套格式；`intent.md` 的 todo「stack 寫法不夠好懂」還沒有對應的工作。
 
 ## 模板收尾（G）
 
@@ -47,7 +75,7 @@
 
 ## pipeline 合併（C）
 
-讓 skill 符合 `decisions.md` 的「使用者流程」與「驗證關卡」。現在的 skill 還不一樣的地方：
+讓 skill 符合 `decisions.md` 的「使用者流程」與「驗證關卡」。重構 `skills/` 時一起做，skill 的名稱與數量以確認後的拆法為準。現在的 skill 還不一樣的地方：
 
 - 18 支併成 13 支：刪 truth-delta；bdd、tasks 併進 implement；gherkin-and-dsl 併進 dsl-refine（稽核腳本跟著搬，驗證指令的路徑一起改）；clarify 的提問程序與版型併進 `_shared/clarify-and-gaps.md`，各 skill 改成照它直接問。
 - truth 改了什麼改用 git diff 算：`/build` 開頭記 base commit，續跑看 diff 與測試結果；收尾的白話報告列出這一輪改了哪些規格、`just audit` 與 `just migration-report <base>`。
@@ -95,17 +123,12 @@ E 之後第一次用 `.claude/skills/upgrade-stacks/`，評估兩個先不升的
 
 | # | 項目 | 現況 | 何時決定 |
 | --- | --- | --- | --- |
-| 1 | skill 的寫法 | 意圖原文（2026-12-14）寫主檔只做導航、按需載入；2026-12-20 的方向也要主流程＋子 skill 按需載入、所有 skill 遵守同一份憲法。定案是沿用兩種版型、不採用只做導航。決定前照定案 | 討論審視 skill 時 |
-| 2 | 步驟的動詞 | 2026-12-20 想討論把 `ref/` 的步驟標記（READ／THINK／WRITE／DELEGATE）的意思寫進憲法；定案是不用標記、步驟用動詞開頭 | 討論審視 skill 時 |
-| 3 | 審視 skill 之後的先後 | 目前的順序見「順序」。使用者說過先把驗證做乾淨、記下回饋，再做審視 skill；意圖原文寫 skill 的拆分搭配實戰逐步收斂，pipeline 合併（C，大改 skill）卻排在第 2 次試跑（E）之前 | 討論審視 skill 時 |
-| 4 | skill 憲法的名字 | 產品已有 `constitution`（專案規範，`.claude/constitution/`），skill 的憲法要另取名字才不會混淆 | 討論審視 skill 時 |
+| 3 | 重構 `skills/` 之後的先後 | 目前的順序見「順序」 | 重構做完時 |
 | 5 | 驗收 Gherkin 要不要升級成長期保留、可執行的規格 | 留在每輪的 plan，不再維護 | E 時觀察 |
 | 6 | 使用者怎麼改專案規範（constitution） | 內部 skill、不在選單；先假設用自然語言請 Claude 改 | E 之後 |
 | 7 | 產品碼 refactor 要不要加獨立的 review subagent | 刻意不做；機器檢查＋契約 lint hook 先頂 | E 時觀察，品質不足再加 |
-| 8 | system-analysis 的 Wave 調度要不要簡化 | 單人、端固定、data→api→ui 近乎固定，卻保留動態 Wave、plan.md 中介與回追；可能簡化成固定管線或併入 build（大，架構面） | E 之後 |
 | 9 | mobile 何時加入、用什麼測試工具 | 要支援，還沒做 | E 之後 |
 | 10 | skill 的 `allowed-tools` 隔離與模型分級 | 規劃：「另開一個 Claude 審查測試」改成 plugin subagent `agents/test-dsl-reviewer.md`，審查標準只寫一處、工具限唯讀；模型分級在 `/build` 執行期派 subagent 時決定 | E 之後 |
-| 11 | constitution skill 的份量 | 只在 init 放 README，卻維護 SKILL、2 條 rule 與各 skill 的讀取步驟 | 要用時再長 |
 | 12 | UI 品質的視覺閉環（Playwright 截圖＋多模態比對） | 現在讀 `ui/*.html` 與原始碼比對，web 跑 Playwright 功能測試 | UI 品質成痛點時 |
 | 13 | 長期發布方式 | 只用 `claude --plugin-dir` 測試；正式要走本機 marketplace 還是 git 託管，未定 | MVP 完成後 |
 | 14 | 部署 | 每個要上線的系統都要，要先由使用者決定。要一起定的：CI 與 Dockerfile；正式環境的 migration（現在只在開發環境套用，第一次上線時資料表不會建立）；Hono core 在正式環境怎麼跑（開發與測試期由 Node 直接執行 TS，骨架的 `start` 暫時也直接跑 TS）；在 proxy 後面怎麼拿到真實的 client IP 與追蹤編號（security.md §0），拿到之後限流改成依 IP 計算（現在整台共用一個額度，一個人灌流量就會擋住所有人）；web 伺服器先取資料時，core 看到的是 web 伺服器的 IP，改成依 IP 限流時 web 要把使用者的 IP 帶給 core；web 伺服器呼叫 core 的位址可能和瀏覽器不同（內網位址），現在兩邊共用 `NEXT_PUBLIC_API_BASE_URL`；TLS 與 HSTS；正式環境的映像要不要做漏洞掃描；資料庫備份；log 送到哪裡、出錯時誰會知道；core 前面若放連線池（例如 PgBouncer），Hono 以連線參數送出的 `statement_timeout` 預設會被拒絕連線，到時改由資料庫角色或連線池的設定處理。.NET 從機器的時區資料找業務時區，映像要帶時區資料（Alpine 與 chiseled 映像預設沒有）；缺了 core 會拒絕啟動並說明原因 | E 之後、第一次上線前 |

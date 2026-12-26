@@ -23,12 +23,14 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者以 `init` �
 - `skills/`：plugin 的 skill，不含技術名稱。`skills/init/scripts/init.ts` 建立專案。
 - `stacks/`：stack 模組，目錄即 registry（說明在 `stacks/registry.ts` 開頭）：`shared/` 是共用層，依領域分資料夾（語言在 `shared/languages/<語言>/`），`<端>/<id>/` 是各 stack 的 `stack.ts`、骨架與規範。版本寫死在這裡的精確版號，`init` 只照抄。
 - `hooks/`：plugin 的 hook（說明在 `hooks/README.md`）。`evals/`：skill 的行為測試。
+- `skill-form-sop/`：建立、修改、重構 skill 用的 skill（維護者用，plugin 不載入）。`~/.claude/skills/skill-form-sop` 是連到這裡的資料夾連結，改這一份就生效；換電腦要重建連結。
 - `.claude/skills/upgrade-stacks/`：維護者更新 stack 版本或技術的 skill（不隨 plugin 出貨；只有它會改 stack 寫死的版本）。
 - `ref/`：使用者放的參考素材（aixbdd 原版 skill），只供參考，不進版控。
 
 ## 驗證
 
 - 靜態：`node --test "scripts/*.test.ts" "skills/gherkin-and-dsl/scripts/*.test.ts"`、`node scripts/check-skills.ts` 與 `node scripts/check-registry.ts`。
+- 用 `skill-form-sop/` 寫好的 skill，和改過的 `skill-form-sop/` 自己：`node skill-form-sop/scripts/check.ts <skill 的資料夾>`。
 - 實機：`node scripts/real-run.ts [--core <id>]`（需要網路與 Docker）：每個 core 各建一個全新專案，init 全綠、專案裡的 `just check` 綠、git 乾淨，而且第一個 commit 只有 init 寫的檔案與 lockfile，才算模板沒壞。接著加入固定的探測（`scripts/probe/` 的契約與 `stacks/core/<id>/probe/` 的實作），`just check` 再綠一次，起 core 送探測的輸入，每個都要照契約回應。每個 core 只留最新的一個專案。
 - skill 大改後：`claude plugin eval . --scaffold --runs 1 --ablation none --allow-tools Write Edit --max-cost-usd <上限> --no-publish`（`evals/` 的 2 個 case；`evals/results/` 不進版控）。
 
