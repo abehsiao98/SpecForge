@@ -11,6 +11,7 @@
 
 - 備份的範圍：在 plugin 裡的，整個 `skills/` 都備份，有 `shared-rules/` 就放到 `backup/shared-rules/`，測舊版時才叫得到其他 skill
 - `plugin.json` 的 `name`：在 plugin 裡的寫原本的名稱，其他的寫 `old`，少了這個檔案，測舊版時會載入新版
+- 備份裡的 `evals/`：改名成 `old-evals/`，不然測新版時會連舊的測試一起跑
 
 ## 怎麼盤點
 
