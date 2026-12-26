@@ -6,11 +6,11 @@
 
 模板（init、.NET 與 Hono 的 core、Next.js 的 web）能用，由 real-run 驗證；`stacks/` 的寫法之後會重新設計，在那之前不改它。
 
-`/specify` 的 3 個 skill 重寫好了，還沒跑測試、使用者也還沒試跑。`/build` 的 7 個還沒寫，所以現在做得出規格和雛形，做不出成品。
+`/specify` 的 3 個 skill 重寫好了，測試也都過了（7 句各 3 次），使用者還沒試跑。`/build` 的 7 個還沒寫，所以現在做得出規格和雛形，做不出成品。
 
 ## 順序
 
-1. 重寫 skill（C，下一節）：`/specify` 的 3 個跑完測試、使用者試跑過，才做 `/build` 的 7 個。
+1. 重寫 skill（C，下一節）：`/specify` 的 3 個使用者試跑過，才做 `/build` 的 7 個。
 2. 第一次整條試跑（E）：`/build` 寫完就跑。排在改 `stacks/` 之前，壞了才分得出是 skill 還是 stack 的問題。
 3. `init` 和 `.claude/skills/upgrade-stacks/` 改成 `skill-form-sop/` 的寫法。
 4. 重新設計 `stacks/` 的寫法：怎麼寫還沒討論。
@@ -26,7 +26,7 @@
 
 ### `/specify` 的 3 個
 
-剩下付費測試（使用者同意全部加起來最多 10 美元）和使用者試跑。需求單、設計和例子在 `skill-temp/specify-group/`（不進版控），試跑合格就刪掉。
+剩下使用者試跑。試跑後改了 skill 就再跑測試：使用者同意的額度全部加起來 10 美元，已經用了 6.03 美元。需求單、設計和例子在 `skill-temp/specify-group/`（不進版控），試跑合格就刪掉。
 
 ### `/build` 的 7 個
 

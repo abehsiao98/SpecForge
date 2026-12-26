@@ -13,7 +13,7 @@ user-invocable: false
 1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/constitution.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/places.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/gherkin.md`、`rules/own/acceptance.md`、`templates/acceptance.feature`
 2. [FIND] 這一輪要改掉或刪掉的舊規則：找以前的輪的 `acceptance/`，用最後寫到它的那一份
 3. [IF] 這一輪已經有驗收 Gherkin：
-   - [EDIT] `specs/plans/{{round}}/acceptance/`：使用者說要加的、要改的、要拿掉的，和回答過的每一題
+   - [EDIT] `specs/plans/{{round}}/acceptance/`：使用者說要加的、要改的、要拿掉的，回答過的每一題，和 AI 決定、會影響結果的做法
 4. [IF] 這一輪還沒有驗收 Gherkin：
    - [WRITE] `specs/plans/{{round}}/acceptance/`：照範本填
 5. [CHECK] 每一份 feature：對照使用者說的每一句和每一條規定

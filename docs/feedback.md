@@ -28,6 +28,14 @@
 - 影響：.NET core 的資料與 DBML 對不上。
 - 修法：改存 `ContractEnums` 的字串；只在資料庫用的列舉，值照 DBML 寫。單獨改、單獨審（`plan.md` 模板收尾第 2 項）。
 
+### F4 `skill-form-sop` 的備份會被當成測試一起跑
+
+- 現象：`claude plugin eval` 會找 plugin 資料夾底下每一個 `skills/<名稱>/evals/`，`skill-temp/` 裡的備份也算，`.gitignore` 擋不住。重構 plugin 的 skill 時，備份裡同名的舊測試會跟著跑。
+- 在哪：`skill-form-sop/SKILL.md`「盤點舊規則」第 2 步（備份的位置）和「測試」第 5 步（指令）。
+- 怎麼發現的：`/specify` 的付費測試，把放在 `skill-temp/` 的草稿也跑了一遍，多花大約 1 美元。
+- 影響：花費多一倍，結果混在一起，分不出是新的還是舊的。
+- 修法：待使用者同意。備份裡的 `evals/` 改名成 `old-evals/` 就不會被找到，`backup/new-evals/` 本來就不會（用假 API 測過，Claude Code 2.1.358）。
+
 ## 決定不修
 
 - web：用動態 `import()` 引用契約套件，lint 擋不到；但這樣拿到的 client 沒有位址，呼叫不會成功。
