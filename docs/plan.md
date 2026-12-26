@@ -6,14 +6,15 @@
 
 模板（init、.NET 與 Hono 的 core、Next.js 的 web）能用，由 real-run 驗證；`stacks/` 的寫法之後會重新設計，在那之前不改它。
 
-舊的 skill 全部刪掉了，`skills/` 只剩 `init`：`/specify`、`/build` 要等重寫好才能用。`/specify` 的 4 個有草稿，設計還沒給使用者確認。
+舊的 skill 全部刪掉了，`skills/` 只剩 `init`：`/specify`、`/build` 要等重寫好才能用。`/specify` 的 3 個有草稿，設計還沒給使用者確認。
 
 ## 順序
 
-1. 重寫 skill（C，下一節）：先 `/specify` 的 4 個，使用者看過才做 `/build` 的 7 個。
-2. `init` 和 `.claude/skills/upgrade-stacks/` 改成 `skill-form-sop/` 的寫法。
-3. 重新設計 `stacks/` 的寫法：怎麼寫還沒討論。
-4. 其餘的先後還沒定（「待決定」第 3 項）。目前排的是模板收尾（G）→ 第 2 次試跑（E）→ 更新技術（H）→ E 之後的工作。
+1. 重寫 skill（C，下一節）：先 `/specify` 的 3 個，使用者看過才做 `/build` 的 7 個。
+2. 第一次整條試跑（E）：`/build` 寫完就跑。排在改 `stacks/` 之前，壞了才分得出是 skill 還是 stack 的問題。
+3. `init` 和 `.claude/skills/upgrade-stacks/` 改成 `skill-form-sop/` 的寫法。
+4. 重新設計 `stacks/` 的寫法：怎麼寫還沒討論。
+5. 其餘的先後還沒定（「待決定」第 3 項）。目前排的是模板收尾（G）→ 更新技術（H）→ mobile。
 
 括號裡的字母是使用者常用的代號；沒列出的字母是已經做完的工作。
 
@@ -21,11 +22,11 @@
 
 照 `decisions.md`「使用者流程」、「skill」與「驗證關卡」，用 `skill-form-sop/` 從頭寫，不拿舊的 skill 當依據。舊的最後一版在 commit `5f1993b`，只有這一節寫明要拿的才去拿。
 
-驗證：靜態檢查，加上每個 skill 自己的測試（要花錢，先問使用者）。real-run 只驗模板、不跑 skill，端到端留給 E。
+驗證：靜態檢查，加上每個 skill 自己的測試（要花錢，先問使用者）。real-run 只驗模板、不跑 skill；`/build` 要執行指令，在 Windows 上沒辦法自動測，由 E 驗。
 
-### `/specify` 的 4 個
+### `/specify` 的 3 個
 
-`specify`、`write-spec`、`write-acceptance-gherkin`、`draw-prototype`，加上共用的 `shared-rules/`。做到一半的需求單、草稿和例子在 `skill-temp/specify-group/`（不進版控）。
+`specify`、`write-acceptance-gherkin`、`draw-prototype`，加上共用的 `shared-rules/`。做到一半的需求單、草稿和例子在 `skill-temp/specify-group/`（不進版控）。
 
 ### `/build` 的 7 個
 
@@ -35,17 +36,20 @@
 - 從改到的規則推出會動到哪幾端，不先假設每一端都要改。
 - 算規格改了什麼時，新增和刪掉的檔案都要算到（`git diff` 不列還沒 `git add` 的新檔）。這一輪的規格改了、`specs/truth/` 還沒動，也要看得出來，不然改過的需求會被當成做完，測試還是全綠。
 - 稽核沒過就叫 `write-interface-gherkin` 改，改 3 次還沒過就告訴使用者。
-- 收尾的報告加一段怎麼試：每條驗收規則在成品哪裡操作、會看到什麼。
+- 收尾的報告加一段怎麼試：每條驗收規則在成品哪裡操作、會看到什麼，發現不對直接說。
+- 使用者說成品不對（`decisions.md`「迭代」）要接得住：`description` 寫到這種說法，第一個 Phase 有這個選項。全部打勾又全綠的時候最容易漏接，只會再回報一次做完。
+- 只改畫面的一輪沒有 Rule，`tasks.md` 也要有一行，不然會被當成沒事做。
 
 `design-data`
 - 寫整個系統的資料模型，不是只寫這一輪的；範本照 `techstack.md` 的設計慣例示範。
+- 有哪些資料從驗收 Gherkin 的規則推，使用者沒有審過另外的清單。
 
 `design-api`
 - 契約拆檔：`openapi.yaml` 只放 `info`、`tags` 和指到各檔的 `$ref`；一組 API 一個 `groups/<組>.yaml`；共用參數放 `components/parameters.yaml`；資料形狀放 `components/schemas/<組>.yaml`，好幾組都用的放 `shared.yaml`。模板和探測（`scripts/probe/`）已經照這樣拆。
 - 範本要過得了專案的契約 lint：物件寫 `additionalProperties: false`，字串寫 `minLength` 與 `maxLength`，每個操作寫 `security`。
 
 `write-interface-gherkin`
-- 也讀 `spec.md`：被刪掉的舊規則只寫在規格裡，驗收 Gherkin 看不到。
+- 驗收 Gherkin 的說明也要讀：「畫面」、「刪除」寫在 Feature 的說明，「原本」寫在 Rule 的說明，都不是 Rule。
 - 一條 Rule 只驗一個結果：只弄壞其中一個結果，這條 Rule 還可能會過，就再拆。
 - 一個 Example 恰好一個 `When`，後面的 `And` 不再做動作；驗收流程前面的步驟，改寫成 `Given` 裡已經完成的狀態。
 - 每一條驗收規則和每一個「什麼沒有變」，至少有一端接住；不多加驗收沒要求的限制。看得到、按得到的由前端接，狀態和契約由 core 接，兩端都有責任的兩端都寫。
@@ -67,14 +71,28 @@
 `write-code`
 - 先看紅在哪裡才寫，不預做下一個 feature 的東西；刪掉的規則，產品碼也刪。
 - 只讀這個 feature 用到的：feature、用到的 DSL、那一組契約、用到的資料表、雛形那一頁。
-- web 的 feature 綠了之後，拿畫面對照雛形（`ui-plan.md` 和那一頁的 HTML）。
+- web 的 feature 綠了之後，拿畫面對照雛形的那一頁。
 - 一個 feature 寫到一半只跑它自己的測試，全部做完才跑整套。要讓 `just test-<端>` 收得下 feature 名稱，等重新設計 stack 時做，在那之前跑整端的測試。
 
 設計時一起評估：
 - 開工先 commit 審過的規格，當作這一輪的起點：規格之後有沒有改過，直接用 git 比，`tasks.md` 不用另外記。
-- 除了 `build`，其他 skill 都用 `context: fork` 在自己的對話裡跑（加 `background: false` 等它做完）：每個 feature 都從乾淨的對話開始，不會做到後面被壓縮掉規定。先實測 plugin 的 skill 在 fork 裡讀不讀得到 `shared-rules/` 和 `.claude/rules/`。
+- 除了 `build`，其他 skill 都用 `context: fork` 在自己的對話裡跑（加 `background: false` 等它做完）：每個 feature 都從乾淨的對話開始，不會做到後面被壓縮掉規定。
+  - 用假 API 測過的（Claude Code 2.1.358）：看不到主對話，主對話會等它的結果；`${CLAUDE_PLUGIN_ROOT}` 會換成實際位置，讀得到 `shared-rules/` 和自己的 `rules/`；參數以「ARGUMENTS: …」附在後面。預設的權限模式下，讀 plugin 的檔案要使用者同意，主對話也一樣。
+  - 還沒測成的：讀不讀得到 `.claude/rules/`。官方文件說子對話碰到對應的檔案時會載入，試跑時確認。
+  - 在裡面問不到使用者：[ASK] 改成回報給 `build`，「誰決定」的規定也要自己讀，不能靠主對話讀過。
 
 不要做：每條 DSL 各開一個 subagent、每種文件各一道審查，以及研究、系統分析、truth 變更紀錄這些中間文件。
+
+## 第一次整條試跑（E）
+
+重建 `C:\specforge-sandbox`，用 init 建立，以 12-06 第 1 次試跑的同一份待辦清單跑完一輪：init → `/specify` → `/build` → 全綠，再用 `just dev` 實際操作成品。
+
+- 使用者親自回答所有提問與審核。範圍是 .NET core＋web，資料存後端；那份需求寫了要存 LocalStorage，正好驗證 `/specify` 會先問。
+- 逐步的 runbook 在 E 開始前寫。
+- 記錄：每一步有沒有用、一輪從頭到全綠花多久、停下來問幾次與值不值得問、程式碼品質。
+- 觀察：實作途中有沒有繞過 `design-data` 直接改資料結構（DBML 與程式對不上）；受保護骨架、加套件與規格結構變更的確認會不會太常跳出來；`just`、`git` 指令的權限詢問會不會太多，太多就由 init 先放行；「待決定」裡標「E 時觀察」的項目。
+- 跑完讀那次的 session 紀錄：AI 在哪一步重讀、猜測或走回頭路，讀了哪些沒用到的檔案。
+- 發現的全部記進 `feedback.md`，由使用者決定哪些修回定案。
 
 ## 模板收尾（G）
 
@@ -99,30 +117,19 @@
 - **時間顯示與輸入**：共用元件依業務時區（`techstack.md`）與 `zh-TW` 顯示，時區和語系都寫死，伺服器先產生的頁面和瀏覽器接手後印出的一樣。不依瀏覽器的時區：伺服器不知道瀏覽器在哪個時區，兩邊印出的時間不同，React 會報 hydration 錯誤；部署的伺服器預設語系通常是英文，也一樣對不上。開發機的伺服器與瀏覽器都在台北，測試全綠，部署到 UTC 的伺服器才壞，所以 web 測試的伺服器與瀏覽器改用和業務時區不同的時區，web 測試遇到 hydration 錯誤也直接失敗。只有日期的值維持字串，顯示時不做時區換算；web 也提供依業務時區算的「今天」。輸入也依業務時區：表單輸入的時間（例如「14:00」）由共用函式依業務時區轉成 UTC 再送出，不照瀏覽器的時區。
 - **web 的資安**：web 基線加一條「首頁回應帶有資安標頭」（security.md §3、§4），現在只靠 `next.config.ts` 受保護，沒有測試。lint 擋 `dangerouslySetInnerHTML`（shadcn 產生的元件除外），防 XSS。
 
-## 第 2 次試跑（E）
-
-重建 `C:\specforge-sandbox`，用 init 建立，以 todo list 跑完一輪：init → `/specify` → `/build` → 全綠，再用 `just dev` 實際操作成品。
-
-- 使用者親自回答所有提問與審核。範圍是 .NET core＋web，需求要包含後端儲存；使用者描述若夾帶衝突的技術決定，正好驗證 `/specify` 的衝突檢查。
-- 逐步的 runbook 在 E 開始前寫。
-- 記錄：每一步有沒有用、一輪從頭到全綠花多久、停下來問幾次與值不值得問、程式碼品質。
-- 觀察：實作途中有沒有繞過 `design-data` 直接改資料結構（DBML 與程式對不上）；受保護骨架、加套件與規格結構變更的確認會不會太常跳出來；`just`、`git` 指令的權限詢問會不會太多，太多就由 init 先放行；「待決定」裡標「E 時觀察」的項目。
-- 跑完讀那次的 session 紀錄：AI 在哪一步重讀、猜測或走回頭路，讀了哪些沒用到的檔案。
-- 發現的全部記進 `feedback.md`，由使用者決定哪些修回定案。
-
 ## 更新技術（H）
 
 E 之後第一次用 `.claude/skills/upgrade-stacks/`，評估兩個先不升的版本：TypeScript 7 要等 typescript-eslint 支援（現在的 peer 範圍擋住），到時一次升，不同時裝兩版；.NET 11 要整個 .NET stack 一起換。
 
-## E 之後
+## mobile
 
-- mobile（Expo／React Native）：init 骨架、stack 規範、`features/` 下的 mobile 介面、`write-tests` 的 mobile 測試路徑。mobile E2E 要模擬器，Expo 的 live smoke 由使用者手動跑。
+Expo／React Native：init 骨架、stack 規範、`features/` 下的 mobile 介面、`write-tests` 的 mobile 測試路徑。mobile E2E 要模擬器，Expo 的 live smoke 由使用者手動跑。
 
 ## 待決定
 
 | # | 項目 | 現況 | 何時決定 |
 | --- | --- | --- | --- |
-| 3 | 重寫 skill 之後的先後 | 目前的順序見「順序」 | 重寫做完時 |
+| 3 | E 之後的先後 | 目前的順序見「順序」 | E 跑完時 |
 | 5 | 驗收 Gherkin 要不要升級成長期保留、可執行的規格 | 留在每輪的 plan，不再維護 | E 時觀察 |
 | 6 | 專案規範放哪裡 | 放 `.claude/constitution/`，`/specify`、`/build` 開始時讀，用自然語言請 Claude 改。可以改放 `.claude/rules/`：Claude Code 碰到對應的檔案就自動載入，skill 不用再有讀它的步驟，少一個概念 | 重新設計 stack 的寫法時 |
 | 7 | 產品碼 refactor 要不要加獨立的 review subagent | 刻意不做；機器檢查先頂 | E 時觀察，品質不足再加 |
