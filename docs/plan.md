@@ -6,11 +6,11 @@
 
 模板（init、.NET 與 Hono 的 core、Next.js 的 web）能用，由 real-run 驗證；`stacks/` 的寫法之後會重新設計，在那之前不改它。
 
-`/specify` 的 3 個 skill 重寫好了，測試也都過了（7 句各 3 次），使用者還沒試跑。`/build` 的 7 個還沒寫，所以現在做得出規格和雛形，做不出成品。
+`/specify` 的 3 個 skill 重寫好了，測試和使用者的試跑都合格。`/build` 的 7 個還沒寫，所以現在做得出規格和雛形，做不出成品。
 
 ## 順序
 
-1. 重寫 skill（C，下一節）：`/specify` 的 3 個使用者試跑過，才做 `/build` 的 7 個。
+1. 重寫 `/build` 的 7 個 skill（C，下一節）。
 2. 第一次整條試跑（E）：`/build` 寫完就跑。排在改 `stacks/` 之前，壞了才分得出是 skill 還是 stack 的問題。
 3. `init` 和 `.claude/skills/upgrade-stacks/` 改成 `skill-form-sop/` 的寫法。
 4. 重新設計 `stacks/` 的寫法：怎麼寫還沒討論。
@@ -18,17 +18,13 @@
 
 括號裡的字母是使用者常用的代號；沒列出的字母是已經做完的工作。
 
-## 重寫 skill（C）
+## 重寫 `/build` 的 skill（C）
 
 照 `decisions.md`「使用者流程」、「skill」與「驗證關卡」，用 `skill-form-sop/` 從頭寫，不拿舊的 skill 當依據。舊的最後一版在 commit `5f1993b`，只有這一節寫明要拿的才去拿。
 
 驗證：靜態檢查，加上每個 skill 自己的測試（要花錢，先問使用者）。real-run 只驗模板、不跑 skill；`/build` 要執行指令，在 Windows 上沒辦法自動測，由 E 驗。
 
-### `/specify` 的 3 個
-
-剩下使用者試跑，用 init 建好的專案在 `C:\specforge-sandbox`。試跑後改了 skill 就再跑測試：使用者同意的額度全部加起來 10 美元，已經用了 6.71 美元。需求單、設計和例子在 `skill-temp/specify-group/`（不進版控），試跑合格就刪掉。
-
-### `/build` 的 7 個
+設計時的例子用 `C:\specforge-sandbox` 的 `specs/plans/001-todo-list/`：使用者試跑 `/specify` 做出來、也審過的規格和雛形。
 
 下面是定案沒寫、設計時要納入的做法。
 
