@@ -5,7 +5,7 @@ set windows-shell := ["powershell.exe", "-NoProfile", "-Command"]
 check:
     {{CHECK_COMMANDS}}
 
-# Lint the OpenAPI contract (the plugin's hook runs it after each contract edit)
+# Lint the OpenAPI contract
 lint-contracts:
     pnpm exec redocly lint specs/truth/contracts/openapi.yaml
 

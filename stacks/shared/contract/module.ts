@@ -8,7 +8,7 @@ export default {
 zod: 4.6.7
 "@hey-api/openapi-ts": 0.99.0`,
   },
-  // The checks read the contract's generated code: regenerate it in case the hook didn't run.
+  // The checks read the contract's generated code: regenerate it before they run.
   verify: [{ run: 'just lint-contracts' }, { run: 'just generate' }],
   // Its rules (tools/contract-rules.ts) are protected with the rest of tools/.
   protected: [

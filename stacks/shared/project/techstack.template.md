@@ -1,16 +1,16 @@
-# Phase 0 技術堆疊總結：{{PROJECT_TITLE}}
+# 技術堆疊：{{PROJECT_TITLE}}
 
-> 本檔是 `specs/truth/techstack.md` 的初始內容，由 `/specforge:init` 寫入；之後只由 `technical-research` 依需求增修。
+> 本檔由 `/specforge:init` 照 SpecForge 的 `stacks/` 寫好，之後不改。需求要用這裡沒有的技術時，`/specify` 會停下來問。
 
-## 三個基礎問題的答案（init 已回答，下游 skill 不再逐題必問）
+## 各端與測試
 
-| 問題 | 答案 |
+| 項目 | 內容 |
 | --- | --- |
-| 各端 BDD techstack | {{BDD_ANSWER}} |
-| 測試策略 | **E2E**（各端都是，未經使用者改判前不變） |
 | 系統有哪些端 | {{ENDS_ANSWER}} |
+| 各端的 BDD 工具 | {{BDD_ANSWER}} |
+| 測試策略 | **E2E**：每一端都是 |
 
-驗收 feature 的歸屬：{{FEATURE_OWNERSHIP}}
+每一端的 feature 由誰執行：{{FEATURE_OWNERSHIP}}
 
 ## 技術堆疊總覽
 
@@ -28,7 +28,7 @@
 
 ### 設計慣例（固定基線，設計 API 與資料時照這些走）
 
-以下做法每個系統都一樣、已寫進模板並由測試或 lint 把關；`/specify`、`/build` 設計 API 與資料時照這些走，不必再問，也不要另立一套。
+以下做法每個系統都一樣、已寫進模板並由測試或 lint 把關；`/build` 設計 API 與資料時照這些走，不必再問，也不要另立一套。
 
 - **命名**：資料庫一律 snake_case，和 DBML 一致。
 - **id／時間／日期**：id 用 UUID v7（應用層產生，DB 不設 default），契約 `format: uuid`。時間一律存 UTC，契約欄位 `format: date-time`、只收 `Z` 結尾；只有日期的值（到期日、生日）用日期型別、契約 `format: date`（TS 維持 `2026-01-31` 字串，不轉 Date）。

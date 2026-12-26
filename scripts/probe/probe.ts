@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 
 const CONTRACTS = 'specs/truth/contracts'
-// Split as api-plan splits a contract: the root file's paths and schemas are $refs to the group's
+// Split as design-api splits a contract: the root file's paths and schemas are $refs to the group's
 // operations and its schemas.
 const GROUP = 'groups/probe.yaml'
 const SCHEMAS = 'components/schemas/probe.yaml'

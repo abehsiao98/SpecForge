@@ -2,7 +2,7 @@ import type { ModuleDefinition } from '../../registry.ts'
 import { npm } from './npm.ts'
 
 // The monorepo itself: the pnpm workspace and its version list, the justfile, git's settings and the
-// project's constitution.
+// folder for the project's own rules (.claude/constitution/).
 export default {
   tools: [
     {

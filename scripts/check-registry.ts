@@ -179,9 +179,3 @@ export const validateStacks = async (stacksDir: string): Promise<string[]> => {
   }
   return problems
 }
-
-if (import.meta.main) {
-  const problems = await validateStacks(join(import.meta.dirname, '..', 'stacks'))
-  console.log(problems.length === 0 ? 'OK' : problems.join('\n'))
-  process.exitCode = problems.length === 0 ? 0 : 1
-}

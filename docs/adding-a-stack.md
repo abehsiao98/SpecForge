@@ -1,6 +1,6 @@
 # 新增 stack（維護者）
 
-把一個新 stack 加進 `/specforge:init` 的選項：在 `stacks/<端>/<id>/` 加一個目錄。init、skills、hooks 都不用改（registry 的說明在 `stacks/registry.ts` 開頭）。每個專案都有的東西在共用層 `stacks/shared/`（依領域分資料夾），stack 只放自己特有的。這是維護 plugin 的工作；使用者跑 init 時不會新增 stack。
+把一個新 stack 加進 `/specforge:init` 的選項：在 `stacks/<端>/<id>/` 加一個目錄。init 和 skill 都不用改（registry 的說明在 `stacks/registry.ts` 開頭）。每個專案都有的東西在共用層 `stacks/shared/`（依領域分資料夾），stack 只放自己特有的。這是維護 plugin 的工作；使用者跑 init 時不會新增 stack。
 
 ## 目錄內容
 
@@ -26,9 +26,9 @@ stack 用到共用層還沒有的語言時，加 `stacks/shared/languages/<語�
 
 ## 合格條件
 
-1. **對齊契約**：照 `specs/truth/contracts/openapi.yaml` 產生程式（例如從契約生成 DTO 或 Zod），錯誤回應是契約的 `ProblemDetails`。契約一改，plugin 的 hook 跑 `just generate`（各 pnpm 套件的 `generate`；`pnpm install` 與 `just check` 也會跑）：自己從契約產生程式的 stack 要接在這裡，或像 .NET 在建置時重產，不靠人記得手動跑。
+1. **對齊契約**：照 `specs/truth/contracts/openapi.yaml` 產生程式（例如從契約生成 DTO 或 Zod），錯誤回應是契約的 `ProblemDetails`。`/build` 改完契約就跑 `just generate`（各 pnpm 套件的 `generate`；`pnpm install` 與 `just check` 也會跑）：自己從契約產生程式的 stack 要接在這裡，或像 .NET 在建置時重產。
 2. **通過資安基線**：runner 讀 `specs/baseline/<端>/**` 的 feature（在共用層的 `shared/baseline/` 只有一份，stack 不另放 feature），步驟自己實作。基線的條文見 `stacks/shared/security/rules/security.md`。core 的基線還有時鐘（`clock.feature`）：業務程式只從注入的時鐘拿時間，測試用「現在時間是 "yyyy-MM-dd HH:mm"」（業務時區）設定它；測試的執行環境用和業務時區不同的時區，換不了時區的執行環境改成擋掉讀本機時區的 API。資料慣例（`data-conventions.feature`）查套完 migration 的測試資料庫，測試自己建的 schema 名稱用 `_probe` 結尾，它不查；時間與版本（`row-stamps.feature`）用測試自己在 `row_probe` schema 建的表，照 slice 的寫法新增、更新：表名、欄位名和 ORM 的設定都用 app 自己的（app 的命名或自動填的設定被拿掉時，這裡要紅）。
-3. **照契約收送**：body、path、query 照契約讀（型別、範圍、長度、pattern；path、query 沒送的照契約給預設值），不合的回 400、`errors` 的 key 是契約的欄位路徑（陣列裡的 null 也標出位置，例如 `lines[0]`）；列舉只收契約的字串，時間只收 `Z`；回應只送契約列出的欄位，選填沒值就不送。契約用 api-plan 的拆檔（`groups/`、`components/`），讀不了拆檔的產生器改讀 `redocly bundle` 打包的單一檔。real-run 的探測就是檢查這些。
+3. **照契約收送**：body、path、query 照契約讀（型別、範圍、長度、pattern；path、query 沒送的照契約給預設值），不合的回 400、`errors` 的 key 是契約的欄位路徑（陣列裡的 null 也標出位置，例如 `lines[0]`）；列舉只收契約的字串，時間只收 `Z`；回應只送契約列出的欄位，選填沒值就不送。契約拆成好幾個檔（`groups/`、`components/`），讀不了拆檔的產生器改讀 `redocly bundle` 打包的單一檔。real-run 的探測就是檢查這些。
 4. **自己的 lint、型別檢查與架構測試**：程式碼不能用註解關掉規則（ESLint 的 `noInlineConfig`、.NET 的 `SuppressionTests`）；要調整只能改受保護的設定檔。語言的規則照共用層那份：TypeScript 的 stack 的 `biome.json` 寫 `"extends": "//"`（繼承專案根目錄那份），只加自己的 `files.includes` 與框架需要的設定；C# 的 stack 在 build 時強制專案根目錄 `.editorconfig` 的規則（警告當錯誤），自己的設定寫在 slot 的 `.editorconfig`，不寫 `root = true`。
 5. **版本只在一份清單**：
    - npm 套件：`package.json` 一律寫 `"catalog:"`，版本寫在 `stack.ts` 的 `fills.CATALOG`（init 把共用層各領域與各 stack 的 `CATALOG` 併進專案 `pnpm-workspace.yaml` 的 catalog）。共用層已列的不要重列；兩個不同端的 stack 都要的套件，搬進用到它的共用領域（例如 TypeScript 的工具鏈在 `languages/typescript`）。依賴的 build script 要不要跑，寫在 `fills.ALLOW_BUILDS`（未列出者 pnpm 直接報錯）。
@@ -40,7 +40,7 @@ stack 用到共用層還沒有的語言時，加 `stacks/shared/languages/<語�
 
 ## 驗證
 
-1. `node --test "scripts/*.test.ts"` 與 `node scripts/check-registry.ts` 要綠。
+1. `node --test "scripts/*.test.ts"` 要綠。
 2. 實際建一次：core 跑 `node scripts/real-run.ts --core <id>`（建全新專案、加上探測、跑完所有檢查與 `just check`、確認 git 乾淨，再起 core 送探測的輸入）。其他端對每個 core 各建一次：`node skills/init/scripts/init.ts create "Stack Check" --core <core> --<端> <id> --dir <空目錄>` 要整個跑完，產生的專案裡 `just check` 要綠。real-run 假設 core 以外的端都只有一個 stack；某一端加了第二個 stack，real-run 也要擴充成每個 stack 都建得到。
 3. 版本寫上次實機驗證過的精確版號即可；要查有沒有新版或升級，跑維護者的 `/upgrade-stacks`（`.claude/skills/upgrade-stacks/`），平常新增 stack 不需要。
 4. 交給使用者審：附上骨架與檢查結果，使用者核可後才 commit。

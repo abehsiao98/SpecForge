@@ -1,6 +1,0 @@
-# Truth delta, test alignment and BDD delegation
-
-1. `MUST` 開始任務前，從 `truth-delta.md` 與 `tasks.md` 判斷當前 task 對應 `ADD`、`MODIFY`、`DELETE` 或 `NOOP`（不能只看 task marker）。task 未明確連到 truth-delta row 但屬受 truth 變更影響的 phase，依 phase 的 `Shared Must Read` 與 `Boundary` 推回 action；本輪 Feature 用到、尚無 stepdef 因而不在 truth-delta 的 `[BDD-RED]`，視為 `ADD`。action 無法判定且影響測試或產品行為時，停止並回報 `tasks.md` 需補明確參照。
-2. `MUST` 改產品碼前，Phase 3 必須已對齊測試：Feature Green／`CODE-REMOVE` 開始改產品碼前，Phase 3 review 必須已通過。既有測試仍表達舊 truth 時，必須先在 Phase 3 用 `[BDD-ALIGN]` 或 `[BDD-REMOVE]` 處理，不得在 Green 裡順便改測試來就綠。找不到既有測試落點時，記錄查找範圍並在 Phase 3 建立能覆蓋新版 truth 的 stepdef。
-3. `MUST` DELETE 先清測試、再清產品行為：Phase 3 `[BDD-REMOVE]` 移除或改寫不再成立的 feature scenarios、step definitions、fixtures、helpers、assertions；Feature phase `[CODE-REMOVE]` 移除或關閉支援舊 truth 的產品分支；`[REGRESSION]` 跑該 phase 的 `Test Scope`，證明新版 truth 成立且舊行為沒有被測試繼續保護。不得只停止支援舊產品行為卻留下仍保護舊 truth 的測試。
-4. `MUST` 只有 `[BDD-GREEN]` / `[BDD-REFACTOR]` 以 Skill tool 呼叫 `specforge:bdd`，呼叫時必須明確提供：`Test Scope`、truth delta action、affected truth rows、同模組 `dsl.md`、該 feature 實際使用的介面根共用 DSL rows（沒有就明示「無」）、requested step。`specforge:implement` 只傳遞 `tasks.md` 已綁定的精確 DSL 參照，不重新判斷句型屬模組或共用。Phase 3 的 `[BDD-ALIGN]`、`[BDD-REMOVE]`、`[BDD-RED]` 不委派 `specforge:bdd`。

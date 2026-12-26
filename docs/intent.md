@@ -90,3 +90,6 @@ stack寫法不夠好懂
 - 「把18個skill濃縮成只剩3個會不會一個skill做太多事影響到ai?」
 - 「會拆多skill還有讓我可以對某個部位精準修改 所以我覺得把職責切乾淨去分skill會更好 這樣我要對某個職責去做變動才不會一改就讓skill整個壞 有點像是軟體上的ocp」
 - 選技術的 skill（choose-technology）：「我的想法是我直接在 c:\SpecForge\stacks 寫死直到我執行一個 skill c:\SpecForge\.claude\skills\upgrade-stacks 之後我再來看怎麼更新c:\SpecForge\stacks 的技術」
+- 拆成 12 個的流程：「目前還行 你可以邊改看一下整個流程需不需要優化」
+- 「我們先把所有東西align 再來重構 我怕舊的檔案影響到你的思考 該刪除的就刪除沒關係」
+- 「我說的是包含文件c:\SpecForge\evals c:\SpecForge\scripts 不需要可以刪除」
