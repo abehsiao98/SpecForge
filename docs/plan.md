@@ -38,6 +38,7 @@
 - 稽核沒過就叫 `write-interface-gherkin` 改，改 3 次還沒過就告訴使用者。
 - 收尾的報告加一段怎麼試：每條驗收規則在成品哪裡操作、會看到什麼，發現不對直接說。
 - 使用者說成品不對（`decisions.md`「迭代」）要接得住：`description` 寫到這種說法，第一個 Phase 有這個選項。全部打勾又全綠的時候最容易漏接，只會再回報一次做完。
+- 成品不對的可能是更早幾輪做的功能：對照 `specs/truth/features/`，不能只看最新一輪的驗收 Gherkin；最新的 `tasks.md` 沒有那個 feature 就加一行。
 - 只改畫面的一輪沒有 Rule，`tasks.md` 也要有一行，不然會被當成沒事做。
 
 `design-data`
