@@ -15,7 +15,7 @@
 - skill 之間：只用檔案交接，位置和格式固定，不提對方怎麼做
 - 叫別的 skill 的主流程：只排順序和跟使用者說話，要多做一段，就加一個 skill 和一行 [CALL]
 - 以後可能的修改：做好幾個 skill 時想五個，寫進 [DESIGN]，有一個要動到兩個地方就重拆
-- 使用者不會直接叫的 skill：開頭加 `user-invocable: false`
+- 使用者不會直接叫的 skill：開頭加 `user-invocable: false`，description 寫「別的 skill 叫它時使用」
 
 ## 怎麼拆檔案
 

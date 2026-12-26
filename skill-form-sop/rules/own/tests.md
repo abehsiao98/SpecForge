@@ -14,6 +14,7 @@
 - `less-info`：同一句拿掉一項少不了的資訊
 - `unrelated`：要做「不用於」裡的一件事
 - 會存檔的 skill：`normal` 再加「成品也貼在回覆裡」
+- 要先有檔案才能測的：測試的資料夾放 `scaffold.sh` 準備檔案，`case.yaml` 的 `context` 寫 `scaffold_script: scaffold.sh`
 
 ## 過關條件
 

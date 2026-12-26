@@ -135,10 +135,10 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP，也能
    - [EDIT] `{{skill_path}}/evals/`：只改這次有問題的地方
 4. [IF] 使用者還沒同意花費，或同意的已經用完：
    - [CONFIRM] 測試的花費：跑幾次對話、最多花多少
-5. [RUN] `claude plugin eval "{{test_root}}" --case "{{skill_name}}-*" --ablation {{ablation}} --runs 3 -j 6 --model sonnet --allow-tools Write Edit --max-cost-usd {{budget_left}} --trust-plugin --no-publish --output-dir "skill-temp/{{job_name}}/results/{{skill_name}}/"`
+5. [RUN] `claude plugin eval "{{test_root}}" --case "{{skill_name}}-*" --scaffold --ablation {{ablation}} --runs 3 -j 6 --model sonnet --allow-tools Write Edit --max-cost-usd {{budget_left}} --trust-plugin --no-publish --output-dir "skill-temp/{{job_name}}/results/{{skill_name}}/"`
 6. [IF] 重構，而且舊版還沒跑過這些測試：
    - [COPY] `{{skill_path}}/evals/` 到 `skill-temp/{{job_name}}/backup/new-evals/{{skill_name}}/`
-   - [RUN] `claude plugin eval "skill-temp/{{job_name}}/backup/" --eval-dir new-evals --case "{{skill_name}}-*" --ablation none --runs 3 -j 6 --model sonnet --allow-tools Write Edit --max-cost-usd {{budget_left}} --trust-plugin --no-publish --output-dir "skill-temp/{{job_name}}/old-results/{{skill_name}}/"`
+   - [RUN] `claude plugin eval "skill-temp/{{job_name}}/backup/" --eval-dir new-evals --case "{{skill_name}}-*" --scaffold --ablation none --runs 3 -j 6 --model sonnet --allow-tools Write Edit --max-cost-usd {{budget_left}} --trust-plugin --no-publish --output-dir "skill-temp/{{job_name}}/old-results/{{skill_name}}/"`
 7. [READ] `skill-temp/{{job_name}}/results/`、`skill-temp/{{job_name}}/old-results/`：每一份 `aggregate-result.json`，成品在 `evidence`
 8. [SHOW] 每一句的結果：新版、舊版和沒有 skill 時各過幾次，附上每一邊 `normal` 的成品
 9. [CHOOSE] 結果是哪一種：
