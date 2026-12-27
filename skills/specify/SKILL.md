@@ -55,10 +55,12 @@ description: 把使用者說的需求整理成驗收 Gherkin，有畫面時加�
 
 1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`、`rules/when-to-stop.md`
 2. [FIND] 已經定的和還可以問的：找 `specs/plans/{{round}}/acceptance/` 裡的「Rule:」、「不做：」和「待確認：」
-3. [ASK] 還要問哪幾題：照規定列出
-4. [IF] 使用者選了要問的題目：
+3. [IF] 這一輪還沒有 `tasks.md`，這次對話也還沒給過審查摘要：
+   - [SHOW] 已經定的：照規定列出
+4. [ASK] 還要問哪幾題：照規定列出
+5. [IF] 使用者選了要問的題目：
    - [ASK] 選的題目：每一題要怎麼決定
-5. [GOTO]「決定這一輪做什麼」
+6. [GOTO]「決定這一輪做什麼」
 
 ## Phase 5 畫雛形
 
