@@ -24,10 +24,12 @@ const write = (path: string, text: string): void => {
   writeFileSync(path, text)
 }
 
-const replace = (path: string, from: string, to: string): void => {
+// Versions change with every upgrade, so a test finds them by pattern.
+const replace = (path: string, from: string | RegExp, to: string): void => {
   const text = readFileSync(path, 'utf8')
-  assert.ok(text.includes(from), `${path} has no ${from}`)
-  writeFileSync(path, text.replace(from, to))
+  const changed = text.replace(from, to)
+  assert.notEqual(changed, text, `${path} has no ${from}`)
+  writeFileSync(path, changed)
 }
 
 test('the real stacks pass', async () => {
@@ -53,8 +55,8 @@ test('npm versions live only in the CATALOG fills, each name once', async () => 
     // A shared package cannot use what only one stack lists.
     const contracts = join(root, 'shared', 'contract', 'skeleton', 'packages', 'contracts', 'package.json')
     replace(contracts, '"zod": "catalog:"', '"zod": "catalog:",\n    "hono": "catalog:"')
-    replace(join(root, 'shared', 'database', 'module.ts'), 'CATALOG: `pg: 8.23.1', 'CATALOG: `zod: 4.6.7\npg: 8.23.1')
-    replace(join(root, 'core', 'hono', 'stack.ts'), 'drizzle-kit: 0.31.11', 'drizzle-kit: 0.31.11\nzod: 4.6.7\nzustand: 5.1.0')
+    replace(join(root, 'shared', 'database', 'module.ts'), 'CATALOG: `', 'CATALOG: `zod: 1.0.0\n')
+    replace(join(root, 'core', 'hono', 'stack.ts'), 'CATALOG: `', 'CATALOG: `zod: 1.0.0\nzustand: 1.0.0\n')
   })
   assert.deepEqual(problems, [
     'shared/contract: packages/contracts/package.json: hono is in no CATALOG fill that comes with this file',
@@ -68,10 +70,10 @@ test('npm versions live only in the CATALOG fills, each name once', async () => 
 
 test('every version is written exact; a range anywhere is caught', async () => {
   const problems = await run((root) => {
-    replace(join(root, 'shared', 'database', 'module.ts'), 'pg: 8.23.1', 'pg: ^8.0.0')
-    replace(join(root, 'core', 'hono', 'stack.ts'), 'hono: 5.0.3', 'hono: ^5.0.0')
-    replace(join(root, 'core', 'dotnet', 'skeleton', 'Directory.Packages.props'), 'Include="xunit" Version="2.9.3"', 'Include="xunit" Version="2.*"')
-    replace(join(root, 'shared', 'database', 'skeleton', 'compose.yaml'), 'image: postgres:17.12', 'image: postgres:17')
+    replace(join(root, 'shared', 'database', 'module.ts'), /\bpg: [\d.]+/, 'pg: ^8.0.0')
+    replace(join(root, 'core', 'hono', 'stack.ts'), /\bhono: [\d.]+/, 'hono: ^5.0.0')
+    replace(join(root, 'core', 'dotnet', 'skeleton', 'Directory.Packages.props'), /Include="xunit" Version="[\d.]+"/, 'Include="xunit" Version="2.*"')
+    replace(join(root, 'shared', 'database', 'skeleton', 'compose.yaml'), /image: postgres:[\d.]+/, 'image: postgres:17')
   })
   const note = 'write an exact version (ranges change only through the upgrade-stacks skill)'
   assert.deepEqual([...problems].sort(), [

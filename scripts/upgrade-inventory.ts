@@ -1,118 +1,188 @@
-// The 盤點 (inventory) step of the upgrade-stacks skill: against a project that init has already
-// built and installed, report every pinned version with a newer one available, flagging majors.
-// npm/NuGet use the platform's own `outdated`; Docker images have none, so they go through hubTags.
+// The inventory of the upgrade-stacks skill: asks npm, NuGet and Docker Hub about every version stacks/
+// writes, and lists what is newer or no longer kept up. It reads stacks/ itself, so it needs no built
+// project and also sees what only /build installs. A version it cannot ask about is listed as such and
+// fails the run, so that it never passes for up to date.
 //
-//   node scripts/upgrade-inventory.ts <project-dir>
+//   node scripts/upgrade-inventory.ts
 //
-// The version edits themselves are the maintainer's, guided by the skill; this only lists candidates.
+// What to upgrade is the user's decision, and the edits are the skill's.
 
-import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
+import { filesUnder, STACKS } from '../skills/init/scripts/init.ts'
+import { loadShared, loadStacks, type Module, type Spec, type Stack } from '../stacks/registry.ts'
 import { hubTags } from '../stacks/shared/database/docker.ts'
+import { catalogSpecs } from '../stacks/shared/project/npm.ts'
 
-export type Newer = {
-  readonly ecosystem: string
-  readonly name: string
-  readonly current: string
-  readonly latest: string
-  readonly major: boolean
+type Newer = { readonly version: string; readonly breaking: boolean }
+// `known` holds every version there is, `releases` those a project can take.
+type Found = { readonly known: readonly string[]; readonly releases: readonly string[]; readonly retired?: string }
+
+export type Pin = { readonly ecosystem: string; readonly name: string; readonly version: string }
+export type Answer = Pin & { readonly newer?: readonly Newer[]; readonly retired?: string; readonly error?: string }
+
+// ── What stacks/ writes ────────────────────────────────────────────────────────────────────────
+
+type VersionFile = { readonly ecosystem: string; readonly read: (text: string) => readonly Spec[] }
+
+// The tests check that these find all that init's own readers find.
+const VERSION_FILES: Readonly<Record<string, VersionFile>> = {
+  'Directory.Packages.props': {
+    ecosystem: 'nuget',
+    read: (text) =>
+      [...text.matchAll(/<PackageVersion\s+Include="([^"]+)"\s+Version="([^"]+)"/g)].map(([, name = '', version = '']) => [name, version]),
+  },
+  'dotnet-tools.json': {
+    ecosystem: 'nuget',
+    read: (text) =>
+      Object.entries((JSON.parse(text) as { tools: Record<string, { version: string }> }).tools).map(([name, { version }]) => [name, version]),
+  },
+  'compose.yaml': {
+    ecosystem: 'docker',
+    read: (text) => [...text.matchAll(/^\s*image:\s*["']?([^\s:"'#]+):([^\s"'#]+)/gm)].map(([, name = '', tag = '']) => [name, tag]),
+  },
 }
 
-const majorOf = (version: string): number => Number(version.split(/[.+-]/)[0])
-const isMajor = (current: string, latest: string): boolean => majorOf(latest) > majorOf(current)
-
-// `pnpm outdated --format json`: an object keyed by package name. pnpm exits non-zero when anything
-// is outdated, so the caller reads stdout whatever the exit code.
-type PnpmOutdated = Readonly<Record<string, { readonly current?: string; readonly latest?: string }>>
-export const parsePnpm = (stdout: string): readonly Newer[] => {
-  const text = stdout.trim()
-  if (text === '') return []
-  const json = JSON.parse(text) as PnpmOutdated
-  return Object.entries(json).flatMap(([name, info]) => {
-    const current = info.current ?? ''
-    const latest = info.latest ?? ''
-    if (current === '' || latest === '' || current === latest) return []
-    return [{ ecosystem: 'npm', name, current, latest, major: isMajor(current, latest) }]
-  })
+export const pinned = (modules: readonly Module[], stacks: readonly Stack[]): readonly Pin[] => {
+  const ignore = modules.flatMap((m) => m.ignore ?? [])
+  const under = (dir: string, more: readonly string[] = []): readonly string[] => filesUnder(dir, [...ignore, ...more]).map((path) => join(dir, path))
+  const files = [...modules.flatMap((m) => under(m.skeleton)), ...stacks.flatMap((s) => [...under(s.skeleton, s.ignore), ...under(s.root)])]
+  const pins = [
+    ...[...modules, ...stacks].flatMap(({ fills }) =>
+      catalogSpecs(`catalog:\n${(fills?.['CATALOG'] ?? '').replace(/^/gm, '  ')}`).map(([name, version]) => ({ ecosystem: 'npm', name, version })),
+    ),
+    ...files.flatMap((file) => {
+      const kind = VERSION_FILES[basename(file)]
+      return kind === undefined ? [] : kind.read(readFileSync(file, 'utf8')).map(([name, version]) => ({ ecosystem: kind.ecosystem, name, version }))
+    }),
+  ]
+  return [...new Map(pins.map((pin) => [Object.values(pin).join(' '), pin])).values()]
 }
 
-// `dotnet list package --outdated --format json` (output version 1). It may print a restore banner
-// before the JSON, and the same package can appear under several projects or frameworks.
-type DotnetList = {
-  readonly projects?: readonly {
-    readonly frameworks?: readonly {
-      readonly topLevelPackages?: readonly { readonly id: string; readonly resolvedVersion?: string; readonly latestVersion?: string }[]
-    }[]
-  }[]
+// ── What the registries have ───────────────────────────────────────────────────────────────────
+
+const compare = new Intl.Collator('en', { numeric: true }).compare
+
+const get = async <T>(url: string): Promise<T> => {
+  const response = await fetch(url)
+  if (!response.ok) throw new Error(`${url} 回 ${response.status}`)
+  return (await response.json()) as T
 }
-export const parseDotnet = (stdout: string): readonly Newer[] => {
-  const start = stdout.indexOf('{')
-  if (start < 0) return []
-  const json = JSON.parse(stdout.slice(start)) as DotnetList
-  const found = new Map<string, Newer>()
-  for (const project of json.projects ?? []) {
-    for (const framework of project.frameworks ?? []) {
-      for (const pkg of framework.topLevelPackages ?? []) {
-        const current = pkg.resolvedVersion ?? ''
-        const latest = pkg.latestVersion ?? ''
-        if (current === '' || latest === '' || current === latest) continue
-        found.set(`${pkg.id}@${latest}`, { ecosystem: 'nuget', name: pkg.id, current, latest, major: isMajor(current, latest) })
-      }
-    }
+
+type NpmPackage = {
+  readonly 'dist-tags': { readonly latest: string }
+  readonly time: Readonly<Record<string, string>>
+  readonly versions: Readonly<Record<string, { readonly deprecated?: string }>>
+}
+const askNpm = async (name: string, current: string): Promise<Found> => {
+  const { 'dist-tags': tags, time, versions } = await get<NpmPackage>(`https://registry.npmjs.org/${name.replace('/', '%2f')}`)
+  // minimumReleaseAge in the project's pnpm-workspace.yaml refuses anything younger.
+  const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+  return {
+    known: Object.keys(versions),
+    // A version above `latest` is out only for those who ask for it by name.
+    releases: Object.entries(versions)
+      .filter(([version, { deprecated }]) => deprecated === undefined && compare(version, tags.latest) <= 0 && (time[version] ?? '') < dayAgo)
+      .map(([version]) => version),
+    retired: versions[current]?.deprecated,
   }
-  return [...found.values()]
 }
 
-// The exact major.minor image tags of compose.yaml (postgres:17.12), the only ones init writes. A
-// bare major, latest or a patch tag is skipped: hubTags needs a major.minor to compare against.
-export const imagesOf = (compose: string): readonly (readonly [string, string])[] =>
-  [...compose.matchAll(/^[ \t]*image:[ \t]*["']?([^\s:"'#]+):(\d+\.\d+)(?![.\d])/gm)].map((m) => [m[1] ?? '', m[2] ?? ''])
-
-const newestByMinor = (tags: readonly string[]): string | undefined =>
-  [...tags].sort((a, b) => Number(a.split('.')[1]) - Number(b.split('.')[1])).at(-1)
-
-// The newest tag of the current image's major, and of the next major if Docker Hub has one. A next
-// major, when present, is the latest and is flagged; otherwise the newest minor of this major is.
-export const dockerNewer = async (image: string, currentTag: string): Promise<Newer | null> => {
-  const major = majorOf(currentTag)
-  const [thisMajor, nextMajor] = await Promise.all([hubTags(image, major), hubTags(image, major + 1)])
-  const newestNext = newestByMinor(nextMajor)
-  const latest = newestNext ?? newestByMinor(thisMajor)
-  if (latest === undefined || latest === currentTag) return null
-  return { ecosystem: 'docker', name: image, current: currentTag, latest, major: newestNext !== undefined }
+type NugetEntry = {
+  readonly version: string
+  readonly listed?: boolean
+  readonly deprecation?: { readonly message?: string; readonly reasons?: readonly string[]; readonly alternatePackage?: { readonly id: string } }
+}
+type NugetPage = { readonly '@id': string; readonly items?: readonly { readonly catalogEntry: NugetEntry }[] }
+const askNuget = async (name: string, current: string): Promise<Found> => {
+  const index = await get<{ items: readonly NugetPage[] }>(`https://api.nuget.org/v3/registration5-gz-semver2/${name.toLowerCase()}/index.json`)
+  // The index of a package with many versions only points at its pages.
+  const pages = await Promise.all(index.items.map(async (page) => page.items ?? (await get<NugetPage>(page['@id'])).items ?? []))
+  const entries = pages.flat().map(({ catalogEntry }) => catalogEntry)
+  const deprecation = entries.find(({ version }) => version === current)?.deprecation
+  return {
+    known: entries.map(({ version }) => version),
+    releases: entries.filter(({ listed }) => listed !== false).map(({ version }) => version),
+    ...(deprecation && {
+      retired: `${deprecation.message ?? deprecation.reasons?.join('、') ?? ''}${deprecation.alternatePackage ? `（改用 ${deprecation.alternatePackage.id}）` : ''}`,
+    }),
+  }
 }
 
-export const formatReport = (items: readonly Newer[]): string => {
-  if (items.length === 0) return '每個鎖定的版本都是最新的。'
-  const line = (n: Newer): string => `  ${n.ecosystem}: ${n.name}  ${n.current} → ${n.latest}${n.major ? '  ⚠ 主版號' : ''}`
-  return ['有新版本的鎖定套件（更新與否逐項由使用者決定；主版號另外標出）：', ...items.map(line)].join('\n')
+const askDocker = async (name: string, current: string): Promise<Found> => {
+  const known: string[] = []
+  for (let major = Number(current.split('.')[0]); ; major++) {
+    const tags = await hubTags(name, major)
+    if (tags.length === 0) return { known, releases: known }
+    known.push(...tags)
+  }
 }
 
-const stdoutOf = (command: string, args: readonly string[], cwd: string): string => {
-  const result = spawnSync(command, [...args], { cwd, encoding: 'utf8', shell: process.platform === 'win32' })
-  return result.stdout ?? ''
+const REGISTRIES: Readonly<Record<string, (name: string, current: string) => Promise<Found>>> = { npm: askNpm, nuget: askNuget, docker: askDocker }
+
+// What semver promises will still work: the same major or, below 1.0, the same minor.
+const lineOf = (version: string): string => version.split('.').slice(0, version.startsWith('0.') ? 2 : 1).join('.')
+
+// The newest release of the line in use and, when a later line is out, the newest of all.
+export const newerThan = (current: string, releases: readonly string[]): readonly Newer[] => {
+  const later = releases.filter((version) => /^\d+(\.\d+)+$/.test(version) && compare(version, current) > 0).toSorted(compare)
+  const inLine = later.findLast((version) => lineOf(version) === lineOf(current))
+  const newest = later.at(-1)
+  return [
+    ...(inLine === undefined ? [] : [{ version: inLine, breaking: false }]),
+    ...(newest === undefined || newest === inLine ? [] : [{ version: newest, breaking: true }]),
+  ]
+}
+
+const answerOf = async (pin: Pin): Promise<Answer> => {
+  try {
+    const { known, releases, retired } = await (REGISTRIES[pin.ecosystem] as (typeof REGISTRIES)[string])(pin.name, pin.version)
+    if (!known.includes(pin.version)) throw new Error(`官方沒有 ${pin.version} 這一版`)
+    return { ...pin, newer: newerThan(pin.version, releases), ...(retired && { retired: retired.replace(/\s+/g, ' ') }) }
+  } catch (error) {
+    return { ...pin, error: error instanceof Error ? error.message : String(error) }
+  }
+}
+
+// npm sends all of a package's versions, tens of MB for some, so not all are asked at once.
+const AT_ONCE = 6
+export const ask = async (pins: readonly Pin[]): Promise<readonly Answer[]> => {
+  const answers: Answer[] = []
+  for (let i = 0; i < pins.length; i += AT_ONCE) answers.push(...(await Promise.all(pins.slice(i, i + AT_ONCE).map(answerOf))))
+  return answers
+}
+
+// ── The report ─────────────────────────────────────────────────────────────────────────────────
+
+export const formatReport = (answers: readonly Answer[], tools: readonly string[]): string => {
+  const count = Object.entries(Object.groupBy(answers, ({ ecosystem }) => ecosystem)).map(([ecosystem, all]) => `${ecosystem} ${all?.length} 個`)
+  const newer = answers.flatMap(({ ecosystem, name, version, newer = [] }) =>
+    newer.length === 0
+      ? []
+      : [`${ecosystem} ${name}：${version} → ${newer.map((to) => `${to.version}${to.breaking ? '（可能不相容）' : ''}`).join('、')}`],
+  )
+  const retired = answers.flatMap(({ ecosystem, name, version, retired }) => (retired === undefined ? [] : [`${ecosystem} ${name} ${version}：${retired}`]))
+  const failed = answers.flatMap(({ ecosystem, name, error }) => (error === undefined ? [] : [`${ecosystem} ${name}：${error}`]))
+  const section = (title: string, lines: readonly string[]): readonly string[] => (lines.length === 0 ? [] : ['', title, ...lines.map((line) => `- ${line}`)])
+  return [
+    `查了 ${answers.length} 個寫死的版本：${count.join('、')}。npm 發布不到一天的新版不算，專案還裝不了。`,
+    ...(newer.length + failed.length === 0 ? ['每一個都是最新的。'] : []),
+    ...section('有新版的：', newer),
+    ...section('官方說不再更新的：', retired),
+    ...section('沒查到的，不知道有沒有新版，再跑一次：', failed),
+    ...section('電腦要裝的工具，這裡查不到，看官方發行頁：', tools),
+  ].join('\n')
 }
 
 const main = async (): Promise<void> => {
-  const dir = process.argv[2]
-  if (dir === undefined || !existsSync(dir)) {
-    console.error('用法：node scripts/upgrade-inventory.ts <專案目錄>（要先用 init 建好並安裝過）')
-    process.exit(1)
-  }
-  const items: Newer[] = [...parsePnpm(stdoutOf('pnpm', ['outdated', '--format', 'json'], dir))]
-  // global.json marks a .NET project; a project without one (the hono core) has nothing for dotnet.
-  if (existsSync(join(dir, 'global.json'))) {
-    items.push(...parseDotnet(stdoutOf('dotnet', ['list', 'package', '--outdated', '--format', 'json'], dir)))
-  }
-  const compose = join(dir, 'compose.yaml')
-  if (existsSync(compose)) {
-    for (const [image, tag] of imagesOf(readFileSync(compose, 'utf8'))) {
-      const newer = await dockerNewer(image, tag)
-      if (newer !== null) items.push(newer)
-    }
-  }
-  console.log(formatReport(items))
+  const modules = await loadShared(STACKS)
+  const stacks = await loadStacks(STACKS, modules)
+  const answers = await ask(pinned(modules, stacks))
+  const tools = [...modules.flatMap((m) => m.tools ?? []), ...stacks.flatMap((s) => s.tools)].map(
+    ({ label, min, major }) => `${label}：${major !== undefined ? `${major}.x` : min !== undefined ? `>= ${min}` : '沒有寫下限'}`,
+  )
+  console.log(formatReport(answers, tools))
+  if (answers.some(({ error }) => error !== undefined)) process.exitCode = 1
 }
 
 if (import.meta.main) await main()

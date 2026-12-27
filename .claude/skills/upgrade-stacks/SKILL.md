@@ -19,11 +19,8 @@ disable-model-invocation: true
 
 目標：列出每個寫死的版本有沒有更新的版本（修補、次版、主版都列，主版另外標）。
 
-1. 跑 `node scripts/real-run.ts`：每個 core 各建一個全新專案（含 web）並跑完所有檢查，輸出列出各專案的目錄；順便確認現在的版本是綠的。需要網路、Docker 與各 stack 的工具；每個 core 幾分鐘，第一次要下載套件與映像，會久一些。
-2. 對每個專案跑 `node scripts/upgrade-inventory.ts <專案目錄>`。它會在專案裡跑平台原生的 `pnpm outdated` 與（dotnet 專案才有的）`dotnet list package --outdated`，再對 `compose.yaml` 的映像問 Docker Hub（`hubTags`），把有新版的套件彙整成一份清單、標出主版號。
-3. script 沒涵蓋的另外查：使用者電腦要裝的工具下限——**Node、.NET SDK、pnpm** 的新版（沒有專案級 `outdated` 可用；查官方 LTS／發行頁，必要時用 Context7）。這些只寫下限與允許範圍，不是寫死的精確版號。
-
-注意：原生 `outdated` 可能列出剛發布（未滿一天）的版本。catalog 的 `minimumReleaseAge` 管的是實際安裝，查詢不一定套用；逐項在「提案」關由使用者把關，不要自動採用太新的版本。
+1. 跑 `node scripts/upgrade-inventory.ts`。它讀 `stacks/` 寫死的每一個版本（`/build` 途中才裝的也算），直接向 npm、NuGet 和 Docker Hub 查，列出有新版的、可能不相容的、官方說不再更新的，和沒查到的。不用先建專案，也不用 Docker。沒查到的不算最新，再跑一次。
+2. 使用者電腦要裝的工具，script 只列出現在的下限，新版要另外查：查官方 LTS／發行頁，必要時用 Context7。這些只寫下限與允許範圍，不是寫死的精確版號。
 
 ## 關卡 2 — 提案（要不要動）
 
