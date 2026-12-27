@@ -86,16 +86,15 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
    - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" redo {{round}} "{{line}}" <<'END'`
 3. [IF] 有一件已經是第 4 次以上，或要使用者處理：
    - [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`
-   - [ASK] 那幾件：試過什麼、卡在哪裡，要使用者決定或做什麼
+   - [ASK] 那幾件：試過什麼、卡在哪裡，要使用者選什麼或做什麼
+   - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" note {{round}} "{{line}}" <<'END'`
 4. [IF] 要改的是需求、雛形或技術：
-   - [CALL] `specforge:specify`：修訂 `specs/plans/{{round}}/`，附上每一個問題
+   - [CALL] `specforge:specify`：修訂 `specs/plans/{{round}}/`，附上每一個問題，由它問使用者
 5. [IF] 使用者選先停下來加進缺的技術：
    - [END]
-6. [IF] 使用者決定了驗收 Gherkin 沒寫到的事：
-   - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" note {{round}} "{{line}}" <<'END'`
-7. [IF] 回報說那一行做完了，要改的都在別行：
+6. [IF] 回報說那一行做完了，要改的都在別行：
    - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" done {{round}} "{{line}}"`
-8. [GOTO]「準備」
+7. [GOTO]「準備」
 
 ## Phase 6 找出哪裡不對
 
