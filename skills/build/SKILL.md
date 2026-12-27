@@ -9,7 +9,7 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 
 ## Phase 1 看現況
 
-1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/constitution.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/places.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/decide.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/checks.md`
+1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/constitution.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/places.md`
 2. [IF] 沒有 `specs/truth/techstack.md`：
    - [SHOW] 接下來怎麼做：這個專案還沒建立，先用 `/specforge:init`
    - [END]
@@ -23,52 +23,45 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
    - [GOTO]「找出哪裡不對」
 8. [RUN] `git status --short specs/plans/{{round}}`
 9. [IF] 還沒做完，而且有打勾的 feature：
-   - [LOAD] `rules/tasks.md`
+   - [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/checks.md`
    - [RUN] `{{feature_test_command}}`
-   - [EDIT] `specs/plans/{{round}}/tasks.md`：有沒過的，照「改回沒打勾」的規定
-10. [CHOOSE] 這一輪做到哪裡：
+10. [IF] 打勾的 feature 有沒過的：
+   - [GOTO]「處理要改的」
+11. [CHOOSE] 這一輪做到哪裡：
    - 還沒做完（沒有 `tasks.md`、有還沒打勾的，或剛才有列出檔案）：[GOTO]「準備」
    - 做完了（全部打勾，也存進 commit 了）：[GOTO]「回報完成」
 
 ## Phase 2 準備
 
-1. [LOAD] `rules/tasks.md`、`templates/tasks.md`
-2. [FIND] 還沒審完的地方：這一輪的驗收 Gherkin 裡「待確認：」的註解
-3. [IF] 有還沒審完的、沒有驗收 Gherkin，或畫面會變但這一輪沒有雛形：
+1. [FIND] 還沒審完的地方：這一輪的驗收 Gherkin 裡「待確認：」的註解
+2. [IF] 有還沒審完的、沒有驗收 Gherkin，或畫面會變但這一輪沒有雛形：
    - [GOTO]「先談規格」
-4. [RUN] `git add specs/plans/{{round}}`
-5. [RUN] `git status --short specs/plans/{{round}}`
-6. [IF] 列出的有驗收 Gherkin 或雛形：
+3. [RUN] `git add specs/plans/{{round}}`
+4. [RUN] `git status --short specs/plans/{{round}}`
+5. [IF] 列出的有驗收 Gherkin 或雛形：
    - [RUN] `git commit --message "docs: {{round}} 審過的規格" -- specs/plans/{{round}}`
-7. [IF] 還沒有 `tasks.md`：
-   - [FIND] 這一輪的雛形改到哪些畫面：和上一份雛形比
-   - [WRITE] `specs/plans/{{round}}/tasks.md`：照範本和「第一次寫」的規定
-8. [RUN] `git diff {{start_commit}} HEAD -- specs/plans/{{round}}/acceptance specs/plans/{{round}}/ui`
-9. [IF] 有列出改變：
-   - [EDIT] `specs/plans/{{round}}/tasks.md`：照「改回沒打勾」的規定，寫改了什麼
-10. [CHECK] `tasks.md`：對照每一條規定
-11. [GOTO]「做下一行」
+6. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" start {{round}}`
+7. [IF] 腳本說要先找出雛形改到哪些畫面：
+   - [LOAD] `rules/tasks.md`
+   - [FIND] 改到哪些畫面：照腳本說的那一份比
+   - [CHECK] 找到的畫面：對照規定
+   - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" start {{round}} "{{page}}"`
+8. [GOTO]「做下一行」
 
 ## Phase 3 做下一行
 
-1. [LOAD] `rules/tasks.md`、`templates/tasks.md`
-2. [READ] `specs/plans/{{round}}/tasks.md`：第一行還沒打勾的
-3. [CHOOSE] 那一行是什麼：
-   - 資料模型：[CALL] `specforge:design-data`
-   - API 契約：[CALL] `specforge:design-api`
+1. [LOAD] `rules/tasks.md`
+2. [CHOOSE] 腳本印出來的下一行要做什麼：
+   - 叫一個 skill：[CALL] `{{next_skill}}`：附上腳本印出來的那一句
    - 確認結構變更：[GOTO]「確認結構變更」
-   - Gherkin 和 DSL：[CALL] `specforge:write-interface-gherkin`
-   - 一端的測試：[CALL] `specforge:write-tests`
-   - 審一端的測試：[CALL] `specforge:review-tests`
-   - 接上資料模型和契約、feature 或畫面：[CALL] `specforge:write-code`
    - 全部檢查和 commit，或每一行都打勾了：[GOTO]「全部檢查和 commit」
-4. [IF] 那一行是資料模型、API 契約或 Gherkin 和 DSL：
-   - [RUN] `git add --intent-to-add specs/truth`
-   - [RUN] `git diff --name-status {{start_commit}} -- specs/truth`
-   - [EDIT] `specs/plans/{{round}}/tasks.md`：照「設計改過之後」的規定，加上列出的檔案要有的行
-5. [EDIT] `specs/plans/{{round}}/tasks.md`：照「怎麼寫」的規定，做好的打勾，AI 選的做法寫進「要告訴使用者的」
-6. [IF] 回報說沒做完、有「要別人改的」，或打勾的 feature 有紅題：
+3. [IF] 回報有要記下來的：
+   - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" note {{round}} "{{line}}" <<'END'`
+4. [IF] 回報說沒做完、有「要別人改的」，或打勾的 feature 有紅題：
    - [GOTO]「處理要改的」
+5. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" done {{round}} "{{line}}"`
+6. [IF] 腳本說要先排好 feature 的先後：
+   - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" done {{round}} "{{line}}" "{{feature}}"`
 7. [GOTO]「做下一行」
 
 ## Phase 4 確認結構變更
@@ -76,33 +69,40 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 1. [LOAD] `rules/tasks.md`、`rules/structure-change.md`
 2. [RUN] `git diff {{start_commit}} -- specs/truth/data specs/truth/contracts`
 3. [IF] 有要確認、那一行底下還沒寫使用者同意的：
+   - [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`
    - [CONFIRM] 結構變更：照規定寫
-   - [EDIT] `specs/plans/{{round}}/tasks.md`：使用者同意的每一個，和舊資料怎麼處理，寫在那一行底下
+   - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" note {{round}} "確認結構變更" <<'END'`
 4. [IF] 有使用者要改的，或使用者決定了驗收 Gherkin 沒寫的事：
    - [GOTO]「處理要改的」
-5. [EDIT] `specs/plans/{{round}}/tasks.md`：打勾
+5. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" done {{round}} "確認結構變更"`
 6. [GOTO]「做下一行」
 
 ## Phase 5 處理要改的
 
-1. [LOAD] `rules/tasks.md`、`templates/tasks.md`
-2. [EDIT] `specs/plans/{{round}}/tasks.md`：照「改回沒打勾」的規定
+1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/decide.md`、`rules/tasks.md`
+2. [IF] 要改的是 `tasks.md` 的某幾行：
+   - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" redo {{round}} "{{line}}" <<'END'`
 3. [IF] 有一件已經是第 4 次以上，或要使用者處理：
+   - [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`
    - [ASK] 那幾件：試過什麼、卡在哪裡，要使用者決定或做什麼
-   - [EDIT] `specs/plans/{{round}}/tasks.md`：使用者的答案寫在那一件後面
 4. [IF] 要改的是需求、雛形或技術：
    - [CALL] `specforge:specify`：修訂 `specs/plans/{{round}}/`，附上每一個問題
-   - [EDIT] `specs/plans/{{round}}/tasks.md`：使用者決定了、但驗收 Gherkin 沒寫到的，寫在要做的那一行底下
 5. [IF] 使用者選先停下來加進缺的技術：
    - [END]
-6. [GOTO]「準備」
+6. [IF] 使用者決定了驗收 Gherkin 沒寫到的事：
+   - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" note {{round}} "{{line}}" <<'END'`
+7. [IF] 回報說那一行做完了，要改的都在別行：
+   - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" done {{round}} "{{line}}"`
+8. [GOTO]「準備」
 
 ## Phase 6 找出哪裡不對
 
 1. [LOAD] `rules/wrong-product.md`
 2. [IF] 使用者沒說清楚哪裡不對：
+   - [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`
    - [ASK] 哪裡不對：在哪一個畫面、做了什麼、看到什麼，應該是什麼
 3. [IF] 成品打不開：
+   - [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/checks.md`
    - [RUN] `just dev`
 4. [FIND] 審過的怎麼寫：找 `specs/truth/features/`、每一輪的 `acceptance/`，和最新的雛形
 5. [SHOW] 每一件是哪一種：附上審過的那一句，和接下來怎麼做
@@ -114,16 +114,17 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 
 ## Phase 7 記下要修的
 
-1. [LOAD] `rules/tasks.md`、`rules/wrong-product.md`、`templates/tasks.md`
+1. [LOAD] `rules/tasks.md`、`rules/wrong-product.md`
 2. [FIND] 這次的 `{{round}}`：編號最大、有 `tasks.md` 的那一輪
-3. [READ] `specs/plans/{{round}}/`：驗收 Gherkin 和 `tasks.md`
-4. [EDIT] `specs/plans/{{round}}/tasks.md`：照「怎麼寫進 `tasks.md`」的規定
-5. [CHECK] `tasks.md`：對照每一條規定
+3. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" redo {{round}} "{{line}}" <<'END'`
+4. [IF] 使用者也說了要改需求的：
+   - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" note {{round}} "要告訴使用者的" <<'END'`
+5. [CHECK] `specs/plans/{{round}}/tasks.md`：對照使用者說的每一件
 6. [GOTO]「準備」
 
 ## Phase 8 全部檢查和 commit
 
-1. [LOAD] `rules/commit.md`
+1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/checks.md`、`rules/tasks.md`、`rules/commit.md`
 2. [RUN] `just check`
 3. [IF] 有沒過的：
    - [GOTO]「處理要改的」
@@ -131,10 +132,12 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 5. [IF] 列出的有這一輪的驗收 Gherkin 或雛形：
    - [GOTO]「準備」
 6. [CHECK] 列出的檔案：對照每一條規定
-7. [EDIT] `specs/plans/{{round}}/tasks.md`：最後一行打勾，不是這一輪改的檔案寫進「要告訴使用者的」
-8. [RUN] `git add --all`
-9. [RUN] `git commit --message "{{message}}"`
-10. [GOTO]「回報完成」
+7. [IF] 有不是這一輪改的檔案：
+   - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" note {{round}} "要告訴使用者的" <<'END'`
+8. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" done {{round}} "全部檢查和 commit"`
+9. [RUN] `git add --all`
+10. [RUN] `git commit --message "{{message}}"`
+11. [GOTO]「回報完成」
 
 ## Phase 9 回報完成
 

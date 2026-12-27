@@ -1,0 +1,286 @@
+// 管 tasks.md：做到哪裡、下一行做什麼、規格改了之後哪幾行要重做。這份檔案只有這支程式改。
+//
+// 用法（在專案的根目錄）：
+//   node tasks.ts start <這一輪> [改到的畫面…]  還沒有就照範本產生，審過的規格改了就把後面的改回沒打勾，再印出下一行要做什麼
+//   node tasks.ts done <這一輪> "<行>" [先後…]  打勾，specs/truth/ 改了就把後面的改回沒打勾，再印出下一行要做什麼
+//                                               多了好幾個 feature 時，要接上它們的先後才會打勾
+//   node tasks.ts redo <這一輪> "<行>"…         改回沒打勾，沒有的行就加上，要寫的字是要改什麼
+//   node tasks.ts note <這一輪> "<行>"…         記在那一行底下，或記在「要告訴使用者的」
+// redo 和 note 要寫的字接在指令後面，一行一件：<<'END'
+// 結束代碼：0 好了，2 沒辦法做，tasks.md 沒有動
+//
+// 有哪幾行、照什麼順序、「→」後面接著做什麼，都寫在 templates/tasks.md，要改流程就改那裡。
+
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+type Item = { mark: "" | " " | "x"; text: string }; // 沒有 mark 的不是要做的，是做的時候要知道的
+type Row = { name: string; done: boolean; items: Item[] };
+
+const [, , command = "", round = "", ...names] = process.argv;
+const PLAN = `specs/plans/${round}`;
+const FILE = `${PLAN}/tasks.md`;
+const TRUTH = "specs/truth";
+const EMPTY = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"; // git 的空資料夾，和它比，每個檔案都是新的
+
+const GHERKIN = "Gherkin 和 DSL";
+const DESIGN = ["資料模型", "API 契約", "確認結構變更", GHERKIN];
+const CONNECT = "接上資料模型和契約";
+const LAST = "全部檢查和 commit";
+const TELL = "要告訴使用者的";
+
+const template = linesOf(fileURLToPath(new URL("../templates/tasks.md", import.meta.url)));
+const kinds = template.flatMap((line) => {
+  const [, form, next] = line.match(/^- \[ \] (.+) → (.+)$/) ?? [];
+  if (!form) return [];
+  const pattern = form.replaceAll("{{page}}", ".+").replace(/\{\{\w+\}\}/g, "([\\w-]+)"); // 第一個括號是哪一端
+  return [{ form, next, pattern: new RegExp(`^${pattern}$`) }];
+});
+
+let start = "";
+const rows: Row[] = [];
+let tell: string[] = [];
+const reopened = new Set<string>();
+
+if (!["start", "done", "redo", "note"].includes(command) || !round) stop("用法：node tasks.ts <start | done | redo | note> <這一輪的資料夾名稱> …，每個指令做什麼寫在這支程式的開頭");
+if (!fs.existsSync(PLAN)) stop(`找不到 ${PLAN}/，要在專案的根目錄跑`);
+const isNew = !fs.existsSync(FILE);
+if (isNew && command !== "start") stop(`還沒有 ${FILE}，先跑 start`);
+if (!isNew) load();
+
+if (command === "start") begin();
+else if (!names.length) stop(`${command} 後面要寫是哪一行，例如 "${GHERKIN}"`);
+else if (command === "done") finish(names[0], names.slice(1));
+else {
+  const texts = await writtenText();
+  if (!texts.length) stop(`${command} 要寫的字接在指令後面，一行一件，用 <<'END' 開始、END 結束`);
+  if (command === "note") names.forEach((name) => note(name, texts));
+  else redo(texts);
+  console.log(`寫好了：${names.join("、")}`);
+}
+if (command === "start" || command === "done") showNext();
+
+// ---------- 四個指令 ----------
+
+// 起點之後，審過的規格改了什麼；第一次就是全部
+function begin(): void {
+  const since = isNew ? EMPTY : start;
+  const changed = git("diff", "--name-only", "--no-renames", since, "HEAD", "--", `${PLAN}/acceptance`, `${PLAN}/ui`).split("\n").filter(Boolean);
+  if (!isNew && !changed.length) return;
+
+  const isDrawn = changed.some((file) => file.startsWith(`${PLAN}/ui/`));
+  if (isDrawn && !names.length) {
+    console.log(`先找出雛形改到哪些畫面：${whereToLook()}`);
+    console.log(`再跑一次，後面接上每一個畫面的名稱：start ${round} "清單"`);
+    process.exit(0);
+  }
+
+  const specs = changed.filter((file) => file.endsWith(".feature")).map((file) => ({ name: path.basename(file), old: textAt(since, file), now: textAt("HEAD", file) }));
+  const hasRules = rows.some(({ name }) => name === GHERKIN) || specs.some(({ now }) => /^\s*(Rule:|(- )?刪除：)/m.test(now));
+  const isOnlyLook = specs.every(({ old, now }) => withoutLook(old) === withoutLook(now));
+  if (hasRules && specs.length) for (const name of isOnlyLook ? [GHERKIN] : DESIGN) reopen(name, isNew ? [] : specs.map(whatChanged));
+  if (isDrawn) for (const page of names) reopen(`畫面：${page}`, isNew ? [] : ["雛形改了"]);
+  reopen(LAST, []);
+  start = git("rev-parse", "--short", "HEAD");
+  save();
+}
+
+// 打勾的那一件事改到規格的話，後面用到的都要跟著重做，原因就是剛做完的那幾件
+function finish(name: string, order: string[]): void {
+  const row = rowOf(name);
+  if (row.done) return;
+
+  const changed = git("ls-files", "--modified", "--others", "--exclude-standard", "--", TRUTH).split("\n").filter(Boolean);
+  const affected = new Set(changed.flatMap(affectedBy));
+  if (/^[\w-]+ 的測試$/.test(name)) affected.add(`審 ${name}`);
+  affected.delete(name);
+  const again = inOrder([...affected], order);
+
+  const open = row.items.filter(({ mark }) => mark === " ");
+  const reasons = (open.length ? open : row.items.filter(({ mark }) => !mark)).map(({ text }) => text);
+  for (const item of open) item.mark = "x";
+  row.done = true;
+
+  for (const one of again) reopen(one, reasons.length || isFresh(one) ? reasons : [`做「${name}」時改了 ${changed.join("、")}`]);
+  save();
+  if (changed.length) git("add", "--all", "--", TRUTH); // 看過的放進 git 的暫存區，下次只看得到新的改變
+}
+
+// 先做哪個 feature 要用想的，所以由 AI 排，沒排好就不打勾。每一端都照同樣的先後
+function inOrder(affected: string[], order: string[]): string[] {
+  const placeOf = (one: string): number => order.findIndex((part) => `/${one}`.endsWith(`/${part}`));
+  const added = affected.filter((one) => /^[\w-]+\//.test(one) && !rows.some(({ name }) => name === one));
+  const choices = new Set(added.map((one) => one.slice(one.indexOf("/") + 1))); // 不寫是哪一端
+  if (choices.size > 1 && added.some((one) => placeOf(one) < 0)) {
+    console.log(`還沒打勾，先排好這幾個 feature 的先後：${[...choices].join("、")}`);
+    console.log(`再跑一次，後面照先後接上每一個：done ${round} "${names[0]}" "先做的" "後做的"`);
+    process.exit(0);
+  }
+  return affected.toSorted((a, b) => placeOf(a) - placeOf(b));
+}
+
+function redo(reasons: string[]): void {
+  if (rows.every(({ done }) => done)) {
+    start = git("rev-parse", "--short", "HEAD"); // 上次已經做完也存進 commit，這次重新算
+    tell = [];
+  }
+  for (const name of names) reopen(name, reasons);
+  save();
+}
+
+function note(name: string, texts: string[]): void {
+  const about = (text: string): string => text.split("：")[0];
+  if (name !== TELL) add(rowOf(name), "", texts);
+  else for (const text of texts) tell = [...tell.filter((one) => about(one) !== about(text)), text]; // 同一件事只留最新的
+  save();
+}
+
+function rowOf(name: string): Row {
+  return rows.find((one) => one.name === name) ?? stop(`沒有「${name}」這一行，現在有的：\n${rows.map((one) => `- ${one.name}`).join("\n")}`);
+}
+
+// ---------- 改回沒打勾 ----------
+
+// 沒有的行照範本的順序加上。還沒做過的整行都要做，要改什麼只當成做的時候要知道的
+function reopen(name: string, reasons: string[]): void {
+  const key = orderOf(name);
+  let row = rows.find((one) => one.name === name);
+  if (!row || row.done) reopened.add(name);
+  if (!row) {
+    row = { name, done: false, items: [] };
+    const after = rows.findIndex((one) => orderOf(one.name) > key);
+    rows.splice(after < 0 ? rows.length : after, 0, row);
+  }
+  add(row, isFresh(name) ? "" : " ", reasons);
+  row.done = false;
+  if (name !== LAST) reopen(LAST, []);
+}
+
+function isFresh(name: string): boolean {
+  const row = rows.find((one) => one.name === name);
+  return !row || (!row.done && !row.items.some(({ mark }) => mark));
+}
+
+function add(row: Row, mark: Item["mark"], texts: string[]): void {
+  for (const text of texts) if (!row.items.some((item) => item.mark !== "x" && item.text === text)) row.items.push({ mark, text });
+}
+
+// 長期規格的一個檔案改了，哪幾行會用到它
+function affectedBy(file: string): string[] {
+  const [kind, end, module, name] = file.slice(TRUTH.length + 1).split("/");
+  if (kind === "data") return [...DESIGN.slice(1), CONNECT];
+  if (kind === "contracts") return [...DESIGN.slice(2), CONNECT];
+  if (kind !== "features" || !module) return [];
+  const tests = [`${end} 的測試`, `審 ${end} 的測試`];
+  return name?.endsWith(".feature") ? [...tests, `${end}/${module}/${path.basename(name, ".feature")}`] : tests;
+}
+
+// 照範本的順序；分好幾端的那幾行一端排完才排下一端，core 最前面。同一種的先加的在前面
+function orderOf(name: string): string {
+  const { form, pattern } = kindOf(name);
+  const place = (index: number): string => String(index).padStart(2, "0");
+  const index = kinds.findIndex((kind) => kind.form === form);
+  const end = name.match(pattern)?.[1];
+  if (!end) return place(index);
+  return [place(kinds.findIndex((kind) => kind.form.includes("{{end}}"))), end === "core" ? "" : end, place(index)].join(" ");
+}
+
+function kindOf(name: string): (typeof kinds)[number] {
+  const kind = kinds.find(({ pattern }) => pattern.test(name));
+  if (!kind) stop(`沒有「${name}」這種行，要寫成其中一種：\n${kinds.map(({ form }) => `- ${form}`).join("\n")}`);
+  return kind;
+}
+
+// ---------- 審過的規格改了什麼 ----------
+
+function whatChanged({ name, old, now }: { name: string; old: string; now: string }): string {
+  const rulesOf = (text: string): string[] => [...text.matchAll(/^\s*Rule:\s*(.+?)\s*$/gm)].map(([, title]) => title);
+  const added = rulesOf(now).filter((title) => !rulesOf(old).includes(title)).map((title) => `加上「${title}」`);
+  const gone = rulesOf(old).filter((title) => !rulesOf(now).includes(title)).map((title) => `拿掉「${title}」`);
+  return `驗收改了 ${name}：${[...added, ...gone].join("、") || "規則的標題沒變，看例子和說明"}`;
+}
+
+function withoutLook(text: string): string {
+  return text.split(/\r?\n/).filter((line) => !/^\s*(- )?畫面：/.test(line)).join("\n");
+}
+
+function whereToLook(): string {
+  if (!isNew) return `看 git diff ${start} HEAD -- ${PLAN}/ui`;
+  const earlier = fs.readdirSync("specs/plans").sort().filter((name) => name < round && fs.existsSync(`specs/plans/${name}/ui`)).at(-1);
+  return earlier ? `${PLAN}/ui/ 和 specs/plans/${earlier}/ui/ 比` : `之前沒有雛形，${PLAN}/ui/ 的每一個畫面都算`;
+}
+
+// ---------- 讀和寫 ----------
+
+function load(): void {
+  let isTell = false;
+  for (const line of linesOf(FILE)) {
+    const [, indent, mark = "", text] = line.match(/^(\s*)- (?:\[([ x])\] )?(.+)$/) ?? [];
+    if (line.startsWith("## ")) isTell = line === `## ${TELL}`;
+    else if (line.startsWith("起點：")) start = line.slice("起點：".length).trim();
+    else if (!text) continue;
+    else if (isTell) tell.push(text);
+    else if (!indent) rows.push({ name: text, done: mark === "x", items: [] });
+    else rows.at(-1)?.items.push({ mark: mark as Item["mark"], text });
+  }
+}
+
+function save(): void {
+  const isRow = (line: string): boolean => line.startsWith("- [ ] ");
+  const list = rows.flatMap(({ name, done, items }) => [`- [${done ? "x" : " "}] ${name}`, ...items.map(({ mark, text }) => `  - ${mark && `[${mark}] `}${text}`)]);
+  const text = [...template.slice(0, template.findIndex(isRow)), ...list, ...template.slice(template.findLastIndex(isRow) + 1), "", ...tell.map((one) => `- ${one}`)].join("\n");
+  fs.writeFileSync(FILE, `${text.replace("{{round}}", round).replace("{{start_commit}}", start).trimEnd()}\n`);
+}
+
+function showNext(): void {
+  if (reopened.size && !isNew) console.log(`改回沒打勾或加上的：${[...reopened].join("、")}`);
+  const row = rows.find(({ done }) => !done);
+  if (!row) return console.log("每一行都打勾了");
+  const { next } = kindOf(row.name);
+  console.log(`下一行：${row.name}`);
+  console.log(next.startsWith("「") ? `接著做 Phase ${next}` : `叫 ${next}，附上：${PLAN}/ 的「${row.name}」`);
+  for (const { mark, text } of row.items) if (mark !== "x") console.log(`${mark ? "- [ ]" : "-"} ${text}`);
+}
+
+// 接在指令後面的字。沒有接的話，Bash 不會說已經結束，所以只等 1 秒
+async function writtenText(): Promise<string[]> {
+  const text = await new Promise<string>((resolve) => {
+    let all = "";
+    const finishNow = (): void => {
+      clearTimeout(timer);
+      process.stdin.destroy();
+      resolve(all);
+    };
+    const timer = setTimeout(finishNow, 1000);
+    process.stdin.setEncoding("utf8");
+    process.stdin.on("data", (part) => {
+      clearTimeout(timer);
+      all += part;
+    });
+    process.stdin.on("end", finishNow);
+    process.stdin.on("error", finishNow);
+  });
+  return text.split(/\r?\n/).map((line) => line.replace(/^\s*(?:[-*]\s+)?(?:\[[ x]\]\s+)?/, "").trim()).filter(Boolean);
+}
+
+function linesOf(file: string): string[] {
+  return fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "").trimEnd().split(/\r?\n/);
+}
+
+function textAt(commit: string, file: string): string {
+  const { status, stdout } = spawnSync("git", ["show", `${commit}:${file}`], { encoding: "utf8" });
+  return status === 0 ? stdout : ""; // 那時候還沒有，或已經刪掉
+}
+
+function git(...args: string[]): string {
+  const { status, stdout, stderr } = spawnSync("git", ["-c", "core.quotePath=false", ...args], { encoding: "utf8" });
+  if (status !== 0) stop(`git ${args.join(" ")} 沒跑成功：${stderr}`);
+  return stdout.trimEnd();
+}
+
+function stop(message: string): never {
+  console.error(message);
+  process.exit(2);
+}

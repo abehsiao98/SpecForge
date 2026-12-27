@@ -262,19 +262,18 @@ for (const file of listFiles("rules")) {
   else if (!copies.includes(file)) report(file, 0, "放錯地方，這個 skill 自己的規定直接放 rules/，不開子資料夾");
 }
 
-for (const file of [...listFiles("rules"), ...listFiles("templates")]) {
+const scripts = listFiles("scripts");
+const isNamedIn = (users: string[], file: string): boolean => users.some((user) => user !== file && read(user).join("\n").includes(path.basename(file)));
+
+for (const file of listFiles("rules")) {
   if (!loaded.has(file)) report(file, 0, "沒有任何一步會 [LOAD]");
 }
-
 for (const file of listFiles("templates")) {
+  if (!loaded.has(file) && !isNamedIn(scripts, file)) report(file, 0, "沒有任何一步會 [LOAD]，也沒有腳本照著它產生");
   if (!/\{\{.+?\}\}/.test(read(file).join("\n"))) report(file, 0, "沒有變數，不是格式：標準放 rules/，直接執行的放 scripts/");
 }
-
-const scripts = listFiles("scripts");
 for (const file of scripts) {
-  const users = [MAIN, ...scripts.filter((other) => other !== file)];
-  const used = users.some((other) => read(other).join("\n").includes(path.basename(file)));
-  if (!used) report(file, 0, "沒有任何一步會 [RUN]");
+  if (!isNamedIn([MAIN, ...scripts], file)) report(file, 0, "沒有任何一步會 [RUN]");
 }
 
 for (const entry of fs.readdirSync(folder)) {

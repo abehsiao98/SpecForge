@@ -1,0 +1,304 @@
+import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { after, test } from 'node:test'
+
+const BUILD = join(import.meta.dirname, '..', 'skills', 'build')
+const TASKS = join(BUILD, 'scripts', 'tasks.ts')
+const PLAN = 'specs/plans/001-todo'
+const ADD = `${PLAN}/acceptance/add-todo.feature`
+const PAGE = `${PLAN}/ui/index.html`
+const DATA = 'specs/truth/data/data-model.dbml'
+const API = 'specs/truth/contracts/openapi.yaml'
+const feature = (end: string, name = 'todo-creation'): string => `specs/truth/features/${end}/todos/${name}.feature`
+
+const DESIGN = ['資料模型', 'API 契約', '確認結構變更', 'Gherkin 和 DSL']
+const LAST = '全部檢查和 commit'
+
+const folders: string[] = []
+after(() => folders.forEach((folder) => rmSync(folder, { recursive: true, force: true })))
+const folder = (): string => {
+  const root = mkdtempSync(join(tmpdir(), 'tasks-'))
+  folders.push(root)
+  return root
+}
+
+// What a test does in the project in one folder.
+const inside = (root: string) => {
+  const git = (...args: string[]): string => {
+    const { status, stdout, stderr } = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'core.autocrlf=false', ...args], { cwd: root, encoding: 'utf8' })
+    assert.equal(status, 0, stderr)
+    return stdout.trim()
+  }
+  const write = (file: string, text = `${file} ${Math.random()}\n`): void => {
+    mkdirSync(dirname(join(root, file)), { recursive: true })
+    writeFileSync(join(root, file), text)
+  }
+  // Like /build's own commit of a reviewed spec: nothing but the round's folder.
+  const commitPlans = (): void => {
+    git('add', 'specs/plans')
+    git('commit', '--quiet', '--message', 'docs: spec', '--', 'specs/plans')
+  }
+  const run = (args: string[], text = ''): { code: number | null; output: string } => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [TASKS, ...args], { cwd: root, input: text, encoding: 'utf8' })
+    return { code: status, output: stdout + stderr }
+  }
+  const tasks = (command: string, lines: string[] = [], text = ''): string => {
+    const { code, output } = run([command, '001-todo', ...lines], text)
+    assert.equal(code, 0, output)
+    return output
+  }
+  const file = join(root, PLAN, 'tasks.md')
+  const read = (): string => readFileSync(file, 'utf8')
+  const rows = (): string[] => read().split('\n').filter((line) => /^- \[/.test(line)).map((line) => line.replace(/^- \[ \] /, '').replace(/^- \[x\] /, 'x '))
+  const under = (name: string): string[] => {
+    const lines = read().split('\n')
+    const from = lines.findIndex((line) => line.slice(6) === name) + 1
+    assert.ok(from > 0, `no line ${name}`)
+    const length = lines.slice(from).findIndex((line) => !line.startsWith('  '))
+    return lines.slice(from, from + length).map((line) => line.slice(4))
+  }
+  const next = (): string | undefined => rows().find((row) => !row.startsWith('x '))
+  const start = (): string => /^起點：(.+)$/m.exec(read())?.[1] ?? ''
+
+  return { root, git, write, commitPlans, run, tasks, read, rows, under, next, start, exists: () => existsSync(file) }
+}
+
+// A project whose first round has been reviewed and committed.
+const project = (files: Record<string, string> = {}) => {
+  const p = inside(folder())
+  p.git('init', '--quiet', '--initial-branch', 'main')
+  p.write('specs/truth/techstack.md')
+  for (const [name, text] of Object.entries({ [ADD]: 'Feature: 新增\n\n  Rule: 標題最多 100 字\n    Example: 100 字\n', ...files })) p.write(name, text)
+  p.git('add', '--all')
+  p.git('commit', '--quiet', '--message', 'init')
+  return p
+}
+
+// Every line done once, each design line having written its part of the specs. Made once, then copied.
+let done = ''
+const finished = () => {
+  done ||= finish()
+  const root = folder()
+  cpSync(done, root, { recursive: true })
+  return inside(root)
+}
+const finish = (): string => {
+  const p = project()
+  p.tasks('start')
+  const writes: Record<string, string[]> = { 資料模型: [DATA], 'API 契約': [API], 'Gherkin 和 DSL': [feature('core'), feature('web'), 'specs/truth/features/web/todos/dsl.md'] }
+  for (let line = p.next(); line; line = p.next()) {
+    for (const file of writes[line] ?? []) p.write(file)
+    p.tasks('done', [line])
+  }
+  p.git('add', '--all')
+  p.git('commit', '--quiet', '--message', 'feat: todo')
+  return p.root
+}
+
+test('a new round asks which pages the prototype changed, then lists them', () => {
+  const p = project({ [PAGE]: '<h1>清單</h1>' })
+  assert.match(p.tasks('start'), /先找出雛形改到哪些畫面：之前沒有雛形/)
+  assert.equal(p.exists(), false)
+
+  const output = p.tasks('start', ['清單', '全部做完的'])
+  assert.deepEqual(p.rows(), [...DESIGN, '畫面：清單', '畫面：全部做完的', LAST])
+  assert.equal(p.start(), p.git('rev-parse', '--short', 'HEAD'))
+  assert.match(output, /下一行：資料模型\n叫 specforge:design-data，附上：specs\/plans\/001-todo\/ 的「資料模型」/)
+  assert.doesNotMatch(p.read(), /→|\{\{/)
+})
+
+test('compares the prototype with the last round that had one', () => {
+  const p = project({ 'specs/plans/000-old/ui/index.html': 'old', [PAGE]: 'new' })
+  assert.match(p.tasks('start'), /和 specs\/plans\/000-old\/ui\/ 比/)
+})
+
+test('a round that only changes the look has no design lines', () => {
+  const p = project({ [ADD]: 'Feature: 新增\n  畫面：按鈕改成綠色\n', [PAGE]: 'x' })
+  p.tasks('start', ['清單'])
+  assert.deepEqual(p.rows(), ['畫面：清單', LAST])
+})
+
+test('adds what the design asks for, end by end with core first', () => {
+  const p = project()
+  p.tasks('start')
+  p.write(DATA)
+  p.tasks('done', ['資料模型'])
+  assert.deepEqual(p.rows(), ['x 資料模型', ...DESIGN.slice(1), '接上資料模型和契約', LAST])
+
+  p.write(API)
+  p.tasks('done', ['API 契約'])
+  assert.match(p.tasks('done', ['確認結構變更']), /下一行：Gherkin 和 DSL/)
+  for (const file of [feature('web'), feature('core', 'shared-list'), feature('core'), feature('web', 'shared-list'), 'specs/truth/features/core/dsl.md']) p.write(file)
+  const before = p.read()
+  const ask = /^還沒打勾，先排好這幾個 feature 的先後：todos\/shared-list、todos\/todo-creation\n/
+  assert.match(p.tasks('done', ['Gherkin 和 DSL']), ask)
+  assert.match(p.tasks('done', ['Gherkin 和 DSL', 'todos/todo-creation']), ask, 'one is still missing')
+  assert.equal(p.read(), before)
+  p.tasks('done', ['Gherkin 和 DSL', 'todos/todo-creation', 'todos/shared-list'])
+  assert.deepEqual(p.rows().slice(4), [
+    '接上資料模型和契約',
+    'core 的測試', '審 core 的測試', 'core/todos/todo-creation', 'core/todos/shared-list',
+    'web 的測試', '審 web 的測試', 'web/todos/todo-creation', 'web/todos/shared-list',
+    LAST,
+  ])
+  assert.doesNotMatch(p.read(), /^ {2}/m, 'the first time, every line is done as a whole')
+})
+
+test('a product that is wrong goes back through the tests, and again when their review sends the example back', () => {
+  const p = finished()
+  const seen: (string | undefined)[] = []
+  const step = (): void => void seen.push(p.next())
+  assert.match(p.tasks('start'), /每一行都打勾了/)
+
+  const wrong = '成品不對：標題前面打了全形空白，`just dev` 跳出 "錯誤"，應該自動去掉'
+  p.tasks('redo', ['Gherkin 和 DSL', 'web 的測試', '審 web 的測試', 'web/todos/todo-creation'], wrong)
+  step()
+  p.write(feature('web'))
+  p.tasks('done', ['Gherkin 和 DSL'])
+  step()
+  p.tasks('done', ['web 的測試'])
+  step()
+  assert.deepEqual(p.under('審 web 的測試'), [`[ ] ${wrong}`])
+
+  const again = '例子只有半形空白，全形的會放過'
+  p.tasks('redo', ['Gherkin 和 DSL'], again)
+  p.tasks('done', ['審 web 的測試'])
+  step()
+  p.write(feature('web'))
+  p.tasks('done', ['Gherkin 和 DSL'])
+  step()
+  assert.deepEqual(p.under('web 的測試'), [`[x] ${wrong}`, `[ ] ${again}`])
+  p.tasks('done', ['web 的測試'])
+  step()
+  assert.deepEqual(p.under('審 web 的測試'), [`[x] ${wrong}`, `[ ] ${again}`])
+  p.tasks('done', ['審 web 的測試'])
+  step()
+  p.tasks('done', ['web/todos/todo-creation'])
+  step()
+  assert.match(p.tasks('done', [LAST]), /每一行都打勾了/)
+
+  assert.deepEqual(seen, ['Gherkin 和 DSL', 'web 的測試', '審 web 的測試', 'Gherkin 和 DSL', 'web 的測試', '審 web 的測試', 'web/todos/todo-creation', LAST])
+  assert.ok(p.rows().includes('x core 的測試'), 'core was never touched')
+})
+
+test('a finished round that is reopened counts from the last commit and has nothing to tell yet', () => {
+  const p = finished()
+  const before = p.start()
+  p.tasks('note', ['要告訴使用者的'], '上次說過的：做法')
+  p.tasks('redo', ['畫面：清單'], '按鈕是藍色的')
+  assert.notEqual(p.start(), before)
+  assert.equal(p.start(), p.git('rev-parse', '--short', 'HEAD'))
+  assert.doesNotMatch(p.read(), /上次說過的/)
+  assert.deepEqual(p.rows().slice(-2), ['畫面：清單', LAST])
+  assert.deepEqual(p.under('畫面：清單'), ['按鈕是藍色的'], 'a new line is done as a whole')
+})
+
+test('a spec changed halfway goes back to the design, saying which rules', () => {
+  const p = project()
+  p.tasks('start')
+  p.write(DATA)
+  p.tasks('done', ['資料模型'])
+  p.write(ADD, 'Feature: 新增\n\n  Rule: 標題最多 50 字\n    Example: 50 字\n')
+  p.commitPlans()
+
+  assert.match(p.tasks('start'), /改回沒打勾或加上的：資料模型/)
+  assert.deepEqual(p.under('資料模型'), ['[ ] 驗收改了 add-todo.feature：加上「標題最多 50 字」、拿掉「標題最多 100 字」'])
+  assert.equal(p.start(), p.git('rev-parse', '--short', 'HEAD'))
+  const text = p.read()
+  p.tasks('start')
+  assert.equal(p.read(), text, 'the same change is not told twice')
+})
+
+test('a changed look goes back to the Gherkin only, a changed prototype to its pages', () => {
+  const p = project({ [PAGE]: 'one' })
+  p.tasks('start', ['清單', '設定'])
+  for (const line of DESIGN) p.tasks('done', [line])
+  p.tasks('done', ['畫面：清單'])
+  p.write(ADD, 'Feature: 新增\n  - 畫面：按鈕是綠色的\n\n  Rule: 標題最多 100 字\n    Example: 100 字\n')
+  p.commitPlans()
+  p.tasks('start')
+  assert.deepEqual(p.rows(), ['x 資料模型', 'x API 契約', 'x 確認結構變更', 'Gherkin 和 DSL', 'x 畫面：清單', '畫面：設定', LAST])
+
+  p.write(PAGE, 'two')
+  p.commitPlans()
+  assert.match(p.tasks('start'), /先找出雛形改到哪些畫面：看 git diff/)
+  assert.ok(p.rows().includes('x 畫面：清單'))
+  p.tasks('start', ['清單'])
+  assert.deepEqual(p.under('畫面：清單'), ['[ ] 雛形改了'])
+  p.tasks('done', ['畫面：清單'])
+  p.tasks('start', ['清單'])
+  assert.ok(p.rows().includes('x 畫面：清單'), 'naming the page again does not undo it')
+})
+
+test('a sentence changed in the DSL goes back to the tests of that end, not to its features', () => {
+  const p = finished()
+  p.tasks('redo', ['Gherkin 和 DSL'], '「清單是空的」沒寫要等載入完')
+  p.write('specs/truth/features/web/todos/dsl.md')
+  p.tasks('done', ['Gherkin 和 DSL'])
+  assert.deepEqual(p.rows().filter((row) => !row.startsWith('x ')), ['web 的測試', '審 web 的測試', LAST])
+})
+
+test('a feature taken out has a line, so its program goes too', () => {
+  const p = finished()
+  p.tasks('redo', ['Gherkin 和 DSL'], '使用者拿掉新增')
+  rmSync(join(p.root, feature('core')))
+  p.tasks('done', ['Gherkin 和 DSL'])
+  assert.deepEqual(p.under('core/todos/todo-creation'), ['[ ] 使用者拿掉新增'])
+})
+
+test('a contract changed while writing code is confirmed again', () => {
+  const p = finished()
+  p.tasks('redo', ['web/todos/todo-creation'], '少了一個欄位')
+  p.write(API)
+  assert.match(p.tasks('done', ['web/todos/todo-creation']), /下一行：確認結構變更\n接著做 Phase 「確認結構變更」\n- \[ \] 少了一個欄位/)
+})
+
+test('keeps what to know under its line, and only the latest of each thing to tell the user', () => {
+  const p = project()
+  p.tasks('start')
+  assert.equal(p.tasks('note', ['資料模型'], '使用者決定：舊的補成空白\n'), '寫好了：資料模型\n', 'the line at work is not shown as the next one')
+  assert.match(p.tasks('start'), /下一行：資料模型\n.*\n- 使用者決定：舊的補成空白/)
+  p.tasks('note', ['要告訴使用者的'], '- 同名的待辦：可以新增\n- 標題前後的空白：去掉\n')
+  p.tasks('note', ['要告訴使用者的'], '同名的待辦：擋下來，因為清單會亂')
+  assert.match(p.read(), /## 要告訴使用者的\n\n- 標題前後的空白：去掉\n- 同名的待辦：擋下來，因為清單會亂\n$/)
+  assert.match(p.tasks('done', ['資料模型']), /下一行：API 契約/)
+  assert.deepEqual(p.under('資料模型'), ['使用者決定：舊的補成空白'])
+})
+
+test('ticking a line twice changes nothing', () => {
+  const p = finished()
+  const text = p.read()
+  assert.match(p.tasks('done', ['Gherkin 和 DSL']), /每一行都打勾了/)
+  assert.equal(p.read(), text)
+})
+
+test('stops without touching the file when it cannot tell which line, or what to change', () => {
+  const p = finished()
+  const text = p.read()
+  const fails = (args: string[], message: RegExp): void => {
+    const { code, output } = p.run(args)
+    assert.match(output, message)
+    assert.equal(code, 2)
+  }
+  fails(['done', '001-todo', 'web測試'], /沒有「web測試」這一行，現在有的：\n- 資料模型/)
+  fails(['redo', '001-todo', 'web 的測試'], /要寫的字接在指令後面/)
+  fails(['redo', '001-todo'], /後面要寫是哪一行/)
+  fails(['next', '001-todo'], /用法：/)
+  fails(['start', '002-other'], /找不到 specs\/plans\/002-other\//)
+  assert.match(p.run(['redo', '001-todo', '寫測試'], '太鬆').output, /沒有「寫測試」這種行，要寫成其中一種：\n- 資料模型/)
+  assert.equal(p.read(), text)
+})
+
+test('every line of the template leads to a skill or a Phase that is there', () => {
+  const skill = readFileSync(join(BUILD, 'SKILL.md'), 'utf8')
+  const lines = readFileSync(join(BUILD, 'templates', 'tasks.md'), 'utf8').split('\n').filter((line) => line.startsWith('- [ ] '))
+  assert.equal(lines.length, 10)
+  for (const line of lines) {
+    const [, called, phase] = / → (?:specforge:([\w-]+)|「(.+)」)$/.exec(line) ?? []
+    if (called) assert.ok(existsSync(join(BUILD, '..', called, 'SKILL.md')), line)
+    else assert.match(skill, new RegExp(`^## Phase \\d+ ${phase}$`, 'm'), line)
+  }
+})

@@ -6,44 +6,24 @@
 
 模板（init、.NET 與 Hono 的 core、Next.js 的 web）能用，由 real-run 驗證；`stacks/` 的寫法之後會重新設計，在那之前不改它。
 
-`/specify` 的 3 個 skill 和 `/build` 的 7 個都重寫好了。`/build` 能自動測的都過了（4 句話各跑 3 次），也在沙盒的複本裡自動跑完兩次：從審過的規格做到全綠，和從「成品哪裡不對」找出原因、補測試、修好。下面第 1、2 項會改到兩個指令的流程，做完才請使用者試跑（E）。
+`/specify` 的 3 個 skill 和 `/build` 的 7 個都重寫好了。
+
+- `/specify`：8 句測試都過，但改好之後每句只跑了 1、2 次，不是 3 次；也用好幾句對話走過：列出題目、使用者說停、做到請使用者審。
+- `/build`：在沙盒的複本裡自動跑完過兩次：從審過的規格做到全綠，和從「成品哪裡不對」找出原因、補測試、修好。後來 `tasks.md` 改由腳本管、改需求直接接到 `/specify`，免費的測試都過，要花錢的還沒重跑。
 
 ## 順序
 
-1. 每個 skill 獨立，用產物交接（下一節）。
-2. `tasks.md` 由 script 管（再下一節）。
-3. 第一次整條試跑（E）。排在改 `stacks/` 之前，壞了才分得出是 skill 還是 stack 的問題。
-4. `init` 和 `.claude/skills/upgrade-stacks/` 改成 `skill-form-sop/` 的寫法。`init` 的完成訊息順便建議用自動模式開 Claude Code。
-5. 重新設計 `stacks/` 的寫法：怎麼寫還沒討論。做 `/build` 的例子時發現、到時一起看的：
+1. 重跑 `/build` 的 4 句測試（`normal` 和 `change-of-mind` 改過），再驗對話壓縮之後接不接得起來（`feedback.md` 的 F7：在 `/specify` 和 `/build` 做到一半各壓縮一次）。要花錢，先問使用者。
+2. 第一次整條試跑（E）。排在改 `stacks/` 之前，壞了才分得出是 skill 還是 stack 的問題。
+3. `init` 和 `.claude/skills/upgrade-stacks/` 改成 `skill-form-sop/` 的寫法。`init` 的完成訊息順便建議用自動模式開 Claude Code。
+4. 重新設計 `stacks/` 的寫法：怎麼寫還沒討論。做 `/build` 的例子時發現、到時一起看的：
    - `just test-<端>` 收不下 feature 名稱，只跑一個 feature 要照各 stack 規範的「聚焦執行」下指令。
    - web 的測試結束時拍照的程式、每個人各用一個瀏覽器的工具，每個專案都會寫一樣的，可以放進模板。
    - web 的測試：每秒請求的上限要調高（`feedback.md` 的 F5），也要跑快一點（F8）。
    - .NET 的長度檢查要和契約算法一樣（F9）。
-6. 其餘的先後還沒定（「待決定」第 3 項）。目前排的是模板收尾（G）→ 更新技術（H）→ mobile。
+5. 其餘的先後還沒定（「待決定」第 3 項）。目前排的是模板收尾（G）→ 更新技術（H）→ mobile。
 
 括號裡的字母是使用者常用的代號；沒列出的字母是已經做完的工作。
-
-## 每個 skill 獨立，用產物交接
-
-走法在 `decisions.md` 的「/specify」和「skill」，檔案都改好了。還沒做的：`/specify` 的 8 句測試各跑 3 次都過，再用好幾句對話跑一次「問 1，其他這樣就好」，使用者同意全部最多 10 美元。過了就 push，commit 已經在本機。
-
-對話壓縮後接不接得起來（`feedback.md` 的 F7）還沒驗，和下一節 `/build` 的測試一起做。
-
-## `tasks.md` 由 script 管（F11）
-
-使用者 2026-12-27 同意，由審查的 session 轉達。花費沒有另外同意，要花錢的測試先問。
-
-- `tasks.md` 由 script 產生和修改，位置和格式固定。做完一件，script 打勾，再說下一件是什麼、叫哪個 skill。只管到一行，不管每一個標籤。
-- 順序和要叫的 skill 都寫在 `skills/build/templates/tasks.md`，script 只照著念：要改流程，改範本就好。
-- 要判斷的還是 AI：做好了沒、哪裡要重做、原因、哪些要告訴使用者。
-- 「改了這個，後面哪些要跟著重做」放進 script，並從 `skills/build/rules/tasks.md` 刪掉，不兩邊寫。只做現在流程有的事，不檢查也不稽核 `tasks.md`。
-- 建議的指令：`new` 照範本產生，`next` 印出第一件沒打勾的，`done` 打勾並印下一件，`redo` 改回沒打勾、寫上原因、把要跟著重做的也改回，再印下一件。原因的文字會有引號和反引號，直接放在指令的參數裡會被 shell 改掉。
-- 打勾和重做的規則用免費的 `scripts/tasks.test.ts` 驗，一定要有這個順序：全部打勾 → 使用者說 `web/todos/todo-creation` 不對 → Gherkin 和 DSL → web 的測試 → 審 web 的測試，回報說例子要再改 → 回到 Gherkin 和 DSL → web 的測試 → 審 web 的測試 → `web/todos/todo-creation` → 全部檢查和 commit。
-- `/build` 的 `normal` 要改 `tasks.md`，但 Windows 上的測試不能執行指令，要重新設計；要執行指令的部分留到試跑看。`change-of-mind` 已經改成要直接接到 `/specify`，還沒跑過，和 `normal` 一起問使用者花費。
-- 一輪大約執行 30 次，沒開自動模式時可能每次都跳詢問。要不要在 `SKILL.md` 開頭加 `allowed-tools`、只放行這一支 script，問使用者。
-- 一起做的：
-  - `/build` Phase 1 的第 1 步只讀憲法和 `places.md`，`decide.md`、`ask.md`、`checks.md` 移到用到的 Phase 或 [IF]。
-  - `skill-form-sop/rules/files.md` 寫明什麼時候寫 script：每次結果都一樣的寫成 script，格式固定、內容要想的用範本，要判斷的寫規定；試跑時 AI 自己臨時寫程式去做的事，代表那裡該有 script。
 
 ## 第一次整條試跑（E）
 
@@ -51,7 +31,7 @@
 
 - 使用者親自回答所有提問與審核。範圍是 .NET core＋web，資料存後端；那份需求寫了要存 LocalStorage，正好驗證 `/specify` 會先問。
 - 記錄：每一步有沒有用、一輪從頭到全綠花多久、停下來問幾次與值不值得問、程式碼品質。
-- 觀察：改需求的第二輪（步驟 7，從來沒有整個跑過）是不是只改受影響的地方，原本的測試有沒有維持全綠；實作途中有沒有繞過 `design-data` 直接改資料結構（DBML 與程式對不上）；受保護骨架、加套件與規格結構變更的確認會不會太常跳出來；自動模式的權限詢問會不會太多（自動試跑時，一般模式一小時跳 243 次，自動模式半小時 1 次）；「待決定」裡標「E 時觀察」的項目。
+- 觀察：改需求的第二輪（步驟 7，從來沒有整個跑過）是不是只改受影響的地方，原本的測試有沒有維持全綠；實作途中有沒有繞過 `design-data` 直接改資料結構（DBML 與程式對不上）；受保護骨架、加套件與規格結構變更的確認會不會太常跳出來；自動模式的權限詢問會不會太多（自動試跑時，一般模式一小時跳 243 次，自動模式半小時 1 次）；AI 有沒有都用腳本改 `tasks.md`、等它印出下一行才往下做；「待決定」裡標「E 時觀察」的項目。
 - 產物互相矛盾出現一次，就加一個檢查一致性的 skill（使用者選了先不加）。
 - 跑完讀那次的 session 紀錄：AI 在哪一步重讀、猜測或走回頭路，讀了哪些沒用到的檔案。
 - 發現的全部記進 `feedback.md`，由使用者決定哪些修回定案。
@@ -112,3 +92,4 @@ Expo／React Native：init 骨架、stack 規範、`features/` 下的 mobile 介
 | 14 | 部署 | 每個要上線的系統都要，要先由使用者決定。要一起定的：CI 與 Dockerfile；正式環境的 migration（現在只在開發環境套用，第一次上線時資料表不會建立）；Hono core 在正式環境怎麼跑（開發與測試期由 Node 直接執行 TS，骨架的 `start` 暫時也直接跑 TS）；在 proxy 後面怎麼拿到真實的 client IP 與追蹤編號（security.md §0），拿到之後限流改成依 IP 計算（現在整台共用一個額度，一個人灌流量就會擋住所有人）；web 伺服器先取資料時，core 看到的是 web 伺服器的 IP，改成依 IP 限流時 web 要把使用者的 IP 帶給 core；web 伺服器呼叫 core 的位址可能和瀏覽器不同（內網位址），現在兩邊共用 `NEXT_PUBLIC_API_BASE_URL`；TLS 與 HSTS；正式環境的映像要不要做漏洞掃描；資料庫備份；log 送到哪裡、出錯時誰會知道；core 前面若放連線池（例如 PgBouncer），Hono 以連線參數送出的 `statement_timeout` 預設會被拒絕連線，到時改由資料庫角色或連線池的設定處理。.NET 從機器的時區資料找業務時區，映像要帶時區資料（Alpine 與 chiseled 映像預設沒有）；缺了 core 會拒絕啟動並說明原因 | E 之後、第一次上線前 |
 | 15 | 已建好的專案怎麼升級（stack 的版本、骨架、規範），或拿到 `stacks/` 後來新增的技術 | 不跟著 plugin 更新，`upgrade-stacks` 也不管；升級時照新版本查 Context7、改程式、跑 `just check`。`/specify` 遇到缺技術會停下來，加進 `stacks/` 之後，現有的專案還是拿不到 | 第一次真的要升級，或第一次缺技術時 |
 | 16 | dual-BFF | BFF 可選（`decisions.md`） | 依使用者指示 |
+| 17 | `/build` 要不要加 `allowed-tools`，只放行 `tasks.ts` 這一支腳本 | 一輪大約執行 30 次，沒開自動模式時可能每次都跳詢問；試跑用自動模式，不受影響。官方文件沒寫後面接 `<<'END'` 的指令對不對得上，加的時候要先試 | 問使用者 |

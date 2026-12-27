@@ -4,18 +4,15 @@
 
 ## 要做的
 
-- [ ] 資料模型
-- [ ] API 契約
-- [ ] 確認結構變更
-- [ ] Gherkin 和 DSL
-- [ ] 接上資料模型和契約
-- [ ] {{end}} 的測試
-- [ ] 審 {{end}} 的測試
-- [ ] {{end}}/{{module}}/{{feature}}
-  - [ ] {{thing_to_do}}
-- [ ] 畫面：{{page}}
-- [ ] 全部檢查和 commit
+- [ ] 資料模型 → specforge:design-data
+- [ ] API 契約 → specforge:design-api
+- [ ] 確認結構變更 → 「確認結構變更」
+- [ ] Gherkin 和 DSL → specforge:write-interface-gherkin
+- [ ] 接上資料模型和契約 → specforge:write-code
+- [ ] {{end}} 的測試 → specforge:write-tests
+- [ ] 審 {{end}} 的測試 → specforge:review-tests
+- [ ] {{end}}/{{module}}/{{feature}} → specforge:write-code
+- [ ] 畫面：{{page}} → specforge:write-code
+- [ ] 全部檢查和 commit → 「全部檢查和 commit」
 
 ## 要告訴使用者的
-
-- {{choice}}：{{reason_and_risk}}

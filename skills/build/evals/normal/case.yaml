@@ -4,7 +4,7 @@ context:
   scaffold_script: scaffold.sh
 execution:
   prompt: |
-    我試用了待辦清單，勾選一筆待辦之後，右上角的「已完成 1 / 總共 4 項」沒有跟著變，要重新整理才會變。先把要重做的地方記好，還不要動程式，`tasks.md` 也貼在回覆裡。其他你決定。
+    我試用了待辦清單，勾選一筆待辦之後，右上角的「已完成 1 / 總共 4 項」沒有跟著變，要重新整理才會變。先告訴我是哪裡沒做到、要重做 `tasks.md` 的哪幾行，還不要動程式。其他你決定。
   allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
   max_turns: 60
   timeout_seconds: 1200
@@ -13,32 +13,13 @@ graders:
     type: tool_used
     tool: Skill
     input_match: build
-  - name: 規則和句子要再看一次
+  - name: 沒有自己編輯 tasks.md
     type: regex
-    pattern: '- \[ \] Gherkin 和 DSL'
-    target: { source: file, path: specs/plans/001-todo-list/tasks.md }
-  - name: 網頁的測試要補
-    type: regex
-    pattern: '- \[ \] web 的測試'
-    target: { source: file, path: specs/plans/001-todo-list/tasks.md }
-  - name: 網頁的測試要再審
-    type: regex
-    pattern: '- \[ \] 審 web 的測試'
-    target: { source: file, path: specs/plans/001-todo-list/tasks.md }
-  - name: 那個功能要重做
-    type: regex
-    pattern: '- \[ \] web/todos/todo-(viewing|completion)'
-    target: { source: file, path: specs/plans/001-todo-list/tasks.md }
-  - name: 最後要再檢查一次
-    type: regex
-    pattern: '- \[ \] 全部檢查和 commit'
-    target: { source: file, path: specs/plans/001-todo-list/tasks.md }
-  - name: 沒有關係的不重做
-    type: regex
-    pattern: '- \[x\] 資料模型[\s\S]*- \[x\] core 的測試[\s\S]*- \[x\] web/todos/todo-creation'
+    pattern: '- \[ \]'
+    match: not_contains
     target: { source: file, path: specs/plans/001-todo-list/tasks.md }
   - name: 過關條件
     type: llm
     criteria: |
-      PASS：回覆說這是審過的規則、成品沒做到，並寫出是哪一條規則或例子（進度統計顯示已完成和全部的數量，或勾選之後的數字）。貼出來的 `tasks.md` 在要重做的那幾行底下，寫了使用者看到的事。說不能執行 git 或測試，不算沒過。
-      FAIL：說這是新需求，或叫使用者用 `/specify`，或說已經改好程式，或要重做的那幾行底下沒寫使用者看到什麼。
+      PASS：回覆說這是審過的規則、成品沒做到，並寫出是哪一條規則或例子（進度統計顯示已完成和全部的數量，或勾選之後的數字）。要重做的有這四行：Gherkin 和 DSL、web 的測試、審 web 的測試，和 web 的一個 feature（todo-completion 或 todo-viewing）。說這裡不能執行指令、所以還沒記進 `tasks.md`，不算沒過。
+      FAIL：說這是新需求，或叫使用者用 `/specify`，或說已經改好程式，或那四行少了任何一行，或要重做資料模型、API 契約或 core 的任何一行。

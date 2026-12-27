@@ -124,7 +124,10 @@
 - 使用者的 `/` 選單只有三個入口，其餘設 `user-invocable: false`。這只是從選單拿掉，Claude 還是看得到它們的 description，所以 description 寫明只在別的 skill 叫它時用，不然直接叫到就跳過審查。`/specify`、`/build` 維持 Claude 可自動觸發。`init` 加 `disable-model-invocation: true`，只能由使用者打 `/specforge:init`（它會建立整個專案骨架）。
 - 別的 skill 叫的 8 個 skill 都在自己的對話裡執行（`context: fork`、`background: false`）：每次都從乾淨的對話開始，只專心做一件事，也不會做到後面被壓縮掉規定。它們看不到主對話，要知道的都從產物讀：`build` 叫的讀 `tasks.md`，`draw-prototype` 讀驗收 Gherkin。使用者剛說的還不在任何產物裡，由 `specify` 附給 `write-acceptance-gherkin`。`review-tests` 用 `agents/reader.md`，只能讀檔案。
 - `specify` 和 `build` 在主對話執行，因為只有主對話能問使用者；它們只排順序和跟使用者說話。對話太長被壓縮時，讀過的規定會不見，所以做到哪裡看檔案就知道，壓縮或斷線後從第一個 Phase 重新開始。
-- `tasks.md` 只由 `build` 寫：起點的 commit，和要做的每一行。一行就是叫一個 skill 做一次，要改的每一件寫在那一行底下、自己打勾；最後一行是「全部檢查和 commit」，所以全部打勾就是做完。
+- `tasks.md` 只由 `build` 的腳本 `scripts/tasks.ts` 改：起點的 commit，和要做的每一行。一行就是叫一個 skill 做一次，要改的每一件寫在那一行底下；最後一行是「全部檢查和 commit」，所以全部打勾就是做完。
+  - 有哪幾行、什麼順序、每一行叫哪個 skill，寫在 `templates/tasks.md`，要改流程就改那裡。
+  - 規格改了之後哪幾行要跟著重做，由腳本看 `specs/truth/` 從上次打勾到現在改了哪些檔案決定；看過的放進 git 的暫存區。
+  - AI 只判斷做好了沒、哪幾行要重做和為什麼、先做哪個 feature、哪些要告訴使用者。讓 AI 自己改 `tasks.md` 的話，會漏掉要重做的測試，也會沒看到結果就往下做。
 - 續跑：先重跑打勾的 feature，紅的改回沒打勾，再從第一行沒做完的接著做；驗收 Gherkin 在設計之後改過，就從設計重新走。
 - 全綠後自動 commit、不 push，下一輪從這個 commit 算起。
 
