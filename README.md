@@ -5,8 +5,10 @@ Claude-only BDD 框架（Claude Code plugin）。你只需要 `/specify` 與 `/b
 ## 安裝
 
 ```
-claude --plugin-dir C:\SpecForge
+claude --plugin-dir C:\SpecForge --permission-mode auto
 ```
+
+`--permission-mode auto` 是 Claude Code 的自動模式：一般的動作不逐一問你，裝套件和改受保護的檔案還是會問。
 
 ## 指令
 

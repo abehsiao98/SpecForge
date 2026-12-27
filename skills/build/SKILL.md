@@ -80,7 +80,7 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 3. [IF] 有要確認、那一行底下還沒寫使用者同意的：
    - [CONFIRM] 結構變更：照規定寫
    - [EDIT] `specs/plans/{{round}}/tasks.md`：使用者同意的每一個，和舊資料怎麼處理，寫在那一行底下
-4. [IF] 有使用者要改的：
+4. [IF] 有使用者要改的，或使用者決定了驗收 Gherkin 沒寫的事：
    - [GOTO]「處理要改的」
 5. [EDIT] `specs/plans/{{round}}/tasks.md`：打勾
 6. [GOTO]「做下一行」

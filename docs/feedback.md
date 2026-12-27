@@ -55,6 +55,28 @@
   - plugin 加一個壓縮後自動執行的 hook（`SessionStart`，matcher 用 `compact`），把讀過的規定印回對話：不靠 AI 記得，但多一支腳本要維護，還沒實測。輸出上限是 10,000 字元，`build` 的規定共 7,380，`specify` 加上它叫的兩個共 8,416。`skill-form-sop` 不在 plugin 裡，要另外處理。
   - 規定寫回 `SKILL.md`：共用的規定要抄好幾份，而且 `build` 合起來約 9,900 token，超過會放回來的 5,000。
 
+### F8 web 的測試很慢，占掉一輪大半的時間
+
+- 現象：還沒做的每一題都要等到逾時，而且一次只跑一題：36 題全紅要 4 分鐘，38 題全綠也要 2 分鐘。自動試跑一輪 110 分鐘，網頁占 76 分，其中 60 分在等指令；後端同樣的功能只要 17 分。
+- 在哪：`stacks/web/nextjs/skeleton/playwright.config.ts`（`workers: 1`）。
+- 怎麼發現的：在 `C:\specforge-sandbox` 的複本裡自動跑完一輪 `/build`（2026-12-27）。
+- 影響：每一輪都慢。
+- 修法：重新設計 `stacks/` 時一起看。
+
+### F9 .NET 由契約產生的長度檢查，把一個表情符號算成 2 個字
+
+- 現象：契約的 `maxLength`、資料庫的 `varchar` 和網頁都把一個表情符號算 1 個字，.NET 產生的 `StringLength` 算 2 個。上限 100 字時，60 個表情符號網頁會放行、後端會拒絕。
+- 在哪：`stacks/core/dotnet/skeleton/Api/Program.cs` 的 `AddValidation()`，檢查的是 NSwag 產生的 DTO。
+- 怎麼發現的：同 F8。
+- 影響：AI 為了兩端一致，在那個 endpoint 關掉自動驗證自己寫一份，每個有長度上限的欄位都可能再來一次。
+- 修法：重新設計 `stacks/` 時一起看。
+
+### F10 `design-api` 沒有讀範本，寫出來的格式也對
+
+- 現象：自動試跑時它跳過 `templates/group.yaml` 和 `templates/schemas.yaml`，照 `techstack.md` 的設計慣例寫，格式和範本一樣，契約 lint 也過。
+- 影響：可能多了兩份用不到的範本要維護。
+- 修法：E 時再看一次，又沒讀也做對了就刪。
+
 ## 決定不修
 
 - web：用動態 `import()` 引用契約套件，lint 擋不到；但這樣拿到的 client 沒有位址，呼叫不會成功。

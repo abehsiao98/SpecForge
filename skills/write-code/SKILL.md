@@ -44,23 +44,26 @@ background: false
 
 1. [LOAD] `rules/product-code.md`
 2. [RUN] `git diff {{start_commit}} -- specs/truth/features/{{end}}/{{module}}`
-3. [READ] `specs/truth/features/{{end}}/`：這個 feature 和它用到的每一句 DSL
-4. [READ] `specs/truth/data/`、`specs/truth/contracts/`：這個 feature 用到的資料表和 API
-5. [IF] 這個 feature 有畫面：
+3. [RUN] `{{feature_test_command}}`
+4. [IF] 每一題都過了，沒有刪掉的規則，那一行底下也沒有要做的：
+   - [SHOW] 回報：照規定寫
+   - [END]
+5. [READ] `specs/truth/features/{{end}}/`：這個 feature 和它用到的每一句 DSL
+6. [READ] `specs/truth/data/`、`specs/truth/contracts/`：這個 feature 用到的資料表和 API
+7. [IF] 這個 feature 有畫面：
    - [LOAD] `rules/screens.md`
    - [READ] 最新的雛形：這個 feature 的那一頁和樣式
-6. [FIND] 現有的程式：這個 feature 會動到哪些檔案
-7. [RUN] `{{feature_test_command}}`
-8. [FIND] 每一題紅在哪裡：對應到產品還沒做的哪一件事
-9. [WRITE] `{{product_code}}`：讓紅的變綠，刪掉的規則連程式一起刪
-10. [RUN] `{{feature_test_command}}`
-11. [CHECK] 產品的程式：對照還紅的每一題，改過就再跑一次
-12. [CHECK] 產品的程式：對照 `.claude/rules/`、SOLID 和每一條規定，整理好
-13. [RUN] `{{end_check_commands}}`
-14. [RUN] `{{feature_test_command}}`
-15. [CHECK] 產品的程式：對照檢查和測試列出的每一個問題，改過就再跑一次
-16. [SHOW] 回報：照規定寫
-17. [END]
+8. [FIND] 現有的程式：這個 feature 會動到哪些檔案
+9. [FIND] 每一題紅在哪裡：對應到產品還沒做的哪一件事
+10. [WRITE] `{{product_code}}`：讓紅的變綠，刪掉的規則連程式一起刪
+11. [RUN] `{{feature_test_command}}`
+12. [CHECK] 產品的程式：對照還紅的每一題，改過就再跑一次
+13. [CHECK] 產品的程式：對照 `.claude/rules/`、SOLID 和每一條規定，整理好
+14. [RUN] `{{end_check_commands}}`
+15. [RUN] `{{feature_test_command}}`
+16. [CHECK] 產品的程式：對照檢查和測試列出的每一個問題，改過就再跑一次
+17. [SHOW] 回報：照規定寫
+18. [END]
 
 ## Phase 4 照雛形改畫面
 
