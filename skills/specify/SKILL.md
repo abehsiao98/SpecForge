@@ -21,8 +21,7 @@ description: 把使用者說的需求整理成驗收 Gherkin，有畫面時加�
    - 接著做最新的一輪（還沒有 `tasks.md`，或還有沒打勾的）：[READ] `specs/plans/{{round}}/acceptance/`
 6. [CHOOSE] 使用者這次說了什麼：
    - 說了要做或要改的，或有附上的問題：[GOTO]「決定這一輪做什麼」
-   - 沒說，而驗收 Gherkin 還有沒回答的題目：[GOTO]「問清楚」
-   - 沒說，接著做最新的一輪：[ASK] 要改的地方：列出這一輪的每一個故事，沒有要改的就接著做完
+   - 沒說，接著做最新的一輪：[GOTO]「問清楚」
    - 沒說，新的一輪：[ASK] 需求：給誰用、這一版做什麼和不做什麼、具體例子和限制，附上留到下一輪的故事
 7. [GOTO]「決定這一輪做什麼」
 
@@ -41,7 +40,7 @@ description: 把使用者說的需求整理成驗收 Gherkin，有畫面時加�
 ## Phase 3 寫驗收 Gherkin
 
 1. [LOAD] `rules/handover.md`
-2. [IF] 使用者說的或附上的問題，還有沒寫進驗收 Gherkin 的：
+2. [IF] 使用者說的、回答的或附上的問題，還有沒寫進驗收 Gherkin 的，或使用者要再找一次：
    - [CALL] `specforge:write-acceptance-gherkin`：寫 `specs/plans/{{round}}/` 的驗收 Gherkin，附上那幾件
 3. [IF] 回報說以前的輪已經寫了，或使用者說成品不對而這一輪早就寫了：
    - [SHOW] 那幾件：需求不用改，直接用 `/build` 說哪裡不對
@@ -49,13 +48,17 @@ description: 把使用者說的需求整理成驗收 Gherkin，有畫面時加�
 5. [CHOOSE] 接下來做什麼：
    - 使用者只說了那幾件：[END]
    - 有還沒回答的題目：[GOTO]「問清楚」
+   - 還沒有 `ui/` 和 `tasks.md`，使用者也沒說「這樣就好」或「其他你決定」：[GOTO]「問清楚」
    - 都回答了：[GOTO]「畫雛形」
 
 ## Phase 4 問清楚
 
-1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`
-2. [ASK] 還沒回答的題目：每一題要怎麼決定
-3. [GOTO]「決定這一輪做什麼」
+1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`、`rules/when-to-stop.md`
+2. [FIND] 已經定的和還可以問的：找 `specs/plans/{{round}}/acceptance/` 裡的「Rule:」、「不做：」和「待確認：」
+3. [ASK] 還要問哪幾題：照規定列出
+4. [IF] 使用者選了要問的題目：
+   - [ASK] 選的題目：每一題要怎麼決定
+5. [GOTO]「決定這一輪做什麼」
 
 ## Phase 5 畫雛形
 

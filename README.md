@@ -12,7 +12,7 @@ claude --plugin-dir C:\SpecForge --permission-mode auto
 
 ## 指令
 
-- `/specforge:init`：初始化專案骨架。
+- `/specforge:init`：初始化專案骨架。`/init` 是 Claude Code 內建的，所以只有這個要加 `specforge:`。
 - `/specify`：產出或修訂規格。
 - `/build`：依規格產出程式碼與測試。
 

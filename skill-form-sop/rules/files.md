@@ -17,6 +17,7 @@
 - 以後可能的修改：做好幾個 skill 時想五個，寫進 [DESIGN]，有一個要動到兩個地方就重拆
 - 使用者不會直接叫的 skill：在新的 context 執行，開頭加 `user-invocable: false`、`context: fork`、`background: false`，description 寫「別的 skill 叫它時使用」
 - 在新的 context 執行的 skill：不會被壓縮，範本的「對話壓縮過之後」那一行不寫
+- 只能由使用者啟用的 skill：開頭加 `disable-model-invocation: true`，例如會建立整個專案的
 
 ## 怎麼拆檔案
 

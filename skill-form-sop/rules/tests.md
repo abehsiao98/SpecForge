@@ -7,8 +7,10 @@
 - `{{ablation}}`：建立的寫 `with-without`，和沒有 skill 比，其他的寫 `none`
 - 花費：使用者同意的是全部加起來的上限，建議 5 美元，每跑一次就扣掉 `costUsd`，剩下的填進 `{{budget_left}}`
 
-## 三句話
+## 測哪幾句
 
+- 每個 skill 都有的：`normal`、`less-info`、`unrelated`
+- 流程會走不同路的情況：各加一句，例如需求太大、缺技術
 - 說法：像使用者平常說的話，不提 skill 的名稱
 - `normal`：[EXAMPLE] 的輸入一字不改，最後加「其他你決定」，讓它一次做完
 - `less-info`：同一句拿掉一項少不了的資訊
