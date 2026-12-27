@@ -44,6 +44,17 @@
 - 影響：`/build` 每次的完成報告都會列出來。
 - 修法：下次用 `upgrade-stacks`（`plan.md` 的 H）時更新。
 
+### F7 對話壓縮後，讀過的規定不見了，叫 AI 重讀的那句話靠不住
+
+- 現象：對話太長時 Claude Code 會壓縮成摘要，再放回 `SKILL.md`（每個 skill 只放回前 5,000 token），[LOAD] 讀過的規定檔不會放回來。`SKILL.md` 開頭有一句叫 AI 重讀，AI 有時不照做。
+- 在哪：`skills/` 除了 `init` 的每個 `SKILL.md`；`skill-form-sop/` 的範本和檢查腳本要求每個 skill 都寫這句。
+- 怎麼發現的：使用者問這句是不是必要的，查對話紀錄（2026-12-27）。重構 skill 的那個對話每次到約 37 萬 token 就壓縮，共 18 次，至少 4 次沒先重讀就改了 skill。
+- 影響：在主對話執行的 4 個（`build`、`specify`、`write-acceptance-gherkin`、`draw-prototype`）可能忘了規定繼續做，但還沒發生過：新版 `/specify` 最長 8 萬 token，`/build` 最長 12 萬。分出去執行的 6 個每次都是新對話，試跑中沒有壓縮過，用不到這句。
+- 修法：還沒決定（`plan.md` 待決定第 17 項）。查過的做法：
+  - 整句拿掉，對話太長就開新對話說「接著做」：試跑驗證過，`/build` 會重讀規定並接上進度。真的被壓縮時就沒有提醒。
+  - plugin 加一個壓縮後自動執行的 hook（`SessionStart`，matcher 用 `compact`），把讀過的規定印回對話：不靠 AI 記得，但多一支腳本要維護，還沒實測。輸出上限是 10,000 字元，`build` 的規定共 7,380，`specify` 加上它叫的兩個共 8,416。`skill-form-sop` 不在 plugin 裡，要另外處理。
+  - 規定寫回 `SKILL.md`：共用的規定要抄好幾份，而且 `build` 合起來約 9,900 token，超過會放回來的 5,000。
+
 ## 決定不修
 
 - web：用動態 `import()` 引用契約套件，lint 擋不到；但這樣拿到的 client 沒有位址，呼叫不會成功。
