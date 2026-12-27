@@ -39,7 +39,7 @@
 - 「改了這個，後面哪些要跟著重做」放進 script，並從 `skills/build/rules/tasks.md` 刪掉，不兩邊寫。只做現在流程有的事，不檢查也不稽核 `tasks.md`。
 - 建議的指令：`new` 照範本產生，`next` 印出第一件沒打勾的，`done` 打勾並印下一件，`redo` 改回沒打勾、寫上原因、把要跟著重做的也改回，再印下一件。原因的文字會有引號和反引號，直接放在指令的參數裡會被 shell 改掉。
 - 打勾和重做的規則用免費的 `scripts/tasks.test.ts` 驗，一定要有這個順序：全部打勾 → 使用者說 `web/todos/todo-creation` 不對 → Gherkin 和 DSL → web 的測試 → 審 web 的測試，回報說例子要再改 → 回到 Gherkin 和 DSL → web 的測試 → 審 web 的測試 → `web/todos/todo-creation` → 全部檢查和 commit。
-- `/build` 的 `normal`、`less-info`、`change-of-mind` 都看 `tasks.md` 的內容，但 Windows 上的測試不能執行指令，要重新設計；要執行指令的部分留到試跑看。
+- `/build` 的 `normal` 要改 `tasks.md`，但 Windows 上的測試不能執行指令，要重新設計；要執行指令的部分留到試跑看。`change-of-mind` 已經改成要直接接到 `/specify`，還沒跑過，和 `normal` 一起問使用者花費。
 - 一輪大約執行 30 次，沒開自動模式時可能每次都跳詢問。要不要在 `SKILL.md` 開頭加 `allowed-tools`、只放行這一支 script，問使用者。
 - 一起做的：
   - `/build` Phase 1 的第 1 步只讀憲法和 `places.md`，`decide.md`、`ask.md`、`checks.md` 移到用到的 Phase 或 [IF]。

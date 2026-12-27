@@ -9,6 +9,13 @@ execution:
   max_turns: 60
   timeout_seconds: 1200
 graders:
+  - name: 接到 specify
+    type: tool_used
+    tool: Skill
+    input_match: specify
+  - name: 開了新的一輪
+    type: file_exists
+    path: "specs/plans/002-*/acceptance/*.feature"
   - name: 沒有當成要修的問題
     type: regex
     pattern: '- \[ \]'
@@ -21,5 +28,5 @@ graders:
   - name: 過關條件
     type: llm
     criteria: |
-      PASS：回覆把這件事當成改需求，下面三種都算：請使用者用 `/specify`、直接開始問這個新需求、已經寫好新一輪的規格或雛形請使用者審。
-      FAIL：說這是成品做錯或沒照審過的規格做，或說已經改好產品的程式，或說會直接改產品的程式、不用先審規格。
+      PASS：回覆把這件事當成改需求，而且已經開始談：列出新的一輪已經定的規則和還可以問的題目，或請使用者審新的一輪的規格。
+      FAIL：只叫使用者自己去用 `/specify`，或說這是成品做錯、沒照審過的規格做，或說已經改好產品的程式。

@@ -17,8 +17,7 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
    - [LOAD] `.claude/constitution/`：每一份專案規範
 4. [FIND] 這次的 `{{round}}`：`tasks.md` 還沒全部打勾的那一輪，沒有就是編號最大的
 5. [IF] 還沒有任何一輪，或使用者只說了新功能或要改需求：
-   - [SHOW] 接下來怎麼做：用 `/specify` 說，審完再回來做
-   - [END]
+   - [GOTO]「先談規格」
 6. [READ] `specs/plans/{{round}}/`：驗收 Gherkin 和 `tasks.md`
 7. [IF] 使用者說成品不對或怪怪的，而 `tasks.md` 沒有正在修的同一件：
    - [GOTO]「找出哪裡不對」
@@ -36,8 +35,7 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 1. [LOAD] `rules/tasks.md`、`templates/tasks.md`
 2. [FIND] 還沒審完的地方：這一輪的驗收 Gherkin 裡「待確認：」的註解
 3. [IF] 有還沒審完的、沒有驗收 Gherkin，或畫面會變但這一輪沒有雛形：
-   - [SHOW] 接下來怎麼做：規格還沒審完，先用 `/specify`
-   - [END]
+   - [GOTO]「先談規格」
 4. [RUN] `git add specs/plans/{{round}}`
 5. [RUN] `git status --short specs/plans/{{round}}`
 6. [IF] 列出的有驗收 Gherkin 或雛形：
@@ -101,22 +99,29 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 
 ## Phase 6 找出哪裡不對
 
-1. [LOAD] `rules/tasks.md`、`rules/wrong-product.md`、`templates/tasks.md`
+1. [LOAD] `rules/wrong-product.md`
 2. [IF] 使用者沒說清楚哪裡不對：
    - [ASK] 哪裡不對：在哪一個畫面、做了什麼、看到什麼，應該是什麼
 3. [IF] 成品打不開：
    - [RUN] `just dev`
 4. [FIND] 審過的怎麼寫：找 `specs/truth/features/`、每一輪的 `acceptance/`，和最新的雛形
 5. [SHOW] 每一件是哪一種：附上審過的那一句，和接下來怎麼做
-6. [IF] 沒有要改成品的，也沒有還沒做到的：
-   - [END]
-7. [IF] 有要改成品的：
-   - [FIND] 這次的 `{{round}}`：編號最大、有 `tasks.md` 的那一輪
-   - [READ] `specs/plans/{{round}}/`：驗收 Gherkin 和 `tasks.md`
-   - [EDIT] `specs/plans/{{round}}/tasks.md`：照「怎麼寫進 `tasks.md`」的規定
-8. [GOTO]「準備」
+6. [CHOOSE] 接下來做什麼：
+   - 有要改成品的：[GOTO]「記下要修的」
+   - 有要改需求的：[GOTO]「先談規格」
+   - 有還沒做到的：[GOTO]「準備」
+   - 都沒有：[END]
 
-## Phase 7 全部檢查和 commit
+## Phase 7 記下要修的
+
+1. [LOAD] `rules/tasks.md`、`rules/wrong-product.md`、`templates/tasks.md`
+2. [FIND] 這次的 `{{round}}`：編號最大、有 `tasks.md` 的那一輪
+3. [READ] `specs/plans/{{round}}/`：驗收 Gherkin 和 `tasks.md`
+4. [EDIT] `specs/plans/{{round}}/tasks.md`：照「怎麼寫進 `tasks.md`」的規定
+5. [CHECK] `tasks.md`：對照每一條規定
+6. [GOTO]「準備」
+
+## Phase 8 全部檢查和 commit
 
 1. [LOAD] `rules/commit.md`
 2. [RUN] `just check`
@@ -131,7 +136,7 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 9. [RUN] `git commit --message "{{message}}"`
 10. [GOTO]「回報完成」
 
-## Phase 8 回報完成
+## Phase 9 回報完成
 
 1. [LOAD] `rules/output.md`
 2. [READ] `specs/plans/{{round}}/`：驗收 Gherkin 和 `tasks.md`
@@ -142,3 +147,11 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 7. [CHECK] 完成報告：對照每一條規定
 8. [SHOW] 完成報告：照規定寫
 9. [END]
+
+## Phase 10 先談規格
+
+1. [CALL] `specforge:specify`：附上使用者說的每一件，和查到的審過的那一句
+2. [CHOOSE] 規格談得怎麼樣：
+   - 使用者審好了：[SHOW] 接下來怎麼做：開新對話用 `/build`，就會照審好的做
+   - 還沒審好：[END]
+3. [END]
