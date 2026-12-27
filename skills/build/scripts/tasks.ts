@@ -107,10 +107,10 @@ function finish(name: string, order: string[]): void {
   const again = inOrder([...affected], order);
 
   const open = row.items.filter(({ mark }) => mark === " ");
-  const reasons = (open.length ? open : row.items.filter(({ mark }) => !mark)).map(({ text }) => text);
   for (const item of open) item.mark = "x";
   row.done = true;
 
+  const reasons = open.map(({ text }) => text);
   for (const one of again) reopen(one, reasons.length || isFresh(one) ? reasons : [`做「${name}」時改了 ${changed.join("、")}`]);
   save();
   if (changed.length) seen("add", "--all", "--", TRUTH);

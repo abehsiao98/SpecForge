@@ -331,6 +331,23 @@ test('a contract changed while writing code is confirmed again', () => {
   assert.match(p.tasks('done', ['web/todos/todo-creation']), /下一行：確認結構變更\n接著做 Phase 「確認結構變更」\n- \[ \] 少了一個欄位/)
 })
 
+test('what to know about a line is not copied to the lines after it', () => {
+  const p = project()
+  p.tasks('start')
+  p.tasks('note', ['資料模型'], '使用者決定：舊的補成空白')
+  p.write(DATA)
+  p.tasks('done', ['資料模型'])
+  for (const line of ['API 契約', '確認結構變更', 'Gherkin 和 DSL', '接上資料模型和契約']) assert.deepEqual(p.under(line), [])
+})
+
+test('says which file changed when a line has nothing else to give as the reason', () => {
+  const p = finished()
+  p.tasks('redo', ['畫面：清單'], '按鈕是藍色的')
+  p.write(API)
+  p.tasks('done', ['畫面：清單'])
+  assert.deepEqual(p.under('確認結構變更'), [`[ ] 做「畫面：清單」時改了 ${API}`])
+})
+
 test('keeps what to know under its line, and only the latest of each thing to tell the user', () => {
   const p = project()
   p.tasks('start')

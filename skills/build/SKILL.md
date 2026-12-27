@@ -55,14 +55,16 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
    - 叫一個 skill：[CALL] `{{next_skill}}`：附上腳本印出來的那一句
    - 確認結構變更：[GOTO]「確認結構變更」
    - 全部檢查和 commit，或每一行都打勾了：[GOTO]「全部檢查和 commit」
-3. [IF] 回報有要記下來的：
-   - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" note {{round}} "{{line}}" <<'END'`
-4. [IF] 回報說沒做完、有「要別人改的」，或打勾的 feature 有紅題：
+3. [IF] 回報有「AI 選的做法」，或修好了成品：
+   - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" note {{round}} "要告訴使用者的" <<'END'`
+4. [IF] 剛重做了一端的測試：
+   - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" note {{round}} "審 {{end}} 的測試" <<'END'`
+5. [IF] 回報說沒做完、有「要別人改的」，或打勾的 feature 有紅題：
    - [GOTO]「處理要改的」
-5. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" done {{round}} "{{line}}"`
-6. [IF] 腳本說要先排好 feature 的先後：
+6. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" done {{round}} "{{line}}"`
+7. [IF] 腳本說要先排好 feature 的先後：
    - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" done {{round}} "{{line}}" "{{feature}}"`
-7. [GOTO]「做下一行」
+8. [GOTO]「做下一行」
 
 ## Phase 4 確認結構變更
 
