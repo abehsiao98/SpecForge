@@ -358,6 +358,17 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     assert.deepEqual(p.under('確認結構變更'), [`[ ] 做「畫面：清單」時改了 ${API}`])
   })
 
+  test('what to tell the user says what it is about, or nothing is written', async () => {
+    const p = await project()
+    await p.tasks('start')
+    const before = p.read()
+    const { code, output } = await p.run(['note', '001-todo', '資料模型', '要告訴使用者的'], '刪除：直接刪掉，因為不做復原\n空白只由 web 的測試把關\n')
+    assert.equal(code, 2)
+    assert.match(output, /哪件事：選了什麼和原因[^]*空白只由 web 的測試把關/)
+    assert.doesNotMatch(output, /直接刪掉/)
+    assert.equal(p.read(), before)
+  })
+
   test('keeps what to know under its line, and only the latest of each thing to tell the user', async () => {
     const p = await project()
     await p.tasks('start')

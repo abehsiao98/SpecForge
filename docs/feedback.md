@@ -44,14 +44,6 @@
 - 影響：`/build` 每次的完成報告都會列出來。
 - 修法：下次用 `upgrade-stacks`（`plan.md` 的 H）時更新。
 
-### F7 對話壓縮後，讀過的規定不見了，叫 AI 重讀的那句話靠不住
-
-- 現象：對話太長時 Claude Code 會壓縮成摘要，再放回 `SKILL.md`（每個 skill 只放回前 5,000 token），[LOAD] 讀過的規定檔不會放回來。`SKILL.md` 開頭有一句叫 AI 重讀，AI 有時不照做。
-- 在哪：在主對話執行的 `specify`、`build` 和 `skill-form-sop`。別的 skill 叫的每次都是新對話，不會被壓縮。
-- 怎麼發現的：使用者問這句是不是必要的，查重構 skill 的對話紀錄（2026-12-27）：壓縮後又改 skill 的 10 次裡，2 次沒把規定重讀完整。
-- 影響：可能忘了規定繼續做，`specify` 和 `build` 還沒發生過。量過 9 段真實對話都沒被壓縮：`specify` 最多用到 82k token；`build` 最多 120k，但那一段還沒做完一輪。
-- 修法：改成從第一個 Phase 重新開始，看檔案接著做。還沒驗證（`plan.md` 順序第 1 項）。
-
 ### F8 web 的測試很慢，占掉一輪大半的時間
 
 - 現象：還沒做的每一題都要等到逾時，而且一次只跑一題：36 題全紅要 4 分鐘，38 題全綠也要 2 分鐘。自動試跑一輪 110 分鐘，網頁占 76 分，其中 60 分在等指令；後端同樣的功能只要 17 分。
@@ -65,14 +57,17 @@
 - 現象：契約的 `maxLength`、資料庫的 `varchar` 和網頁都把一個表情符號算 1 個字，.NET 產生的 `StringLength` 算 2 個。上限 100 字時，60 個表情符號網頁會放行、後端會拒絕。
 - 在哪：`stacks/core/dotnet/skeleton/Api/Program.cs` 的 `AddValidation()`，檢查的是 NSwag 產生的 DTO。
 - 怎麼發現的：同 F8。
-- 影響：AI 為了兩端一致，在那個 endpoint 關掉自動驗證自己寫一份，每個有長度上限的欄位都可能再來一次。
+- 影響：每個有長度上限的欄位都可能再來一次。兩次自動試跑，AI 一次在那個 endpoint 關掉自動驗證自己寫一份，一次停下來問能不能改受保護的 `Api.csproj`。
 - 修法：重新設計 `stacks/` 時一起看。
 
-### F10 `design-api` 沒有讀範本，寫出來的格式也對
+### F12 .NET 兩個人同一瞬間改同一筆時，只能回固定的字
 
-- 現象：自動試跑時它跳過 `templates/group.yaml` 和 `templates/schemas.yaml`，照 `techstack.md` 的設計慣例寫，格式和範本一樣，契約 lint 也過。
-- 影響：可能多了兩份用不到的範本要維護。
-- 修法：E 時再看一次，又沒讀也做對了就刪。
+- 現象：規格寫明要看到「這筆待辦剛被別人改過」。平常由程式先比對版本，回的是規格的字；真的同一瞬間才由資料庫擋下，回的是模板固定的字。
+- 在哪：`stacks/core/dotnet/skeleton/Api/Infrastructure/ErrorHandling/AppExceptionHandler.cs` 的 `DbUpdateConcurrencyException`，屬於受保護的檔案。
+- 怎麼發現的：在沙盒的複本裡跑 `/build` 的前半段（2026-12-27）。
+- 影響：很少發生，但 AI 會為了它停下來問能不能改受保護的檔案。
+- 修法：重新設計 `stacks/` 時一起看。
+
 
 ## 決定不修
 

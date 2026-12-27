@@ -63,6 +63,7 @@ else {
   if (!texts.length) stop(`${command} 要寫的字接在指令後面，一行一件，用 <<'END' 開始、END 結束`);
   if (command === "note") names.forEach((name) => note(name, texts));
   else redo(texts);
+  save(); // 每一行都沒問題才寫
   console.log(`寫好了：${names.join("、")}`);
 }
 if (command === "start" || command === "done") {
@@ -137,14 +138,14 @@ function redo(reasons: string[]): void {
     tell = [];
   }
   for (const name of names) reopen(name, reasons);
-  save();
 }
 
 function note(name: string, texts: string[]): void {
+  if (name !== TELL) return add(rowOf(name), "", texts);
+  const unclear = texts.filter((text) => !text.includes("："));
+  if (unclear.length) stop(`「${TELL}」的每一件寫成「哪件事：選了什麼和原因」，這幾件不是：\n${unclear.map((text) => `- ${text}`).join("\n")}`);
   const about = (text: string): string => text.split("：")[0];
-  if (name !== TELL) add(rowOf(name), "", texts);
-  else for (const text of texts) tell = [...tell.filter((one) => about(one) !== about(text)), text]; // 同一件事只留最新的
-  save();
+  for (const text of texts) tell = [...tell.filter((one) => about(one) !== about(text)), text]; // 同一件事只留最新的
 }
 
 function rowOf(name: string): Row {
