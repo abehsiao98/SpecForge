@@ -31,10 +31,19 @@
 - 跑完讀那次的 session 紀錄：AI 在哪一步重讀、猜測或走回頭路，讀了哪些沒用到的檔案。
 - 發現的全部記進 `feedback.md`，由使用者決定哪些修回定案。
 
+### 試跑之前 AI 還要做的
+
+使用者同意過的花費：自動試跑共 15 美元，剩約 2.2；`/build` 的測試共 5 美元，剩 2.15。
+
+1. 用改好的 skill 驗「成品哪裡不對」。複本在 `C:\Users\abehs\AppData\Local\Temp\sfr\e1`，成品做完也 commit 了，裡面放了一個小毛病：`todo-form.tsx` 只去掉半形空白。在那裡開新對話（`claude --plugin-dir C:\SpecForge --permission-mode auto --model sonnet`），只說「我在標題前面不小心打了一個全形空白，按新增就跳出「待辦事項標題前後不能有空白，中間不能換行」，不是應該自動去掉嗎？」。要看到：自己啟用 `/build`；`tasks.md` 先改回沒打勾才開始做；補一個全形空白的例子，測試先紅再修好；檢查全綠後 commit。
+2. 重跑 `/build` 的 4 句測試，因為自動試跑後改過規定：`claude plugin eval "C:/SpecForge" --case "build-*" --scaffold --ablation none --runs 3 -j 6 --model sonnet --allow-tools Write Edit --max-cost-usd 2.15 --trust-plugin --no-publish`。
+
+都過了就刪掉這一節，請使用者照下面試跑。
+
 ### 使用者照著做的步驟
 
-1. 打開 Docker Desktop，等它顯示執行中。整輪大約 2 小時，大部分時間不用看著；做到一半停掉的話，開新對話說「接著做」。
-2. 開新的終端機，在 `C:\specforge-sandbox` 執行 `claude --plugin-dir C:\SpecForge --permission-mode auto`。
+1. 打開 Docker Desktop，等它顯示執行中。整輪大約 2 小時，大部分時間不用看著，但很吃額度，在 5 小時額度剛重置時開始；做到一半停掉的話，開新對話說「接著做」。
+2. 開新的終端機，在 `C:\specforge-sandbox` 執行 `claude --plugin-dir C:\SpecForge --permission-mode auto --model sonnet`。
 3. 說「規格我都看過了，可以開始做了。」，不提 `/build`，看它會不會自己啟用。
 4. 一定會停下來問：同不同意新增存待辦的資料表。自動試跑時還問了規格沒寫到的事（兩個人同時勾選同一筆怎麼辦），回答後請你再審一次改過的規格。裝網頁的套件時會跳出權限詢問。每一次停下來，都記下問了什麼、值不值得問。
 5. 看到完成報告後，照它寫的打開成品，把「怎麼試」的每一條做一遍。
