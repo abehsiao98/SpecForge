@@ -13,7 +13,7 @@
 
 ## 順序
 
-1. 重跑 `/build` 的 4 句測試（`normal` 和 `change-of-mind` 改過），再驗對話壓縮之後接不接得起來（`feedback.md` 的 F7：在 `/specify` 和 `/build` 做到一半各壓縮一次）。要花錢，先問使用者。
+1. 重跑 `/build` 的 4 句測試（`normal` 和 `change-of-mind` 改過），再在沙盒的複本裡跑 `/build` 的前半段，中間壓縮一次對話：看 AI 會不會照腳本走，壓縮之後接不接得起來（`feedback.md` 的 F7；`/specify` 用同一句，也用不到那麼長，不另外驗）。要花錢，先問使用者。
 2. 第一次整條試跑（E）。排在改 `stacks/` 之前，壞了才分得出是 skill 還是 stack 的問題。
 3. `init` 和 `.claude/skills/upgrade-stacks/` 改成 `skill-form-sop/` 的寫法。`init` 的完成訊息順便建議用自動模式開 Claude Code。
 4. 重新設計 `stacks/` 的寫法：怎麼寫還沒討論。做 `/build` 的例子時發現、到時一起看的：

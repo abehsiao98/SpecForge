@@ -79,10 +79,10 @@ const project = (files: Record<string, string> = {}) => {
 
 // Every line done once, each design line having written its part of the specs. Made once, then copied.
 let done = ''
-const finished = () => {
-  done ||= finish()
+const finished = () => copyOf(done ||= finish())
+const copyOf = (from: string) => {
   const root = folder()
-  cpSync(done, root, { recursive: true })
+  cpSync(from, root, { recursive: true })
   return inside(root)
 }
 const finish = (): string => {
@@ -188,12 +188,25 @@ test('a finished round that is reopened counts from the last commit and has noth
   const p = finished()
   const before = p.start()
   p.tasks('note', ['要告訴使用者的'], '上次說過的：做法')
+  p.commitPlans()
   p.tasks('redo', ['畫面：清單'], '按鈕是藍色的')
   assert.notEqual(p.start(), before)
   assert.equal(p.start(), p.git('rev-parse', '--short', 'HEAD'))
   assert.doesNotMatch(p.read(), /上次說過的/)
   assert.deepEqual(p.rows().slice(-2), ['畫面：清單', LAST])
   assert.deepEqual(p.under('畫面：清單'), ['按鈕是藍色的'], 'a new line is done as a whole')
+})
+
+test('a round whose last commit never happened goes on where it was', () => {
+  const p = finished()
+  p.git('reset', '--quiet', '--soft', 'HEAD~1')
+  p.tasks('note', ['要告訴使用者的'], '還沒說過的：做法')
+  const before = p.start()
+  p.tasks('redo', ['web 的測試'], '太鬆')
+  assert.equal(p.start(), before)
+  assert.match(p.read(), /還沒說過的/)
+  p.tasks('done', ['web 的測試'])
+  assert.deepEqual(p.rows().filter((row) => !row.startsWith('x ')), ['審 web 的測試', LAST])
 })
 
 test('a spec changed halfway goes back to the design, saying which rules', () => {
@@ -239,6 +252,68 @@ test('a sentence changed in the DSL goes back to the tests of that end, not to i
   p.write('specs/truth/features/web/todos/dsl.md')
   p.tasks('done', ['Gherkin 和 DSL'])
   assert.deepEqual(p.rows().filter((row) => !row.startsWith('x ')), ['web 的測試', '審 web 的測試', LAST])
+})
+
+// The user looks at the same git screen, so what they do there must not change what is left to do.
+test('unstaging or committing halfway does not change what is left to do', () => {
+  const halfway = project()
+  halfway.tasks('start')
+  halfway.write(DATA)
+  halfway.write(API)
+  for (const line of DESIGN.slice(0, 3)) halfway.tasks('done', [line])
+  halfway.write(feature('core'))
+  const lines = (between: (p: ReturnType<typeof project>) => void): string[] => {
+    const p = copyOf(halfway.root)
+    between(p)
+    p.tasks('done', ['Gherkin 和 DSL'])
+    between(p)
+    p.tasks('done', ['接上資料模型和契約'])
+    return p.rows()
+  }
+  const expected = lines(() => {})
+  assert.deepEqual(expected.slice(4), ['x 接上資料模型和契約', 'core 的測試', '審 core 的測試', 'core/todos/todo-creation', LAST])
+  assert.deepEqual(lines((p) => p.git('reset', '--quiet')), expected, 'the user unstages everything')
+  assert.deepEqual(lines((p) => p.git('add', '--all')), expected, 'the user or a skill stages everything')
+  assert.deepEqual(lines((p) => (p.git('add', '--all'), p.git('commit', '--quiet', '--message', 'half'))), expected, 'the user commits everything')
+})
+
+test('on another computer, what is already in the commit is not done again', () => {
+  const p = project()
+  p.tasks('start')
+  p.write(DATA)
+  p.tasks('done', ['資料模型'])
+  p.git('add', '--all')
+  p.git('commit', '--quiet', '--message', 'half')
+  const root = folder()
+  p.git('clone', '--quiet', p.root, root)
+  const other = inside(root)
+  assert.match(other.tasks('start'), /下一行：API 契約/)
+  other.write(API)
+  other.tasks('done', ['API 契約'])
+  assert.deepEqual(other.rows(), ['x 資料模型', 'x API 契約', '確認結構變更', 'Gherkin 和 DSL', '接上資料模型和契約', LAST])
+})
+
+test('new specs show in git diff, even after the user unstaged them', () => {
+  const p = project()
+  p.tasks('start')
+  p.write(DATA)
+  p.tasks('done', ['資料模型'])
+  assert.match(p.git('diff', p.start(), '--', 'specs/truth/data'), /data-model\.dbml/)
+  p.git('reset', '--quiet')
+  p.tasks('start')
+  assert.match(p.git('diff', p.start(), '--', 'specs/truth/data'), /data-model\.dbml/)
+})
+
+test('a prototype whose pages did not change can say so', () => {
+  const p = project({ [PAGE]: 'one', [`${PLAN}/ui/data.js`]: 'one' })
+  p.tasks('start', ['清單'])
+  for (const line of [...DESIGN, '畫面：清單']) p.tasks('done', [line])
+  p.write(`${PLAN}/ui/data.js`, 'two')
+  p.commitPlans()
+  assert.match(p.tasks('start'), /一個都沒有就寫 "沒有"/)
+  assert.match(p.tasks('start', ['沒有']), /下一行：全部檢查和 commit/)
+  assert.doesNotMatch(p.read(), /畫面：沒有/)
+  assert.doesNotMatch(p.tasks('start'), /先找出雛形/, 'it is not asked again')
 })
 
 test('a feature taken out has a line, so its program goes too', () => {

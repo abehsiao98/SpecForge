@@ -30,6 +30,7 @@ const DESIGN = ["資料模型", "API 契約", "確認結構變更", GHERKIN];
 const CONNECT = "接上資料模型和契約";
 const LAST = "全部檢查和 commit";
 const TELL = "要告訴使用者的";
+const NO_PAGE = "沒有";
 
 const template = linesOf(fileURLToPath(new URL("../templates/tasks.md", import.meta.url)));
 const kinds = template.flatMap((line) => {
@@ -50,6 +51,10 @@ const isNew = !fs.existsSync(FILE);
 if (isNew && command !== "start") stop(`還沒有 ${FILE}，先跑 start`);
 if (!isNew) load();
 
+// 上次打勾時的規格，記在 .git 裡自己的檔案，不用 git 的暫存區：那是使用者的，隨時會取消暫存或先 commit
+const SEEN = path.resolve(git("rev-parse", "--git-path", "specforge-seen"));
+if (isNew || !fs.existsSync(SEEN)) seen("read-tree", "HEAD");
+
 if (command === "start") begin();
 else if (!names.length) stop(`${command} 後面要寫是哪一行，例如 "${GHERKIN}"`);
 else if (command === "done") finish(names[0], names.slice(1));
@@ -60,7 +65,10 @@ else {
   else redo(texts);
   console.log(`寫好了：${names.join("、")}`);
 }
-if (command === "start" || command === "done") showNext();
+if (command === "start" || command === "done") {
+  git("add", "--all", "--", TRUTH); // 新的檔案要先暫存，git diff 才看得到
+  showNext();
+}
 
 // ---------- 四個指令 ----------
 
@@ -73,7 +81,7 @@ function begin(): void {
   const isDrawn = changed.some((file) => file.startsWith(`${PLAN}/ui/`));
   if (isDrawn && !names.length) {
     console.log(`先找出雛形改到哪些畫面：${whereToLook()}`);
-    console.log(`再跑一次，後面接上每一個畫面的名稱：start ${round} "清單"`);
+    console.log(`再跑一次，後面接上每一個畫面的名稱，一個都沒有就寫 "${NO_PAGE}"：start ${round} "清單"`);
     process.exit(0);
   }
 
@@ -81,7 +89,7 @@ function begin(): void {
   const hasRules = rows.some(({ name }) => name === GHERKIN) || specs.some(({ now }) => /^\s*(Rule:|(- )?刪除：)/m.test(now));
   const isOnlyLook = specs.every(({ old, now }) => withoutLook(old) === withoutLook(now));
   if (hasRules && specs.length) for (const name of isOnlyLook ? [GHERKIN] : DESIGN) reopen(name, isNew ? [] : specs.map(whatChanged));
-  if (isDrawn) for (const page of names) reopen(`畫面：${page}`, isNew ? [] : ["雛形改了"]);
+  if (isDrawn) for (const page of names.filter((name) => name !== NO_PAGE)) reopen(`畫面：${page}`, isNew ? [] : ["雛形改了"]);
   reopen(LAST, []);
   start = git("rev-parse", "--short", "HEAD");
   save();
@@ -92,7 +100,7 @@ function finish(name: string, order: string[]): void {
   const row = rowOf(name);
   if (row.done) return;
 
-  const changed = git("ls-files", "--modified", "--others", "--exclude-standard", "--", TRUTH).split("\n").filter(Boolean);
+  const changed = seen("ls-files", "--modified", "--others", "--exclude-standard", "--", TRUTH).split("\n").filter(Boolean);
   const affected = new Set(changed.flatMap(affectedBy));
   if (/^[\w-]+ 的測試$/.test(name)) affected.add(`審 ${name}`);
   affected.delete(name);
@@ -105,7 +113,7 @@ function finish(name: string, order: string[]): void {
 
   for (const one of again) reopen(one, reasons.length || isFresh(one) ? reasons : [`做「${name}」時改了 ${changed.join("、")}`]);
   save();
-  if (changed.length) git("add", "--all", "--", TRUTH); // 看過的放進 git 的暫存區，下次只看得到新的改變
+  if (changed.length) seen("add", "--all", "--", TRUTH);
 }
 
 // 先做哪個 feature 要用想的，所以由 AI 排，沒排好就不打勾。每一端都照同樣的先後
@@ -122,8 +130,10 @@ function inOrder(affected: string[], order: string[]): string[] {
 }
 
 function redo(reasons: string[]): void {
-  if (rows.every(({ done }) => done)) {
-    start = git("rev-parse", "--short", "HEAD"); // 上次已經做完也存進 commit，這次重新算
+  // 上次做完也存進 commit 了，這次重新算
+  if (rows.every(({ done }) => done) && !git("status", "--short", "--", FILE)) {
+    start = git("rev-parse", "--short", "HEAD");
+    seen("read-tree", "HEAD");
     tell = [];
   }
   for (const name of names) reopen(name, reasons);
@@ -275,7 +285,15 @@ function textAt(commit: string, file: string): string {
 }
 
 function git(...args: string[]): string {
-  const { status, stdout, stderr } = spawnSync("git", ["-c", "core.quotePath=false", ...args], { encoding: "utf8" });
+  return runGit(args, process.env);
+}
+
+function seen(...args: string[]): string {
+  return runGit(args, { ...process.env, GIT_INDEX_FILE: SEEN });
+}
+
+function runGit(args: string[], env: NodeJS.ProcessEnv): string {
+  const { status, stdout, stderr } = spawnSync("git", ["-c", "core.quotePath=false", ...args], { encoding: "utf8", env });
   if (status !== 0) stop(`git ${args.join(" ")} 沒跑成功：${stderr}`);
   return stdout.trimEnd();
 }
