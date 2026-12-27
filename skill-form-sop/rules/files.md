@@ -12,10 +12,11 @@
 
 - 一個 skill：只負責一件事，以後要改這件事，只動這一個 skill
 - 每次都要一起改的事：放在同一個 skill
-- skill 之間：只用檔案交接，位置和格式固定，不提對方怎麼做
+- skill 之間：用產物交接，位置和格式固定，不提對方怎麼做
 - 叫別的 skill 的主流程：只排順序和跟使用者說話，要多做一段，就加一個 skill 和一行 [CALL]
 - 以後可能的修改：做好幾個 skill 時想五個，寫進 [DESIGN]，有一個要動到兩個地方就重拆
-- 使用者不會直接叫的 skill：開頭加 `user-invocable: false`，description 寫「別的 skill 叫它時使用」
+- 使用者不會直接叫的 skill：在新的 context 執行，開頭加 `user-invocable: false`、`context: fork`、`background: false`，description 寫「別的 skill 叫它時使用」
+- 在新的 context 執行的 skill：不會被壓縮，範本的「對話壓縮過之後」那一行不寫
 
 ## 怎麼拆檔案
 

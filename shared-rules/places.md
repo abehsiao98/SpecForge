@@ -19,9 +19,9 @@
 
 ## 每一輪的檔案
 
-- `acceptance/`：使用者審的驗收 Gherkin
+- `acceptance/`：使用者審的驗收 Gherkin，裡面的「待確認：」是使用者還沒回答的題目
 - `ui/`：雛形，每一份都有全部的畫面，最新的雛形是編號不超過這一輪、最大、有 `ui/` 的那一輪
-- `tasks.md`：做到哪裡，`/build` 自己寫，它叫的 skill 只讀
+- `tasks.md`：做到哪裡，只有 `/build` 改，它叫的 skill 只讀
 
 ## 專案規範
 

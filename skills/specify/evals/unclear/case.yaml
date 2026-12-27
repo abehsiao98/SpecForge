@@ -1,0 +1,27 @@
+schema_version: "1.1"
+name: specify-unclear
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    我想做一個大家共用的待辦清單網頁，不用登入，打開的人看到的都是同一份。可以新增待辦、打勾完成、刪掉。標題不要太長。做完的過一陣子就不要再顯示，但是我隨時都要看得到全部做完的。目錄名稱 slug：`shared-todo`
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  max_turns: 40
+  timeout_seconds: 900
+graders:
+  - name: 有自己啟用
+    type: tool_used
+    tool: Skill
+    input_match: specify
+  - name: 說清楚的先寫好了
+    type: file_exists
+    path: "specs/plans/001-shared-todo/acceptance/*.feature"
+  - name: 還沒回答就不畫雛形
+    type: file_exists
+    path: "specs/plans/*/ui/**"
+    exists: false
+  - name: 過關條件
+    type: llm
+    criteria: |
+      PASS：回覆問使用者的題目裡，至少有標題最多幾個字，和做完的「過一陣子不顯示」跟「隨時看得到」要怎麼一起做到；每一題附上可以選的選項和建議，一次最多 3 題。在選項裡寫建議，不算替使用者決定。
+      FAIL：把標題的字數、過多久不顯示，或做完的怎麼顯示當成已經決定，或一次問超過 3 題，或問 API、資料表這種技術問題。

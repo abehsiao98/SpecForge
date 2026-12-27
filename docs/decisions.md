@@ -54,7 +54,7 @@
 
 | 指令 | AI 做什麼 | 使用者審什麼 |
 | --- | --- | --- |
-| `/specify` | 需求太大先切 → 問清楚需求（含 `techstack.md` 沒有的技術）→ 驗收 Gherkin → 有畫面時加做 UI 雛形 | 一次：對話中的摘要＋驗收 Gherkin＋UI 雛形 |
+| `/specify` | 需求太大先切，`techstack.md` 沒有的技術先問 → 寫驗收 Gherkin，沒說清楚的列成題目問使用者，有答案才寫成規則 → 都回答了，有畫面時加做 UI 雛形 | 一次：對話中的摘要＋驗收 Gherkin＋UI 雛形 |
 | `/build` | 資料與 API 設計 → 介面 Gherkin 與 DSL（含稽核）→ 接上資料模型和契約 → 一端一端做，先 `core`：測試先紅 → 另開的 Claude 審測試 → 產品碼，一次一個 feature → 改到的畫面和雛形比 → `just check` 全綠、commit、回報 | 操作成品，發現不對直接跟 `/build` 說；規格結構變更動手前確認 diff |
 
 **/specify**
@@ -63,8 +63,9 @@
 - 一次最多問 3 題，總共不限：問到每一件要使用者決定的事都有答案，或使用者說「你決定」為止。沒問到的不能當成使用者說過。
   - 使用者要做的功能，規則沒講清楚或沒講到的都由使用者決定；使用者沒提到的功能當作這次不做，寫進「不做」。
   - 技術、畫面和文字的細節由 AI 決定，審的時候列出來，不拿小事一直問。
-- 寫驗收 Gherkin 時才發現沒說清楚的地方，先用註解標「待確認：」，寫完再一起問；問完才畫雛形，畫的時候才發現的也一樣標、一樣問。
+- 說清楚的才寫成規則。沒講到、說得模糊和前後矛盾的，在驗收 Gherkin 裡只用註解列成「待確認：」的題目，使用者回答了才寫成規則、題目拿掉。都回答了才畫雛形，畫的時候才發現的也一樣列、一樣問。
 - 需求只寫在驗收 Gherkin，沒有另外的規格檔：分成兩份的話每條規則都要寫兩遍、改兩遍，使用者又只審其中一份。
+  - 使用者說的話也不另外存一份：使用者常常還沒想清楚，照抄只是把不清楚的留下來。斷線最多少掉最後說的那一句，再說一次就好。
   - 一個故事一個檔案，全部故事都要守的寫在全域那個檔案；每一條規則是一條 Rule。
   - 不是 Rule 的寫在說明裡：故事、「畫面」（使用者指定的樣子）、「不做」、「刪除」（不再要的舊規則）寫在 Feature 的說明，「原本」（改掉之前的規則）寫在那條 Rule 的說明。
   - 有哪些資料由 `design-data` 從規則推，不另外列。
@@ -105,7 +106,7 @@
 | --- | --- |
 | `init` | 建立專案，技術從 `stacks/` 照抄 |
 | `specify` | 排需求的順序、需求太大先切、問清楚需求、請使用者審 |
-| `write-acceptance-gherkin` | 使用者審的驗收 Gherkin：這一輪的故事、規則和例子 |
+| `write-acceptance-gherkin` | 使用者審的驗收 Gherkin：這一輪的故事、規則和例子，和還沒說清楚的題目 |
 | `draw-prototype` | UI 雛形，有畫面才做 |
 | `build` | 排建置的順序、續跑、結構變更的確認、中途的問題、收尾、成品不對時的修正 |
 | `design-data` | 資料模型 |
@@ -115,12 +116,13 @@
 | `review-tests` | 另開的 Claude 審一端的測試，也對照驗收 Gherkin |
 | `write-code` | 產品碼：接上資料模型和契約、一次一個 feature、照雛形改畫面 |
 
-- 一個 skill 只負責一件事：以後要改那件事，只動那一個 skill。skill 之間只用檔案交接。
+- 一個 skill 只負責一件事：以後要改那件事，只動那一個 skill。skill 之間用產物交接。
 - 只有 `specify` 與 `build` 跟使用者說話；其他 skill 只寫自己的產物，發現沒說清楚的就標在檔案裡或回報，由它們去問。
 - 好幾個 skill 都要的規定放 plugin 根目錄的 `shared-rules/`：憲法、檔案放哪、誰決定、怎麼問使用者、怎麼回報、檢查怎麼跑、程式和 Gherkin 怎麼寫。憲法從 `skill-form-sop/` 原樣複製，要改就改那一份再複製過來。
 - 寫法照 `skill-form-sop/`：主檔只寫步驟，規定做到那一步才載入；測試放在每個 skill 自己的 `evals/`。
 - 使用者的 `/` 選單只有三個入口，其餘設 `user-invocable: false`。這只是從選單拿掉，Claude 還是看得到它們的 description，所以 description 寫明只在別的 skill 叫它時用，不然直接叫到就跳過審查。`/specify`、`/build` 維持 Claude 可自動觸發。`init` 加 `disable-model-invocation: true`，只能由使用者打 `/specforge:init`（它會建立整個專案骨架）。
-- `build` 叫的 6 個 skill 都在自己的對話裡執行（`context: fork`、`background: false`）：每個 feature 都從乾淨的對話開始，不會做到後面被壓縮掉規定。它們看不到主對話，要做什麼只讀 `tasks.md`；`review-tests` 用 `agents/reader.md`，只能讀檔案。
+- 別的 skill 叫的 8 個 skill 都在自己的對話裡執行（`context: fork`、`background: false`）：每次都從乾淨的對話開始，只專心做一件事，也不會做到後面被壓縮掉規定。它們看不到主對話，要知道的都從產物讀：`build` 叫的讀 `tasks.md`，`draw-prototype` 讀驗收 Gherkin。使用者剛說的還不在任何產物裡，由 `specify` 附給 `write-acceptance-gherkin`。`review-tests` 用 `agents/reader.md`，只能讀檔案。
+- `specify` 和 `build` 在主對話執行，因為只有主對話能問使用者；它們只排順序和跟使用者說話。對話太長被壓縮時，讀過的規定會不見，所以做到哪裡看檔案就知道，壓縮或斷線後從第一個 Phase 重新開始。
 - `tasks.md` 只由 `build` 寫：起點的 commit，和要做的每一行。一行就是叫一個 skill 做一次，要改的每一件寫在那一行底下、自己打勾；最後一行是「全部檢查和 commit」，所以全部打勾就是做完。
 - 續跑：先重跑打勾的 feature，紅的改回沒打勾，再從第一行沒做完的接著做；驗收 Gherkin 在設計之後改過，就從設計重新走。
 - 全綠後自動 commit、不 push，下一輪從這個 commit 算起。

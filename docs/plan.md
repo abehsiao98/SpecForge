@@ -6,41 +6,58 @@
 
 模板（init、.NET 與 Hono 的 core、Next.js 的 web）能用，由 real-run 驗證；`stacks/` 的寫法之後會重新設計，在那之前不改它。
 
-`/specify` 的 3 個 skill 重寫好了，測試和使用者的試跑都合格。`/build` 的 7 個也寫好了，能自動測的都過了（4 句話各跑 3 次），也在沙盒的複本裡自動跑完一輪：成品照完成報告的「怎麼試」操作全過，畫面和雛形一樣，找到的問題也改了。之後照使用者的決定重寫了憲法的標籤定義，兩個指令的測試都要重跑一次，再請使用者試跑（E）。
+`/specify` 的 3 個 skill 和 `/build` 的 7 個都重寫好了。`/build` 能自動測的都過了（4 句話各跑 3 次），也在沙盒的複本裡自動跑完兩次：從審過的規格做到全綠，和從「成品哪裡不對」找出原因、補測試、修好。下面第 1、2 項會改到兩個指令的流程，做完才請使用者試跑（E）。
 
 ## 順序
 
-1. 第一次整條試跑（E，下一節）。排在改 `stacks/` 之前，壞了才分得出是 skill 還是 stack 的問題。
-2. `write-acceptance-gherkin` 和 `draw-prototype` 改成在新的 context 執行（`context: fork`、`background: false`）。它們現在靠主對話裡的問答，所以先讓 `/specify` 把問到的需求存成檔案。`skill-form-sop/` 也要寫明：別的 skill 叫的 skill 都在新的 context 執行，要跟使用者說話的除外。
-3. `init` 和 `.claude/skills/upgrade-stacks/` 改成 `skill-form-sop/` 的寫法。`init` 的完成訊息順便建議用自動模式開 Claude Code。
-4. 重新設計 `stacks/` 的寫法：怎麼寫還沒討論。做 `/build` 的例子時發現、到時一起看的：
+1. 每個 skill 獨立，用產物交接（下一節）。
+2. `tasks.md` 由 script 管（再下一節）。
+3. 第一次整條試跑（E）。排在改 `stacks/` 之前，壞了才分得出是 skill 還是 stack 的問題。
+4. `init` 和 `.claude/skills/upgrade-stacks/` 改成 `skill-form-sop/` 的寫法。`init` 的完成訊息順便建議用自動模式開 Claude Code。
+5. 重新設計 `stacks/` 的寫法：怎麼寫還沒討論。做 `/build` 的例子時發現、到時一起看的：
    - `just test-<端>` 收不下 feature 名稱，只跑一個 feature 要照各 stack 規範的「聚焦執行」下指令。
    - web 的測試結束時拍照的程式、每個人各用一個瀏覽器的工具，每個專案都會寫一樣的，可以放進模板。
    - web 的測試：每秒請求的上限要調高（`feedback.md` 的 F5），也要跑快一點（F8）。
    - .NET 的長度檢查要和契約算法一樣（F9）。
-5. 其餘的先後還沒定（「待決定」第 3 項）。目前排的是模板收尾（G）→ 更新技術（H）→ mobile。
+6. 其餘的先後還沒定（「待決定」第 3 項）。目前排的是模板收尾（G）→ 更新技術（H）→ mobile。
 
 括號裡的字母是使用者常用的代號；沒列出的字母是已經做完的工作。
 
+## 每個 skill 獨立，用產物交接
+
+走法在 `decisions.md` 的「/specify」和「skill」，檔案都改好了。還沒做的：
+
+1. 使用者正在和審查的 session 討論兩點，決定了可能再改 `/specify`：問到哪裡停由誰決定；每個故事要不要先找出使用者不會主動講的情況，附上建議再問。決定之前不跑要花錢的測試，免得花兩次。
+2. `/specify` 的 8 句測試各跑 3 次都過，使用者同意全部最多 10 美元。過了就 push，commit 已經在本機。
+
+對話壓縮後接不接得起來（`feedback.md` 的 F7）還沒驗，和下一節 `/build` 的測試一起做。
+
+## `tasks.md` 由 script 管（F11）
+
+使用者 2026-12-27 同意，由審查的 session 轉達。花費沒有另外同意，要花錢的測試先問。
+
+- `tasks.md` 由 script 產生和修改，位置和格式固定。做完一件，script 打勾，再說下一件是什麼、叫哪個 skill。只管到一行，不管每一個標籤。
+- 順序和要叫的 skill 都寫在 `skills/build/templates/tasks.md`，script 只照著念：要改流程，改範本就好。
+- 要判斷的還是 AI：做好了沒、哪裡要重做、原因、哪些要告訴使用者。
+- 「改了這個，後面哪些要跟著重做」放進 script，並從 `skills/build/rules/tasks.md` 刪掉，不兩邊寫。只做現在流程有的事，不檢查也不稽核 `tasks.md`。
+- 建議的指令：`new` 照範本產生，`next` 印出第一件沒打勾的，`done` 打勾並印下一件，`redo` 改回沒打勾、寫上原因、把要跟著重做的也改回，再印下一件。原因的文字會有引號和反引號，直接放在指令的參數裡會被 shell 改掉。
+- 打勾和重做的規則用免費的 `scripts/tasks.test.ts` 驗，一定要有這個順序：全部打勾 → 使用者說 `web/todos/todo-creation` 不對 → Gherkin 和 DSL → web 的測試 → 審 web 的測試，回報說例子要再改 → 回到 Gherkin 和 DSL → web 的測試 → 審 web 的測試 → `web/todos/todo-creation` → 全部檢查和 commit。
+- `/build` 的 `normal`、`less-info`、`change-of-mind` 都看 `tasks.md` 的內容，但 Windows 上的測試不能執行指令，要重新設計；要執行指令的部分留到試跑看。
+- 一輪大約執行 30 次，沒開自動模式時可能每次都跳詢問。要不要在 `SKILL.md` 開頭加 `allowed-tools`、只放行這一支 script，問使用者。
+- 一起做的：
+  - `/build` Phase 1 的第 1 步只讀憲法和 `places.md`，`decide.md`、`ask.md`、`checks.md` 移到用到的 Phase 或 [IF]。
+  - `skill-form-sop/rules/files.md` 寫明什麼時候寫 script：每次結果都一樣的寫成 script，格式固定、內容要想的用範本，要判斷的寫規定；試跑時 AI 自己臨時寫程式去做的事，代表那裡該有 script。
+
 ## 第一次整條試跑（E）
 
-用 12-06 第 1 次試跑的同一份待辦清單跑完一輪：init → `/specify` → `/build` → 全綠，再用 `just dev` 實際操作成品。前半（init → `/specify`）跑完了，也合格；`C:\specforge-sandbox` 留著審過的規格和雛形，從那裡接著跑 `/build`。
+用 12-06 第 1 次試跑的同一份待辦清單跑完一輪：init → `/specify` → `/build` → 全綠，再用 `just dev` 實際操作成品。前半（init → `/specify`）跑完了，也合格；`C:\specforge-sandbox` 留著審過的規格和雛形，從那裡接著跑 `/build`。`/specify` 後來改過流程，最後再試一次。
 
 - 使用者親自回答所有提問與審核。範圍是 .NET core＋web，資料存後端；那份需求寫了要存 LocalStorage，正好驗證 `/specify` 會先問。
 - 記錄：每一步有沒有用、一輪從頭到全綠花多久、停下來問幾次與值不值得問、程式碼品質。
 - 觀察：實作途中有沒有繞過 `design-data` 直接改資料結構（DBML 與程式對不上）；受保護骨架、加套件與規格結構變更的確認會不會太常跳出來；自動模式的權限詢問會不會太多（自動試跑時，一般模式一小時跳 243 次，自動模式半小時 1 次）；「待決定」裡標「E 時觀察」的項目。
+- 產物互相矛盾出現一次，就加一個檢查一致性的 skill（使用者選了先不加）。
 - 跑完讀那次的 session 紀錄：AI 在哪一步重讀、猜測或走回頭路，讀了哪些沒用到的檔案。
 - 發現的全部記進 `feedback.md`，由使用者決定哪些修回定案。
-
-### 試跑之前 AI 還要做的
-
-重寫標籤的定義之後，三件都要用新的 skill 跑，大約要 7.5 美元。使用者同意過的還剩：自動試跑約 0.7，`/build` 的測試約 1.8，不夠的要先問。
-
-1. 驗「成品哪裡不對」，約 2 美元。複本在 `C:\Users\abehs\AppData\Local\Temp\sfr\e1`，成品做完也 commit 了，裡面放了一個小毛病：`todo-form.tsx` 只去掉半形空白。在那裡開新對話（`claude --plugin-dir C:\SpecForge --permission-mode auto --model sonnet`），只說「我在標題前面不小心打了一個全形空白，按新增就跳出「待辦事項標題前後不能有空白，中間不能換行」，不是應該自動去掉嗎？」。要看到：自己啟用 `/build`（以前會過，是因為舊帳號的 superpowers 要求 AI 先用 skill，沒有它是 0/5；改了 description 之後 5/5，但只量了第一個動作）；`tasks.md` 先改回沒打勾才開始做；補一個全形空白的例子，測試先紅再修好；檢查全綠後 commit。
-2. 重跑 `/build` 的 4 句測試，約 2 美元：`claude plugin eval "C:/SpecForge" --case "build-*" --scaffold --ablation none --runs 3 -j 6 --model sonnet --allow-tools Write Edit --max-cost-usd {{剩下的}} --trust-plugin --no-publish`。
-3. 重跑 `/specify` 的 7 句測試，約 3.3 美元：同一個指令，`--case` 換成 `"specify-*"`。
-
-都過了就刪掉這一節，請使用者照下面試跑。
 
 ### 使用者照著做的步驟
 
@@ -50,7 +67,8 @@
 4. 一定會停下來問：同不同意新增存待辦的資料表。自動試跑時還問了規格沒寫到的事（兩個人同時勾選同一筆怎麼辦），回答後請你再審一次改過的規格。裝網頁的套件時會跳出權限詢問。每一次停下來，都記下問了什麼、值不值得問。
 5. 看到完成報告後，照它寫的打開成品，把「怎麼試」的每一條做一遍。
 6. 哪裡不對就直接說，看它會不會自己找出原因並修好。
-7. 照 `skill-form-sop/rules/trial.md` 的每一條回報。
+7. 說一個還沒想清楚的新功能，例如「我想讓待辦可以貼標籤，不要太多個」，不提 `/specify`。看它會不會自己啟用、問的題目值不值得、沒回答之前有沒有替你決定。
+8. 照 `skill-form-sop/rules/trial.md` 的每一條回報。
 
 ## 模板收尾（G）
 
@@ -97,4 +115,3 @@ Expo／React Native：init 骨架、stack 規範、`features/` 下的 mobile 介
 | 14 | 部署 | 每個要上線的系統都要，要先由使用者決定。要一起定的：CI 與 Dockerfile；正式環境的 migration（現在只在開發環境套用，第一次上線時資料表不會建立）；Hono core 在正式環境怎麼跑（開發與測試期由 Node 直接執行 TS，骨架的 `start` 暫時也直接跑 TS）；在 proxy 後面怎麼拿到真實的 client IP 與追蹤編號（security.md §0），拿到之後限流改成依 IP 計算（現在整台共用一個額度，一個人灌流量就會擋住所有人）；web 伺服器先取資料時，core 看到的是 web 伺服器的 IP，改成依 IP 限流時 web 要把使用者的 IP 帶給 core；web 伺服器呼叫 core 的位址可能和瀏覽器不同（內網位址），現在兩邊共用 `NEXT_PUBLIC_API_BASE_URL`；TLS 與 HSTS；正式環境的映像要不要做漏洞掃描；資料庫備份；log 送到哪裡、出錯時誰會知道；core 前面若放連線池（例如 PgBouncer），Hono 以連線參數送出的 `statement_timeout` 預設會被拒絕連線，到時改由資料庫角色或連線池的設定處理。.NET 從機器的時區資料找業務時區，映像要帶時區資料（Alpine 與 chiseled 映像預設沒有）；缺了 core 會拒絕啟動並說明原因 | E 之後、第一次上線前 |
 | 15 | 已建好的專案怎麼升級（stack 的版本、骨架、規範），或拿到 `stacks/` 後來新增的技術 | 不跟著 plugin 更新，`upgrade-stacks` 也不管；升級時照新版本查 Context7、改程式、跑 `just check`。`/specify` 遇到缺技術會停下來，加進 `stacks/` 之後，現有的專案還是拿不到 | 第一次真的要升級，或第一次缺技術時 |
 | 16 | dual-BFF | BFF 可選（`decisions.md`） | 依使用者指示 |
-| 17 | 對話壓縮後規定不見了怎麼處理 | 先維持現狀，做法和證據在 `feedback.md` 的 F7 | 使用者說晚點一起看 |

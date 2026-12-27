@@ -8,8 +8,6 @@ background: false
 
 # SOP
 
-對話壓縮過之後：讀過的規定已經不在了，先重讀第一個 Phase 和目前這個 Phase [LOAD] 的檔案，再接著做
-
 ## Phase 1 寫每一端的 Gherkin 和 DSL
 
 1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/constitution.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/places.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/decide.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/report.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/gherkin.md`、`rules/interface.md`、`rules/dsl.md`、`templates/dsl.md`

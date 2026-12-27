@@ -5,7 +5,7 @@ description: {{purpose}}。{{when_to_use}}時使用。不用於{{out_of_scope}}�
 
 # SOP
 
-對話壓縮過之後：讀過的規定已經不在了，先重讀第一個 Phase 和目前這個 Phase [LOAD] 的檔案，再接著做
+對話壓縮過之後：從第一個 Phase 重新開始，使用者回答過的不再問
 
 ## Phase 1 {{phase_1_name}}
 

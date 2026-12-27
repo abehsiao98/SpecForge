@@ -76,7 +76,7 @@ const isHome = path.relative(HOME, folder) === "";
 const plugin = readPluginName(); // 不在 plugin 裡就是空的
 const lawFile = inPlugin(LAW); // 這個 skill 讀的憲法在哪裡
 
-// 「# SOP」下面那一行，叫 AI 在對話壓縮後重讀規定，寫法以範本為準
+// 「# SOP」下面那一行，寫對話壓縮後怎麼接著做，寫法以範本為準
 const newSkill = readLines(path.join(HOME, "templates/new-skill.md"));
 const reminder = newSkill.slice(newSkill.indexOf("# SOP") + 1).find((line) => line.trim()) ?? "";
 
@@ -101,7 +101,8 @@ for (const label of ownNouns.keys()) {
 // ---------- 開頭的 name 和 description ----------
 
 const metaEnd = lines[0] === "---" ? lines.indexOf("---", 1) : -1;
-const { name = "", description = "" } = readMeta(lines.slice(1, Math.max(metaEnd, 1)));
+const { name = "", description = "", context, background, "user-invocable": inMenu } = readMeta(lines.slice(1, Math.max(metaEnd, 1)));
+const isForked = context === "fork"; // 在新的 context 執行，不會被壓縮
 
 if (metaEnd < 0) {
   report(MAIN, 1, "開頭缺少 name 和 description");
@@ -118,6 +119,7 @@ if (metaEnd < 0) {
   else if (!/時使用/.test(description) || !/不用於/.test(description)) {
     report(MAIN, 3, "description 要寫：做什麼、什麼情況「時使用」、「不用於」什麼");
   }
+  if (inMenu === "false" && !(isForked && background === "false")) report(MAIN, 1, "別的 skill 叫的，開頭要加 `context: fork` 和 `background: false`，在新的 context 執行");
 }
 
 // ---------- Phase：編號、名稱、開頭、結尾 ----------
@@ -129,7 +131,9 @@ const actions = steps.flatMap((step) => [step, ...step.inside]);
 if (!phases.length) report(MAIN, 0, "缺少「## Phase 1 名稱」這樣的標題");
 else if (filesIn(steps[0])[0] !== lawFile) report(MAIN, phases[0].line, `第一步要寫：[LOAD] \`${lawFile}\``);
 
-if (!lines.slice(0, phases[0]?.line).includes(reminder)) report(MAIN, 0, `「# SOP」下面要寫這一行：${reminder}`);
+const isReminded = lines.slice(0, phases[0]?.line).includes(reminder);
+if (!isForked && !isReminded) report(MAIN, 0, `「# SOP」下面要寫這一行：${reminder}`);
+if (isForked && isReminded) report(MAIN, lines.indexOf(reminder) + 1, "在新的 context 執行的不會被壓縮，這一行刪掉");
 
 const tokens = tokensOf(lines.join("\n"));
 if (tokens > KEPT_TOKENS) report(MAIN, 0, `大約 ${tokens} token，對話壓縮後只留得住前面 ${KEPT_TOKENS}，照職責拆成兩個 skill`);

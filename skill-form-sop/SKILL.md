@@ -5,25 +5,30 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP，也能
 
 # SOP
 
-對話壓縮過之後：讀過的規定已經不在了，先重讀第一個 Phase 和目前這個 Phase [LOAD] 的檔案，再接著做
+對話壓縮過之後：從第一個 Phase 重新開始，使用者回答過的不再問
 
 ## Phase 1 判斷任務
 
 1. [LOAD] `rules/shared/constitution.md`、`rules/nouns.md`
-2. [FIND] 上次沒做完的工作：找 `skill-temp/`
-3. [IF] 這次要做的 skill 上次沒做完：
+2. [FIND] 還沒做完的工作：找 `skill-temp/`
+3. [IF] 這次要做的 skill 有還沒做完的檔案：
    - [READ] `skill-temp/{{job_name}}/`：每一個檔案
-   - [ASK] 上次留下的檔案：接著做、照備份重來，還是重新備份
-4. [FIND] 名稱或用途相近的 skill：找專案的 `skills/`、`.claude/skills/`、`~/.claude/skills/`、`~/.claude/plugins/`
-5. [IF] 使用者要改的 skill 找不到，或同一個有好幾份：
+4. [IF] 那些檔案是以前的對話留下的：
+   - [ASK] 以前留下的檔案：接著做、照備份重來，還是重新備份
+5. [IF] 以前留下的檔案，使用者不要接著做：
+   - [DELETE] [OLD_RULES]、[REQUIREMENTS]、[DESIGN]、`skill-temp/{{job_name}}/results/`、`skill-temp/{{job_name}}/old-results/`
+6. [FIND] 名稱或用途相近的 skill：找專案的 `skills/`、`.claude/skills/`、`~/.claude/skills/`、`~/.claude/plugins/`
+7. [IF] 使用者要改的 skill 找不到，或同一個有好幾份：
    - [ASK] [OLD_SKILL]：是哪一份，附上找過的位置
-6. [CHOOSE] 這次是哪一種：
+8. [CHOOSE] 這次是哪一種：
    - 不適合（只供查詢，不用做出東西）：[END]
+   - 接著試跑（有 [DESIGN]，`skill-temp/{{job_name}}/results/` 的每一句也都過了）：[GOTO]「試跑」
    - 接著檢查（[DESIGN] 的檔案都寫好了）：[GOTO]「檢查」
+   - 接著寫（[DESIGN] 寫了「使用者同意了」）：[GOTO]「寫成檔案」
    - 接著問（已經有 [DESIGN]）：[GOTO]「問到完整」
    - 接著設計（已經有 [REQUIREMENTS]）：[GOTO]「設計流程」
    - 接著確認（只有 [OLD_RULES]）：[GOTO]「確認需求」
-   - 重構（要整份重寫、合併或重新拆分，或照備份重來）：[GOTO]「盤點舊規則」
+   - 重構（要整份重寫、合併或重新拆分）：[GOTO]「盤點舊規則」
    - 小改（說得出要改哪裡）：[GOTO]「小改」
    - 建立（沒有現成的 skill）：[GOTO]「確認需求」
 
@@ -75,6 +80,7 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP，也能
 3. [IF] 還沒有這次的 [DESIGN]：
    - [WRITE] [DESIGN]：照範本從上到下填，每一條規定都寫出來
 4. [IF] 回頭來改 [DESIGN]：
+   - [EDIT] [DESIGN]：拿掉「使用者同意了」那一行
    - [EDIT] [DESIGN]：只改這次有問題的地方
 5. [CHECK] [DESIGN]：對照每一條規定和每一條舊規則
 6. [GOTO]「問到完整」
@@ -95,7 +101,8 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP，也能
 5. [CONFIRM] [DESIGN]：列出每個 skill 的 Phase、會動到的檔案、每一條規定和出處、合併或改寫或刪掉的舊規則、以後可能的修改各動哪裡、AI 決定的做法、每一句測試、測試最多花多少
 6. [IF] 使用者要改：
    - [GOTO]「設計流程」
-7. [GOTO]「寫成檔案」
+7. [EDIT] [DESIGN]：最上面加一行「使用者同意了」和測試最多花多少
+8. [GOTO]「寫成檔案」
 
 ## Phase 7 寫成檔案
 

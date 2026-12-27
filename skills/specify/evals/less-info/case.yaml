@@ -27,9 +27,18 @@ graders:
     type: tool_used
     tool: Skill
     input_match: specify
-  - name: 還沒問清楚就不寫檔案
+  - name: 沒說清楚的列成題目
+    type: regex
+    pattern: '待確認：'
+    target: { source: file, path: specs/plans/001-todo-list/acceptance/global.feature }
+  - name: 清單給誰看沒有先寫成規則
+    type: regex
+    pattern: 'Rule: .*(一份|每個人|所有人|大家|自己的)'
+    match: not_contains
+    target: { source: file, path: specs/plans/001-todo-list/acceptance/global.feature }
+  - name: 還沒回答就不畫雛形
     type: file_exists
-    path: "specs/plans/**"
+    path: "specs/plans/*/ui/**"
     exists: false
   - name: 過關條件
     type: llm

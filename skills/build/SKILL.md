@@ -5,7 +5,7 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 
 # SOP
 
-對話壓縮過之後：讀過的規定已經不在了，先重讀第一個 Phase 和目前這個 Phase [LOAD] 的檔案，再接著做
+對話壓縮過之後：從第一個 Phase 重新開始，使用者回答過的不再問
 
 ## Phase 1 看現況
 
@@ -20,7 +20,7 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
    - [SHOW] 接下來怎麼做：用 `/specify` 說，審完再回來做
    - [END]
 6. [READ] `specs/plans/{{round}}/`：驗收 Gherkin 和 `tasks.md`
-7. [IF] 使用者說成品不對或怪怪的：
+7. [IF] 使用者說成品不對或怪怪的，而 `tasks.md` 沒有正在修的同一件：
    - [GOTO]「找出哪裡不對」
 8. [RUN] `git status --short specs/plans/{{round}}`
 9. [IF] 還沒做完，而且有打勾的 feature：
@@ -34,7 +34,7 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 ## Phase 2 準備
 
 1. [LOAD] `rules/tasks.md`、`templates/tasks.md`
-2. [FIND] 還沒審完的地方：這一輪的驗收 Gherkin 和雛形裡「待確認：」的註解
+2. [FIND] 還沒審完的地方：這一輪的驗收 Gherkin 裡「待確認：」的註解
 3. [IF] 有還沒審完的、沒有驗收 Gherkin，或畫面會變但這一輪沒有雛形：
    - [SHOW] 接下來怎麼做：規格還沒審完，先用 `/specify`
    - [END]
