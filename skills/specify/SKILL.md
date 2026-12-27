@@ -15,10 +15,10 @@ description: 把使用者說的需求整理成驗收 Gherkin，有畫面時加�
    - [END]
 3. [READ] `specs/truth/techstack.md`：這個專案有哪些技術
 4. [IF] 有 `.claude/constitution/`：
-   - [READ] `.claude/constitution/`：每一份專案規範
+   - [LOAD] `.claude/constitution/`：每一份專案規範
 5. [CHOOSE] 這次做的是哪一輪：
-   - 接著改最新的一輪（還沒有 `tasks.md`，或還有沒打勾的）：[READ] `specs/plans/{{round}}/acceptance/`
    - 新的一輪（沒有舊的，或 `tasks.md` 全部打勾）：[FIND] 以前的輪寫「留到下一輪」、到現在還沒做的故事
+   - 接著改最新的一輪（還沒有 `tasks.md`，或還有沒打勾的）：[READ] `specs/plans/{{round}}/acceptance/`
 6. [IF] 接著改，而使用者還沒說要改什麼：
    - [ASK] 要改的地方：列出這一輪的每一個故事
 7. [IF] 新的一輪，而使用者還沒說要做什麼：
@@ -35,7 +35,7 @@ description: 把使用者說的需求整理成驗收 Gherkin，有畫面時加�
    - [END]
 5. [IF] 故事比一輪的上限多，而使用者還沒選過：
    - [ASK] 這一輪先做哪幾個：列出每一個故事
-6. [CHECK] 這一輪的每一個故事：對照「誰決定的規定」的每一條，找出缺的技術和 [UNDECIDED]
+6. [FIND] 缺的技術和 [UNDECIDED]：拿這一輪的每一個故事，對照「誰決定的規定」的每一條
 7. [IF] 有缺的技術、[UNDECIDED]，或這一輪的檔案裡有「待確認：」的註解：
    - [ASK] 缺的技術、[UNDECIDED] 和「待確認：」的註解：每一件要怎麼決定
 8. [IF] 使用者選先停下來加進缺的技術：

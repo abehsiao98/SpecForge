@@ -187,8 +187,8 @@ for (const action of actions) {
 
   if (verb === "LOAD") {
     for (const file of places) {
-      if (!/^(rules|templates)\//.test(file) && !(plugin && file.startsWith(SHARED))) say("[LOAD] 只讀 rules/、templates/ 和 plugin 的 shared-rules/，其他資料用 [READ]");
-      else if (!file.includes("{{") && !exists(file)) say(`找不到 ${file}`);
+      if (!/^(rules|templates)\//.test(file) && !(plugin && file.startsWith(SHARED)) && file !== ".claude/constitution/") say("[LOAD] 只讀 rules/、templates/、plugin 的 shared-rules/ 和專案的 .claude/constitution/，其他資料用 [READ]");
+      else if (!file.startsWith(".claude/") && !file.includes("{{") && !exists(file)) say(`找不到 ${file}`);
     }
   }
 

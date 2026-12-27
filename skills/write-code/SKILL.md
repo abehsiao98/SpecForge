@@ -16,7 +16,7 @@ background: false
 2. [READ] `specs/plans/{{round}}/tasks.md`：這次要做的那一行，和底下還沒打勾的每一件
 3. [READ] `specs/truth/techstack.md`：那一端用什麼技術
 4. [IF] 有 `.claude/constitution/`：
-   - [READ] `.claude/constitution/`：每一份專案規範
+   - [LOAD] `.claude/constitution/`：每一份專案規範
 5. [CHOOSE] 那一行是什麼：
    - 接上資料模型和契約：[GOTO]「接上資料模型和契約」
    - 一個 feature：[GOTO]「做一個 feature」
@@ -36,7 +36,7 @@ background: false
    - [EDIT] `{{migration}}`：照 `tasks.md` 裡使用者決定的處理舊資料
 9. [RUN] `{{end_check_commands}}`
 10. [RUN] `just test-core`
-11. [CHECK] 改過的程式和 migration：對照資料模型的每一行、每一條規定，和檢查列出的每一個問題，改過就再跑一次
+11. [CHECK] 改過的程式和 migration：對照資料模型的每一行、每一條規定，和檢查列出的每一個問題
 12. [SHOW] 回報：照規定寫
 13. [END]
 
@@ -55,13 +55,13 @@ background: false
    - [READ] 最新的雛形：這個 feature 的那一頁和樣式
 8. [FIND] 現有的程式：這個 feature 會動到哪些檔案
 9. [FIND] 每一題紅在哪裡：對應到產品還沒做的哪一件事
-10. [WRITE] `{{product_code}}`：讓紅的變綠，刪掉的規則連程式一起刪
+10. [EDIT] `{{product_code}}`：讓紅的變綠，刪掉的規則連程式一起刪
 11. [RUN] `{{feature_test_command}}`
-12. [CHECK] 產品的程式：對照還紅的每一題，改過就再跑一次
+12. [CHECK] 產品的程式：對照還紅的每一題
 13. [CHECK] 產品的程式：對照 `.claude/rules/`、SOLID 和每一條規定，整理好
 14. [RUN] `{{end_check_commands}}`
 15. [RUN] `{{feature_test_command}}`
-16. [CHECK] 產品的程式：對照檢查和測試列出的每一個問題，改過就再跑一次
+16. [CHECK] 產品的程式：對照檢查和測試列出的每一個問題
 17. [SHOW] 回報：照規定寫
 18. [END]
 
@@ -76,7 +76,7 @@ background: false
 7. [EDIT] `{{screen_code}}`：不一樣的每一處
 8. [RUN] `{{end_check_commands}}`
 9. [RUN] `{{feature_test_command}}`
-10. [CHECK] 畫面：對照雛形、每一條規定、檢查和測試列出的每一個問題，改過就再跑一次
+10. [CHECK] 畫面：對照雛形、每一條規定、檢查和測試列出的每一個問題
 11. [DELETE] `skill-temp/write-code/`
 12. [SHOW] 回報：照規定寫
 13. [END]

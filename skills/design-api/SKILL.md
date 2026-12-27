@@ -16,7 +16,7 @@ background: false
 2. [READ] `specs/plans/{{round}}/tasks.md`：這次要做的那一行，和底下還沒打勾的每一件
 3. [READ] `specs/truth/techstack.md`：「設計慣例」
 4. [IF] 有 `.claude/constitution/`：
-   - [READ] `.claude/constitution/`：每一份專案規範
+   - [LOAD] `.claude/constitution/`：每一份專案規範
 5. [READ] `specs/plans/{{round}}/acceptance/`：每一份驗收 Gherkin，說明也要讀
 6. [IF] 有雛形：
    - [READ] 最新的雛形：每一個畫面顯示什麼、送出什麼
@@ -30,6 +30,6 @@ background: false
 11. [CHECK] 契約：對照每一條驗收規則、雛形的每一個動作、每一條設計慣例和每一條規定
 12. [RUN] `just lint-contracts`
 13. [RUN] `just generate`
-14. [CHECK] 契約：對照兩個指令列出的每一個問題，改過就再跑一次
+14. [CHECK] 契約：對照兩個指令列出的每一個問題
 15. [SHOW] 回報：照規定寫
 16. [END]

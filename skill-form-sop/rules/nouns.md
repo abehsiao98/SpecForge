@@ -7,6 +7,7 @@
 
 ## 新 skill
 
+- [OUTPUT]：最後交給使用者的東西
 - [REQUIREMENTS]：需求單，存在 `skill-temp/{{job_name}}/requirements.md`
 - [EXAMPLE]：一份真實的輸入，和使用者滿意的成品，寫在 [REQUIREMENTS] 裡
 - [DESIGN]：新 skill 的設計，存在 `skill-temp/{{job_name}}/design.md`

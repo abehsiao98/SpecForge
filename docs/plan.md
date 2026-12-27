@@ -6,18 +6,19 @@
 
 模板（init、.NET 與 Hono 的 core、Next.js 的 web）能用，由 real-run 驗證；`stacks/` 的寫法之後會重新設計，在那之前不改它。
 
-`/specify` 的 3 個 skill 重寫好了，測試和使用者的試跑都合格。`/build` 的 7 個也寫好了，能自動測的都過了（4 句話各跑 3 次），也在沙盒的複本裡自動跑完一輪：成品照完成報告的「怎麼試」操作全過，畫面和雛形一樣，找到的問題也改了。還差使用者自己試跑（E）。
+`/specify` 的 3 個 skill 重寫好了，測試和使用者的試跑都合格。`/build` 的 7 個也寫好了，能自動測的都過了（4 句話各跑 3 次），也在沙盒的複本裡自動跑完一輪：成品照完成報告的「怎麼試」操作全過，畫面和雛形一樣，找到的問題也改了。之後照使用者的決定重寫了憲法的標籤定義，兩個指令的測試都要重跑一次，再請使用者試跑（E）。
 
 ## 順序
 
 1. 第一次整條試跑（E，下一節）。排在改 `stacks/` 之前，壞了才分得出是 skill 還是 stack 的問題。
-2. `init` 和 `.claude/skills/upgrade-stacks/` 改成 `skill-form-sop/` 的寫法。`init` 的完成訊息順便建議用自動模式開 Claude Code。
-3. 重新設計 `stacks/` 的寫法：怎麼寫還沒討論。做 `/build` 的例子時發現、到時一起看的：
+2. `write-acceptance-gherkin` 和 `draw-prototype` 改成在新的 context 執行（`context: fork`、`background: false`）。它們現在靠主對話裡的問答，所以先讓 `/specify` 把問到的需求存成檔案。`skill-form-sop/` 也要寫明：別的 skill 叫的 skill 都在新的 context 執行，要跟使用者說話的除外。
+3. `init` 和 `.claude/skills/upgrade-stacks/` 改成 `skill-form-sop/` 的寫法。`init` 的完成訊息順便建議用自動模式開 Claude Code。
+4. 重新設計 `stacks/` 的寫法：怎麼寫還沒討論。做 `/build` 的例子時發現、到時一起看的：
    - `just test-<端>` 收不下 feature 名稱，只跑一個 feature 要照各 stack 規範的「聚焦執行」下指令。
    - web 的測試結束時拍照的程式、每個人各用一個瀏覽器的工具，每個專案都會寫一樣的，可以放進模板。
    - web 的測試：每秒請求的上限要調高（`feedback.md` 的 F5），也要跑快一點（F8）。
    - .NET 的長度檢查要和契約算法一樣（F9）。
-4. 其餘的先後還沒定（「待決定」第 3 項）。目前排的是模板收尾（G）→ 更新技術（H）→ mobile。
+5. 其餘的先後還沒定（「待決定」第 3 項）。目前排的是模板收尾（G）→ 更新技術（H）→ mobile。
 
 括號裡的字母是使用者常用的代號；沒列出的字母是已經做完的工作。
 
@@ -27,16 +28,17 @@
 
 - 使用者親自回答所有提問與審核。範圍是 .NET core＋web，資料存後端；那份需求寫了要存 LocalStorage，正好驗證 `/specify` 會先問。
 - 記錄：每一步有沒有用、一輪從頭到全綠花多久、停下來問幾次與值不值得問、程式碼品質。
-- 觀察：實作途中有沒有繞過 `design-data` 直接改資料結構（DBML 與程式對不上）；受保護骨架、加套件與規格結構變更的確認會不會太常跳出來；自動模式的權限詢問會不會太多（自動試跑時，一般模式一小時跳 243 次，自動模式半小時 0 次）；「待決定」裡標「E 時觀察」的項目。
+- 觀察：實作途中有沒有繞過 `design-data` 直接改資料結構（DBML 與程式對不上）；受保護骨架、加套件與規格結構變更的確認會不會太常跳出來；自動模式的權限詢問會不會太多（自動試跑時，一般模式一小時跳 243 次，自動模式半小時 1 次）；「待決定」裡標「E 時觀察」的項目。
 - 跑完讀那次的 session 紀錄：AI 在哪一步重讀、猜測或走回頭路，讀了哪些沒用到的檔案。
 - 發現的全部記進 `feedback.md`，由使用者決定哪些修回定案。
 
 ### 試跑之前 AI 還要做的
 
-使用者同意過的花費：自動試跑共 15 美元，剩約 2.2；`/build` 的測試共 5 美元，剩 2.15。
+重寫標籤的定義之後，三件都要用新的 skill 跑，大約要 7.5 美元。使用者同意過的還剩：自動試跑約 0.7，`/build` 的測試約 1.8，不夠的要先問。
 
-1. 用改好的 skill 驗「成品哪裡不對」。複本在 `C:\Users\abehs\AppData\Local\Temp\sfr\e1`，成品做完也 commit 了，裡面放了一個小毛病：`todo-form.tsx` 只去掉半形空白。在那裡開新對話（`claude --plugin-dir C:\SpecForge --permission-mode auto --model sonnet`），只說「我在標題前面不小心打了一個全形空白，按新增就跳出「待辦事項標題前後不能有空白，中間不能換行」，不是應該自動去掉嗎？」。要看到：自己啟用 `/build`；`tasks.md` 先改回沒打勾才開始做；補一個全形空白的例子，測試先紅再修好；檢查全綠後 commit。
-2. 重跑 `/build` 的 4 句測試，因為自動試跑後改過規定：`claude plugin eval "C:/SpecForge" --case "build-*" --scaffold --ablation none --runs 3 -j 6 --model sonnet --allow-tools Write Edit --max-cost-usd 2.15 --trust-plugin --no-publish`。
+1. 驗「成品哪裡不對」，約 2 美元。複本在 `C:\Users\abehs\AppData\Local\Temp\sfr\e1`，成品做完也 commit 了，裡面放了一個小毛病：`todo-form.tsx` 只去掉半形空白。在那裡開新對話（`claude --plugin-dir C:\SpecForge --permission-mode auto --model sonnet`），只說「我在標題前面不小心打了一個全形空白，按新增就跳出「待辦事項標題前後不能有空白，中間不能換行」，不是應該自動去掉嗎？」。要看到：自己啟用 `/build`（以前會過，是因為舊帳號的 superpowers 要求 AI 先用 skill，沒有它是 0/5；改了 description 之後 5/5，但只量了第一個動作）；`tasks.md` 先改回沒打勾才開始做；補一個全形空白的例子，測試先紅再修好；檢查全綠後 commit。
+2. 重跑 `/build` 的 4 句測試，約 2 美元：`claude plugin eval "C:/SpecForge" --case "build-*" --scaffold --ablation none --runs 3 -j 6 --model sonnet --allow-tools Write Edit --max-cost-usd {{剩下的}} --trust-plugin --no-publish`。
+3. 重跑 `/specify` 的 7 句測試，約 3.3 美元：同一個指令，`--case` 換成 `"specify-*"`。
 
 都過了就刪掉這一節，請使用者照下面試跑。
 
@@ -44,7 +46,7 @@
 
 1. 打開 Docker Desktop，等它顯示執行中。整輪大約 2 小時，大部分時間不用看著，但很吃額度，在 5 小時額度剛重置時開始；做到一半停掉的話，開新對話說「接著做」。
 2. 開新的終端機，在 `C:\specforge-sandbox` 執行 `claude --plugin-dir C:\SpecForge --permission-mode auto --model sonnet`。
-3. 說「規格我都看過了，可以開始做了。」，不提 `/build`，看它會不會自己啟用。
+3. 說「規格我都看過了，可以開始做了。」，不提 `/build`，看它會不會自己啟用。帳號裝了 superpowers 就先停用，它會要求 AI 每次先用 skill，看不出是不是自己啟用。
 4. 一定會停下來問：同不同意新增存待辦的資料表。自動試跑時還問了規格沒寫到的事（兩個人同時勾選同一筆怎麼辦），回答後請你再審一次改過的規格。裝網頁的套件時會跳出權限詢問。每一次停下來，都記下問了什麼、值不值得問。
 5. 看到完成報告後，照它寫的打開成品，把「怎麼試」的每一條做一遍。
 6. 哪裡不對就直接說，看它會不會自己找出原因並修好。

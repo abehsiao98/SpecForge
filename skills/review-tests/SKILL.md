@@ -16,7 +16,7 @@ background: false
 1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/constitution.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/places.md`、`${CLAUDE_PLUGIN_ROOT}/shared-rules/report.md`、`rules/review.md`
 2. [READ] `specs/plans/{{round}}/tasks.md`：這次要審的那一端、底下還沒打勾的每一件，和那一端有哪幾個 feature
 3. [IF] 有 `.claude/constitution/`：
-   - [READ] `.claude/constitution/`：每一份專案規範
+   - [LOAD] `.claude/constitution/`：每一份專案規範
 4. [READ] `specs/plans/{{round}}/acceptance/`：每一份驗收 Gherkin
 5. [READ] `specs/truth/features/{{end}}/`：這一輪的每一個 feature，和每一份 `dsl.md`
 6. [FIND] 那一端的測試程式：放在哪裡

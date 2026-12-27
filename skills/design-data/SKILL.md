@@ -16,7 +16,7 @@ background: false
 2. [READ] `specs/plans/{{round}}/tasks.md`：這次要做的那一行，和底下還沒打勾的每一件
 3. [READ] `specs/truth/techstack.md`：「設計慣例」
 4. [IF] 有 `.claude/constitution/`：
-   - [READ] `.claude/constitution/`：每一份專案規範
+   - [LOAD] `.claude/constitution/`：每一份專案規範
 5. [READ] `specs/plans/{{round}}/acceptance/`：每一份驗收 Gherkin，說明也要讀
 6. [IF] 已經有資料模型：
    - [FIND] 改掉和刪掉的規則用到的欄位：`specs/truth/features/` 還有沒有別的規則要用
