@@ -28,6 +28,7 @@ const folder = (): string => {
 const execute = (file: string, args: string[], cwd: string, input = ''): Promise<{ code: number | null; output: string }> =>
   new Promise((resolve) => {
     const child = execFile(file, args, { cwd }, (_error, stdout, stderr) => resolve({ code: child.exitCode, output: stdout + stderr }))
+    child.stdin?.on('error', () => {}) // git ends without reading it, which on Linux fails the write
     child.stdin?.end(input)
   })
 
