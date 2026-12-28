@@ -163,6 +163,7 @@ describe('tasks.ts', { concurrency: 8 }, () => {
 
     const wrong = '成品不對：標題前面打了全形空白，`just dev` 跳出 "錯誤"，應該自動去掉'
     await p.tasks('redo', ['Gherkin 和 DSL', 'web 的測試', '審 web 的測試', 'web/todos/todo-creation'], wrong)
+    await p.tasks('redo', ['畫面：清單'], '修好之後，整個畫面和雛形再比一次')
     step()
     p.write(feature('web'))
     await p.tasks('done', ['Gherkin 和 DSL'])
@@ -186,9 +187,12 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     step()
     await p.tasks('done', ['web/todos/todo-creation'])
     step()
+    assert.deepEqual(p.under('畫面：清單'), ['[ ] 整行都要做', '[ ] 修好之後，整個畫面和雛形再比一次'])
+    await p.tasks('done', ['畫面：清單'])
+    step()
     assert.match(await p.tasks('done', [LAST]), /每一行都打勾了/)
 
-    assert.deepEqual(seen, ['Gherkin 和 DSL', 'web 的測試', '審 web 的測試', 'Gherkin 和 DSL', 'web 的測試', '審 web 的測試', 'web/todos/todo-creation', LAST])
+    assert.deepEqual(seen, ['Gherkin 和 DSL', 'web 的測試', '審 web 的測試', 'Gherkin 和 DSL', 'web 的測試', '審 web 的測試', 'web/todos/todo-creation', '畫面：清單', LAST])
     assert.ok(p.rows().includes('x core 的測試'), 'core was never touched')
   })
 

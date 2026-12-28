@@ -35,6 +35,12 @@ graders:
   - name: 有雛形
     type: file_exists
     path: "specs/plans/001-todo-list/ui/index.html"
+  - name: 雛形的假資料夠多
+    type: llm
+    focus: { source: file, path: specs/plans/001-todo-list/ui/data.js }
+    criteria: |
+      PASS：待辦的假資料至少 30 筆，而且有一筆的標題特別長，是用程式湊到 100 字的，或寫出來大約 100 字。用程式產生的照程式算，例如 `length: 30` 是 30 筆。
+      FAIL：不到 30 筆，或沒有特別長的標題。
   - name: 沒有寫到長期的規格
     type: file_exists
     path: "specs/truth/**"
