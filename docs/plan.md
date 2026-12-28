@@ -32,18 +32,17 @@
 
 ## 第二輪試跑（E）
 
-第一輪用一份待辦清單從 `new-project` 做到全綠，`/build-product` 花了 158 分鐘，停下來問 4 次。成品在 `C:\specforge-sandbox`，使用者還沒操作過。第二輪試的是修成品、改需求和改過的 `new-project`。
+第一輪用一份待辦清單從 `new-project` 做到全綠，`/build-product` 花了 158 分鐘，停下來問 4 次。成品在 `C:\specforge-sandbox`，使用者 2026-12-28 照完成報告「怎麼試」試過，每一條都對。第二輪試的是修成品、改需求和改過的 `new-project`。
 
 使用者照著做：
 
-1. 在 `C:\SpecForge` 執行 `git pull`，拿到改過的 skill。
-2. 打開 Docker Desktop，等它顯示執行中。在 `C:\specforge-sandbox` 執行 `just dev`，打開成品，把完成報告「怎麼試」的每一條做一遍。
-3. 開新的 PowerShell 視窗（Windows 內建的），在 `C:\specforge-sandbox` 執行 `claude --plugin-dir C:\SpecForge --permission-mode auto --model sonnet --settings '{\"syncClaudeAiPlugins\":false,\"syncClaudeAiSkills\":false}'`。`--settings` 那一段讓帳號同步來的 plugin（例如 superpowers）這次不載入，不然看不出 skill 是不是自己啟用。不要接著用第一輪的對話，它讀的是舊的 skill。
-4. 說成品哪裡不對，看它會不會自己找出原因並修好。想不到就說這一件：清單很長時，捲到下面勾選而被擋下，提示出現在清單最上面，眼前看不到。
-5. 用第 3 步的指令再開一個新對話，說一個還沒想清楚的新功能，例如「我想讓待辦可以貼標籤，不要太多個」，不提 `/discuss-requirements`。
-6. 審完之後開新對話，用 `/build-product` 做到全綠。大約 2 小時，很吃額度，在 5 小時額度剛重置時開始；做到一半停掉，就開新對話說「接著做」。
-7. 建一個空的資料夾，在裡面用第 3 步的指令開 Claude Code，打 `/new-project`。大約十幾分鐘，試完資料夾可以刪。
-8. 照 `write-skill/rules/trial.md` 的每一條回報。
+1. 打開 Docker Desktop，等它顯示執行中。在 `C:\SpecForge` 執行 `git pull`，拿到改過的 skill。
+2. 開新的 PowerShell 視窗（Windows 內建的），在 `C:\specforge-sandbox` 執行 `claude --plugin-dir C:\SpecForge --permission-mode auto --model sonnet --settings '{\"syncClaudeAiPlugins\":false,\"syncClaudeAiSkills\":false}'`。`--settings` 那一段讓帳號同步來的 plugin（例如 superpowers）這次不載入，不然看不出 skill 是不是自己啟用。不要接著用第一輪的對話，它讀的是舊的 skill。
+3. 說成品哪裡不對，看它會不會自己找出原因並修好。想不到就說這一件：清單很長時，捲到下面勾選而被擋下，提示出現在清單最上面，眼前看不到。
+4. 用第 2 步的指令再開一個新對話，說一個還沒想清楚的新功能，例如「我想讓待辦可以貼標籤，不要太多個」，不提 `/discuss-requirements`。
+5. 審完之後開新對話，用 `/build-product` 做到全綠。大約 2 小時，很吃額度，在 5 小時額度剛重置時開始；做到一半停掉，就開新對話說「接著做」。
+6. 建一個空的資料夾，在裡面用第 2 步的指令開 Claude Code，打 `/new-project`。大約十幾分鐘，試完資料夾可以刪。
+7. 照 `write-skill/rules/trial.md` 的每一條回報。
 
 要看的：
 
