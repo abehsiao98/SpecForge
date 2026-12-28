@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { filesUnder, sourcesOf, STACKS } from '../skills/init/scripts/init.ts'
 import { loadShared, loadStacks } from '../stacks/registry.ts'
-import { type Answer, ask, formatReport, newerThan, pinned, toolsOf } from './upgrade-inventory.ts'
+import { type Answer, ask, formatReport, newerThan, pinned, toolsOf } from '../.claude/skills/upgrade-stacks/scripts/upgrade-inventory.ts'
 
 // What each address answers; any other one is a 404.
 const answering = (t: TestContext, answers: Readonly<Record<string, unknown>>): void => {

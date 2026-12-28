@@ -118,8 +118,8 @@
 | `write-code` | 產品碼：接上資料模型和契約、一次一個 feature、照雛形改畫面 |
 
 - 一個 skill 只負責一件事：以後要改那件事，只動那一個 skill。skill 之間用產物交接。
-- 只有 `specify` 與 `build` 跟使用者說話；其他 skill 只寫自己的產物，發現沒說清楚的就標在檔案裡或回報，由它們去問。
-- 好幾個 skill 都要的規定放 plugin 根目錄的 `shared-rules/`：憲法、檔案放哪、誰決定、怎麼問使用者、怎麼回報、檢查怎麼跑、程式和 Gherkin 怎麼寫。憲法從 `skill-form-sop/` 原樣複製，要改就改那一份再複製過來。
+- 只有 `init`、`specify` 與 `build` 跟使用者說話；其他 skill 只寫自己的產物，發現沒說清楚的就標在檔案裡或回報，由它們去問。
+- 好幾個 skill 都要的規定放 plugin 根目錄的 `shared-rules/`：憲法、檔案放哪、誰決定、怎麼問使用者、怎麼回報、檢查怎麼跑、程式和 Gherkin 怎麼寫。憲法從 `skill-form-sop/` 原樣複製，要改就改那一份再複製過來；`upgrade-stacks` 不在 plugin 裡，自己放一份。
 - 寫法照 `skill-form-sop/`：主檔只寫步驟，規定做到那一步才載入；測試放在每個 skill 自己的 `evals/`。
 - 使用者的 `/` 選單只有三個入口，其餘設 `user-invocable: false`。這只是從選單拿掉，Claude 還是看得到它們的 description，所以 description 寫明只在別的 skill 叫它時用，不然直接叫到就跳過審查。`/specify`、`/build` 維持 Claude 可自動觸發。`init` 加 `disable-model-invocation: true`，只能由使用者打 `/specforge:init`（它會建立整個專案骨架）。
 - 別的 skill 叫的 8 個 skill 都在自己的對話裡執行（`context: fork`、`background: false`）：每次都從乾淨的對話開始，只專心做一件事，也不會做到後面被壓縮掉規定。它們看不到主對話，要知道的都從產物讀：`build` 叫的讀 `tasks.md`，`draw-prototype` 讀驗收 Gherkin。使用者剛說的還不在任何產物裡，由 `specify` 附給 `write-acceptance-gherkin`。`review-tests` 用 `agents/reader.md`，只能讀檔案。
@@ -175,7 +175,7 @@
   - 專案裡版號只在一份清單：npm 是 pnpm catalog（strict），.NET 是 Central Package Management（工具在 `.config/dotnet-tools.json`），PostgreSQL 映像在 `compose.yaml`。依賴用精確版號＋lockfile。
   - 寫 code 時用 Context7 查專案鎖定版本的文件；stack 規範只寫骨架與慣例，不寫版本差異或語法地雷。
   - `/build` 進行中不改任何版本，連修 bug 的小版本也不動；遇到只有新版才解決得了的問題，停下來提出。
-  - 更新或新增技術只在使用者要時做：使用者在這個 repo 跑 `.claude/skills/upgrade-stacks/`，查新版與更好的替代（要有明確證據），或加入現在沒有的技術，逐項由使用者決定；只改該 stack 的目錄，再建全新專案驗證。其他時候 AI 不查、也不提新版本。
+  - 更新或新增技術只在使用者要時做：使用者在這個 repo 跑 `.claude/skills/upgrade-stacks/`，查新版與更好的替代（要有明確證據），或加入現在沒有的技術，由使用者決定：小更新合成一題，可能不相容、換掉和加入的各自一題；只改 `stacks/`，再建全新專案驗證。其他時候 AI 不查、也不提新版本。
   - 已建好的專案不跟著更新：stack 的規範、骨架與版號在 init 時複製進專案並固定，plugin 更新只帶來新的 skill。
 
 ## plugin 與產品專案
@@ -184,6 +184,7 @@
 - 產品專案裡只放產品自己的東西：`specs/`、`services/`、`apps/`、`packages/`、`.claude/constitution/`，以及 init 產生的 `.claude/rules/`（stack 規範）與 `.claude/settings.json`（受保護骨架的權限規則）。
 - init：固定的工作由 `skills/init/scripts/init.ts` 做，SKILL.md 只負責問使用者。
   - 一開始就檢查所有工具，包括每個 stack 自己的，缺任何一項就停並給安裝方式；just 是必要工具。
-  - 問 core 用哪個 stack，只列名稱與說明、不推薦，寫進 `techstack.md`。
+  - 問 core 用哪個 stack，只列名稱與說明、不推薦，寫進 `techstack.md`。使用者說「你決定」也請他自己選，因為建好之後不能換。
+  - 沒建好的不算專案：`techstack.md` 在全部檢查通過後才寫，`/specify`、`/build` 不會誤用。再跑一次會先清掉上次自己寫的檔案，從頭重來，不動使用者的檔案；刪之前在確認時寫明。
   - 完成標準：共用層與各 stack 的 `verify` 全部通過（`just check` 跑同一份）；會計數的檢查至少 1 個通過，0 個算失敗。
   - 目錄原本不是 git repo 時，`git init` 並建第一個 commit：`/build` 要用 git diff 算規格改了什麼。

@@ -3,16 +3,16 @@
 // project and also sees what only /build installs. A version it cannot ask about is listed as such and
 // fails the run, so that it never passes for up to date.
 //
-//   node scripts/upgrade-inventory.ts
+//   node .claude/skills/upgrade-stacks/scripts/upgrade-inventory.ts
 //
 // What to upgrade is the user's decision, and the edits are the skill's.
 
 import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { filesUnder, STACKS } from '../skills/init/scripts/init.ts'
-import { loadShared, loadStacks, type Module, type Spec, type Stack } from '../stacks/registry.ts'
-import { hubTags } from '../stacks/shared/database/docker.ts'
-import { catalogSpecs } from '../stacks/shared/project/npm.ts'
+import { filesUnder, STACKS } from '../../../../skills/init/scripts/init.ts'
+import { loadShared, loadStacks, type Module, type Spec, type Stack } from '../../../../stacks/registry.ts'
+import { hubTags } from '../../../../stacks/shared/database/docker.ts'
+import { catalogSpecs } from '../../../../stacks/shared/project/npm.ts'
 
 type Newer = { readonly version: string; readonly breaking: boolean }
 // `known` holds every version there is, `releases` those a project can take.
