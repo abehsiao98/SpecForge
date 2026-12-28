@@ -8,13 +8,13 @@
 // uses), the chosen skeletons and their norms, fills in the project names and the exact versions the
 // modules and the stacks pin, writes the justfile recipes, techstack.md, PREREQUISITES.md,
 // .claude/settings.json and the migration report's rules (tools/migrations.json), installs, runs every check and, in a directory that was
-// not a git repository yet, makes the first commit. What differs between stacks or ecosystems comes
-// from stacks/ (see stacks/registry.ts).
+// not a git repository yet, makes the first commit. A create after one that did not finish starts
+// over. What differs between stacks or ecosystems comes from stacks/ (see stacks/registry.ts).
 
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   type Check,
@@ -410,23 +410,22 @@ const isGitRepo = (cwd: string): boolean =>
 
 // A directory outside any git repository gets one, with everything init wrote as the first commit:
 // /build reads what changed in specs/ from git diff. This runs after the checks, so a failed run
-// leaves no repository behind to make the next run skip the commit.
+// leaves no repository behind to make the next run skip the commit. The project is finished by then:
+// a commit that fails is for the user to fix, not a failed run.
 const initGit = (cwd: string): string => {
   if (isGitRepo(cwd)) return '✔ 目錄原本就在 git repo 裡，未自動 commit'
-  run('git init', cwd)
-  run('git add -A', cwd)
-  const commit = spawnSync('git commit -q -m "chore: initialize project with specforge"', {
-    cwd,
-    shell: true,
-    encoding: 'utf8',
-  })
-  if (commit.status === 0) return '✔ 已建立 git repo 與第一個 commit'
-  return [
-    `⚠ 已建立 git repo，但第一個 commit 失敗：${`${commit.stderr}`.trim()}`,
-    '  常見原因是 git 還沒設定使用者。設定好後，在專案目錄執行 git commit -m "chore: initialize project with specforge"：',
-    '  git config --global user.name "<名字>"',
-    '  git config --global user.email "<email>"',
-  ].join('\n')
+  const commands = ['git init', 'git add -A', 'git commit -m "chore: initialize project with specforge"']
+  for (const command of commands) {
+    const { status, stderr } = spawnSync(command, { cwd, shell: true, encoding: 'utf8' })
+    if (status !== 0) {
+      return [
+        `⚠ 專案建好了，但還沒有第一個 commit：${command} 失敗：${stderr.trim()}`,
+        `  處理好之後，在專案目錄依序執行：${commands.join('、')}`,
+        '  git 還沒設定使用者的話，先執行 git config --global user.name "<名字>"、git config --global user.email "<email>"',
+      ].join('\n')
+    }
+  }
+  return '✔ 已建立 git repo 與第一個 commit'
 }
 
 // ── create ─────────────────────────────────────────────────────────────────────────────────────
@@ -480,7 +479,7 @@ const assemble = (
   const outputs = [
       ...copies.filter((c) => !verbatim.includes(c)).map((c) => ({ path: c.to, text: fill(c.text, values) })),
       ...renderRules(modules, stacks, target).map((r) => ({ ...r, text: fill(r.text, projectValues(names)) })),
-      { path: join(target, 'specs', 'truth', 'techstack.md'), text: renderTechstack(template, names, modules, stacks) },
+      { path: join(target, TECHSTACK), text: renderTechstack(template, names, modules, stacks) },
       { path: join(target, 'PREREQUISITES.md'), text: renderPrerequisites(toolsOf(modules, stacks)) },
       { path: join(target, '.claude', 'settings.json'), text: renderSettings(modules, stacks) },
       { path: join(target, 'tools', 'migrations.json'), text: renderMigrations(stacks) },
@@ -495,6 +494,22 @@ const assemble = (
   return { verbatim, outputs }
 }
 
+// /specify and /build take a directory with this file for a project, so create writes it last, once
+// every check has passed.
+const TECHSTACK = join('specs', 'truth', 'techstack.md')
+
+// Holds the paths create wrote until the project is finished.
+const UNFINISHED = '.specforge-unfinished.json'
+
+// Nobody has used a project that was not finished: what create wrote of it goes, so that the next one
+// starts over, whatever is chosen this time.
+const removeUnfinished = (target: string): void => {
+  const record = join(target, UNFINISHED)
+  if (!existsSync(record)) return
+  const written = (JSON.parse(readFileSync(record, 'utf8')) as readonly string[]).map((path) => resolve(target, path))
+  for (const path of [...written.filter((p) => p.startsWith(target + sep)), record]) rmSync(path, { recursive: true, force: true, maxRetries: 5 })
+}
+
 const create = (shared: readonly Module[], all: readonly Stack[], title: string, options: ReadonlyMap<string, string>): void => {
   const stacks = choose(all, options)
   const modules = modulesFor(shared, stacks)
@@ -503,6 +518,7 @@ const create = (shared: readonly Module[], all: readonly Stack[], title: string,
   const sources = sourcesOf(shared, all)
   const { verbatim, outputs } = assemble(shared, stacks, sources, names, target)
 
+  removeUnfinished(target)
   // Nothing that exists is overwritten, and a stack's slot must not exist.
   const paths = [...stacks.map((s) => join(target, s.slot)), ...verbatim.map((c) => c.to), ...outputs.map((o) => o.path)]
   const conflicts = paths.filter((p) => existsSync(p))
@@ -522,10 +538,13 @@ const create = (shared: readonly Module[], all: readonly Stack[], title: string,
   if (leftovers.length > 0) fail(`模板還有未代入的變數：\n${listed(target, leftovers)}`)
   const ranges = unpinned(outputs, sources, target)
   if (ranges.length > 0) fail(`以下依賴不是精確版號（stack 模板要寫死版本，更新走 upgrade-stacks skill）：\n${ranges.map((r) => `- ${r}`).join('\n')}`)
-  for (const { path, text } of outputs) {
+  const write = ({ path, text }: Output): void => {
     mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, text)
   }
+  const isTechstack = ({ path }: Output): boolean => path === join(target, TECHSTACK)
+  writeFileSync(join(target, UNFINISHED), JSON.stringify(paths.map((path) => relative(target, path))))
+  outputs.filter((output) => !isTechstack(output)).forEach(write)
   for (const { from, to } of verbatim) {
     mkdirSync(dirname(to), { recursive: true })
     copyFileSync(from, to)
@@ -541,6 +560,8 @@ const create = (shared: readonly Module[], all: readonly Stack[], title: string,
     ...modules.flatMap((m) => m.verify ?? []).map((check) => verify(check, target)),
     ...stacks.flatMap((s) => s.verify.map((check) => verify(check, target, s.env))),
   ]
+  outputs.filter(isTechstack).forEach(write)
+  rmSync(join(target, UNFINISHED))
   const git = initGit(target)
 
   console.log(
@@ -598,6 +619,7 @@ if (import.meta.main) await main()
 
 export {
   assemble,
+  create,
   deriveNames,
   sourcesOf,
   filesUnder,

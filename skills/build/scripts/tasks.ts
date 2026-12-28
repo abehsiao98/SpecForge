@@ -5,7 +5,7 @@
 //   node tasks.ts done <這一輪> "<行>" [先後…]  打勾，specs/truth/ 改了就把後面的改回沒打勾，再印出下一行要做什麼
 //                                               多了好幾個 feature 時，要接上它們的先後才會打勾
 //   node tasks.ts redo <這一輪> "<行>"…         改回沒打勾，沒有的行就加上，要寫的字是要改什麼
-//   node tasks.ts note <這一輪> "<行>"…         記在那一行底下，或記在「要告訴使用者的」
+//   node tasks.ts note <這一輪> "<行>"…         使用者決定的記在那一行底下，做完也留著，或記在「要告訴使用者的」
 // redo 和 note 要寫的字接在指令後面，一行一件：<<'END'
 // 結束代碼：0 好了，2 沒辦法做，tasks.md 沒有動
 //
@@ -16,7 +16,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-type Item = { mark: "" | " " | "x"; text: string }; // 沒有 mark 的不是要做的，是做的時候要知道的
+type Item = { mark: "" | " " | "x"; text: string }; // 沒有 mark 的不是要做的，是使用者決定過的
 type Row = { name: string; done: boolean; items: Item[] };
 
 const [, , command = "", round = "", ...names] = process.argv;
@@ -29,6 +29,7 @@ const GHERKIN = "Gherkin 和 DSL";
 const DESIGN = ["資料模型", "API 契約", "確認結構變更", GHERKIN];
 const CONNECT = "接上資料模型和契約";
 const LAST = "全部檢查和 commit";
+const WHOLE = "整行都要做";
 const TELL = "要告訴使用者的";
 const NO_PAGE = "沒有";
 
@@ -53,6 +54,7 @@ if (!isNew) load();
 
 // 上次打勾時的規格，記在 .git 裡自己的檔案，不用 git 的暫存區：那是使用者的，隨時會取消暫存或先 commit
 const SEEN = path.resolve(git("rev-parse", "--git-path", "specforge-seen"));
+const SEEN_ENV = { ...process.env, GIT_INDEX_FILE: SEEN };
 if (isNew || !fs.existsSync(SEEN)) seen("read-tree", "HEAD");
 
 if (command === "start") begin();
@@ -89,14 +91,15 @@ function begin(): void {
   const specs = changed.filter((file) => file.endsWith(".feature")).map((file) => ({ name: path.basename(file), old: textAt(since, file), now: textAt("HEAD", file) }));
   const hasRules = rows.some(({ name }) => name === GHERKIN) || specs.some(({ now }) => /^\s*(Rule:|(- )?刪除：)/m.test(now));
   const isOnlyLook = specs.every(({ old, now }) => withoutLook(old) === withoutLook(now));
-  if (hasRules && specs.length) for (const name of isOnlyLook ? [GHERKIN] : DESIGN) reopen(name, isNew ? [] : specs.map(whatChanged));
-  if (isDrawn) for (const page of names.filter((name) => name !== NO_PAGE)) reopen(`畫面：${page}`, isNew ? [] : ["雛形改了"]);
+  if (hasRules && specs.length) for (const name of isOnlyLook ? [GHERKIN] : DESIGN) reopen(name, specs.map((spec) => whatChanged(`驗收改了 ${spec.name}`, spec.old, spec.now)));
+  if (isDrawn) for (const page of names.filter((name) => name !== NO_PAGE)) reopen(`畫面：${page}`, ["雛形改了"]);
   reopen(LAST, []);
   start = git("rev-parse", "--short", "HEAD");
   save();
 }
 
-// 打勾的那一件事改到規格的話，後面用到的都要跟著重做，原因就是剛做完的那幾件
+// 打勾的那一件事改到規格的話，後面用到的都要跟著重做。原因就是剛做完的那幾件，
+// feature 的只寫自己的 Gherkin 改了什麼：抄別的 feature 的，會連別的一起做
 function finish(name: string, order: string[]): void {
   const row = rowOf(name);
   if (row.done) return;
@@ -108,11 +111,14 @@ function finish(name: string, order: string[]): void {
   const again = inOrder([...affected], order);
 
   const open = row.items.filter(({ mark }) => mark === " ");
+  const reasons = isFresh(row) ? [`做「${name}」時改了 ${changed.join("、")}`] : open.map(({ text }) => text);
   for (const item of open) item.mark = "x";
   row.done = true;
 
-  const reasons = open.map(({ text }) => text);
-  for (const one of again) reopen(one, reasons.length || isFresh(one) ? reasons : [`做「${name}」時改了 ${changed.join("、")}`]);
+  for (const one of again) {
+    const own = `${TRUTH}/features/${one}.feature`;
+    reopen(one, changed.includes(own) ? [whatChanged("Gherkin 改了", textAt("", own, SEEN_ENV), textNow(own))] : reasons);
+  }
   save();
   if (changed.length) seen("add", "--all", "--", TRUTH);
 }
@@ -136,8 +142,13 @@ function redo(reasons: string[]): void {
     start = git("rev-parse", "--short", "HEAD");
     seen("read-tree", "HEAD");
     tell = [];
+    for (const row of rows) row.items = [];
   }
-  for (const name of names) reopen(name, reasons);
+  for (const name of names) {
+    reopen(name, reasons);
+    const row = rowOf(name);
+    if (isFresh(row)) add(row, " ", [WHOLE, ...reasons]);
+  }
 }
 
 function note(name: string, texts: string[]): void {
@@ -154,7 +165,7 @@ function rowOf(name: string): Row {
 
 // ---------- 改回沒打勾 ----------
 
-// 沒有的行照範本的順序加上。還沒做過的整行都要做，要改什麼只當成做的時候要知道的
+// 沒有的行照範本的順序加上。還沒做過的本來就整行都要做，不用寫原因
 function reopen(name: string, reasons: string[]): void {
   const key = orderOf(name);
   let row = rows.find((one) => one.name === name);
@@ -164,14 +175,15 @@ function reopen(name: string, reasons: string[]): void {
     const after = rows.findIndex((one) => orderOf(one.name) > key);
     rows.splice(after < 0 ? rows.length : after, 0, row);
   }
-  add(row, isFresh(name) ? "" : " ", reasons);
+  if (!isFresh(row)) add(row, " ", reasons);
   row.done = false;
   if (name !== LAST) reopen(LAST, []);
 }
 
-function isFresh(name: string): boolean {
-  const row = rows.find((one) => one.name === name);
-  return !row || (!row.done && !row.items.some(({ mark }) => mark));
+// 還沒做過：底下沒有要做的，或寫明了整行都要做
+function isFresh({ done, items }: Row): boolean {
+  const open = items.filter(({ mark }) => mark === " ");
+  return !done && (!open.length || open.some(({ text }) => text === WHOLE));
 }
 
 function add(row: Row, mark: Item["mark"], texts: string[]): void {
@@ -206,11 +218,11 @@ function kindOf(name: string): (typeof kinds)[number] {
 
 // ---------- 審過的規格改了什麼 ----------
 
-function whatChanged({ name, old, now }: { name: string; old: string; now: string }): string {
+function whatChanged(what: string, old: string, now: string): string {
   const rulesOf = (text: string): string[] => [...text.matchAll(/^\s*Rule:\s*(.+?)\s*$/gm)].map(([, title]) => title);
   const added = rulesOf(now).filter((title) => !rulesOf(old).includes(title)).map((title) => `加上「${title}」`);
   const gone = rulesOf(old).filter((title) => !rulesOf(now).includes(title)).map((title) => `拿掉「${title}」`);
-  return `驗收改了 ${name}：${[...added, ...gone].join("、") || "規則的標題沒變，看例子和說明"}`;
+  return `${what}：${[...added, ...gone].join("、") || "規則的標題沒變，看例子和說明"}`;
 }
 
 function withoutLook(text: string): string {
@@ -280,9 +292,14 @@ function linesOf(file: string): string[] {
   return fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "").trimEnd().split(/\r?\n/);
 }
 
-function textAt(commit: string, file: string): string {
-  const { status, stdout } = spawnSync("git", ["show", `${commit}:${file}`], { encoding: "utf8" });
+// 沒寫 commit 就是暫存區的
+function textAt(commit: string, file: string, env = process.env): string {
+  const { status, stdout } = spawnSync("git", ["show", `${commit}:${file}`], { encoding: "utf8", env });
   return status === 0 ? stdout : ""; // 那時候還沒有，或已經刪掉
+}
+
+function textNow(file: string): string {
+  return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
 }
 
 function git(...args: string[]): string {
@@ -290,7 +307,7 @@ function git(...args: string[]): string {
 }
 
 function seen(...args: string[]): string {
-  return runGit(args, { ...process.env, GIT_INDEX_FILE: SEEN });
+  return runGit(args, SEEN_ENV);
 }
 
 function runGit(args: string[], env: NodeJS.ProcessEnv): string {

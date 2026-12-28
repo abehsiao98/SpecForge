@@ -195,7 +195,7 @@ const realRun = async (shared: readonly Module[], all: readonly Stack[], core: S
   const log = join(ROOT, `${name}.log`)
   // Made here, so the name is taken even when init stops before writing anything.
   mkdirSync(dir)
-  // /upgrade-stacks inventories the newest project; each one holds a full install.
+  // Only the newest one is worth looking into; each holds a full install.
   for (const entry of olderRuns(readdirSync(ROOT), core.id.slice(0, 1), name)) {
     try {
       rmSync(join(ROOT, entry), { recursive: true, force: true, maxRetries: 3 })

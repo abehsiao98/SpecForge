@@ -1,59 +1,80 @@
 ---
 name: upgrade-stacks
-description: 維護者用：檢查 SpecForge 各 stack 寫死的版本有沒有新版、用到的技術有沒有更好的替代，或加入現在沒有的技術，逐項讓使用者決定，再改 stack 模組並驗證。只在想更新或新增技術時手動叫用，平常不查。
-user-invocable: true
+description: 更新 SpecForge 的 stacks/ 用的技術和版本，或加入現在沒有的技術，每一項由使用者決定，改完實際建立專案驗過。維護者想更新版本、換技術，或 /specify 說缺了某個技術時使用。不用於已經建好的專案，也不用於新增一整個 stack，那是照 docs/adding-a-stack.md 做。
 disable-model-invocation: true
 ---
 
-# Upgrade Stacks（維護者）
+# SOP
 
-更新與新增 SpecForge 技術的 skill，也是唯一會改技術的地方：`/specify`、`/build` 只用 `stacks/` 已經有的。什麼時候做由使用者決定：想更新，或 `/specify` 說缺了某個技術時才跑，平常不查、也不主動提。放在 SpecForge repo 本機（`.claude/skills/`），不隨 plugin 發給產品專案。
+對話壓縮過之後：摘要不算讀過檔案，從第一個 Phase 重新開始，使用者回答過的不再問
 
-- **範圍**：只改 SpecForge 的 stack 模組——`stacks/` 底下的套件、寫死的版本與模板（共用層 `shared/` 與各 stack 的骨架 `skeleton/`、`root/`、規範 `rules/`、`module.ts`、`stack.ts`）。已經建好的專案不管，不會跟著更新。
-- **版本寫死在 stack**：stack 模組直接寫上次驗證過的精確版號；`init` 只照抄、不上網查。**只有跑這個 skill，版本才會變。** 不要改 `init.ts` 的查版行為（它已經不查了）。
-- **固定工作交給 script**：查版本是確定性的工作，由 script 做；你負責問使用者、判斷替代技術、照官方說明改模板。
+## Phase 1 判斷要做什麼
 
-每次進來先判斷在哪一關，接著只做那一關：**盤點 → 提案 → 修改 → 驗證 → 回報**。使用者要新增技術時，不做盤點，從提案開始。
+1. [LOAD] `rules/shared/constitution.md`
+2. [IF] 有 `skill-temp/upgrade-stacks/decisions.md`：
+   - [READ] `skill-temp/upgrade-stacks/decisions.md`：使用者決定過的每一項
+3. [CHOOSE] 這次要做什麼：
+   - 接著做（有還沒做完的決定，使用者也沒說要做別的）：[GOTO]「修改」
+   - 只說了要加入、換掉或更新哪一個：[GOTO]「提案」
+   - 看有沒有新版：[GOTO]「盤點」
 
-## 關卡 1 — 盤點（有沒有新版）
+## Phase 2 盤點
 
-目標：列出每個寫死的版本有沒有更新的版本（修補、次版、主版都列，主版另外標）。
+1. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/upgrade-inventory.ts"`
+2. [IF] 有沒查到的：
+   - [FIND] 沒查到的每一個：查官方的發行頁
+3. [FIND] 電腦要裝的工具：腳本列出的每一個，官方還有沒有在維護那一版
+4. [CHOOSE] 有沒有要使用者決定的：
+   - 有新版、不再更新或不再維護的，使用者還說了要加入或換掉哪一個，或有還沒做完的決定：[GOTO]「提案」
+   - 都沒有：[GOTO]「回報」
 
-1. 跑 `node scripts/real-run.ts`：每個 core 各建一個全新專案（含 web）並跑完所有檢查，輸出列出各專案的目錄；順便確認現在的版本是綠的。需要網路、Docker 與各 stack 的工具；每個 core 幾分鐘，第一次要下載套件與映像，會久一些。
-2. 對每個專案跑 `node scripts/upgrade-inventory.ts <專案目錄>`。它會在專案裡跑平台原生的 `pnpm outdated` 與（dotnet 專案才有的）`dotnet list package --outdated`，再對 `compose.yaml` 的映像問 Docker Hub（`hubTags`），把有新版的套件彙整成一份清單、標出主版號。
-3. script 沒涵蓋的另外查：使用者電腦要裝的工具下限——**Node、.NET SDK、pnpm** 的新版（沒有專案級 `outdated` 可用；查官方 LTS／發行頁，必要時用 Context7）。這些只寫下限與允許範圍，不是寫死的精確版號。
+## Phase 3 提案
 
-注意：原生 `outdated` 可能列出剛發布（未滿一天）的版本。catalog 的 `minimumReleaseAge` 管的是實際安裝，查詢不一定套用；逐項在「提案」關由使用者把關，不要自動採用太新的版本。
+1. [LOAD] `rules/proposal.md`
+2. [RUN] `node "${CLAUDE_SKILL_DIR}/../../../skills/init/scripts/init.ts" probe`
+3. [IF] 印出來的 `tools` 有 `ok` 是 `false` 的：
+   - [ASK] 缺的工具：請使用者裝好或打開，附上要哪一版和怎麼安裝
+4. [IF] 要加入新的技術，而使用者還沒說什麼時候用、給誰用：
+   - [ASK] 新的技術：什麼時候用、給誰用，例如下單後寄通知給客人
+5. [READ] `docs/plan.md`、`docs/feedback.md`：在等更新的每一件
+6. [FIND] 還沒決定的每一項，小更新除外：查官方的公告和文件，和 `stacks/` 裡寫的限制
+7. [ASK] 還沒決定的每一項：照規定寫
+8. [WRITE] `skill-temp/upgrade-stacks/decisions.md`：以前決定的和這次決定的每一項，照規定寫
+9. [IF] 使用者想再看別的做法：
+   - [GOTO]「提案」
+10. [CHOOSE] 使用者決定了什麼：
+   - 全部沿用：[GOTO]「回報」
+   - 有要改的：[GOTO]「修改」
 
-## 關卡 2 — 提案（要不要動）
+## Phase 4 修改
 
-把盤點結果**逐項**用選擇題問使用者，每項三選一：**沿用 / 更新到 x.y.z / 替換**。每項附上：
+1. [LOAD] `rules/change.md`
+2. [READ] `docs/adding-a-stack.md`：每個檔案放什麼，和合格條件
+3. [FIND] 要改的每一項怎麼升級、怎麼用，小更新除外：用 Context7 查官方的說明
+4. [EDIT] `stacks/`、`scripts/*.test.ts`：使用者決定要改、還沒標「改好了」的每一項
+5. [CHECK] 改到的每一個檔案：對照每一條規定和合格條件
+6. [GOTO]「驗證」
 
-- 影響範圍（哪些 stack、骨架、規範會動）、風險（主版號、破壞性變更）、推薦與理由。
-- 主版號升級一定單獨一項，講清楚破壞性變更。
+## Phase 5 驗證
 
-**替代技術**：只有在有明確證據時才提——官方公告或文件改推薦別的做法、套件停止維護的紀錄等；附上來源（用 Context7 查官方文件佐證）。沒有證據就不要提替換。
+1. [LOAD] `rules/verify.md`
+2. [RUN] `node --test "scripts/*.test.ts"`
+3. [CHECK] 改到的每一個檔案：對照靜態檢查列出的每一個問題
+4. [RUN] `node "${CLAUDE_SKILL_DIR}/../../../scripts/real-run.ts"`：在背景執行，等它自己結束
+5. [CHECK] 改到的每一個檔案：對照實機列出的每一個問題
+6. [IF] 有骨架沒用到的套件換了版本，或是新加的：
+   - [CHECK] 那個套件：對照規定，實際用過一次
+7. [RUN] `just audit`：在實機建出來的每一個專案跑
+8. [GOTO]「回報」
 
-**新增技術**：先問使用者要拿它做什麼。接著用 Context7 與官方文件找 2～3 個做法，其中一個是「不加，用現有的技術做」。每個做法除了上面那幾項，再附上來源，以及專案會因此多維護什麼。只加能讓專案少維護東西的（`docs/decisions.md` 原則 1）。
+## Phase 6 回報
 
-需求面（要不要這個技術）問使用者；純技術細節（版號怎麼對齊）你自己定。
-
-## 關卡 3 — 修改（照官方說明改）
-
-對使用者選「更新」、「替換」或「新增」的項目：
-
-- 用 Context7 查**那個新版本**的官方升級說明，照著改 stack 模組裡寫死的版本（npm 套件在用到它的共用領域 `module.ts` 或 `stack.ts` 的 `CATALOG` fill；`Directory.Packages.props`、`compose.yaml`、`dotnet-tools.json` 等）、骨架與規範。
-- 替換技術時，`stack.ts` 的宣告、受保護路徑與規範一起改，照樣要符合 `docs/adding-a-stack.md` 的合格清單（對齊單一 OpenAPI 契約、通過資安基線與該 stack 自己的檢查）。
-- 新增技術時，看有多少系統會用到（`docs/decisions.md` 原則 7）：每個系統都會用到的，寫進骨架，並用測試或 lint 把關；只有部分系統會用到的，不進骨架，只寫死版本，並在規範寫清楚怎麼用。兩種都要加進 `techstack.md` 的片段，`/specify` 才知道有這個技術。
-- 版本一律寫**精確**版號（`check-registry` 會擋範圍）。不要改 `init.ts`，也不要動已建好的專案。
-
-## 關卡 4 — 驗證
-
-- **實機**：`scripts/real-run.ts` 兩個 core＋web 全綠，含固定探測（`scripts/probe/`：照契約收送，最容易隨新版本悄悄改變的行為）。需要網路與 Docker。
-- **新增的技術**：要有東西真的用到它才算驗過：寫進骨架的由骨架的測試驗；沒進骨架的，在實機建出來的專案照規範裝起來跑一次。
-- **靜態**：`node --test "scripts/*.test.ts"` 全綠。
-- 沒 Docker 的機器只能先跑靜態；實機複驗要留到有 Docker 的機器。
-
-## 關卡 5 — 回報
-
-用白話列給使用者：改了哪些技術與版本（從 → 到，主版號標出）、哪些維持沿用、替換或新增了什麼及理由、驗證結果（實機與靜態各自綠不綠）。還沒實機複驗就講明。新增了技術時，也說明只有之後新建的專案拿得到（`docs/plan.md`「待決定」第 15 項）。
+1. [LOAD] `rules/output.md`
+2. [IF] 有改東西，而且靜態檢查和實機都過了，或使用者說照樣推上去：
+   - [EDIT] `docs/`：這次影響到的、還在等什麼的，和 `docs/plan.md`、`docs/feedback.md` 裡做完的
+   - [RUN] `git add {{changed_files}} && git commit --message "{{message}}" && git push`：只放這次改到的檔案
+3. [CHECK] 回報：對照每一條規定
+4. [SHOW] 回報：照規定寫
+5. [IF] 沒有要改的，或改的已經推上去了：
+   - [DELETE] `skill-temp/upgrade-stacks/`
+6. [END]

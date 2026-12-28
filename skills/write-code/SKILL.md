@@ -42,17 +42,18 @@ background: false
 
 1. [LOAD] `rules/product-code.md`
 2. [RUN] `git diff {{start_commit}} -- specs/truth/features/{{end}}/{{module}}`
-3. [RUN] `{{feature_test_command}}`
-4. [IF] 每一題都過了，沒有刪掉的規則，那一行底下也沒有要做的：
+3. [FIND] 現有的程式：這個 feature 做到哪裡，會動到哪些檔案
+4. [IF] 已經寫過這個 feature 的程式：
+   - [RUN] `{{feature_test_command}}`
+5. [IF] 跑過測試而且每一題都過了，沒有刪掉的規則，那一行底下也沒有要做的：
    - [SHOW] 回報：照規定寫
    - [END]
-5. [READ] `specs/truth/features/{{end}}/`：這個 feature 和它用到的每一句 DSL
-6. [READ] `specs/truth/data/`、`specs/truth/contracts/`：這個 feature 用到的資料表和 API
-7. [IF] 這個 feature 有畫面：
+6. [READ] `specs/truth/features/{{end}}/`：這個 feature 和它用到的每一句 DSL
+7. [READ] `specs/truth/data/`、`specs/truth/contracts/`：這個 feature 用到的資料表和 API
+8. [IF] 這個 feature 有畫面：
    - [LOAD] `rules/screens.md`
    - [READ] 最新的雛形：這個 feature 的那一頁和樣式
-8. [FIND] 現有的程式：這個 feature 會動到哪些檔案
-9. [FIND] 每一題紅在哪裡：對應到產品還沒做的哪一件事
+9. [FIND] 產品還沒做到的：每一題要的是哪一件事
 10. [EDIT] `{{product_code}}`：讓紅的變綠，刪掉的規則連程式一起刪
 11. [RUN] `{{feature_test_command}}`
 12. [CHECK] 產品的程式：對照還紅的每一題
@@ -68,7 +69,8 @@ background: false
 1. [LOAD] `rules/screens.md`
 2. [READ] 最新的雛形：那一個畫面和樣式
 3. [FIND] 那一個畫面：程式放在哪裡，有哪幾個 feature 會打開它
-4. [RUN] `{{feature_test_command}}`
+4. [IF] 沒有這幾個 feature 的測試照片，或照片比畫面的程式舊：
+   - [RUN] `{{feature_test_command}}`
 5. [RUN] `{{screenshot_command}}`
 6. [FIND] 和雛形不一樣的地方：雛形的照片和測試拍的每一張比
 7. [EDIT] `{{screen_code}}`：不一樣的每一處

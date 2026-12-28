@@ -1,11 +1,12 @@
-import { test } from 'node:test'
+import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import {
   assemble,
+  create,
   deriveNames,
   filesUnder,
   fill,
@@ -13,7 +14,7 @@ import {
   STACKS,
   unpinned,
 } from '../skills/init/scripts/init.ts'
-import { loadShared, loadStacks } from '../stacks/registry.ts'
+import { loadShared, loadStacks, type Stack } from '../stacks/registry.ts'
 import { docker, hubTags } from '../stacks/shared/database/docker.ts'
 import { npm } from '../stacks/shared/project/npm.ts'
 import { nuget } from '../stacks/core/dotnet/nuget.ts'
@@ -417,4 +418,54 @@ test('the output a skeleton declares is not copied', () => {
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
+})
+
+// Everything is written for real; only what needs the tools and the network is left out.
+const modules = (await loadShared(STACKS)).map((m) => ({ ...m, tools: [], install: [], verify: [] }))
+const stacks: readonly Stack[] = (await loadStacks(STACKS, modules)).map((s) => ({ ...s, tools: [], install: [], verify: [] }))
+
+// Runs create in one directory, and says what it printed.
+const creatingIn = (t: TestContext, dir: string) => {
+  const printed: string[] = []
+  t.mock.method(process, 'exit', () => { throw new Error('exit') })
+  for (const stream of ['log', 'error'] as const) t.mock.method(console, stream, (text: string) => { printed.push(text) })
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  return {
+    printed,
+    there: (...path: readonly string[]): boolean => existsSync(join(dir, ...path)),
+    run: (from: readonly Stack[], title: string, core: string): void => create(modules, from, title, new Map([['core', core], ['dir', dir]])),
+  }
+}
+const newDir = (): string => mkdtempSync(join(tmpdir(), 'init-'))
+const TECHSTACK = ['specs', 'truth', 'techstack.md']
+
+test('a run that failed does not pass for a project, and the next one starts over, whatever is chosen', (t) => {
+  const dir = newDir()
+  const { there, run } = creatingIn(t, dir)
+  const failing = stacks.map((s) => ({ ...s, verify: [{ run: 'node --eval "process.exit(1)"' }] }))
+  writeFileSync(join(dir, 'notes.txt'), 'mine')
+  assert.throws(() => run(failing, 'My Shop', 'hono'), /exit/)
+  assert.ok(there('services', 'core', 'drizzle.config.ts'))
+  assert.ok(!there(...TECHSTACK))
+
+  run(stacks, 'Other Shop', 'dotnet')
+  assert.ok(there(...TECHSTACK))
+  assert.ok(there('services', 'core', 'Core.slnx'))
+  assert.ok(!there('services', 'core', 'drizzle.config.ts'))
+  assert.ok(there('notes.txt'))
+  // Nothing of init's own is left, and a finished project is never touched again.
+  assert.deepEqual(readdirSync(dir).filter((name) => name.includes('unfinished')), [])
+  assert.throws(() => run(stacks, 'Other Shop', 'dotnet'), /exit/)
+  assert.ok(there(...TECHSTACK))
+})
+
+test('a project that could not be committed is finished all the same, and says how to commit', (t) => {
+  const dir = newDir()
+  const { printed, there, run } = creatingIn(t, dir)
+  // git add refuses a repository inside that has no commit of its own.
+  spawnSync('git', ['init', '--quiet', join(dir, 'other')])
+  run(stacks, 'My Shop', 'hono')
+  assert.ok(there(...TECHSTACK))
+  assert.match(printed.join('\n'), /^✔ 專案：My Shop/m)
+  assert.match(printed.join('\n'), /^⚠ .*git add -A[\s\S]*git commit -m/m)
 })
