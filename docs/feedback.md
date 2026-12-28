@@ -19,11 +19,13 @@
 - 位置：`skills/build/rules/structure-change.md`「要確認的」最後一條。那些字是 `skills/build/scripts/tasks.ts` 的 `begin` 寫的。
 - 修法：和「最多停 2 次」一起改，只確認規格結構變更，和這次問完定下來的規則。
 
-### F25 產品專案放在別的 git repo 的子資料夾時，做完的規則被說成新加的
+### F25 產品專案放在別的 git repo 的子資料夾時，`/build` 漏掉畫面，也重做做完的規則
 
-- 問題：`tasks.ts` 讀不到舊的 Gherkin，就當成空的：沒改的規則寫成「加上」，刪掉的規則不會提，開工時也看不出雛形改了哪些畫面。被叫的 skill 會重做做完的事。專案在 repo 最上層就沒事。
-- 位置：`skills/build/scripts/tasks.ts` 的 `textAt` 和 `begin`。git 的路徑從 repo 最上層算，它給的是從專案算的。
-- 修法：路徑一律從專案算起。
+- 問題：兩件都實測過，都不會提示。專案有自己的 git repo 就沒事，`init` 平常會建。
+  - `tasks.md` 沒有「畫面：…」那幾行，所以畫面不會和雛形比，第一輪就會這樣。
+  - 做到一半加一條規則，那個 feature 原本的每一條也寫成「加上」，做完的會再做一次；拿掉的規則不會提。
+- 位置：`skills/build/scripts/tasks.ts` 的 `begin`（看雛形有沒有改）和 `textAt`（讀上次的 Gherkin）。git 給的路徑有的從 repo 最上層算，有的從專案算。
+- 修法：路徑一律從專案算起。`scripts/tasks.test.ts` 加一個測試：同一個專案放在 repo 最上層和子資料夾，結果要一樣。
 
 ### F28 產品專案直接建在磁碟根目錄時，`init` 重跑清不掉上次的檔案
 
@@ -43,7 +45,7 @@
   - `skills/specify/SKILL.md`「寫驗收 Gherkin」第 5 步的「使用者只說了那幾件」：同一個 Phase 的「那幾件」有兩種意思，看錯就會提早結束。
   - 憲法最後一條「派出去的 AI」：只寫 [UNDECIDED] 寫進回報，沒寫 [ASK] 和 [CONFIRM] 也是，現在靠 `shared-rules/report.md` 補充。
   - `skills/write-interface-gherkin/scripts/audit.ts` 開頭的說明：看起來像整條規則都比，其實只比標題。
-- 修法：第一句寫明是以前就寫過的需求和成品的問題；憲法補上 [ASK] 和 [CONFIRM]；第三句寫明只比標題，例子由審測試的 Claude 看。
+- 修法：都直接改原本那一句。第一句寫明是以前就寫過的需求和成品的問題。憲法寫明不能問使用者，[ASK]、[CONFIRM] 和 [UNDECIDED] 都寫進回報，`report.md` 重複的就刪掉，只留寫在哪一項。第三句寫明只比標題，例子由審測試的 Claude 看。
 
 ## 模板收尾時修
 

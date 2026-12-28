@@ -2,7 +2,7 @@
 
 現在做到哪、接下來做什麼、還有什麼沒決定。計畫只有這一份。
 
-- 每次開工只讀「現在」和「順序」，做到哪一項再讀那一項的說明。
+- 每次開工只讀「現在」和「順序」，做到哪一項再讀那一項的說明。有變更或新需求時才讀整份，找有沒有衝突。
 - 做完一項，就刪掉它那一列和說明，剩下的重新編號，再更新「現在」。
 
 ## 現在
@@ -42,7 +42,7 @@
    - 要顧到：`tasks.md` 分得出哪幾件還沒問、哪幾件問過了在等確認，中斷後再開才不會漏問或重問；「不受一次最多 3 題限制」也寫進 skill。
    - 位置：搜尋「先照建議做的」，在 `skills/build/SKILL.md`、`skills/build/rules/structure-change.md`、`skills/build/rules/tasks.md`、`shared-rules/report.md`。
    - 同一段流程的 F23、F24 一起修。
-2. **F25**：`tasks.ts` 讀舊規格的路徑。
+2. **F25**：產品專案放在別的 repo 的子資料夾時，`tasks.ts` 算錯路徑。
 3. **`init` 選技術只列名稱**（`decisions.md`「init」）。
    - `skills/init/rules/questions.md` 的「問什麼」：拿掉「建好之後不能換」、`summary` 和「再說一次差在哪裡」。
    - `init.ts` 的 `probe`：不再印 `summary`。
