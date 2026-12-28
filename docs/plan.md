@@ -7,7 +7,7 @@
 
 ## 現在
 
-- 模板：core 的 .NET 和 Hono、web 的 Next.js 做好了，mobile 還沒做。實機驗證上次全部通過是 2026-12-20；`new-project.ts` 在 2026-12-28 改過，之後沒有通過的紀錄。
+- 模板：core 的 .NET 和 Hono、web 的 Next.js 做好了，mobile 還沒做。實機驗證上次全部通過是 2026-12-28。
 - `/discuss-requirements`、`/build-product`：第一輪試跑（2026-12-27）做到全綠。之後又改過 skill，測試在 2026-12-28 重跑，每一句都連過 3 次。「改需求」和「修成品」這兩條路，用現在的 skill 還沒試跑過。
 - `new-project`、`upgrade-stacks`：2026-12-28 重寫過，使用者還沒實際用過。
 - 2026-12-28 新加的兩個過關條件，還沒確認規定不見時會變紅：`skills/discuss-requirements/evals/normal/` 的「雛形的假資料夠多」，和 `skills/build-product/evals/normal/` 的畫面 index.html 那一行。由 AI 做：暫時拿掉 `skills/draw-prototype/rules/prototype.md` 的「會越來越長的清單」和「有字數上限的欄位」、`skills/build-product/rules/wrong-product.md` 的「再加一行」，各跑一次，兩句都沒過才對。確認完就刪掉這一條。
@@ -18,24 +18,19 @@
 
 | 順序 | 做什麼 | 誰做 | 做完的標準 |
 | --- | --- | --- | --- |
-| 1 | 實機驗證 | AI，在有 Docker 和 `just` 的電腦 | 兩個 core 都通過 |
-| 2 | `write-skill` 的問題一次問完 | AI | `write-skill/evals/` 的 `normal`、`merge`、`refactor` 都連過 3 次 |
-| 3 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-sandbox` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
-| 4 | 驗證換技術 | AI，很吃額度，開始前先問使用者 | 同一份規格換另一個 core 重做，做到全綠 |
-| 5 | 模板收尾（G） | AI | 每一件都通過實機驗證 |
-| 6 | 更新技術（H） | AI，每一項由使用者決定 | 兩個 core 的實機驗證都通過 |
-| 7 | mobile | AI | 符合 `docs/adding-a-stack.md` 的「合格條件」 |
-| 8 | 重新設計 `stacks/` 的格式 | 先和使用者討論，再由 AI 做 | 兩個 core 的實機驗證都通過 |
+| 1 | `write-skill` 的問題一次問完 | AI | `write-skill/evals/` 的 `normal`、`merge`、`refactor` 都連過 3 次 |
+| 2 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-sandbox` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
+| 3 | 驗證換技術 | AI，很吃額度，開始前先問使用者 | 同一份規格換另一個 core 重做，做到全綠 |
+| 4 | 模板收尾（G） | AI | 每一件都通過實機驗證 |
+| 5 | 更新技術（H） | AI，每一項由使用者決定 | 兩個 core 的實機驗證都通過 |
+| 6 | mobile | AI | 符合 `docs/adding-a-stack.md` 的「合格條件」 |
+| 7 | 重新設計 `stacks/` 的格式 | 先和使用者討論，再由 AI 做 | 兩個 core 的實機驗證都通過 |
 
 為什麼這樣排：
 - 模板收尾之前，每一項都不改 `stacks/`：試跑出問題時，才分得出是 skill 還是模板的錯。
 - 更新技術排在模板收尾後面：收尾會加套件，一次更新完。
 - 重新設計格式排最後，是使用者決定的。代價是模板收尾、更新技術和 mobile 加進 `stacks/` 的東西，到時要再搬一次。
 - 部署沒有排進來：第一個系統要上線前才做（「待決定」）。
-
-## 實機驗證
-
-執行 `node scripts/real-run.ts`，兩個 core 都要通過。電腦上沒有 Docker 或 `just`，就先告訴使用者，不跳到下一項。
 
 ## `write-skill` 的問題一次問完
 
