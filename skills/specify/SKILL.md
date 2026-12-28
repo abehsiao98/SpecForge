@@ -80,7 +80,9 @@ description: 把使用者說的需求整理成驗收 Gherkin，有畫面時加�
 2. [READ] `specs/plans/{{round}}/acceptance/`：每一份驗收 Gherkin
 3. [CHECK] 審查摘要：對照每一條規定
 4. [SHOW] 審查摘要：照規定寫
-5. [ASK] 審查結果：可以了，還是要改哪裡
-6. [IF] 使用者要改：
+5. [IF] 別的 skill 叫的，而且附上的每一件使用者都選過了：
+   - [END]
+6. [ASK] 審查結果：可以了，還是要改哪裡
+7. [IF] 使用者要改：
    - [GOTO]「決定這一輪做什麼」
-7. [END]
+8. [END]
