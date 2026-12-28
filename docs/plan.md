@@ -38,7 +38,7 @@
 
 1. 打開 Docker Desktop，等它顯示執行中。在 `C:\SpecForge` 執行 `git pull`，拿到改過的 skill。
 2. 開新的 PowerShell 視窗（Windows 內建的），在 `C:\specforge-sandbox` 執行 `claude --plugin-dir C:\SpecForge --permission-mode auto --model sonnet --settings '{\"syncClaudeAiPlugins\":false,\"syncClaudeAiSkills\":false}'`。`--settings` 那一段讓帳號同步來的 plugin（例如 superpowers）這次不載入，不然看不出 skill 是不是自己啟用。不要接著用第一輪的對話，它讀的是舊的 skill。
-3. 說成品哪裡不對，看它會不會自己找出原因並修好。說這一件：清單很長時，捲到下面勾選而被擋下，提示出現在清單最上面，眼前看不到。2026-12-28 說過一次，被當成改需求，成品沒改，後來改了 skill，所以再說一次。改過的 skill 只在複本上跑到雛形改好，補測試和修程式還沒跑過。
+3. 說成品哪裡不對，看它會不會自己找出原因並修好。說這一件：清單很長時，捲到下面勾選而被擋下，提示出現在清單最上面，眼前看不到。2026-12-28 改過 skill 之後說的這一次，雛形和測試都改好了，停在問測試要不要再補，成品還沒修：在那個對話回「1A」，讓它做到完成報告。視窗關了的話，在第 2 步的指令後面加 `--continue` 就會回到那個對話。做完之前不改 `skills/` 和 `shared-rules/`，它正在讀。
 4. 用第 2 步的指令再開一個新對話，說一個還沒想清楚的新功能，例如「我想讓待辦可以貼標籤，不要太多個」，不提 `/discuss-requirements`。
 5. 審完之後開新對話，用 `/build-product` 做到全綠。大約 2 小時，很吃額度，在 5 小時額度剛重置時開始；做到一半停掉，就開新對話說「接著做」。
 6. 建一個空的資料夾，在裡面用第 2 步的指令開 Claude Code，打 `/new-project`。大約十幾分鐘，試完資料夾可以刪。
