@@ -17,13 +17,12 @@
 
 | 順序 | 做什麼 | 誰做 | 做完的標準 |
 | --- | --- | --- | --- |
-| 1 | 修 F32 和 F33（`feedback.md`） | AI | `build-product` 和 `discuss-requirements` 的測試每一句都連過 3 次 |
-| 2 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-sandbox` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
-| 3 | 驗證換技術 | AI，很吃額度，開始前先問使用者 | 同一份規格換另一個 core 重做，做到全綠 |
-| 4 | 模板收尾（G） | AI | 每一件都通過實機驗證 |
-| 5 | 更新技術（H） | AI，每一項由使用者決定 | 兩個 core 的實機驗證都通過 |
-| 6 | mobile | AI | 符合 `docs/adding-a-stack.md` 的「合格條件」 |
-| 7 | 重新設計 `stacks/` 的格式 | 先和使用者討論，再由 AI 做 | 兩個 core 的實機驗證都通過 |
+| 1 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-sandbox` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
+| 2 | 驗證換技術 | AI，很吃額度，開始前先問使用者 | 同一份規格換另一個 core 重做，做到全綠 |
+| 3 | 模板收尾（G） | AI | 每一件都通過實機驗證 |
+| 4 | 更新技術（H） | AI，每一項由使用者決定 | 兩個 core 的實機驗證都通過 |
+| 5 | mobile | AI | 符合 `docs/adding-a-stack.md` 的「合格條件」 |
+| 6 | 重新設計 `stacks/` 的格式 | 先和使用者討論，再由 AI 做 | 兩個 core 的實機驗證都通過 |
 
 為什麼這樣排：
 - 模板收尾之前，每一項都不改 `stacks/`：試跑出問題時，才分得出是 skill 還是模板的錯。
@@ -39,7 +38,7 @@
 
 1. 打開 Docker Desktop，等它顯示執行中。在 `C:\SpecForge` 執行 `git pull`，拿到改過的 skill。
 2. 開新的 PowerShell 視窗（Windows 內建的），在 `C:\specforge-sandbox` 執行 `claude --plugin-dir C:\SpecForge --permission-mode auto --model sonnet --settings '{\"syncClaudeAiPlugins\":false,\"syncClaudeAiSkills\":false}'`。`--settings` 那一段讓帳號同步來的 plugin（例如 superpowers）這次不載入，不然看不出 skill 是不是自己啟用。不要接著用第一輪的對話，它讀的是舊的 skill。
-3. 說成品哪裡不對，看它會不會自己找出原因並修好。2026-12-28 說過這一件：清單很長時，捲到下面勾選而被擋下，提示出現在清單最上面，眼前看不到。它當成改需求，開了新的一輪，成品還沒改。F32 和 F33 修好後，AI 先刪掉那次開的 `specs/plans/002-visible-list-message/`，使用者再用第 2 步的指令開新對話，說一次同一件。
+3. 說成品哪裡不對，看它會不會自己找出原因並修好。說這一件：清單很長時，捲到下面勾選而被擋下，提示出現在清單最上面，眼前看不到。2026-12-28 說過一次，被當成改需求，成品沒改，後來改了 skill，所以再說一次。改過的 skill 只在複本上跑到雛形改好，補測試和修程式還沒跑過。
 4. 用第 2 步的指令再開一個新對話，說一個還沒想清楚的新功能，例如「我想讓待辦可以貼標籤，不要太多個」，不提 `/discuss-requirements`。
 5. 審完之後開新對話，用 `/build-product` 做到全綠。大約 2 小時，很吃額度，在 5 小時額度剛重置時開始；做到一半停掉，就開新對話說「接著做」。
 6. 建一個空的資料夾，在裡面用第 2 步的指令開 Claude Code，打 `/new-project`。大約十幾分鐘，試完資料夾可以刪。

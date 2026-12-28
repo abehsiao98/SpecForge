@@ -239,13 +239,13 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     assert.equal(p.read(), text, 'the same change is not told twice')
   })
 
-  test('start commits the reviewed specs, and nothing else the user changed', async () => {
+  test('start commits the specs of the round, and nothing else the user changed', async () => {
     const p = await project()
     await p.tasks('start')
     p.write(ADD, gherkin('標題最多 50 字'))
     p.write('notes.txt')
-    assert.match(await p.tasks('start'), /^審過的規格存成 commit 了：docs: 001-todo 審過的規格\n/)
-    assert.equal(await p.git('log', '-1', '--format=%s'), 'docs: 001-todo 審過的規格')
+    assert.match(await p.tasks('start'), /^存成 commit 了：docs: 001-todo 的驗收 Gherkin 和雛形\n/)
+    assert.equal(await p.git('log', '-1', '--format=%s'), 'docs: 001-todo 的驗收 Gherkin 和雛形', 'the user may not have reviewed the prototype')
     assert.deepEqual((await p.git('show', '--name-only', '--format=', 'HEAD')).split('\n'), [ADD, `${PLAN}/tasks.md`])
     assert.equal(await p.git('status', '--short', '--', 'notes.txt'), '?? notes.txt')
     assert.doesNotMatch(await p.tasks('start'), /存成 commit/, 'what is left to do is not a spec')
@@ -300,6 +300,26 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     await p.tasks('done', ['畫面：清單'])
     await p.tasks('start', ['清單'])
     assert.ok(p.rows().includes('x 畫面：清單'), 'naming the page again does not undo it')
+  })
+
+  test('a prototype that cannot do what the rule says is changed before the tests, then its pages follow', async () => {
+    const p = await project({ [PAGE]: 'one' })
+    await p.tasks('start', ['清單'])
+    for (const line of [...DESIGN, '畫面：清單', LAST]) await p.tasks('done', [line])
+    await p.git('add', '--all')
+    await p.git('commit', '--quiet', '--message', 'feat: todo')
+
+    const wrong = '成品不對：捲到最下面看不到提示，審過的是「看到錯誤提示」'
+    await p.tasks('redo', ['Gherkin 和 DSL', '雛形'], wrong)
+    assert.match(await p.tasks('start'), /下一行：雛形\n叫 specforge:draw-prototype，附上：specs\/plans\/001-todo\/ 的「雛形」\n- \[ \] 成品不對：.*\n$/)
+    assert.deepEqual(p.under('雛形'), [`[ ] ${wrong}`], 'only what is wrong, the rest of the prototype stays')
+
+    p.write(PAGE, 'two')
+    await p.tasks('done', ['雛形'])
+    assert.match(await p.tasks('start'), /先找出雛形改到哪些畫面：看 git diff/)
+    assert.match(await p.tasks('start', ['清單']), /下一行：Gherkin 和 DSL\n/)
+    assert.deepEqual(p.under('畫面：清單'), ['[ ] 雛形改了'])
+    assert.deepEqual(p.rows(), ['x 雛形', 'x 資料模型', 'x API 契約', 'x 確認結構變更', 'Gherkin 和 DSL', '畫面：清單', LAST])
   })
 
   test('a sentence changed in the DSL goes back to the tests of that end, not to its features', async () => {
@@ -482,14 +502,14 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     await fails(['redo', '001-todo'], /後面要寫是哪一行/)
     await fails(['next', '001-todo'], /用法：/)
     await fails(['start', '002-other'], /找不到 specs\/plans\/002-other\//)
-    assert.match((await p.run(['redo', '001-todo', '寫測試'], '太鬆')).output, /沒有「寫測試」這種行，要寫成其中一種：\n- 資料模型/)
+    assert.match((await p.run(['redo', '001-todo', '寫測試'], '太鬆')).output, /沒有「寫測試」這種行，要寫成其中一種：\n- 雛形/)
     assert.equal(p.read(), text)
   })
 
   test('every line of the template leads to a skill or a Phase that is there', async () => {
     const skill = readFileSync(join(BUILD, 'SKILL.md'), 'utf8')
     const lines = readFileSync(join(BUILD, 'templates', 'tasks.md'), 'utf8').split('\n').filter((line) => line.startsWith('- [ ] '))
-    assert.equal(lines.length, 11)
+    assert.equal(lines.length, 12)
     for (const line of lines) {
       const [, called, phase] = / → (?:specforge:([\w-]+)|「(.+)」)$/.exec(line) ?? []
       if (called) assert.ok(existsSync(join(BUILD, '..', called, 'SKILL.md')), line)

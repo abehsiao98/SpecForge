@@ -4,6 +4,7 @@
 
 ## 要做的
 
+- [ ] 雛形 → specforge:draw-prototype
 - [ ] 資料模型 → specforge:design-database
 - [ ] API 契約 → specforge:design-api
 - [ ] 問沒寫到的事 → 「問沒寫到的事」
