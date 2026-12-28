@@ -36,11 +36,11 @@
 - 影響：AI 要在測試工具裡自己寫「被擋就等一秒再試」，每個專案都要寫一次；沒寫的話測試時過時不過。
 - 修法：重新設計 `stacks/` 時，把測試用 core 的上限調高。
 
-### F6 模板鎖定的契約產生工具帶進 7 個已知漏洞
+### F6 模板鎖定的開發工具帶進 7 到 8 個已知漏洞
 
-- 現象：新專案跑 `just audit` 就列出 7 個（1 個 critical、5 個 high、1 個 moderate），全部來自 `@hey-api/openapi-ts` 0.99.0 的 `cross-spawn`、`js-yaml`、`semver`。
-- 在哪：`packages/contracts` 的開發工具，只在開發時把契約變成程式，成品執行時用不到。
-- 怎麼發現的：手工做 `/build` 的例子，跑到完成報告（2026-12-27）。
+- 現象：新專案跑 `just audit` 就列出 7 個（1 個 critical、5 個 high、1 個 moderate），全部來自 `@hey-api/openapi-ts` 0.99.0 的 `cross-spawn`、`js-yaml`、`semver`；core 用 Hono 的再多 1 個 moderate，來自 `drizzle-kit` 的 `esbuild`。
+- 在哪：`packages/contracts` 和 Hono core 的開發工具，只在開發時把契約變成程式、產生 migration，成品執行時用不到。
+- 怎麼發現的：手工做 `/build` 的例子，跑到完成報告（2026-12-27）；Hono 的是實機驗證建出來的專案（2026-12-28）。
 - 影響：`/build` 每次的完成報告都會列出來。
 - 修法：下次用 `upgrade-stacks`（`plan.md` 的 H）時更新。
 
