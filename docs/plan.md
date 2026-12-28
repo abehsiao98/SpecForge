@@ -18,7 +18,7 @@
 | 順序 | 做什麼 | 誰做 | 做完的標準 |
 | --- | --- | --- | --- |
 | 1 | 改 skill | AI | 靜態檢查通過 |
-| 2 | 重跑測試 | AI。`evals/` 要花錢，先問使用者；實機驗證要 Docker 和 `just` | 每一句測試都連過 3 次，兩個 core 的實機驗證都通過 |
+| 2 | 重跑測試 | AI。實機驗證要 Docker 和 `just` | 每一句測試都連過 3 次，兩個 core 的實機驗證都通過 |
 | 3 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-sandbox` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
 | 4 | 驗證換技術 | AI，很吃額度，開始前先問使用者 | 同一份規格換另一個 core 重做，做到全綠 |
 | 5 | 重新設計 `stacks/` 的格式 | 先和使用者討論，再由 AI 做 | 兩個 core 的實機驗證都通過 |
@@ -38,22 +38,29 @@
 
 1. **`/build` 最多停 2 次**（`decisions.md`「規格結構變更」）。
    - 現在：設計時找到規格沒寫的事，先照建議設計完，再和結構變更放在同一則問。
-   - 改成：先標出來，資料和 API 都設計完才一次問完；回答寫成規則、補進設計之後，再和結構變更一起確認。
-   - 要顧到：`tasks.md` 分得出哪幾件還沒問、哪幾件問過了在等確認，中斷後再開才不會漏問或重問；「不受一次最多 3 題限制」也寫進 skill。
-   - 位置：搜尋「先照建議做的」，在 `skills/build/SKILL.md`、`skills/build/rules/structure-change.md`、`skills/build/rules/tasks.md`、`shared-rules/report.md`。
+   - 改成：`tasks.md` 多一行「問沒寫到的事」，排在資料模型和 API 契約後面。找到的都先記在那一行，做到那一行才一次問完。回答寫成規則、補進設計之後，再和結構變更一起確認。中斷後再開，看那一行就知道哪幾件還沒問。
+   - 位置：搜尋「先照建議做的」。範本是 `skills/build/templates/tasks.md`。
    - 同一段流程的 F23、F24 一起修。
-2. **F25**：產品專案放在別的 repo 的子資料夾時，`tasks.ts` 算錯路徑。
-3. **`init` 選技術只列名稱**（`decisions.md`「init」）。
-   - `skills/init/rules/questions.md` 的「問什麼」：拿掉「建好之後不能換」、`summary` 和「再說一次差在哪裡」。
-   - `init.ts` 的 `probe`：不再印 `summary`。
-   - `skills/init/SKILL.md` 的 description：「core 用哪一種」改成每一端。
-   - F29 要改的也是這幾個檔案，一起修。
-4. **F28**：`init` 在磁碟根目錄重跑。
-5. **F30**：會讓 AI 看錯意思的幾句話。
+2. **F25**：產品專案放在別的 git repo 裡時擋下來（`decisions.md`「架構與技術」）。
+3. **F30**：會讓 AI 看錯意思的幾句話。
+4. **跑對話測試前不問、也不寫花費**（使用者決定的）：`skill-form-sop/` 的步驟、規定和測試，和花費有關的都拿掉。
+5. **skill 改名**：前面都改完才做。用到名稱的檔案一起改，包含 `stacks/` 的說明文字，改完搜尋舊名稱，一個都不剩。`~/.claude/skills/` 的連結，每台電腦要重建。
+
+   | 現在 | 改成 |
+   | --- | --- |
+   | `init` | `new-project` |
+   | `specify` | `discuss-requirements` |
+   | `build` | `build-product` |
+   | `write-acceptance-gherkin` | `write-acceptance-rules` |
+   | `design-data` | `design-database` |
+   | `write-interface-gherkin` | `write-test-scenarios` |
+   | `write-tests` | `write-test-code` |
+   | `write-code` | `write-product-code` |
+   | `skill-form-sop` | `write-skill` |
 
 ## 重跑測試
 
-- `skills/specify/evals/` 的 8 句和 `skills/build/evals/` 的 4 句：各跑 3 次，都要過。只讀寫檔案，不用 Docker。先問使用者最多花多少。
+- `skills/specify/evals/` 的 8 句和 `skills/build/evals/` 的 4 句：各跑 3 次，都要過。只讀寫檔案，不用 Docker。
 - `node scripts/real-run.ts`：兩個 core 都要通過。電腦上沒有 Docker 或 `just`，就先告訴使用者，不跳到下一項。
 
 ## 第二輪試跑（E）
@@ -95,7 +102,6 @@
 一起決定：
 
 - `init` 現在檢查每一個 stack 的工具，沒選到的也要裝。要不要改成只檢查選到的。
-- `stack.ts` 的 `summary`：`init` 只列名稱之後就沒有用了，拿掉。
 - 產品專案自己的規範要不要換地方放（「待決定」）。
 
 ## 模板收尾（G）

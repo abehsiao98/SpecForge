@@ -19,25 +19,14 @@
 - 位置：`skills/build/rules/structure-change.md`「要確認的」最後一條。那些字是 `skills/build/scripts/tasks.ts` 的 `begin` 寫的。
 - 修法：和「最多停 2 次」一起改，只確認規格結構變更，和這次問完定下來的規則。
 
-### F25 產品專案放在別的 git repo 的子資料夾時，`/build` 漏掉畫面，也重做做完的規則
+### F25 產品專案放在別的 git repo 裡，沒有擋下來
 
-- 問題：兩件都實測過，都不會提示。專案有自己的 git repo 就沒事，`init` 平常會建。
+- 問題：三件都實測過，都不會提示。
   - `tasks.md` 沒有「畫面：…」那幾行，所以畫面不會和雛形比，第一輪就會這樣。
-  - 做到一半加一條規則，那個 feature 原本的每一條也寫成「加上」，做完的會再做一次；拿掉的規則不會提。
-- 位置：`skills/build/scripts/tasks.ts` 的 `begin`（看雛形有沒有改）和 `textAt`（讀上次的 Gherkin）。git 給的路徑有的從 repo 最上層算，有的從專案算。
-- 修法：路徑一律從專案算起。`scripts/tasks.test.ts` 加一個測試：同一個專案放在 repo 最上層和子資料夾，結果要一樣。
-
-### F28 產品專案直接建在磁碟根目錄時，`init` 重跑清不掉上次的檔案
-
-- 問題：在 `P:\` 這種位置重跑 `init`，上次產生的檔案清不掉，還會說那些是使用者原本的檔案。很少人會這樣放。
-- 位置：`skills/init/scripts/init.ts` 的 `removeUnfinished`。根目錄已經以分隔符號結尾，又再加一個去比對。
-- 修法：改用相對路徑判斷檔案在不在專案裡。
-
-### F29 `init` 重跑前，不一定會先告訴使用者要刪掉什麼
-
-- 問題：沒建好再跑一次，會刪掉上次產生的資料夾，後來放進去的檔案也一起刪。規定寫了確認時要先說，但是沒有一步去看有沒有上次的紀錄，AI 沒想到就不會說。
-- 位置：`skills/init/scripts/init.ts` 的 `probe`，和 `skills/init/rules/questions.md`「確認時列出什麼」。
-- 修法：`probe` 也印出有沒有上次沒建好的，AI 照著列。
+  - 做到一半加一條規則，那個 feature 原本的每一條也寫成「加上」，做完的會再做一次。
+  - 最後的 commit 會存到那個 repo 其他資料夾改到一半的檔案。
+- 位置：`skills/init/scripts/init.ts` 的 `initGit` 現在印「✔ 目錄原本就在 git repo 裡」，照樣建好。`skills/build/scripts/tasks.ts` 沒有檢查。
+- 修法：兩個地方都擋。`init` 在寫檔案之前，`/build` 在第一次用 git 之前。
 
 ### F30 幾句話會讓 AI 看錯意思
 
@@ -140,6 +129,8 @@
 
 ## 決定不修
 
+- `init` 沒建好再跑一次，會刪掉上次產生的資料夾，後來放進去的檔案也一起刪，不一定會先告訴使用者。
+- 產品專案直接建在磁碟根目錄（例如 `P:\`）時，`init` 重跑清不掉上次的檔案。很少人會這樣放。
 - web 用動態 `import()` 引用契約套件，lint 擋不到。這樣拿到的 client 沒有位址，呼叫不會成功。
 - `next build` 會清掉 `.next/e2e`。只有測試進行中同時 build 才有影響。
 - 名稱不是 `CreatedAt` 的屬性對到 `created_at` 欄位時，不會自動填。命名照規範就不會發生。
