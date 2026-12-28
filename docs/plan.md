@@ -10,6 +10,7 @@
 - 模板：core 的 .NET 和 Hono、web 的 Next.js 做好了，mobile 還沒做。實機驗證上次全部通過是 2026-12-20；`new-project.ts` 在 2026-12-28 改過，之後沒有通過的紀錄。
 - `/discuss-requirements`、`/build-product`：第一輪試跑（2026-12-27）做到全綠。之後又改過 skill，測試在 2026-12-28 重跑，每一句都連過 3 次。「改需求」和「修成品」這兩條路，用現在的 skill 還沒試跑過。
 - `new-project`、`upgrade-stacks`：2026-12-28 重寫過，使用者還沒實際用過。
+- 2026-12-28 新加的兩個過關條件，還沒確認規定不見時會變紅：`skills/discuss-requirements/evals/normal/` 的「雛形的假資料夠多」，和 `skills/build-product/evals/normal/` 的畫面 index.html 那一行。由 AI 做：暫時拿掉 `skills/draw-prototype/rules/prototype.md` 的「會越來越長的清單」和「有字數上限的欄位」、`skills/build-product/rules/wrong-product.md` 的「再加一行」，各跑一次，兩句都沒過才對。確認完就刪掉這一條。
 
 ## 順序
 
