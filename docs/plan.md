@@ -8,7 +8,7 @@
 ## 現在
 
 - 模板：core 的 .NET 和 Hono、web 的 Next.js 做好了，mobile 還沒做。實機驗證上次全部通過是 2026-12-28。
-- `/discuss-requirements`、`/build-product`：第一輪試跑（2026-12-27）做到全綠。之後又改過 skill，測試在 2026-12-28 重跑，每一句都連過 3 次。「改需求」和「修成品」這兩條路，用現在的 skill 還沒試跑過。
+- `/discuss-requirements`、`/build-product`：第一輪試跑（2026-12-27）做到全綠。之後又改過 skill，測試在 2026-12-28 重跑，每一句都連過 3 次。第二輪試跑開始了，「修成品」和「改需求」這兩條路都還沒走到底。
 - `new-project`、`upgrade-stacks`：2026-12-28 重寫過，使用者還沒實際用過。
 
 ## 順序
@@ -38,7 +38,9 @@
 
 1. 打開 Docker Desktop，等它顯示執行中。在 `C:\SpecForge` 執行 `git pull`，拿到改過的 skill。
 2. 開新的 PowerShell 視窗（Windows 內建的），在 `C:\specforge-sandbox` 執行 `claude --plugin-dir C:\SpecForge --permission-mode auto --model sonnet --settings '{\"syncClaudeAiPlugins\":false,\"syncClaudeAiSkills\":false}'`。`--settings` 那一段讓帳號同步來的 plugin（例如 superpowers）這次不載入，不然看不出 skill 是不是自己啟用。不要接著用第一輪的對話，它讀的是舊的 skill。
-3. 說成品哪裡不對，看它會不會自己找出原因並修好。想不到就說這一件：清單很長時，捲到下面勾選而被擋下，提示出現在清單最上面，眼前看不到。
+3. 說成品哪裡不對，看它會不會自己找出原因並修好。2026-12-28 說過這一件：清單很長時，捲到下面勾選而被擋下，提示出現在清單最上面，眼前看不到。它當成改需求，開了 `specs/plans/002-visible-list-message/`，停在問使用者還要補什麼，成品還沒改。使用者先選 `feedback.md` F32 的 A 或 B：
+   - A：AI 改好 skill、刪掉那個資料夾之後，用第 2 步的指令開新對話，再說一次同一件。
+   - B：那個對話不用回，直接做下一步，新功能會接進同一輪，一起審、一起做。審的時候看提示放在哪裡：談規格時 AI 說固定在畫面下方，畫雛形的規定是放在剛操作的地方旁邊。
 4. 用第 2 步的指令再開一個新對話，說一個還沒想清楚的新功能，例如「我想讓待辦可以貼標籤，不要太多個」，不提 `/discuss-requirements`。
 5. 審完之後開新對話，用 `/build-product` 做到全綠。大約 2 小時，很吃額度，在 5 小時額度剛重置時開始；做到一半停掉，就開新對話說「接著做」。
 6. 建一個空的資料夾，在裡面用第 2 步的指令開 Claude Code，打 `/new-project`。大約十幾分鐘，試完資料夾可以刪。
