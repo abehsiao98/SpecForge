@@ -1,51 +1,74 @@
 # specforge
 
-Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者以 `init` 建立專案，之後只用 `/specify` 與 `/build`；AI 產出規格、程式碼與測試。
+Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `init` 建立產品專案，之後只用 `/specify` 與 `/build`；AI 產出規格、程式碼與測試。這個 repo 是框架本身，不是產品專案：`just`、`/specify`、`/build` 都不在這裡跑。
+
+## 開工
+
+1. `git pull`：使用者常換電腦，也會在雲端工作。
+2. 讀 `docs/plan.md` 的「現在」和「順序」。使用者沒說要做什麼，就接著做「順序」的第 1 項。
+3. 只讀那一項指到的檔案和章節，不用把文件全部讀完。
 
 ## 文件
 
 | 檔案 | 放什麼 | 什麼時候讀 |
 | --- | --- | --- |
-| `docs/intent.md` | 意圖：使用者的原文與核准的目標 | 做設計、判斷有沒有偏離時 |
-| `docs/decisions.md` | 定案：原則、產品流程、架構、stack 與版本 | 改 skill、stack、模板或做設計前 |
-| `docs/plan.md` | 計畫：現在在哪、順序、待使用者決定的事 | 每次開工 |
-| `docs/feedback.md` | 實際跑過（real-run、試跑、審查）發現的問題與證據 | 開工、跑完驗證後 |
-| `docs/adding-a-stack.md` | 照著做的說明：新增 stack | 做那件事時 |
+| `docs/plan.md` | 現在做到哪、接下來的順序、還沒決定的事 | 每次開工 |
+| `docs/decisions.md` | 使用者同意過的做法 | 改 skill、`stacks/` 或做設計之前，讀相關的那幾節 |
+| `docs/feedback.md` | 發現了還沒修的問題（F 加編號） | 要修那一個時 |
+| `docs/intent.md` | 使用者的原文與核准的目標 | 做新的設計，或覺得方向不對時 |
+| `docs/adding-a-stack.md` | 怎麼新增一個 stack | 做那件事時 |
+
+說法不一樣時：
+- 怎麼做，以 `docs/decisions.md` 為準。`docs/intent.md` 是使用者當時說的話，同一件事看日期最新的。
+- skill 或程式和 `docs/decisions.md` 不一樣，`docs/plan.md` 又沒列，就問使用者哪個才對。
 
 寫文件的規則：
-- 每件事只寫在一個地方；別處要提就指過去，不再寫一遍。計畫只有 `plan.md` 一份。
-- 改就改那一處：定案變了直接改寫成新的，不留舊說法、不加「取代」；做完的從 `plan.md` 刪掉。改程式時，受影響的文件在同一個 commit 一起改。
-- 讀程式就看得出來的不寫進文件；過期、重複或用不到的直接刪，git 留著歷史。
-- `intent.md` 只收使用者的原文與核准過的目標，AI 不改寫。
+- 寫給沒看過之前對話的人看：寫明是什麼、在哪裡、誰做、做到怎樣算完，不寫「上面的」、「之前那個」。
+- 只寫重點。讀程式或 skill 就看得出來的不寫；原因只在不寫就會被改回去時留一句。
+- 一件事只寫在一個地方，別處用名稱指過去，不用順序的編號。
+- 定案變了直接改寫，不留舊說法；做完的、過期的直接刪，git 留著歷史。
+- 改程式時，受影響的文件在同一個 commit 一起改。
+- `docs/intent.md` 只收使用者的原文與核准過的目標，AI 不改寫。
+- 不另開文件：討論的結論寫進 `docs/decisions.md` 或 `docs/plan.md`。
+
+## 用詞
+
+- 產品專案：使用者用 `init` 建出來的專案。
+- 端：`core`（後端）、`web`（網頁）、`mobile`（手機 App）。
+- stack：一端用的一套技術，放在 `stacks/<端>/<id>/`，例如 `stacks/core/hono/`。
+- 模板：`stacks/` 裡會複製進產品專案的東西，分成骨架（`skeleton/` 的程式和設定）和 stack 規範（`rules/` 的寫法）。
+- 一輪：用 `/specify` 談一次需求，再用 `/build` 做完。檔案在產品專案的 `specs/plans/NNN-<slug>/`。
+- 紅和綠：測試或檢查沒通過和通過。假綠：產品做錯了，測試卻還是通過。
+- 規格結構變更：動手前要先給使用者確認的資料表和 API 改變（`docs/decisions.md`「規格結構變更」）。
 
 ## 程式在哪
 
-- `skills/`：plugin 的 skill，不含技術名稱；每個 skill 的測試在它自己的 `evals/`。`skills/init/scripts/init.ts` 建立專案。
-- `shared-rules/`：好幾個 skill 共用的規定（`docs/decisions.md`「skill」）。
-- `agents/`：skill 指定用的 AI，現在只有審測試的 `reader.md`，只能讀檔案。
-- `stacks/`：stack 模組，目錄即 registry（說明在 `stacks/registry.ts` 開頭）：`shared/` 是共用層，依領域分資料夾（語言在 `shared/languages/<語言>/`），`<端>/<id>/` 是各 stack 的 `stack.ts`、骨架與規範。版本寫死在這裡的精確版號，`init` 只照抄。
-- `scripts/`：維護這個 repo 用的檢查與實機驗證。
-- `skill-form-sop/`：建立、修改、重構 skill 用的 skill（維護者用，plugin 不載入）。`~/.claude/skills/skill-form-sop` 是連到這裡的資料夾連結，改這一份就生效；換電腦要重建連結。
-- `.claude/skills/upgrade-stacks/`：維護者更新或新增技術的 skill（不隨 plugin 出貨）。`stacks/` 的技術與版本只由它改；新增一整個 stack 照 `docs/adding-a-stack.md`。
+- `skills/`：plugin 的 skill。每個 skill 的測試在它自己的 `evals/`。
+- `shared-rules/`：好幾個 skill 共用的規定。
+- `agents/reader.md`：`review-tests` 用的 AI，只能讀檔案。
+- `stacks/`：模板和寫死的版本。結構和每個欄位的說明在 `stacks/registry.ts`。
+- `scripts/`：這個 repo 的靜態檢查，和實機驗證的 `real-run.ts`。
+- `skill-form-sop/`：建立、修改、重構 skill 一律照它做（維護者用，plugin 不載入）。`~/.claude/skills/skill-form-sop` 是連到這裡的資料夾連結，換電腦要重建。
+- `.claude/skills/upgrade-stacks/`：更新或加入技術的 skill（維護者用，不隨 plugin 出貨）。
 
 ## 驗證
 
-- 靜態：`node --test "scripts/*.test.ts"`：stack 的設定、init、模板附的工具，和每個 skill 的格式。
-- 實機：`node scripts/real-run.ts [--core <id>]`（需要網路與 Docker）：每個 core 各建一個全新專案，init 全綠、專案裡的 `just check` 綠、git 乾淨，而且第一個 commit 只有 init 寫的檔案與 lockfile，才算模板沒壞。接著加入固定的探測（`scripts/probe/` 的契約與 `stacks/core/<id>/probe/` 的實作），`just check` 再綠一次，起 core 送探測的輸入，每個都要照契約回應。每個 core 只留最新的一個專案。
-- skill 的行為：照 `skill-form-sop/` 的「測試」跑它的 `evals/`；要花錢，跑之前先問使用者。
-
-先討論、再計畫、再實作，不另開文件：討論的結論寫進 `docs/decisions.md` 或 `docs/plan.md`，細部計畫寫在 `plan.md` 該項底下。建立或修改 skill 一律照 `skill-form-sop/`。
+| 改了什麼 | 要通過什麼 |
+| --- | --- |
+| 程式、skill 或模板 | 靜態檢查：`node --test "scripts/*.test.ts"`，不用錢，不用 Docker |
+| `stacks/` 或 `init.ts` | 再加實機驗證：`node scripts/real-run.ts`，每個 core 各建一個全新的產品專案，跑完全部檢查，再送固定的請求和契約比對。要網路、Docker 和 `just`；`--core <id>` 只跑一個 |
+| skill 的行為 | 再加它的 `evals/`，做法在 `skill-form-sop/SKILL.md`「測試」。要花錢，跑之前先問使用者 |
+| 只有文件 | 不用跑測試，確認指到的檔案和章節都在 |
 
 ## 規則
 
-- 只依 `docs/` 的定案與計畫做事；沒寫的就問使用者，不要從 git 歷史或其他專案（如 `C:\ICA`）撿回舊決策。
+- 先討論、再計畫、再實作。只依 `docs/` 做事；沒寫的就問使用者，不要從 git 歷史或其他專案（如 `C:\ICA`）撿回舊決策。
+- 需求問題問使用者，技術問題自己決定。
+- 要使用者決定時，用選擇題，附上背景說明和推薦選項。
+- 大的工作先用白話說明計畫，再問使用者一次。
+- 做完而且檢查都過，就直接 commit 並推上 `main`，不開分支和 PR。
+- 專案要輕：只有能讓我們少維護東西的工具才採用。
+- 重構時敢刪、敢重寫，不在舊的旁邊再疊一層。
+- 判斷設計好不好看目標，不是看現有的程式。
 - 檔名、目錄名一律英文（ASCII）；檔案內容可以是中文。
-- 使用者偏好：
-  - 專案要輕：只有能讓我們少維護東西的工具才採用。
-  - 需求問題問使用者，技術問題自己決定。
-  - 要使用者決定時，用選擇題，附上背景說明和推薦選項。
-  - 大的工作先用白話說明計畫，再問使用者一次。
-  - 做完而且檢查都過，就直接 commit 並推上 `main`，不開分支和 PR。
-  - 臨時用的小程式也一律用 TypeScript。
-  - 重構時敢刪、敢重寫，不在舊的旁邊再疊一層。
-  - 判斷設計好不好看目標，不是看現有的程式。
+- 臨時用的小程式也一律用 TypeScript。
