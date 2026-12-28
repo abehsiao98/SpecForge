@@ -1,7 +1,7 @@
 // The inventory of the upgrade-stacks skill: asks npm, NuGet and Docker Hub about every version stacks/
 // writes, and lists what is newer or no longer kept up. It reads stacks/ itself, so it needs no built
-// project and also sees what only /build installs. A version it cannot ask about is listed as such and
-// fails the run, so that it never passes for up to date.
+// project and also sees what only /build-product installs. A version it cannot ask about is listed
+// as such and fails the run, so that it never passes for up to date.
 //
 //   node .claude/skills/upgrade-stacks/scripts/upgrade-inventory.ts
 //
@@ -9,7 +9,7 @@
 
 import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { filesUnder, STACKS } from '../../../../skills/init/scripts/init.ts'
+import { filesUnder, STACKS } from '../../../../skills/new-project/scripts/new-project.ts'
 import { loadShared, loadStacks, type Module, type Spec, type Stack } from '../../../../stacks/registry.ts'
 import { hubTags } from '../../../../stacks/shared/database/docker.ts'
 import { catalogSpecs } from '../../../../stacks/shared/project/npm.ts'
@@ -25,7 +25,7 @@ export type Answer = Pin & { readonly newer?: readonly Newer[]; readonly retired
 
 type VersionFile = { readonly ecosystem: string; readonly read: (text: string) => readonly Spec[] }
 
-// The tests check that these find all that init's own readers find.
+// The tests check that these find all that new-project's own readers find.
 const VERSION_FILES: Readonly<Record<string, VersionFile>> = {
   'Directory.Packages.props': {
     ecosystem: 'nuget',
@@ -74,7 +74,8 @@ const TOOL_FILES: Readonly<Record<string, (text: string) => readonly Spec[]>> = 
   'global.json': (text) => [['.NET SDK', (JSON.parse(text) as { sdk: { version: string } }).sdk.version]],
 }
 
-// What the user installs: the least version init accepts, and what a project then asks for itself.
+// What the user installs: the least version new-project accepts, and what a project then asks for
+// itself.
 export const toolsOf = (modules: readonly Module[], stacks: readonly Stack[]): readonly string[] => [
   ...[...modules.flatMap((m) => m.tools ?? []), ...stacks.flatMap((s) => s.tools)].map(
     ({ label, min, major }) => `${label}：${major !== undefined ? `${major}.x` : min !== undefined ? `>= ${min}` : '沒有寫下限'}`,

@@ -139,7 +139,7 @@ describe('check-registry.ts', { concurrency: 8 }, () => {
       'shared/security: rules/security.md needs a paths: frontmatter',
       'shared/languages/csharp: no norms in rules/',
       'core/hono: rules/extra.md links to another file; name it instead',
-      'core/hono: rules/extra.md has frontmatter; init adds paths: from the slot',
+      'core/hono: rules/extra.md has frontmatter; new-project adds paths: from the slot',
     ])
   })
 

@@ -23,7 +23,7 @@ paths:
 | 層 | 意義 | 內容（細則見各節） |
 |:---|:---|:---|
 | **Tier 1 烘進骨架** | app 無關、便宜、事後補很痛；**所有 HTTP 邊界（core＋各 BFF）從第一天就齊**；原生 client（mobile app／瀏覽器）另見 delta | TLS/HSTS（§3）、安全 header 與預設不快取（§3）、CORS 白名單（§4，瀏覽器邊界才適用）、結構／schema 驗證管線（§5）、body size（§5）、rate limit 機制（in-process／單實例；proxy-safe 全域粗上限預設、per-IP 分流屬 Tier 2 opt-in）＋拒絕回 ProblemDetails(429)、錯誤衛生、請求逾時、追蹤編號與 log（§6）、密鑰走 env（§1、G-5）、禁 raw SQL（G-7）、依賴 pin＋lockfile、不裝剛發布的版本、cookie SameSite 基線（§2） |
-| **Tier 2 示範慣例、app 填** | app 相關；骨架定好慣例，功能來了 `/build` 接 | authN/Z（外部 IdP→驗 JWT→core 授權）、業務規則驗證、嚴格 CSP（nonce）、逐端點授權與 CSRF token、rate limit 閾值與分流 key、對外第三方 token（最小權限＋secret store） |
+| **Tier 2 示範慣例、app 填** | app 相關；骨架定好慣例，功能來了 `/build-product` 接 | authN/Z（外部 IdP→驗 JWT→core 授權）、業務規則驗證、嚴格 CSP（nonce）、逐端點授權與 CSRF token、rate limit 閾值與分流 key、對外第三方 token（最小權限＋secret store） |
 | **Tier 3 明確不做** | 投機／平台／營運層；app 或營運需求出現才談 | WAF/DDoS、COOP/CORP/COEP 跨源隔離、CI 漏洞掃描、審計日誌/SIEM、密鑰輪替機器 |
 
 **升級觸發條件**（讓分層是活決策、非死禁令）：

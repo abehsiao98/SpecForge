@@ -1,6 +1,6 @@
 ---
 name: draw-prototype
-description: 把這一輪的畫面畫成點得動的靜態網頁雛形。別的 skill 叫它時使用。不用於使用者直接說的畫面修改，那是 specify。
+description: 把這一輪的畫面畫成點得動的靜態網頁雛形。別的 skill 叫它時使用。不用於使用者直接說的畫面修改，那是 discuss-requirements。
 user-invocable: false
 context: fork
 background: false

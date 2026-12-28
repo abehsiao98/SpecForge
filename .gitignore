@@ -12,5 +12,5 @@ bin/
 obj/
 *.feature.cs
 
-# skill-form-sop 做到一半的暫存
+# write-skill 做到一半的暫存
 skill-temp/

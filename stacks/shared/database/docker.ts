@@ -1,5 +1,5 @@
 // Docker image tags in compose.yaml. The template writes an exact major.minor tag (postgres:17.12);
-// any other tag (a bare major, latest, none) is a range that fails init. hubTags lets the
+// any other tag (a bare major, latest, none) is a range that fails new-project. hubTags lets the
 // upgrade-stacks skill ask Docker Hub which major.minor tags a major has.
 
 import { basename } from 'node:path'

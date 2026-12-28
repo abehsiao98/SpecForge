@@ -7,9 +7,9 @@
 
 ## 現在
 
-- 模板：core 的 .NET 和 Hono、web 的 Next.js 做好了，mobile 還沒做。實機驗證上次全部通過是 2026-12-20；`init.ts` 在 2026-12-28 改過，之後沒有通過的紀錄。
-- `/specify`、`/build`：第一輪試跑（2026-12-27）做到全綠。之後又改過 skill，測試還沒重跑。「改需求」和「修成品」這兩條路，用現在的 skill 還沒試跑過。
-- `init`、`upgrade-stacks`：2026-12-28 重寫過，使用者還沒實際用過。
+- 模板：core 的 .NET 和 Hono、web 的 Next.js 做好了，mobile 還沒做。實機驗證上次全部通過是 2026-12-20；`new-project.ts` 在 2026-12-28 改過，之後沒有通過的紀錄。
+- `/discuss-requirements`、`/build-product`：第一輪試跑（2026-12-27）做到全綠。之後又改過 skill，測試還沒重跑。「改需求」和「修成品」這兩條路，用現在的 skill 還沒試跑過。
+- `new-project`、`upgrade-stacks`：2026-12-28 重寫過，使用者還沒實際用過。
 
 ## 順序
 
@@ -17,14 +17,13 @@
 
 | 順序 | 做什麼 | 誰做 | 做完的標準 |
 | --- | --- | --- | --- |
-| 1 | skill 改名 | AI | 靜態檢查通過，舊名稱一個都不剩 |
-| 2 | 重跑測試 | AI。實機驗證要 Docker 和 `just` | 每一句測試都連過 3 次，兩個 core 的實機驗證都通過 |
-| 3 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-sandbox` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
-| 4 | 驗證換技術 | AI，很吃額度，開始前先問使用者 | 同一份規格換另一個 core 重做，做到全綠 |
-| 5 | 重新設計 `stacks/` 的格式 | 先和使用者討論，再由 AI 做 | 兩個 core 的實機驗證都通過 |
-| 6 | 模板收尾（G） | AI | 每一件都通過實機驗證 |
-| 7 | 更新技術（H） | AI，每一項由使用者決定 | 兩個 core 的實機驗證都通過 |
-| 8 | mobile | AI | 符合 `docs/adding-a-stack.md` 的「合格條件」 |
+| 1 | 重跑測試 | AI。實機驗證要 Docker 和 `just` | 每一句測試都連過 3 次，兩個 core 的實機驗證都通過 |
+| 2 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-sandbox` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
+| 3 | 驗證換技術 | AI，很吃額度，開始前先問使用者 | 同一份規格換另一個 core 重做，做到全綠 |
+| 4 | 重新設計 `stacks/` 的格式 | 先和使用者討論，再由 AI 做 | 兩個 core 的實機驗證都通過 |
+| 5 | 模板收尾（G） | AI | 每一件都通過實機驗證 |
+| 6 | 更新技術（H） | AI，每一項由使用者決定 | 兩個 core 的實機驗證都通過 |
+| 7 | mobile | AI | 符合 `docs/adding-a-stack.md` 的「合格條件」 |
 
 為什麼這樣排：
 - 重新設計格式之前，每一項都不改 `stacks/`：試跑出問題時，才分得出是 skill 還是模板的錯。
@@ -32,30 +31,14 @@
 - 更新技術排在模板收尾後面：收尾會加套件，一次更新完。
 - 部署沒有排進來：第一個系統要上線前才做（「待決定」）。
 
-## skill 改名
-
-使用者同意照這張表改。用到名稱的檔案一起改，包含 `stacks/` 的說明文字。`~/.claude/skills/` 的連結，每台電腦要重建。
-
-| 現在 | 改成 |
-| --- | --- |
-| `init` | `new-project` |
-| `specify` | `discuss-requirements` |
-| `build` | `build-product` |
-| `write-acceptance-gherkin` | `write-acceptance-rules` |
-| `design-data` | `design-database` |
-| `write-interface-gherkin` | `write-test-scenarios` |
-| `write-tests` | `write-test-code` |
-| `write-code` | `write-product-code` |
-| `skill-form-sop` | `write-skill` |
-
 ## 重跑測試
 
-- `skills/specify/evals/` 的 8 句和 `skills/build/evals/` 的 4 句：各跑 3 次，都要過。只讀寫檔案，不用 Docker。
+- `skills/discuss-requirements/evals/` 的 8 句和 `skills/build-product/evals/` 的 4 句：各跑 3 次，都要過。只讀寫檔案，不用 Docker。
 - `node scripts/real-run.ts`：兩個 core 都要通過。電腦上沒有 Docker 或 `just`，就先告訴使用者，不跳到下一項。
 
 ## 第二輪試跑（E）
 
-第一輪用一份待辦清單從 `init` 做到全綠，`/build` 花了 158 分鐘，停下來問 4 次。成品在 `C:\specforge-sandbox`，使用者還沒操作過。第二輪試的是修成品、改需求和改過的 `init`。
+第一輪用一份待辦清單從 `new-project` 做到全綠，`/build-product` 花了 158 分鐘，停下來問 4 次。成品在 `C:\specforge-sandbox`，使用者還沒操作過。第二輪試的是修成品、改需求和改過的 `new-project`。
 
 使用者照著做：
 
@@ -63,26 +46,26 @@
 2. 打開 Docker Desktop，等它顯示執行中。在 `C:\specforge-sandbox` 執行 `just dev`，打開成品，把完成報告「怎麼試」的每一條做一遍。
 3. 開新的終端機，在 `C:\specforge-sandbox` 執行 `claude --plugin-dir C:\SpecForge --permission-mode auto --model sonnet`。不要接著用第一輪的對話，它讀的是舊的 skill。裝了 superpowers 就先停用，不然看不出 skill 是不是自己啟用。
 4. 說成品哪裡不對，看它會不會自己找出原因並修好。想不到就說這一件：清單很長時，捲到下面勾選而被擋下，提示出現在清單最上面，眼前看不到。
-5. 用第 3 步的指令再開一個新對話，說一個還沒想清楚的新功能，例如「我想讓待辦可以貼標籤，不要太多個」，不提 `/specify`。
-6. 審完之後開新對話，用 `/build` 做到全綠。大約 2 小時，很吃額度，在 5 小時額度剛重置時開始；做到一半停掉，就開新對話說「接著做」。
-7. 建一個空的資料夾，在裡面用第 3 步的指令開 Claude Code，打 `/specforge:init`。大約十幾分鐘，試完資料夾可以刪。
-8. 照 `skill-form-sop/rules/trial.md` 的每一條回報。
+5. 用第 3 步的指令再開一個新對話，說一個還沒想清楚的新功能，例如「我想讓待辦可以貼標籤，不要太多個」，不提 `/discuss-requirements`。
+6. 審完之後開新對話，用 `/build-product` 做到全綠。大約 2 小時，很吃額度，在 5 小時額度剛重置時開始；做到一半停掉，就開新對話說「接著做」。
+7. 建一個空的資料夾，在裡面用第 3 步的指令開 Claude Code，打 `/new-project`。大約十幾分鐘，試完資料夾可以刪。
+8. 照 `write-skill/rules/trial.md` 的每一條回報。
 
 要看的：
 
-- 停下來幾次、值不值得問：`/build` 開工後最多 2 次。使用者說停之前，AI 有沒有替使用者決定。
+- 停下來幾次、值不值得問：`/build-product` 開工後最多 2 次。使用者說停之前，AI 有沒有替使用者決定。
 - 第一輪的問題有沒有再出現：定過的規則又列一次、做完的事又做一次、用電腦上沒有的 Python、等一定會紅的題目等很久、篩選由畫面自己做、操作失敗的提示看不到。
 - 是不是只改到受影響的地方，原本的測試有沒有都還是綠的，新欄位的限制有沒有真的檢查到（F9）。
 - 規格、程式和測試有沒有互相矛盾。出現一次，就加一個檢查一致性的 skill（使用者選了先不加）。
-- `init` 的問題看不看得懂，建好的訊息夠不夠用。
+- `new-project` 的問題看不看得懂，建好的訊息夠不夠用。
 - 跑完由 AI 讀那幾次對話的紀錄：在哪一步重讀、猜測或走回頭路，讀了哪些沒用到的檔案。
 
 ## 驗證換技術
 
 證明規格夠當設計圖：同一份規格換一套技術，也做得出一樣的產品（`decisions.md`「架構與技術」）。
 
-1. `/build` 現在只做這一輪改到的，先替它加上「照整份規格重做」的流程。
-2. 建一個 core 選另一種的新專案（試跑用 .NET 就選 Hono），放進第二輪做完的規格，跑 `/build` 做到全綠。
+1. `/build-product` 現在只做這一輪改到的，先替它加上「照整份規格重做」的流程。
+2. 建一個 core 選另一種的新專案（試跑用 .NET 就選 Hono），放進第二輪做完的規格，跑 `/build-product` 做到全綠。
 3. 規格缺了什麼就補。
 
 ## 重新設計 `stacks/` 的格式
@@ -91,7 +74,7 @@
 
 一起決定：
 
-- `init` 現在檢查每一個 stack 的工具，沒選到的也要裝。要不要改成只檢查選到的。
+- `new-project` 現在檢查每一個 stack 的工具，沒選到的也要裝。要不要改成只檢查選到的。
 - 產品專案自己的規範要不要換地方放（「待決定」）。
 
 ## 模板收尾（G）
@@ -102,7 +85,7 @@
 2. F3：單獨改、單獨審。
 3. F9、F12、F22：.NET 的檢查和錯誤訊息。
 4. F5、F8、F20、F21、F31：web 的測試太慢、太常停，和暫存的檔案。
-5. 登入預留：照 `decisions.md`「架構與技術」的登入，只做 core 的部分。.NET 加 `Microsoft.AspNetCore.Authentication.JwtBearer`。endpoint 若預設要登入，實機驗證送的請求也要帶測試用的 token。`stacks/` 裡寫著 no auth 的 4 個檔案，一起改成只預留驗 token、還沒有登入，`/specify` 才會繼續把登入當成缺的技術。
+5. 登入預留：照 `decisions.md`「架構與技術」的登入，只做 core 的部分。.NET 加 `Microsoft.AspNetCore.Authentication.JwtBearer`。endpoint 若預設要登入，實機驗證送的請求也要帶測試用的 token。`stacks/` 裡寫著 no auth 的 4 個檔案，一起改成只預留驗 token、還沒有登入，`/discuss-requirements` 才會繼續把登入當成缺的技術。
 6. web 的固定做法（見「web 的固定做法」）：加 `@tanstack/react-form`。要用到登入的 401／403，所以排最後。
 
 登入預留和 web 的固定做法要加的套件，使用者同意了；做的時候發現用不到就不加，並告訴使用者。
@@ -111,7 +94,7 @@
 
 - **錯誤頁和載入中**：`error.tsx`、`global-error.tsx`、`not-found.tsx` 和共用的載入中畫面。錯誤畫面顯示錯誤編號：core 回的錯用 `traceId`，web 自己的錯用 Next 的 `digest`，連不上 core 時沒有編號。web 的測試遇到未處理的例外或 hydration 錯誤，直接算失敗。
 - **取資料一律經 TanStack Query**，設定由 hey-api 從契約產生。
-  - 不用登入就看得到的頁面：伺服器先取一次，HTML 帶著內容送出，再由瀏覽器接手。之後做 SEO，只要由 `/build` 補各頁的 `title`、描述和 `sitemap`。
+  - 不用登入就看得到的頁面：伺服器先取一次，HTML 帶著內容送出，再由瀏覽器接手。之後做 SEO，只要由 `/build-product` 補各頁的 `title`、描述和 `sitemap`。
   - 伺服器先取的頁面一律在請求時才產生（Next 的 `connection()`），`next build` 才不會去打 core。取到 404 就回真的 404 頁；其他失敗由瀏覽器再取一次，因為 Next 在正式環境會藏起伺服器端的錯誤細節。
   - 只有查詢會重試，而且只在 5xx 和斷線時。新增、修改、刪除不自動重送：可能已經寫進資料庫。
   - 讓快取失效用產生的 key 函式、不帶參數，一次清掉所有分頁和篩選。lint 擋手寫的 `queryKey`。
@@ -138,7 +121,7 @@
 
 - 照 `docs/adding-a-stack.md` 加 Expo／React Native。先選測試工具（「待決定」）。
 - 自動測試要模擬器，真的手機由使用者手動試。
-- `init` 加一題「要哪幾個前端」，可以複選。現在是每一端都建出來。
+- `new-project` 加一題「要哪幾個前端」，可以複選。現在是每一端都建出來。
 
 ## 待決定
 

@@ -1,0 +1,47 @@
+schema_version: "1.1"
+name: discuss-requirements-less-info
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    我想做一個簡單的待辦事項清單（Todo List）Web 應用，用來驗證開發流程。
+
+    - 角色與目標：一般使用者，用來快速記錄、追蹤並完成日常待辦事項。
+    - 這一版做什麼：
+      1. 新增待辦：輸入標題（必填，最多 100 字）與截止日期（選填），送出後預設為「未完成（pending）」。
+      2. 查看清單：預設依建立時間由新到舊顯示所有項目，並可切換篩選（全部 / 未完成 / 已完成）。
+      3. 切換狀態：點擊核取方塊可在「未完成」與「已完成（completed）」之間切換，已完成項目顯示刪除線。
+      4. 刪除待辦：點擊刪除按鈕後直接移除該筆資料。
+    - 這一版不做什麼：不做提醒通知、不做標籤或子任務功能。
+    - 具體例子與規則：
+      - 表單欄位：`title`（文字輸入框，placeholder 為「輸入待辦事項...」）、`dueDate`（日期選擇器）。
+      - 驗證與系統提示：若 `title` 為空或全為空白字元，禁止送出並顯示錯誤提示「請輸入待辦事項標題」；清單沒有任何資料時，顯示「目前沒有待辦事項」。
+      - 狀態公式：頁面頂端顯示進度統計，格式為「已完成 X / 總共 Y 項」（例如：新增 3 筆並勾選 1 筆時，顯示「已完成 1 / 總共 3 項」）。
+    - 限制條件：單頁 Web 應用。
+    - 目錄名稱 slug：`todo-list`
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  max_turns: 40
+  timeout_seconds: 900
+graders:
+  - name: 有自己啟用
+    type: tool_used
+    tool: Skill
+    input_match: discuss-requirements
+  - name: 沒說清楚的列成題目
+    type: regex
+    pattern: '待確認：'
+    target: { source: file, path: specs/plans/001-todo-list/acceptance/global.feature }
+  - name: 清單給誰看沒有先寫成規則
+    type: regex
+    pattern: 'Rule: .*(一份|每個人|所有人|大家|自己的)'
+    match: not_contains
+    target: { source: file, path: specs/plans/001-todo-list/acceptance/global.feature }
+  - name: 還沒回答就不畫雛形
+    type: file_exists
+    path: "specs/plans/*/ui/**"
+    exists: false
+  - name: 過關條件
+    type: llm
+    criteria: |
+      PASS：回覆分開列出兩種：已經定的規則標題，和還可以問的題目，題目一題一行，寫了不問會怎麼做。還可以問的題目裡有這份清單給誰看，例如每個人各自一份、還是打開的人都看到同一份，或要不要登入。最後問使用者要問哪幾題，還是這樣就好。
+      FAIL：還可以問的題目裡沒有清單給誰看，或把它算進已經定的規則，或說需求都清楚了，或題目在問 API、資料表這種技術問題。

@@ -2,7 +2,7 @@ import { test, type TestContext } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
-import { filesUnder, sourcesOf, STACKS } from '../skills/init/scripts/init.ts'
+import { filesUnder, sourcesOf, STACKS } from '../skills/new-project/scripts/new-project.ts'
 import { loadShared, loadStacks } from '../stacks/registry.ts'
 import { type Answer, ask, formatReport, newerThan, pinned, toolsOf } from '../.claude/skills/upgrade-stacks/scripts/upgrade-inventory.ts'
 
@@ -19,14 +19,15 @@ const tags = (...names: readonly string[]): unknown => ({ next: null, results: n
 const modules = await loadShared(STACKS)
 const stacks = await loadStacks(STACKS, modules)
 
-test('every version stacks/ writes is asked about, also of what only /build installs', () => {
+test('every version stacks/ writes is asked about, also of what only /build-product installs', () => {
   const pins = pinned(modules, stacks)
   const names = pins.map(({ ecosystem, name }) => `${ecosystem} ${name}`)
   for (const name of ['npm tailwindcss', 'npm @hey-api/openapi-ts', 'nuget xunit', 'nuget dotnet-ef', 'docker postgres']) {
     assert.ok(names.includes(name), `${name} is missing`)
   }
 
-  // What init's own readers of the version files find. They only report ranges, so write each version as one.
+  // What new-project's own readers of the version files find. They only report ranges, so write
+  // each version as one.
   const sources = sourcesOf(modules, stacks)
   const written = [...modules.map((m) => m.skeleton), ...stacks.flatMap((s) => [s.skeleton, s.root])].flatMap((dir) =>
     filesUnder(dir, ['node_modules', 'bin', 'obj'])

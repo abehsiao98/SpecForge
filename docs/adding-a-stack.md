@@ -1,6 +1,6 @@
 # 新增 stack
 
-把一套新技術加進 `init` 的選項：在 `stacks/<端>/<id>/` 加一個資料夾，`init` 和 skill 都不用改。只在這個 repo 做，使用者不在產品專案裡擴充。
+把一套新技術加進 `new-project` 的選項：在 `stacks/<端>/<id>/` 加一個資料夾，`new-project` 和 skill 都不用改。只在這個 repo 做，使用者不在產品專案裡擴充。
 
 先讀 `stacks/registry.ts`：開頭寫資料夾的結構，`StackDefinition` 寫 `stack.ts` 的每個欄位。這份只寫那裡沒有的，寫法照現有的 stack。
 
@@ -8,7 +8,7 @@
 
 ### `stack.ts`
 
-- `verify`：lint、型別檢查、架構測試和 BDD 測試。`init` 和 `just check` 都跑這些。
+- `verify`：lint、型別檢查、架構測試和 BDD 測試。`new-project` 和 `just check` 都跑這些。
 - `techstack`：不寫版號。npm 以外的套件，寫版本清單在哪個檔案。
 - `dev`：不和 `test`、`verify`、`testServer` 共用建置輸出，`just dev` 開著時 `just check` 也要能跑。
 - `migration`（只有 core）：
@@ -17,17 +17,17 @@
 - `testServer`（只有 core）：啟動時套用 migration。前端的測試在每一題之前清空 `public` 裡的表，只留名稱以 `__` 開頭的，所以記錄 migration 的表要放在 `public` 以外，或名稱以 `__` 開頭。
 - `protected`：
   - 要有：資安管線、執行資安基線的步驟、測試的共用設定、從契約產生程式的設定、migration 的資料夾，和 lint、型別、架構測試的設定。
-  - 不要有：`/build` 平常就要改的，例如資料表定義。每個功能都要做的事，例如註冊 endpoint，讓骨架自動處理。
+  - 不要有：`/build-product` 平常就要改的，例如資料表定義。每個功能都要做的事，例如註冊 endpoint，讓骨架自動處理。
   - 能關掉 lint 的設定檔用 `**/` 開頭，例如 `**/Directory.Build.*`，還不存在的也保護得到。
 - `packageCommands`：只有一個 `*` 而且在最後面時，不帶參數的指令也會被擋。不想擋就寫兩個 `*`，例如 `pnpm* install *`。
 
 ### 其他資料夾
 
-- 每個資料夾裡的專案名稱和業務時區都寫成變數，清單在 `skills/init/scripts/init.ts` 的 `projectValues`。
+- 每個資料夾裡的專案名稱和業務時區都寫成變數，清單在 `skills/new-project/scripts/new-project.ts` 的 `projectValues`。
 - `skeleton/`：建置和測試的輸出寫在骨架自己的 `.gitignore`。
 - `root/`（可以沒有）：工具只在專案根目錄找的檔案，例如 .NET 的 `global.json`。
 - `rules/`：只寫這個 stack 特有的寫法，語言共通的寫在 `stacks/shared/languages/<語言>/`。不寫 frontmatter，不連到別的檔案，不拿別的 stack 比較。npm 以外的套件，寫明版本清單在哪裡、沒列的要先問使用者。
-- `probe/`（core 一定要有）：照 `/build` 的寫法實作 `scripts/probe/` 的契約，給實機驗證用，`init` 不複製。
+- `probe/`（core 一定要有）：照 `/build-product` 的寫法實作 `scripts/probe/` 的契約，給實機驗證用，`new-project` 不複製。
 
 ### 新的語言
 
@@ -48,7 +48,7 @@
    - npm：`package.json` 一律寫 `"catalog:"`，版本寫在 `stack.ts` 的 `fills.CATALOG`。兩端都要的搬進共用層。要跑 build script 的套件寫在 `fills.ALLOW_BUILDS`。
    - 其他生態系：stack 自己提供 `packages`，例如 .NET 的 `nuget.ts`。
    - PostgreSQL：core 的測試讀 `compose.yaml` 的映像，不另外寫版本。
-   - `/build` 之後才會裝的套件也先列進來。跟框架綁死的套件，主版號要和框架一樣，例如 net10.0 配 `10.0.x`。
+   - `/build-product` 之後才會裝的套件也先列進來。跟框架綁死的套件，主版號要和框架一樣，例如 net10.0 配 `10.0.x`。
 5. **前端的測試打真的 core**：測試自己起 `just core-for-tests`（port 5100）和前端（web 用 port 3100），不攔截、不假造回應。每一題之前清空測試資料庫，一次只跑一題，跑完用 `just db-test-stop` 移除：每個專案都用 port 5433。`just dev` 開著時也要能跑。
 
 ## 驗證
@@ -56,7 +56,7 @@
 1. 靜態檢查通過：`node --test "scripts/*.test.ts"`。
 2. 實際建一次：
    - core：`node scripts/real-run.ts --core <id>`。
-   - 其他端：對每個 core 各跑一次 `node skills/init/scripts/init.ts create "Stack Check" --core <core> --<端> <id> --dir <空目錄>`，再到產生的專案跑 `just check`。
+   - 其他端：對每個 core 各跑一次 `node skills/new-project/scripts/new-project.ts create "Stack Check" --core <core> --<端> <id> --dir <空目錄>`，再到產生的專案跑 `just check`。
    - `real-run.ts` 假設 core 以外的端都只有一個 stack。某一端加了第二個，就要一起擴充它。
 3. 找不到能真的跑 BDD 的做法，就停下來說明，不用假的測試讓檢查變綠。
 4. 附上骨架和檢查結果給使用者審，同意後才 commit。

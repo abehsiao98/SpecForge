@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-const AUDIT = fileURLToPath(new URL('../skills/write-interface-gherkin/scripts/audit.ts', import.meta.url))
+const AUDIT = fileURLToPath(new URL('../skills/write-test-scenarios/scripts/audit.ts', import.meta.url))
 const ACCEPTANCE = 'specs/plans/001-coupon/acceptance/apply-coupon.feature'
 const CORE = 'specs/truth/features/core/orders/apply-coupon.feature'
 const WEB = 'specs/truth/features/web/orders/apply-coupon.feature'

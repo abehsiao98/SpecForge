@@ -1,6 +1,6 @@
 ---
 name: upgrade-stacks
-description: 更新 SpecForge 的 stacks/ 用的技術和版本，或加入現在沒有的技術，每一項由使用者決定，改完實際建立專案驗過。維護者想更新版本、換技術，或 /specify 說缺了某個技術時使用。不用於已經建好的專案，也不用於新增一整個 stack，那是照 docs/adding-a-stack.md 做。
+description: 更新 SpecForge 的 stacks/ 用的技術和版本，或加入現在沒有的技術，每一項由使用者決定，改完實際建立專案驗過。維護者想更新版本、換技術，或 /discuss-requirements 說缺了某個技術時使用。不用於已經建好的專案，也不用於新增一整個 stack，那是照 docs/adding-a-stack.md 做。
 disable-model-invocation: true
 ---
 
@@ -31,7 +31,7 @@ disable-model-invocation: true
 ## Phase 3 提案
 
 1. [LOAD] `rules/proposal.md`
-2. [RUN] `node "${CLAUDE_SKILL_DIR}/../../../skills/init/scripts/init.ts" probe`
+2. [RUN] `node "${CLAUDE_SKILL_DIR}/../../../skills/new-project/scripts/new-project.ts" probe`
 3. [IF] 印出來的 `tools` 有 `ok` 是 `false` 的：
    - [ASK] 缺的工具：請使用者裝好或打開，附上要哪一版和怎麼安裝
 4. [IF] 要加入新的技術，而使用者還沒說什麼時候用、給誰用：

@@ -9,8 +9,8 @@
 
 1. **能用現成工具就不自己寫。** 新增任何依賴（套件、MCP、腳本），都要讓專案少維護東西。
 2. **真相只有一份。** 長期的規格只在 `specs/truth/`。每一輪的工作文件做完就不再維護，但留在 git、不刪檔。
-3. **需求問題問使用者，技術問題 AI 自己決定並說明。** 技術問題只有兩種要問：缺技術（見「/specify」）和規格結構變更。
-4. **skill 不碰技術。** skill 只認得端、`specs/truth/`、`techstack.md` 和 `just` 指令，不寫技術名稱、工具或版號，`init` 也一樣。所以加一個 stack 不必改 skill。
+3. **需求問題問使用者，技術問題 AI 自己決定並說明。** 技術問題只有兩種要問：缺技術（見「/discuss-requirements」）和規格結構變更。
+4. **skill 不碰技術。** skill 只認得端、`specs/truth/`、`techstack.md` 和 `just` 指令，不寫技術名稱、工具或版號，`new-project` 也一樣。所以加一個 stack 不必改 skill。
 5. **每份規格都有東西把關。** 能用機器檢查的交給程式，不能的由使用者（見「規格」的表）。
 6. **用最少的內容把 AI 導到對的路。** 使用者不讀程式、只操作成品，所以假綠是最大的風險。
    - 硬性約束只放在產品上（lint、架構測試、打真實環境的測試），不檢查 AI 寫的中間文件。
@@ -32,11 +32,11 @@
 | 文件 | 位置 | 使用者審嗎 | 靠什麼把關 |
 | --- | --- | --- | --- |
 | 驗收 Gherkin、UI 雛形 | `specs/plans/NNN-<slug>/` | 每一輪審一次 | 使用者 |
-| 做到哪裡 `tasks.md` | `specs/plans/NNN-<slug>/` | 不審 | 只由 `/build` 的腳本改 |
+| 做到哪裡 `tasks.md` | `specs/plans/NNN-<slug>/` | 不審 | 只由 `/build-product` 的腳本改 |
 | 介面 Gherkin、`dsl.md` | `specs/truth/features/<端>/` | 不審 | 稽核腳本（每一句對到 DSL、規則的標題和審過的一樣）、另一個 Claude 審測試、測試 |
 | API 契約（OpenAPI） | `specs/truth/contracts/` | 只確認規格結構變更 | 契約 lint、從契約產生的程式、型別檢查 |
 | 資料模型（DBML） | `specs/truth/data/` | 只確認規格結構變更 | 測試會驗資料庫的狀態 |
-| 用了哪些技術 `techstack.md` | `specs/truth/` | 不審 | `init` 寫好之後不改 |
+| 用了哪些技術 `techstack.md` | `specs/truth/` | 不審 | `new-project` 寫好之後不改 |
 | 資安基線（Gherkin） | `specs/baseline/` | 不審 | 受保護，改之前要使用者同意 |
 
 - Gherkin 有兩種：**驗收 Gherkin** 給使用者審，不會執行；**介面 Gherkin** 是 AI 照它替每一端寫的，測試跑的是這一種。
@@ -52,11 +52,11 @@
 
 | 指令 | 做什麼 | 使用者要做的 |
 | --- | --- | --- |
-| `/specforge:init` | 建立產品專案，一個專案跑一次 | 回答名稱和技術，確認一次 |
-| `/specify` | 問清楚需求 → 驗收 Gherkin → 有畫面就畫 UI 雛形 | 回答問題，最後審一次 |
-| `/build` | 設計資料和 API → 介面 Gherkin 與 DSL → 一端一端做：測試先紅、另一個 Claude 審測試、寫程式 → 畫面和雛形比 → `just check` 全綠、commit、回報 | 開工時最多停 2 次，做完操作成品 |
+| `/new-project` | 建立產品專案，一個專案跑一次 | 回答名稱和技術，確認一次 |
+| `/discuss-requirements` | 問清楚需求 → 驗收 Gherkin → 有畫面就畫 UI 雛形 | 回答問題，最後審一次 |
+| `/build-product` | 設計資料和 API → 介面 Gherkin 與 DSL → 一端一端做：測試先紅、另一個 Claude 審測試、寫程式 → 畫面和雛形比 → `just check` 全綠、commit、回報 | 開工時最多停 2 次，做完操作成品 |
 
-### /specify
+### /discuss-requirements
 
 - 一輪最多 5 個故事。一個故事是一段使用者做得完、看得到結果的事。超過就先問這一輪做哪幾個，其他的寫進「不做」，留到下一輪。
 - 問到哪裡停由使用者決定，總題數不限。每次列出還可以問的題目和不問會怎麼做，使用者挑要問的，一次最多細問 3 題。AI 不自己說需求清楚了。
@@ -66,10 +66,10 @@
 - 技術、畫面和文字的細節由 AI 決定，審的時候列出來。
 - 缺技術：需求要用 `techstack.md` 沒有的技術時，不照單全收，停下來問使用者：改用現有的做，還是先加進 `stacks/`、再建新的專案。
 - 需求只寫在驗收 Gherkin，不另外寫規格檔，也不存使用者的原話：寫兩份就要改兩遍，使用者又只審一份。
-- UI 雛形只在 `/specify` 畫。每一輪都是完整的一份，沒改到的畫面也在，瀏覽器打開就能點。
-- 審完要改就直接回覆。可以了就開新對話用 `/build`，它只讀檔案，不需要前面的對話。
+- UI 雛形只在 `/discuss-requirements` 畫。每一輪都是完整的一份，沒改到的畫面也在，瀏覽器打開就能點。
+- 審完要改就直接回覆。可以了就開新對話用 `/build-product`，它只讀檔案，不需要前面的對話。
 
-### /build
+### /build-product
 
 - 起點：開工先把審過的規格存成 commit。這一輪改了什麼，一律用 git 和起點比，不手寫紀錄。
 - 順序：先把新的資料模型和契約接上程式（資料表、migration），再一端一端做，先 `core`。資料表沒做，測試編譯不過；web 的測試要打真的 core。
@@ -84,7 +84,7 @@
 
 API 和資料設計平常不給使用者審，靠測試把關。但新增資料表，和會動到舊資料或舊用法的改變，動手前要先給使用者確認白話摘要和實際的 diff。不然 AI 可能為了讓測試通過而改掉資料結構：測試全綠，模型卻是歪的。
 
-- 哪些要確認、哪些不用，清單只寫在 `skills/build/rules/structure-change.md`。改清單也要先問使用者。
+- 哪些要確認、哪些不用，清單只寫在 `skills/build-product/rules/structure-change.md`。改清單也要先問使用者。
 - 設計時發現驗收 Gherkin 沒寫、該由使用者決定的事，最多讓使用者停 2 次：
   1. 問一次：先標出來，不替使用者決定，也不找到一件就停一次。資料和 API 都設計完才一次問完，有幾件都列在同一則，不受「一次最多 3 題」限制。
   2. 確認一次：使用者回答的寫成規則、補進設計，和規格結構變更放在同一則給使用者確認。這些規則不另外再審。
@@ -94,33 +94,33 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
 
 | 情況 | 做法 |
 | --- | --- |
-| 審完、還沒 `/build`，想改 | 直接回覆或再打 `/specify`，修訂同一輪，再審一次，只看改了什麼 |
-| `/build` 途中，一般的技術問題 | 不停、不問，選最小、最容易改回來的做法，寫進完成報告 |
-| `/build` 途中，介面 Gherkin、DSL 或資料結構有問題 | 交回負責的 skill 改。不動使用者審過的驗收 Gherkin，也不在程式裡偷偷繞過 |
-| `/build` 途中，要改驗收 Gherkin 或雛形，或缺技術 | 停下來問使用者 → 改 → 給使用者看差異、確認 → 從受影響的那一步接著做。驗收 Gherkin 沒寫到的照「規格結構變更」 |
-| 成品和審過的不一樣 | 跟 `/build` 說。先補測試，讓它因為這件事變紅，再修程式。只是樣子和雛形不一樣的，照雛形改，不用先補測試 |
-| 成品和審過的一樣，但使用者不想要，或審過的沒提到 | 是改需求：`/build` 直接接到 `/specify`，開新的一輪。和成品的問題一起說的，先修成品再談 |
-| 做完後想改 | 再打 `/specify`，開新的一輪。`/build` 只做有變的部分，原本的測試要維持全綠 |
+| 審完、還沒 `/build-product`，想改 | 直接回覆或再打 `/discuss-requirements`，修訂同一輪，再審一次，只看改了什麼 |
+| `/build-product` 途中，一般的技術問題 | 不停、不問，選最小、最容易改回來的做法，寫進完成報告 |
+| `/build-product` 途中，介面 Gherkin、DSL 或資料結構有問題 | 交回負責的 skill 改。不動使用者審過的驗收 Gherkin，也不在程式裡偷偷繞過 |
+| `/build-product` 途中，要改驗收 Gherkin 或雛形，或缺技術 | 停下來問使用者 → 改 → 給使用者看差異、確認 → 從受影響的那一步接著做。驗收 Gherkin 沒寫到的照「規格結構變更」 |
+| 成品和審過的不一樣 | 跟 `/build-product` 說。先補測試，讓它因為這件事變紅，再修程式。只是樣子和雛形不一樣的，照雛形改，不用先補測試 |
+| 成品和審過的一樣，但使用者不想要，或審過的沒提到 | 是改需求：`/build-product` 直接接到 `/discuss-requirements`，開新的一輪。和成品的問題一起說的，先修成品再談 |
+| 做完後想改 | 再打 `/discuss-requirements`，開新的一輪。`/build-product` 只做有變的部分，原本的測試要維持全綠 |
 
-`/specify` 看最新一輪的 `tasks.md`：全部打勾就開新的一輪，不然就修訂同一輪。
+`/discuss-requirements` 看最新一輪的 `tasks.md`：全部打勾就開新的一輪，不然就修訂同一輪。
 
 ## skill
 
 - 一共 11 個，一個只負責一件事，要改那件事只動那一個：
-  - `init`、`specify`、`build`：使用者直接用的，在主對話執行，只有它們跟使用者說話。
-  - `specify` 叫的：`write-acceptance-gherkin`、`draw-prototype`。
-  - `build` 叫的：`design-data`、`design-api`、`write-interface-gherkin`、`write-tests`、`review-tests`、`write-code`。
-- 被叫的 8 個各在自己的新對話執行，看不到主對話，只靠檔案交接。發現沒說清楚的，標在檔案裡或寫進回報，由 `specify`、`build` 去問使用者。
-- 被叫的 8 個不出現在選單，description 也寫明只給別的 skill 叫：Claude 直接叫到它們，就會跳過使用者的審查。`init` 只能由使用者打指令；`specify`、`build` 可以由 Claude 自己啟用。
-- 寫法一律照 `skill-form-sop/`：主檔只寫步驟，規定做到那一步才載入。
-- 憲法是每個 skill 都要守的規定，只改 `skill-form-sop/rules/shared/constitution.md`，再原樣複製到 `shared-rules/` 和 `upgrade-stacks`。它和產品專案的 `.claude/constitution/` 是兩回事，那裡放的是專案規範。
+  - `new-project`、`discuss-requirements`、`build-product`：使用者直接用的，在主對話執行，只有它們跟使用者說話。
+  - `discuss-requirements` 叫的：`write-acceptance-rules`、`draw-prototype`。
+  - `build-product` 叫的：`design-database`、`design-api`、`write-test-scenarios`、`write-test-code`、`review-tests`、`write-product-code`。
+- 被叫的 8 個各在自己的新對話執行，看不到主對話，只靠檔案交接。發現沒說清楚的，標在檔案裡或寫進回報，由 `discuss-requirements`、`build-product` 去問使用者。
+- 被叫的 8 個不出現在選單，description 也寫明只給別的 skill 叫：Claude 直接叫到它們，就會跳過使用者的審查。`new-project` 只能由使用者打指令；`discuss-requirements`、`build-product` 可以由 Claude 自己啟用。
+- 寫法一律照 `write-skill/`：主檔只寫步驟，規定做到那一步才載入。
+- 憲法是每個 skill 都要守的規定，只改 `write-skill/rules/shared/constitution.md`，再原樣複製到 `shared-rules/` 和 `upgrade-stacks`。它和產品專案的 `.claude/constitution/` 是兩回事，那裡放的是專案規範。
 - `SKILL.md` 開頭的「摘要不算讀過檔案，從第一個 Phase 重新開始」不能拿掉：對話壓縮後，AI 會把摘要提到的檔案當成讀過了。
-- `tasks.md` 只由 `skills/build/scripts/tasks.ts` 改，AI 只判斷做好了沒、哪裡要重做：AI 自己改會漏掉要重做的測試。要做哪幾行、什麼順序，寫在 `skills/build/templates/tasks.md`。
+- `tasks.md` 只由 `skills/build-product/scripts/tasks.ts` 改，AI 只判斷做好了沒、哪裡要重做：AI 自己改會漏掉要重做的測試。要做哪幾行、什麼順序，寫在 `skills/build-product/templates/tasks.md`。
 - 每一行只告訴被叫的 skill 還沒做的，和使用者決定過的：連做完的也寫，它會再做一次。
 
 ## 驗證關卡
 
-產品專案裡，`/build` 一定要過的：
+產品專案裡，`/build-product` 一定要過的：
 
 1. 每個任務做完，跑相關的測試、型別檢查、編譯和 lint，沒過不能打勾。
 2. 測試先紅，而且是因為產品還沒做到才紅，才能寫程式。寫測試時看過就好；還沒寫過程式的 feature，動手前不再跑一次，因為那時什麼題目都會紅，抓不到假綠。
@@ -135,11 +135,11 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
 ## 架構與技術
 
 - 單一服務，VSA（Vertical Slice Architecture）。
-- 一個產品專案就是一個 git repo。放在別的 repo 的子資料夾時，`init` 不建，`/build` 停下來請使用者搬出去：改了什麼是用 git 比的，放在裡面會比錯，最後的 commit 也會存到那個 repo 的其他檔案。
+- 一個產品專案就是一個 git repo。放在別的 repo 的子資料夾時，`new-project` 不建，`/build-product` 停下來請使用者搬出去：改了什麼是用 git 比的，放在裡面會比錯，最後的 commit 也會存到那個 repo 的其他檔案。
 - 每個產品專案一定有 `core`：全部的業務邏輯、資料庫和契約。前端 `web`、`mobile` 可以複選，至少一個。
 - 技術：core 用 .NET（Minimal API）或 Hono（Node），web 用 Next.js，mobile 用 Expo／React Native。
 - 每一端各有自己的介面 Gherkin 與 DSL，寫法都一樣、不綁技術，只有執行它們的測試程式隨 stack 不同。
-- 換技術：規格是設計圖，stack 只是照圖實作。技術在 `init` 時選定，同一個專案裡不切換。要換，就拿同一份規格（`specs/truth/` 和最新的 UI 雛形）用新的 stack 重做，不做遷移工具。
+- 換技術：規格是設計圖，stack 只是照圖實作。技術在建立專案時選定，同一個專案裡不切換。要換，就拿同一份規格（`specs/truth/` 和最新的 UI 雛形）用新的 stack 重做，不做遷移工具。
 - 資料夾 `services/core`、`apps/web`、`apps/mobile`、`packages/*`、`specs/truth/` 不隨技術改變。
 - 契約 `specs/truth/contracts/openapi.yaml` 是端和端之間唯一的約定。傳的資料形狀一律從它產生，不手寫，也不放進 `packages/shared`。前端呼叫 core 只用產生的 client，lint 擋自己發請求的寫法。
 - web 沒有自己的 API：瀏覽器和 web 伺服器都直接呼叫 core，不寫 Server Actions 和 route handler。
@@ -155,21 +155,21 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
 
 ## stack 與版本
 
-- `stacks/` 就是選項的清單：照固定的格式加一個資料夾，`init` 就多一種可以選。只加進這個 repo，做法見 `docs/adding-a-stack.md`；不讀外部的資料夾，使用者也不在產品專案裡擴充。
+- `stacks/` 就是選項的清單：照固定的格式加一個資料夾，`new-project` 就多一種可以選。只加進這個 repo，做法見 `docs/adding-a-stack.md`；不讀外部的資料夾，使用者也不在產品專案裡擴充。
 - 每個專案都適用的放 `stacks/shared/`，語言的寫法放 `stacks/shared/languages/<語言>/`，其他的放 stack 自己的資料夾。兩個 stack 的規則很像也各寫各的，不硬抽成共用。
 - 同一端的不同 stack 不必行為一樣，只要都照契約和資安基線。前端會依賴的 core 行為，一律寫進契約或基線；不逐項比對兩個 core。
-- 模板寫精確的版號，就是上次實機驗證過的，`init` 照抄、不上網查。電腦要裝的工具只寫下限和允許的範圍。
+- 模板寫精確的版號，就是上次實機驗證過的，`new-project` 照抄、不上網查。電腦要裝的工具只寫下限和允許的範圍。
 - stack 規範不寫版本差異和語法：寫程式時用 Context7 查專案鎖定的版本。
-- `/build` 不改任何版本。只有新版才解決得了的問題，停下來提出。
+- `/build-product` 不改任何版本。只有新版才解決得了的問題，停下來提出。
 - 更新或加入技術只在使用者要求時做，由使用者在這個 repo 用 `upgrade-stacks`：小更新合成一題，可能不相容、換掉和加入的各自一題；只改 `stacks/`，再做實機驗證。其他時候 AI 不查、也不提新版本。
 - 查新版用現成的指令（`pnpm outdated`、`dotnet list package --outdated`），它們查不到的才自己寫。
-- 建好的產品專案不跟著更新：模板在 `init` 時複製進去就固定了，更新 plugin 只會拿到新的 skill。
+- 建好的產品專案不跟著更新：模板在建立專案時複製進去就固定了，更新 plugin 只會拿到新的 skill。
 
-## init
+## new-project
 
-- 固定的工作由 `skills/init/scripts/init.ts` 做，skill 只負責問使用者。
+- 固定的工作由 `skills/new-project/scripts/new-project.ts` 做，skill 只負責問使用者。
 - 先檢查放的地方（「架構與技術」）和電腦要裝的工具，有一項不行就停，告訴使用者怎麼處理。
 - 問專案名稱，和每一端用哪個 stack。選項列名稱和一句差別，寫明建好之後不能換，不推薦；只有一種的直接用。使用者說「你決定」，就再說一次差在哪裡，請使用者自己選。
 - 專案名稱變不出英文代號時由 AI 取一個，確認時可以換。
-- 全部檢查通過才寫 `techstack.md`，所以沒建好的專案不會被 `/specify`、`/build` 誤用。
-- 沒建好再跑一次：先清掉上次 `init` 產生的檔案和資料夾，從頭重來。後來放進那些資料夾的檔案也會一起刪，其他的不動。
+- 全部檢查通過才寫 `techstack.md`，所以沒建好的專案不會被 `/discuss-requirements`、`/build-product` 誤用。
+- 沒建好再跑一次：先清掉上次 `new-project` 產生的檔案和資料夾，從頭重來。後來放進那些資料夾的檔案也會一起刪，其他的不動。

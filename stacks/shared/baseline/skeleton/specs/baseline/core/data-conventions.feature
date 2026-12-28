@@ -1,7 +1,7 @@
 Feature: Data conventions
 
   Every table the migrations make keeps the data conventions (techstack.md 設計慣例), checked on the
-  migrated test database, so a table /build adds is checked once its migration exists. Every schema
+  migrated test database, so a table /build-product adds is checked once its migration exists. Every schema
   is checked but the database's own and the tests' probes (named *_probe); tables whose names start
   with "__" (the migration history) are not data, and a view is no table. The same sentences run on
   every core stack.

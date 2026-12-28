@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, describe, test } from 'node:test'
 
-const BUILD = join(import.meta.dirname, '..', 'skills', 'build')
+const BUILD = join(import.meta.dirname, '..', 'skills', 'build-product')
 const TASKS = join(BUILD, 'scripts', 'tasks.ts')
 const PLAN = 'specs/plans/001-todo'
 const ADD = `${PLAN}/acceptance/add-todo.feature`
@@ -114,7 +114,7 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     const output = await p.tasks('start', ['清單', '全部做完的'])
     assert.deepEqual(p.rows(), [...DESIGN, '畫面：清單', '畫面：全部做完的', LAST])
     assert.equal(p.start(), await p.git('rev-parse', '--short', 'HEAD'))
-    assert.match(output, /下一行：資料模型\n叫 specforge:design-data，附上：specs\/plans\/001-todo\/ 的「資料模型」/)
+    assert.match(output, /下一行：資料模型\n叫 specforge:design-database，附上：specs\/plans\/001-todo\/ 的「資料模型」/)
     assert.doesNotMatch(p.read(), /→|\{\{/)
   })
 

@@ -1,5 +1,6 @@
 // npm's version files. Every version is in the catalog of pnpm-workspace.yaml; package.json files
-// refer to it as "catalog:" (or to a workspace package as "workspace:*"), so a range there fails init.
+// refer to it as "catalog:" (or to a workspace package as "workspace:*"), so a range there fails
+// new-project.
 
 import { basename } from 'node:path'
 import type { PackageSource, Spec } from '../../registry.ts'

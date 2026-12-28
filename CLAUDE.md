@@ -1,6 +1,6 @@
 # specforge
 
-Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `init` 建立產品專案，之後只用 `/specify` 與 `/build`；AI 產出規格、程式碼與測試。這個 repo 是框架本身，不是產品專案：`just`、`/specify`、`/build` 都不在這裡跑。
+Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `new-project` 建立產品專案，之後只用 `/discuss-requirements` 與 `/build-product`；AI 產出規格、程式碼與測試。這個 repo 是框架本身，不是產品專案：`just`、`/discuss-requirements`、`/build-product` 都不在這裡跑。
 
 ## 開工
 
@@ -42,11 +42,11 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `init` �
 
 ## 用詞
 
-- 產品專案：使用者用 `init` 建出來的專案。
+- 產品專案：使用者用 `new-project` 建出來的專案。
 - 端：`core`（後端）、`web`（網頁）、`mobile`（手機 App）。
 - stack：一端用的一套技術，放在 `stacks/<端>/<id>/`，例如 `stacks/core/hono/`。
 - 模板：`stacks/` 裡會複製進產品專案的東西，分成骨架（`skeleton/` 的程式和設定）和 stack 規範（`rules/` 的寫法）。
-- 一輪：用 `/specify` 談一次需求，再用 `/build` 做完。檔案在產品專案的 `specs/plans/NNN-<slug>/`。
+- 一輪：用 `/discuss-requirements` 談一次需求，再用 `/build-product` 做完。檔案在產品專案的 `specs/plans/NNN-<slug>/`。
 - 紅和綠：測試或檢查沒通過和通過。假綠：產品做錯了，測試卻還是通過。
 - 規格結構變更：動手前要先給使用者確認的資料表和 API 改變（`docs/decisions.md`「規格結構變更」）。
 
@@ -57,7 +57,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `init` �
 - `agents/reader.md`：`review-tests` 用的 AI，只能讀檔案。
 - `stacks/`：模板和寫死的版本。結構和每個欄位的說明在 `stacks/registry.ts`。
 - `scripts/`：這個 repo 的靜態檢查，和實機驗證的 `real-run.ts`。
-- `skill-form-sop/`：建立、修改、重構 skill 一律照它做（維護者用，plugin 不載入）。`~/.claude/skills/skill-form-sop` 是連到這裡的資料夾連結，換電腦要重建。
+- `write-skill/`：建立、修改、重構 skill 一律照它做（維護者用，plugin 不載入）。`~/.claude/skills/write-skill` 是連到這裡的資料夾連結，換電腦要重建。
 - `.claude/skills/upgrade-stacks/`：更新或加入技術的 skill（維護者用，不隨 plugin 出貨）。
 
 ## 驗證
@@ -65,8 +65,8 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `init` �
 | 改了什麼 | 要通過什麼 |
 | --- | --- |
 | 程式、skill 或模板 | 靜態檢查：`node --test "scripts/*.test.ts"`，不用 Docker |
-| `stacks/` 或 `init.ts` | 再加實機驗證：`node scripts/real-run.ts`，每個 core 各建一個全新的產品專案，跑完全部檢查，再送固定的請求和契約比對。要網路、Docker 和 `just`；`--core <id>` 只跑一個 |
-| skill 的行為 | 再加它的 `evals/`，做法在 `skill-form-sop/SKILL.md`「測試」。不用 Docker |
+| `stacks/` 或 `new-project.ts` | 再加實機驗證：`node scripts/real-run.ts`，每個 core 各建一個全新的產品專案，跑完全部檢查，再送固定的請求和契約比對。要網路、Docker 和 `just`；`--core <id>` 只跑一個 |
+| skill 的行為 | 再加它的 `evals/`，做法在 `write-skill/SKILL.md`「測試」。不用 Docker |
 | 只有文件 | 不用跑測試，確認指到的檔案和章節都在 |
 
 ## 規則

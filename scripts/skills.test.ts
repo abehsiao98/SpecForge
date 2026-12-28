@@ -5,10 +5,10 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 const ROOT = join(import.meta.dirname, '..')
-const SOP = join(ROOT, 'skill-form-sop')
+const SOP = join(ROOT, 'write-skill')
 const SHARED = join(ROOT, 'shared-rules')
 const UPGRADE = join(ROOT, '.claude', 'skills', 'upgrade-stacks')
-const MENU = ['build', 'init', 'specify']
+const MENU = ['build-product', 'discuss-requirements', 'new-project']
 
 const skills = readdirSync(join(ROOT, 'skills')).map((name) => {
   const dir = join(ROOT, 'skills', name)
@@ -17,20 +17,20 @@ const skills = readdirSync(join(ROOT, 'skills')).map((name) => {
 const having = (line: string): string[] => skills.filter(({ text }) => text.includes(`\n${line}\n`)).map(({ name }) => name)
 
 // The format's own checker also sees that every rule, template and skill a step names is there.
-for (const { name, dir } of [...skills, { name: 'upgrade-stacks', dir: UPGRADE }, { name: 'skill-form-sop', dir: SOP }]) {
+for (const { name, dir } of [...skills, { name: 'upgrade-stacks', dir: UPGRADE }, { name: 'write-skill', dir: SOP }]) {
   test(`${name} keeps the skill format`, () => {
     const { status, stdout, stderr } = spawnSync(process.execPath, [join(SOP, 'scripts', 'check.ts'), dir], { encoding: 'utf8' })
     assert.equal(status, 0, stdout + stderr)
   })
 }
 
-test("the user's / menu has only init, specify and build; init builds a project, so only the user starts it", () => {
+test("the user's / menu has only new-project, discuss-requirements and build-product; new-project makes a project, so only the user starts it", () => {
   const others = skills.map(({ name }) => name).filter((name) => !MENU.includes(name))
   assert.deepEqual(having('user-invocable: false'), others)
-  assert.deepEqual(having('disable-model-invocation: true'), ['init'])
+  assert.deepEqual(having('disable-model-invocation: true'), ['new-project'])
 })
 
-test('every copy of the constitution is the one in skill-form-sop', () => {
+test('every copy of the constitution is the one in write-skill', () => {
   const law = join('rules', 'shared', 'constitution.md')
   for (const copy of [join(SHARED, 'constitution.md'), join(UPGRADE, law)]) {
     assert.equal(readFileSync(copy, 'utf8'), readFileSync(join(SOP, law), 'utf8'), copy)

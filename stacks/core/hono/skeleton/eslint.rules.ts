@@ -214,7 +214,7 @@ export default [
       },
     },
     rules: {
-      // `{{ from.element.captured.slice }}` is filled in by boundaries at lint time, not by init.
+      // `{{ from.element.captured.slice }}` is filled in by boundaries at lint time, not by new-project.
       'boundaries/dependencies': [
         'error',
         {

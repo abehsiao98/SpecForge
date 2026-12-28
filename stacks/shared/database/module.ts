@@ -17,7 +17,7 @@ export default {
     CATALOG: `pg: 8.23.1
 "@types/pg": 8.23.1`,
   },
-  // The report (tools/migration-report.ts, and the rules init writes for it from each core's
+  // The report (tools/migration-report.ts, and the rules new-project writes for it from each core's
   // migrations) is protected with the rest of tools/.
   protected: ['compose.yaml'],
   languages: ['typescript'],

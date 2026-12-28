@@ -46,7 +46,7 @@ services/core/
 │   │   │   ├── paging.ts                 # readPage：列表的一頁與總筆數，排序最後加主鍵
 │   │   │   ├── rows.ts                   # 每張表的 timestamps、會被 PUT 的表的 versioned（新增、更新時自動填）；updateVersioned
 │   │   │   └── schema/
-│   │   │       └── index.ts              # 一張表一個檔（由 /build 新增），這裡每張一行匯出
+│   │   │       └── index.ts              # 一張表一個檔（由 /build-product 新增），這裡每張一行匯出
 │   │   ├── http/
 │   │   │   ├── health.ts                 # /health、/health/ready（資料庫檢查，結果重用 1 秒）
 │   │   │   ├── problem.ts                # problemResponse／appErrorResponse／conflictResponse：ProblemDetails（型別取自 contracts）＋固定文字
@@ -71,7 +71,7 @@ services/core/
 │   │   ├── clock.steps.ts                # 「現在時間是 "yyyy-MM-dd HH:mm"」
 │   │   └── database.ts                   # schemaIsMigrated、postgresImage（讀 compose.yaml）、truncateAllTables
 │   ├── smoke/                            # 基線（specs/baseline/core）的步驟：資安、時鐘、資料慣例、時間與版本
-│   └── steps/                            # /build 的 step definitions
+│   └── steps/                            # /build-product 的 step definitions
 ├── drizzle/                              # migration（`just migration <名稱>` 產生；手改要使用者同意）
 ├── cucumber.json                         # default：truth features＋資安基線；focus：只跑命令列給的路徑
 ├── drizzle.config.ts
@@ -106,7 +106,7 @@ services/core/
 
   型別（`Item`、`ProblemDetails`…）以 `import type` 從 `@{{PROJECT_NAME}}/contracts` 取。
 - **資料庫結構只由 migration 建立**：改了 `src/infrastructure/db/schema/` 就跑 `just migration <名稱>`，產生 `drizzle/` 裡的 SQL，接著列出這次 migration 裡刪改資料或要先處理舊資料的寫法（只列出、不擋）。測試的 `BeforeAll` 先比對 schema 與最後一個 migration，有還沒產 migration 的變更就失敗，再套用 migration；開發環境啟動時（`server.ts`，`NODE_ENV=development`）也套用。測試的 PostgreSQL 映像讀 `compose.yaml`，和 `just dev` 同一版。drizzle-kit 分不出改名還是刪了再加時會停下來問；沒有終端機時只印錯誤、不寫檔，結束碼仍是 0。這種變更分兩次做（先刪、產 migration，再加、產 migration）；要保留資料的改名，請使用者在終端機執行 `just migration`。
-- **每個 scenario 一個新 app**：`Before` 先清空 public schema 的所有資料表（通用查詢，`/build` 加表不必補 TRUNCATE），再用 `createApp` 建新 app，以 `app.request()` 在程式內打 API。限流計數因此不跨 scenario 累積。`createApp` 把 `rows.ts` 填時間用的時鐘換成傳入的 `clock`，整個程序只有一個：step 裡另建 app 時傳 `this.clock`。
+- **每個 scenario 一個新 app**：`Before` 先清空 public schema 的所有資料表（通用查詢，`/build-product` 加表不必補 TRUNCATE），再用 `createApp` 建新 app，以 `app.request()` 在程式內打 API。限流計數因此不跨 scenario 累積。`createApp` 把 `rows.ts` 填時間用的時鐘換成傳入的 `clock`，整個程序只有一個：step 裡另建 app 時傳 `this.clock`。
 - **World**：step 透過 `this.app` 發請求、`this.db`（Drizzle）驗 DB 權威狀態、`this.response` 取最後一個回應。欄位型別含 `undefined`，先用 `assert.ok(…)`（`node:assert/strict`）確認再用。step 與 hook 寫成 `function (this: AppWorld) { … }`（typescript.md 的「函式、模組與非同步」）；step 檔放 `tests/steps/`。
 - **`NODE_ENV` 未設時等於 `development`**：dev 預設值（DB 連線字串、CORS origin）只供本機。部署必須設 `NODE_ENV=production` 與 `DATABASE_URL`（production 缺 `DATABASE_URL` 時啟動即失敗）；HSTS 也只在 production 送出。
 
@@ -154,7 +154,7 @@ services/core/
 - 資料庫連線池上限 10（`DATABASE_POOL_MAX`）、連線逾時 15 秒（`DATABASE_CONNECT_TIMEOUT_SECONDS`）、查詢逾時 30 秒（`DATABASE_QUERY_TIMEOUT_SECONDS`）：`infrastructure/db/client.ts`。
 - 只聽 `127.0.0.1`，讓區網上的手機連 dev server 時設 `HOST=0.0.0.0`：`config.ts`。
 
-### `/build` 產出時必須遵守
+### `/build-product` 產出時必須遵守
 
 - 每個 action 一個 `src/features/<Feature>/<Action>/route.ts`（auto-discovery，**禁止修改 `app.ts` 掛載路由**）。
 - 所有 request 輸入（body、path、query）都經 `validate()`，只讀 `c.req.valid(...)`（讀 `c.req.json()`、`param()`、`query()` 這類沒驗證的由 lint 擋）；schema 取自 `@{{PROJECT_NAME}}/contracts/zod`，直接用生成的，path／query 不自己轉型（引用 `zod` 由 lint 擋）。

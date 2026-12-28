@@ -7,8 +7,8 @@
 // - Every other <end>/<id>/ is a stack: stack.ts (a default-exported StackDefinition), skeleton/
 //   (copied to the stack's slot), an optional root/ (copied to the project root, for files a tool
 //   looks for there) and rules/ (norms that load for files in the slot).
-// Adding a stack, an area or a language adds a directory; nothing here, in init.ts or in the skills
-// changes.
+// Adding a stack, an area or a language adds a directory; nothing here, in new-project.ts or in the
+// skills changes.
 
 import { existsSync, readdirSync } from 'node:fs'
 import { join, matchesGlob } from 'node:path'
@@ -27,8 +27,8 @@ export type ToolSpec = {
 }
 
 // A command that must exit 0. With `count`, its output must also report at least one passing
-// scenario or test (group 1 of `pattern`): zero means nothing ran, which init treats as a failure.
-// `sample` is a summary line the runner prints; the tests check that `pattern` reads it.
+// scenario or test (group 1 of `pattern`): zero means nothing ran, which new-project treats as a
+// failure. `sample` is a summary line the runner prints; the tests check that `pattern` reads it.
 export type Check = {
   readonly run: string
   readonly count?: { readonly pattern: RegExp; readonly sample: string }
@@ -57,8 +57,9 @@ export type Migration = {
   readonly risks: readonly MigrationRisk[]
 }
 
-// One package ecosystem's version files. The stacks write exact versions and init copies them, so a
-// source only says which files it owns and finds any version in them still written as a range.
+// One package ecosystem's version files. The stacks write exact versions and new-project copies
+// them, so a source only says which files it owns and finds any version in them still written as a
+// range.
 export type PackageSource = {
   readonly holds: (path: string) => boolean
   // The dependencies written as a range, not an exact version. Read loosely: a line this does not
@@ -85,13 +86,14 @@ export type ModuleDefinition = {
   // starts with **/ also guards files that do not exist yet.
   readonly protected?: readonly string[]
   // Commands that add or upgrade packages, and so change the version list: Claude Code asks the user
-  // before it runs one. Written as Claude Code's Bash permission rules (* is any text); init writes
-  // each for the PowerShell tool too.
+  // before it runs one. Written as Claude Code's Bash permission rules (* is any text); new-project
+  // writes each for the PowerShell tool too.
   readonly packageCommands?: readonly string[]
   // Commands that write a protected file themselves, which no Edit rule covers: Claude Code asks the
   // user before it runs one too. Written as packageCommands are.
   readonly protectedCommands?: readonly string[]
-  // Build and test output any skeleton may hold locally, which init does not copy (see isIgnored).
+  // Build and test output any skeleton may hold locally, which new-project does not copy (see
+  // isIgnored).
   readonly ignore?: readonly string[]
   // The languages this module's own files are written in (folders of shared/languages/).
   readonly languages?: readonly string[]
@@ -106,10 +108,10 @@ export type StackDefinition = {
   // The languages of this stack's code (folders of shared/languages/), whose norms and settings the
   // project gets.
   readonly languages: readonly string[]
-  // Tools beyond the shared modules'. init checks every stack's at the start and stops if one is
+  // Tools beyond the shared modules'. new-project checks every stack's at the start and stops if one is
   // missing, whichever stack the user picks.
   readonly tools: readonly ToolSpec[]
-  // Environment for the commands init runs for this stack.
+  // Environment for the commands new-project runs for this stack.
   readonly env?: Readonly<Record<string, string>>
   // Kebab-case project names this skeleton cannot take, beyond the ends' own package names.
   readonly reservedNames?: readonly string[]
@@ -154,7 +156,7 @@ export type Module = ModuleDefinition & {
   readonly language: boolean
   readonly skeleton: string
   readonly rules: string
-  // techstack.template.md, which one area holds: init fills it in as specs/truth/techstack.md.
+  // techstack.template.md, which one area holds: new-project fills it in as specs/truth/techstack.md.
   readonly techstack?: string
 }
 

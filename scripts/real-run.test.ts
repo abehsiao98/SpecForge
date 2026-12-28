@@ -21,7 +21,7 @@ test('sharedLetters lists the cores whose first letter an earlier core has, igno
   assert.deepEqual(sharedLetters(['dotnet', 'hono', 'Deno', 'django']), ['Deno', 'django'])
 })
 
-test('commitMismatch lists committed files init did not write, and written files git does not hold', () => {
+test('commitMismatch lists committed files new-project did not write, and written files git does not hold', () => {
   assert.deepEqual(
     commitMismatch(['a.ts', 'pnpm-lock.yaml', 'tsconfig.tsbuildinfo'], ['a.ts', 'apps/web/.env.development']),
     { extra: ['tsconfig.tsbuildinfo'], missing: ['apps/web/.env.development'] },

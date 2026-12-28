@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
-import { renderMigrations } from '../skills/init/scripts/init.ts'
+import { renderMigrations } from '../skills/new-project/scripts/new-project.ts'
 import { loadShared, loadStacks } from '../stacks/registry.ts'
 import {
   isMigration,
@@ -12,7 +12,7 @@ import {
 
 const STACKS_DIR = join(import.meta.dirname, '..', 'stacks')
 
-// Each core's rules as init writes them to tools/migrations.json.
+// Each core's rules as new-project writes them to tools/migrations.json.
 const rulesOf = async (id: string): Promise<MigrationRules> => {
   const stacks = await loadStacks(STACKS_DIR, await loadShared(STACKS_DIR))
   const core = stacks.filter((s) => s.end === 'core' && s.id === id)

@@ -1,10 +1,10 @@
-// The maintainer's real run (not shipped in product projects): for every core, init builds a fresh
-// project (each other end takes its only stack) and runs every check, and its first commit must hold
-// exactly the files init wrote plus the lockfile. Then the probe (scripts/probe/) goes in with its
-// migration and a commit, the project's own `just check` must pass and leave git clean, and the
-// core that `just core-for-tests` starts must answer each of the probe's cases as the contract says.
-// Docker is cleared after each project, and only each core's newest project is kept. The templates
-// are sound when this is all green.
+// The maintainer's real run (not shipped in product projects): for every core, new-project builds a
+// fresh project (each other end takes its only stack) and runs every check, and its first commit
+// must hold exactly the files new-project wrote plus the lockfile. Then the probe (scripts/probe/)
+// goes in with its migration and a commit, the project's own `just check` must pass and leave git
+// clean, and the core that `just core-for-tests` starts must answer each of the probe's cases as
+// the contract says. Docker is cleared after each project, and only each core's newest project is
+// kept. The templates are sound when this is all green.
 //
 //   node scripts/real-run.ts [--core <id>]
 
@@ -13,15 +13,15 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assemble, deriveNames, filesUnder, fill, projectValues, STACKS, sourcesOf } from '../skills/init/scripts/init.ts'
+import { assemble, deriveNames, filesUnder, fill, projectValues, STACKS, sourcesOf } from '../skills/new-project/scripts/new-project.ts'
 import { loadShared, loadStacks, type Module, type Stack } from '../stacks/registry.ts'
 import { addProbe, limitOf, runProbe } from './probe/probe.ts'
 
-const INIT = fileURLToPath(new URL('../skills/init/scripts/init.ts', import.meta.url))
+const NEW_PROJECT = fileURLToPath(new URL('../skills/new-project/scripts/new-project.ts', import.meta.url))
 // Windows stops at 260 characters, and the deepest file in node_modules is already over 200 inside
 // the project: the projects go in a short directory under short names (d21, h16).
 const ROOT = join(tmpdir(), 'sfr')
-// Written by the install, not by init.
+// Written by the install, not by new-project.
 const LOCKFILE = 'pnpm-lock.yaml'
 // Where `just core-for-tests` serves (registry.ts, TestServer).
 const CORE = 'http://localhost:5100'
@@ -47,9 +47,9 @@ export const olderRuns = (entries: readonly string[], prefix: string, keep: stri
   return entries.filter((entry) => pattern.test(entry) && !kept.includes(entry.toLowerCase()))
 }
 
-// What the first commit holds beyond the files init wrote (a check's output that .gitignore misses
-// lands in every new project), and the files init wrote that it lacks (ignored by mistake, so a
-// clone would not have them).
+// What the first commit holds beyond the files new-project wrote (a check's output that .gitignore
+// misses lands in every new project), and the files new-project wrote that it lacks (ignored by
+// mistake, so a clone would not have them).
 export const commitMismatch = (
   tracked: readonly string[],
   written: readonly string[],
@@ -80,15 +80,16 @@ const failure = (step: string, output: string): string => {
   return step
 }
 
-// The files init wrote for this core, '/'-separated as git lists them: the same assembly init made.
+// The files new-project wrote for this core, '/'-separated as git lists them: the same assembly
+// new-project made.
 const writtenBy = (shared: readonly Module[], all: readonly Stack[], core: Stack, title: string, dir: string): readonly string[] => {
   const stacks = [core, ...all.filter((s) => s.end !== core.end)]
   const { verbatim, outputs } = assemble(shared, stacks, sourcesOf(shared, all), deriveNames(title), dir)
   return [...verbatim.map((c) => c.to), ...outputs.map((o) => o.path)].map((path) => relative(dir, path).replaceAll('\\', '/'))
 }
 
-// The core's probe files (stacks/core/<id>/probe/, laid out as its slot), filled in as init fills a
-// skeleton.
+// The core's probe files (stacks/core/<id>/probe/, laid out as its slot), filled in as new-project
+// fills a skeleton.
 const probeFiles = (core: Stack, title: string): readonly (readonly [string, string])[] => {
   const from = join(dirname(core.skeleton), 'probe')
   const values = projectValues(deriveNames(title))
@@ -142,18 +143,18 @@ const probeCore = async (dir: string, log: string): Promise<string | undefined> 
 // The step that failed, or undefined when all passed.
 const checks = async (shared: readonly Module[], all: readonly Stack[], core: Stack, dir: string, log: string): Promise<string | undefined> => {
   const title = `Real Run ${core.id}`
-  const init = run(`"${process.execPath}" "${INIT}" create "${title}" --core ${core.id} --dir "${dir}" 2>&1`, ROOT, log)
-  for (const line of linesOf(init.stdout).filter((l) => /^[✔⚠✘]/.test(l))) console.log(`  ${line}`)
-  if (!init.ok) return failure('init 失敗', init.stdout)
+  const created = run(`"${process.execPath}" "${NEW_PROJECT}" create "${title}" --core ${core.id} --dir "${dir}" 2>&1`, ROOT, log)
+  for (const line of linesOf(created.stdout).filter((l) => /^[✔⚠✘]/.test(l))) console.log(`  ${line}`)
+  if (!created.ok) return failure('new-project 失敗', created.stdout)
   const first = run('git status --porcelain', dir, log)
-  if (!first.ok || first.stdout.trim() !== '') return failure('init 之後 git 不乾淨', first.stdout)
+  if (!first.ok || first.stdout.trim() !== '') return failure('new-project 之後 git 不乾淨', first.stdout)
   const tracked = run('git ls-files', dir, log)
   const { extra, missing } = commitMismatch(linesOf(tracked.stdout), writtenBy(shared, all, core, title, dir))
   if (!tracked.ok || extra.length > 0 || missing.length > 0) {
     const listed = [...extra.map((path) => `多了 ${path}`), ...missing.map((path) => `少了 ${path}`)]
-    return failure('第一個 commit 和 init 寫的檔案對不上', listed.join('\n'))
+    return failure('第一個 commit 和 new-project 寫的檔案對不上', listed.join('\n'))
   }
-  console.log('  ✔ git 乾淨，第一個 commit 只有 init 寫的檔案與 lockfile')
+  console.log('  ✔ git 乾淨，第一個 commit 只有 new-project 寫的檔案與 lockfile')
   addProbe(dir, probeFiles(core, title))
   const migration = run('just migration AddProbeItems 2>&1', dir, log)
   if (!migration.ok) return failure('探測的 migration 失敗', migration.stdout)
@@ -193,7 +194,7 @@ const realRun = async (shared: readonly Module[], all: readonly Stack[], core: S
   const name = nextName(readdirSync(ROOT), core.id.slice(0, 1))
   const dir = join(ROOT, name)
   const log = join(ROOT, `${name}.log`)
-  // Made here, so the name is taken even when init stops before writing anything.
+  // Made here, so the name is taken even when new-project stops before writing anything.
   mkdirSync(dir)
   // Only the newest one is worth looking into; each holds a full install.
   for (const entry of olderRuns(readdirSync(ROOT), core.id.slice(0, 1), name)) {

@@ -1,6 +1,6 @@
 # specforge
 
-Claude-only BDD 框架（Claude Code plugin）。你只需要 `/specify` 與 `/build`，AI 會產出規格、程式碼與測試。
+Claude-only BDD 框架（Claude Code plugin）。你只需要 `/discuss-requirements` 與 `/build-product`，AI 會產出規格、程式碼與測試。
 
 ## 安裝
 
@@ -12,10 +12,10 @@ claude --plugin-dir C:\SpecForge --permission-mode auto
 
 ## 指令
 
-- `/specforge:init`：初始化專案骨架。`/init` 是 Claude Code 內建的，所以只有這個要加 `specforge:`。
-- `/specify`：產出或修訂規格。
-- `/build`：依規格產出程式碼與測試。
+- `/new-project`：建立產品專案，一個專案跑一次。
+- `/discuss-requirements`：產出或修訂規格。
+- `/build-product`：依規格產出程式碼與測試。
 
 ## 前置需求
 
-要裝 Node.js、pnpm、Docker Desktop（要先啟動）、Git、just，以及各 stack 的 SDK（例如 .NET SDK）。`/specforge:init` 一開始就會一次檢查全部，缺的或版本太舊的都會告訴你怎麼裝。
+要裝 Node.js、pnpm、Docker Desktop（要先啟動）、Git、just，以及各 stack 的 SDK（例如 .NET SDK）。`/new-project` 一開始就會一次檢查全部，缺的或版本太舊的都會告訴你怎麼裝。

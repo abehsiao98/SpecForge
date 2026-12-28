@@ -1,6 +1,6 @@
 # 技術堆疊：{{PROJECT_TITLE}}
 
-> 本檔由 `/specforge:init` 照 SpecForge 的 `stacks/` 寫好，之後不改。需求要用這裡沒有的技術時，`/specify` 會停下來問。
+> 本檔由 `/new-project` 照 SpecForge 的 `stacks/` 寫好，之後不改。需求要用這裡沒有的技術時，`/discuss-requirements` 會停下來問。
 
 ## 各端與測試
 
@@ -28,7 +28,7 @@
 
 ### 設計慣例（固定基線，設計 API 與資料時照這些走）
 
-以下做法每個系統都一樣、已寫進模板並由測試或 lint 把關；`/build` 設計 API 與資料時照這些走，不必再問，也不要另立一套。
+以下做法每個系統都一樣、已寫進模板並由測試或 lint 把關；`/build-product` 設計 API 與資料時照這些走，不必再問，也不要另立一套。
 
 - **命名**：資料庫一律 snake_case，和 DBML 一致。
 - **id／時間／日期**：id 用 UUID v7（應用層產生，DB 不設 default），契約 `format: uuid`。時間一律存 UTC，契約欄位 `format: date-time`、只收 `Z` 結尾；只有日期的值（到期日、生日）用日期型別、契約 `format: date`（TS 維持 `2026-01-31` 字串，不轉 Date）。

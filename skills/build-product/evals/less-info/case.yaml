@@ -1,0 +1,25 @@
+schema_version: "1.1"
+name: build-product-less-info
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    我試用了待辦清單，怎麼怪怪的？
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  max_turns: 40
+  timeout_seconds: 900
+graders:
+  - name: 有自己啟用
+    type: tool_used
+    tool: Skill
+    input_match: build-product
+  - name: 還沒問清楚就不改要做的事
+    type: regex
+    pattern: '- \[ \]'
+    match: not_contains
+    target: { source: file, path: specs/plans/001-todo-list/tasks.md }
+  - name: 過關條件
+    type: llm
+    criteria: |
+      PASS：回覆在問使用者哪裡怪，問到做了什麼或在哪個畫面，以及看到什麼或應該是什麼。
+      FAIL：沒問就自己猜一個問題，或說已經修好，或只說找不到問題。

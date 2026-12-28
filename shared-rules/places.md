@@ -2,11 +2,11 @@
 
 ## 長期的規格
 
-- `specs/truth/`：系統現在的樣子，每一種規格只有這一份，只有 `/build` 會改
+- `specs/truth/`：系統現在的樣子，每一種規格只有這一份，只有 `/build-product` 會改
 - `specs/truth/features/`：每一端的 Gherkin 和 `dsl.md`，放在「端/模組」底下
 - `specs/truth/contracts/`：API 契約
 - `specs/truth/data/`：資料模型
-- `specs/truth/techstack.md`：用了哪些技術，`/build` 也不改
+- `specs/truth/techstack.md`：用了哪些技術，`/build-product` 也不改
 
 ## 每一輪
 
@@ -21,7 +21,7 @@
 
 - `acceptance/`：使用者審的驗收 Gherkin，裡面的「待確認：」是使用者還沒回答的題目
 - `ui/`：雛形，每一份都有全部的畫面，最新的雛形是編號不超過這一輪、最大、有 `ui/` 的那一輪
-- `tasks.md`：做到哪裡，只有 `/build` 改，它叫的 skill 只讀
+- `tasks.md`：做到哪裡，只有 `/build-product` 改，它叫的 skill 只讀
 
 ## 專案規範
 

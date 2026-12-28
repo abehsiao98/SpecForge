@@ -1,6 +1,6 @@
 ---
 name: design-api
-description: 依審過的規則、雛形和資料模型設計或修改 API 契約，並重新產生契約的程式。別的 skill 叫它時使用。不用於使用者直接說的需求，那是 specify。
+description: 依審過的規則、雛形和資料模型設計或修改 API 契約，並重新產生契約的程式。別的 skill 叫它時使用。不用於使用者直接說的需求，那是 discuss-requirements。
 user-invocable: false
 context: fork
 background: false

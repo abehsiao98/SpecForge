@@ -64,7 +64,7 @@ services/core/
 │   │   │   ├── RowStamps.cs             # 存檔時從 TimeProvider 填 CreatedAt／UpdatedAt、Version 加一
 │   │   │   ├── RowWrites.cs             # ExpectVersion（更新帶版本）、ExecuteStampedUpdateAsync（一次更新多筆）
 │   │   │   ├── Paging.cs                # 列表的 limit／offset（契約的共用參數，ContractParameters 已檢查、補預設值）；ReadAsync 排序最後加 id，回 items 與 total
-│   │   │   ├── Configurations/          # IEntityTypeConfiguration<T>（由 /build 新增，自動登記）
+│   │   │   ├── Configurations/          # IEntityTypeConfiguration<T>（由 /build-product 新增，自動登記）
 │   │   │   ├── Entities/
 │   │   │   └── Migrations/              # `just migration <名稱>` 產生；手改要使用者同意
 │   │   ├── ErrorHandling/
@@ -160,7 +160,7 @@ public sealed class CreateItemEndpoint : IEndpointModule
 - **測試 DB**：`Tests/Hooks/ContainerHooks.cs` 在 `[BeforeTestRun]` 啟動一個 PostgreSQL container（映像讀專案根目錄的 `compose.yaml`，和 `just dev` 同一版），整個 test run 共用。`Tests/Fixtures/AppFactory.cs` 以 `ConfigureAppConfiguration` 注入 `ConnectionStrings:DefaultConnection`（in-memory collection），讓上面的 lambda 讀到 container 的連線字串。
 - **資料庫結構只由 migration 建立**：改了資料模型就跑 `just migration <名稱>`（`dotnet ef`，版本在專案根目錄的 `.config/dotnet-tools.json`），產生 `Api/Infrastructure/Data/Migrations/`，接著列出這次 migration 裡刪改資料或要先處理舊資料的寫法（只列出、不擋）。Development 環境啟動時自動套用（`Program.cs`），測試主機也是 Development。改了模型卻沒產 migration，EF Core 套用時會丟例外，測試全紅。名稱用 PascalCase（`AddItems`）：EF 拿它當類別名稱，`add-items`、`items` 會編譯失敗。產錯了用 `dotnet ef migrations remove --project services/core/Api`；只刪 migration 檔會留下已更新的 `AppDbContextModelSnapshot.cs`，下一個 migration 就少了這次的變更。
 - **步驟收送契約型別用 `ContractJson.Options`**（`PostAsJsonAsync(path, body, ContractJson.Options)`、`ReadFromJsonAsync<T>(ContractJson.Options)`）：預設的 JSON 設定把列舉寫成 C# 名稱、時間帶 `+00:00`，伺服器照契約回 400。
-- **每個 scenario 前清空資料**：`Tests/Hooks/ScenarioHooks.cs` 在 `[BeforeScenario]` 清空 public schema 的所有資料表（`__EFMigrationsHistory` 除外），`/build` 加表不必補。測試 hooks 豁免 Raw SQL 禁令（security.md G-7）。
+- **每個 scenario 前清空資料**：`Tests/Hooks/ScenarioHooks.cs` 在 `[BeforeScenario]` 清空 public schema 的所有資料表（`__EFMigrationsHistory` 除外），`/build-product` 加表不必補。測試 hooks 豁免 Raw SQL 禁令（security.md G-7）。
 
 #### 聚焦執行（`dotnet test --filter`）
 
@@ -208,7 +208,7 @@ public sealed class AppValidationException(IReadOnlyDictionary<string, string[]>
 | `NotFoundException` | 404 |
 | `ConflictException` | 409 |
 | `AppValidationException` | 400，`errors` 是它的欄位訊息 |
-| 資料庫的唯一鍵、外鍵衝突；`DbUpdateConcurrencyException` | 409（固定文字；唯一鍵要指出欄位見「`/build` 產出時必須遵守」） |
+| 資料庫的唯一鍵、外鍵衝突；`DbUpdateConcurrencyException` | 409（固定文字；唯一鍵要指出欄位見「`/build-product` 產出時必須遵守」） |
 | 其他 | 500（固定文字；例外進 log） |
 
 Handler 不 `catch` 資料庫的例外：交給全域處理器。
@@ -235,7 +235,7 @@ Handler 不 `catch` 資料庫的例外：交給全域處理器。
 - **單筆用 `FirstOrDefaultAsync(x => x.Id == id, ct)`**，不用 `FindAsync`：預設 NoTracking 下它讀到的資料也不追蹤，改了不會存。
 - **CancellationToken 必傳**：所有 EF Core async 方法。
 - **禁止 Raw SQL**：`BannedSymbols.txt` 禁掉（測試 hooks 豁免）。
-- **Entity Configuration**：`IEntityTypeConfiguration<T>` 自動登記；表名、固定欄位、更新與刪除的寫法見「`/build` 產出時必須遵守」。
+- **Entity Configuration**：`IEntityTypeConfiguration<T>` 自動登記；表名、固定欄位、更新與刪除的寫法見「`/build-product` 產出時必須遵守」。
 - **主鍵**：`Guid.CreateVersion7()` 於應用層產生，對應 PostgreSQL `uuid`。
 
 ---
@@ -257,7 +257,7 @@ Handler 不 `catch` 資料庫的例外：交給全域處理器。
 - `/health`、`/health/ready`：`Program.cs`、`Infrastructure/Observability/ReadinessCheck.cs`。
 - CORS 白名單（`CORS_ORIGIN`）、body 上限 1MB（`BODY_LIMIT_BYTES`）、全域限流每秒 100（`RATE_LIMIT_PER_SECOND`）、每個請求逾時 30 秒（`REQUEST_TIMEOUT_SECONDS`）：`Program.cs`。資料庫的逾時與連線池在部署時從連線字串調（`Timeout`、`Command Timeout`、`Maximum Pool Size`）。
 
-### `/build` 產出時必須遵守
+### `/build-product` 產出時必須遵守
 
 - 每個 endpoint 實作 `IEndpointModule`（auto-discovery，**不為了註冊服務或掛載路由修改 Program.cs**）
 - 設定從注入的 `IOptions<AppSettings>` 拿，不讀 `IConfiguration` 或環境變數（build 與架構測試擋）。

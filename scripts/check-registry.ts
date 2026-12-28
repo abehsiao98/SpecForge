@@ -2,19 +2,19 @@ import { readFileSync } from 'node:fs'
 import { join, matchesGlob, relative } from 'node:path'
 import { loadShared, loadStacks, type Module, modulesFor, type Stack } from '../stacks/registry.ts'
 import { catalogSpecs, manifestSpecs, npm } from '../stacks/shared/project/npm.ts'
-import { assemble, deriveNames, filesUnder, sourcesOf } from '../skills/init/scripts/init.ts'
+import { assemble, deriveNames, filesUnder, sourcesOf } from '../skills/new-project/scripts/new-project.ts'
 
-// What init cannot see when it builds one project from the stacks/ tree:
+// What new-project cannot see when it builds one project from the stacks/ tree:
 // - the baseline features live only in shared/, one directory per end, and no stack ships its own;
 // - every npm dependency is written "catalog:" or "workspace:", and each catalog name has one entry,
 //   in the CATALOG fill of the shared module or the stack that uses it; a manifest names only what
 //   every project it lands in has;
 // - every protected glob names at least one file, but one that starts with **/ and so also guards
-//   files that do not exist yet: a module's a file of some project init builds, a stack's a skeleton
-//   file (one that starts with / a file of the stack's root/);
+//   files that do not exist yet: a module's a file of some project new-project builds, a stack's a
+//   skeleton file (one that starts with / a file of the stack's root/);
 // - no project, whichever stack it takes for each end, gets two files on one path;
 // - norms carry no links to other norms, the modules' say where they load and the stacks' leave
-//   that to init; every language and every stack has some.
+//   that to new-project; every language and every stack has some.
 
 // Every choice of one stack per end.
 const everyProject = (stacks: readonly Stack[]): Stack[][] => {
@@ -174,7 +174,7 @@ export const validateStacks = async (stacksDir: string): Promise<string[]> => {
       if (/\]\([^)]*\.md\b/.test(text)) problems.push(`${owner}: rules/${path} links to another file; name it instead`)
       const hasPaths = /^---\npaths:\n/.test(text)
       if (frontmatter && !hasPaths) problems.push(`${owner}: rules/${path} needs a paths: frontmatter`)
-      if (!frontmatter && text.startsWith('---\n')) problems.push(`${owner}: rules/${path} has frontmatter; init adds paths: from the slot`)
+      if (!frontmatter && text.startsWith('---\n')) problems.push(`${owner}: rules/${path} has frontmatter; new-project adds paths: from the slot`)
     }
   }
   return problems

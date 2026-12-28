@@ -1,8 +1,8 @@
 // real-run's fixed probe: a contract that keeps the conventions, what each core
 // must refuse and accept, and what it must answer. The contract and the cases are written once, here.
-// Each core's stack module holds only the table and endpoints that serve them, written as /build
-// writes a feature (stacks/core/<id>/probe/, laid out as the stack's slot); no product project gets
-// them.
+// Each core's stack module holds only the table and endpoints that serve them, written as
+// /build-product writes a feature (stacks/core/<id>/probe/, laid out as the stack's slot); no
+// product project gets them.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -32,8 +32,8 @@ const write = (path: string, text: string): void => {
   writeFileSync(path, text)
 }
 
-// Adds the probe to a project init made: the contract's parts, and the core's files (filled in as
-// init fills a skeleton) under its slot.
+// Adds the probe to a project new-project made: the contract's parts, and the core's files (filled
+// in as new-project fills a skeleton) under its slot.
 export const addProbe = (dir: string, files: readonly (readonly [path: string, text: string])[]): void => {
   const schemas = readFileSync(join(import.meta.dirname, SCHEMAS), 'utf8')
   write(join(dir, CONTRACTS, GROUP), readFileSync(join(import.meta.dirname, GROUP), 'utf8'))
