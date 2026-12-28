@@ -142,14 +142,14 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
 - 換技術：規格是設計圖，stack 只是照圖實作。技術在建立專案時選定，同一個專案裡不切換。要換，就拿同一份規格（`specs/truth/` 和最新的 UI 雛形）用新的 stack 重做，不做遷移工具。
 - 資料夾 `services/core`、`apps/web`、`apps/mobile`、`packages/*`、`specs/truth/` 不隨技術改變。
 - 契約 `specs/truth/contracts/openapi.yaml` 是端和端之間唯一的約定。傳的資料形狀一律從它產生，不手寫，也不放進 `packages/shared`。前端呼叫 core 只用產生的 client，lint 擋自己發請求的寫法。
-- web 沒有自己的 API：瀏覽器和 web 伺服器都直接呼叫 core，不寫 Server Actions 和 route handler。
+- 做 BFF 之前，web 沒有自己的 API：瀏覽器和 web 伺服器都直接呼叫 core，不寫 Server Actions 和 route handler。做了之後，route handler 只給 BFF 用，Server Actions 一樣不寫。
 - 每個系統都一樣的設計慣例（PostgreSQL、UUID v7、ProblemDetails、分頁、時間等），寫在 `stacks/shared/project/techstack.template.md`。
 - 測試打真的環境：core 用真的 PostgreSQL，web 打真的 core，不假造回應。
 - .NET 的 API 不開 `InvariantGlobalization`：測試讀 zh-TW 的 feature 要文化資料，正式程式和測試的設定不同的話，測試是綠的、上線才壞。
 - 登入：
   - 模板只預留 core 驗 JWT：只驗章、不自己發 token，測試用對稱的 dev key 簽假的；401／403 有固定的出口。角色與權限做到時再定。
   - 真正的登入優先用外部的登入服務，用哪一家由使用者用 `upgrade-stacks` 決定。core 只用現成的函式庫驗 token、做業務上的授權，不存密碼、不自己寫加密。有成本或資料落地的需求，才改用成熟的自架方案。
-  - BFF（web 或 mobile 自己的一層薄伺服器）是可選的，現在沒有：只做轉接、登入 session 和彙整呼叫，不放業務規則、不碰資料庫、不算一個端。要不要加，做真正的登入時一起定。
+  - web 會有 BFF（web 自己的一層薄伺服器），和真正的登入一起做，在那之前不加：只做轉接、登入 session 和彙整呼叫，不放業務規則、不碰資料庫、不算一個端。mobile 要不要也有，到時一起定。
 - 腳本一律 TypeScript，由 Node 直接執行、不建置。唯一的例外是 ESLint 設定那一行 `.mjs` 轉接：改成 `.ts` 就得多裝 `jiti` 或開實驗旗標。
 - TypeScript 用 Biome 排版、ESLint 管架構，兩套都留。
 

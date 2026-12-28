@@ -18,23 +18,33 @@
 | 順序 | 做什麼 | 誰做 | 做完的標準 |
 | --- | --- | --- | --- |
 | 1 | 重跑測試 | AI。實機驗證要 Docker 和 `just` | 每一句測試都連過 3 次，兩個 core 的實機驗證都通過 |
-| 2 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-sandbox` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
-| 3 | 驗證換技術 | AI，很吃額度，開始前先問使用者 | 同一份規格換另一個 core 重做，做到全綠 |
-| 4 | 重新設計 `stacks/` 的格式 | 先和使用者討論，再由 AI 做 | 兩個 core 的實機驗證都通過 |
+| 2 | 改 skill | AI | 靜態檢查通過，受影響的每一句測試都連過 3 次 |
+| 3 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-sandbox` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
+| 4 | 驗證換技術 | AI，很吃額度，開始前先問使用者 | 同一份規格換另一個 core 重做，做到全綠 |
 | 5 | 模板收尾（G） | AI | 每一件都通過實機驗證 |
 | 6 | 更新技術（H） | AI，每一項由使用者決定 | 兩個 core 的實機驗證都通過 |
 | 7 | mobile | AI | 符合 `docs/adding-a-stack.md` 的「合格條件」 |
+| 8 | 重新設計 `stacks/` 的格式 | 先和使用者討論，再由 AI 做 | 兩個 core 的實機驗證都通過 |
 
 為什麼這樣排：
-- 重新設計格式之前，每一項都不改 `stacks/`：試跑出問題時，才分得出是 skill 還是模板的錯。
-- 格式排在模板收尾、更新技術和 mobile 前面：那三項都要往 `stacks/` 加東西，先定格式才不用搬兩次。使用者說格式延後討論，做到這一項再問。
+- 模板收尾之前，每一項都不改 `stacks/`：試跑出問題時，才分得出是 skill 還是模板的錯。
 - 更新技術排在模板收尾後面：收尾會加套件，一次更新完。
+- 重新設計格式排最後，是使用者決定的。代價是模板收尾、更新技術和 mobile 加進 `stacks/` 的東西，到時要再搬一次。
 - 部署沒有排進來：第一個系統要上線前才做（「待決定」）。
 
 ## 重跑測試
 
 - `skills/discuss-requirements/evals/` 的 8 句和 `skills/build-product/evals/` 的 4 句：各跑 3 次，都要過。只讀寫檔案，不用 Docker。
 - `node scripts/real-run.ts`：兩個 core 都要通過。電腦上沒有 Docker 或 `just`，就先告訴使用者，不跳到下一項。
+
+## 改 skill
+
+使用者 2026-12-28 選的兩件：
+
+- **修成品後，畫面再和雛形比**：`skills/build-product/rules/wrong-product.md`「要重做哪幾行」，規則沒做到的那一種，加上那個 feature 的畫面。現在只重做測試和那個 feature，畫面跑掉了不會有東西發現。
+- **雛形的假資料要夠多**：`skills/draw-prototype/rules/prototype.md` 加一條，清單比一個畫面長，有字數上限的欄位有一筆剛好到上限。第一輪的雛形只有 5 筆，審的時候看不出清單很長時提示會跑到畫面外。
+
+受影響的測試：`skills/build-product/evals/` 的 4 句，和 `skills/discuss-requirements/evals/` 裡會畫雛形的 `normal`、`next-round`、`revise`。
 
 ## 第二輪試跑（E）
 
@@ -68,15 +78,6 @@
 2. 建一個 core 選另一種的新專案（試跑用 .NET 就選 Hono），放進第二輪做完的規格，跑 `/build-product` 做到全綠。
 3. 規格缺了什麼就補。
 
-## 重新設計 `stacks/` 的格式
-
-使用者要的是：照固定的格式填，就能新增一種技術（原文在 `intent.md`「技術只是照設計圖實作」）。格式長什麼樣子還沒討論，先和使用者談。這一項只換 `stacks/` 的寫法，產品專案拿到的東西不變；`docs/adding-a-stack.md` 跟著重寫。
-
-一起決定：
-
-- `new-project` 現在檢查每一個 stack 的工具，沒選到的也要裝。要不要改成只檢查選到的。
-- 產品專案自己的規範要不要換地方放（「待決定」）。
-
 ## 模板收尾（G）
 
 每一件都照這樣做：改 `stacks/` → 靜態檢查和實機驗證通過 → 派 subagent 審查 → commit、push。照這個順序：
@@ -85,14 +86,14 @@
 2. F3：單獨改、單獨審。
 3. F9、F12、F22：.NET 的檢查和錯誤訊息。
 4. F5、F8、F20、F21、F31：web 的測試太慢、太常停，和暫存的檔案。
-5. 登入預留：照 `decisions.md`「架構與技術」的登入，只做 core 的部分。.NET 加 `Microsoft.AspNetCore.Authentication.JwtBearer`。endpoint 若預設要登入，實機驗證送的請求也要帶測試用的 token。`stacks/` 裡寫著 no auth 的 4 個檔案，一起改成只預留驗 token、還沒有登入，`/discuss-requirements` 才會繼續把登入當成缺的技術。
+5. 登入預留：照 `decisions.md`「架構與技術」的登入，只做 core 的部分。.NET 加 `Microsoft.AspNetCore.Authentication.JwtBearer`。endpoint 若預設要登入，實機驗證送的請求也要帶測試用的 token。`stacks/` 裡寫著 no auth 的 4 個檔案，一起改成只預留驗 token、還沒有登入，`/discuss-requirements` 才會繼續把登入當成缺的技術。`techstack.template.md` 的 BFF 那一行也只留 web。
 6. web 的固定做法（見「web 的固定做法」）：加 `@tanstack/react-form`。要用到登入的 401／403，所以排最後。
 
 登入預留和 web 的固定做法要加的套件，使用者同意了；做的時候發現用不到就不加，並告訴使用者。
 
 ### web 的固定做法
 
-- **錯誤頁和載入中**：`error.tsx`、`global-error.tsx`、`not-found.tsx` 和共用的載入中畫面。錯誤畫面顯示錯誤編號：core 回的錯用 `traceId`，web 自己的錯用 Next 的 `digest`，連不上 core 時沒有編號。web 的測試遇到未處理的例外或 hydration 錯誤，直接算失敗。
+- **錯誤頁和載入中**：`error.tsx`、`global-error.tsx`、`not-found.tsx` 和共用的載入中畫面。錯誤畫面顯示錯誤編號：core 回的錯用 `traceId`，web 自己的錯用 Next 的 `digest`，連不上 core 時沒有編號。web 的測試遇到未處理的例外或 hydration 錯誤，直接算失敗。web 的基線加一條「連不上 core 時看得到提示」：用 Playwright 讓瀏覽器斷線，不假造 core 的回應。
 - **取資料一律經 TanStack Query**，設定由 hey-api 從契約產生。
   - 不用登入就看得到的頁面：伺服器先取一次，HTML 帶著內容送出，再由瀏覽器接手。之後做 SEO，只要由 `/build-product` 補各頁的 `title`、描述和 `sitemap`。
   - 伺服器先取的頁面一律在請求時才產生（Next 的 `connection()`），`next build` 才不會去打 core。取到 404 就回真的 404 頁；其他失敗由瀏覽器再取一次，因為 Next 在正式環境會藏起伺服器端的錯誤細節。
@@ -122,18 +123,25 @@
 - 照 `docs/adding-a-stack.md` 加 Expo／React Native。先選測試工具（「待決定」）。
 - 自動測試要模擬器，真的手機由使用者手動試。
 - `new-project` 加一題「要哪幾個前端」，可以複選。現在是每一端都建出來。
+- `new-project` 現在檢查每一個 stack 的工具，沒選到的也要裝。加了 mobile，只做網頁的人也得裝手機的工具，所以先問使用者要不要改成只檢查選到的。
+
+## 重新設計 `stacks/` 的格式
+
+使用者要的是：照固定的格式填，就能新增一種技術（原文在 `intent.md`「技術只是照設計圖實作」）。格式長什麼樣子還沒討論，先和使用者談。這一項只換 `stacks/` 的寫法，產品專案拿到的東西不變；`docs/adding-a-stack.md` 跟著重寫。
+
+產品專案自己的規範要不要換地方放（「待決定」），這時一起決定。
 
 ## 待決定
 
 | 要決定什麼 | 現在 | 什麼時候決定 |
 | --- | --- | --- |
-| 怎麼抓假綠 | 只有兩道：新寫的題目要先紅，另一個 Claude 讀過測試。程式變綠之後，沒有實際證明產品做錯時測試會紅；稽核腳本也只比規則的標題，例子漏掉或數字寫錯，要靠讀的才看得出來。使用者可能用基因演算法做 | 使用者提出時 |
+| 怎麼抓假綠 | 只有兩道：新寫的題目要先紅，另一個 Claude 讀過測試。程式變綠之後，沒有實際證明產品做錯時測試會紅；稽核腳本也只比規則的標題，例子漏掉或數字寫錯，要靠讀的才看得出來。使用者可能用基因演算法做。另一種做法是例子的標題也讓腳本比：抓得到整個漏掉的，抓不到數字寫錯 | 使用者提出時 |
 | 驗收 Gherkin 要不要長期保留、能執行 | 留在每一輪的資料夾，做完不再維護 | 第二輪試跑後 |
 | 程式要不要另外派 AI 審 | 不做，由寫程式的同一個 Claude 整理，可能有盲點。第一輪的程式看不出需要 | 第二輪試跑後 |
 | skill 要不要各自限制工具、換便宜的模型 | 只有 `review-tests` 限制只能讀檔案。第一輪 8 個被叫的 skill 跑了 132 分鐘，95 分在等指令和等使用者同意，換模型不會快多少 | 第二輪試跑後 |
 | 產品專案自己的規範放哪裡 | `.claude/constitution/`：每個 skill 都要多一步去讀，沒有規範時也會讀到空的說明。改放 `.claude/rules/` 的話，Claude Code 會自動載入 | 重新設計 `stacks/` 的格式時 |
 | mobile 用什麼測試工具 | 還沒選 | 做 mobile 時 |
-| 真正的登入，和 web 要不要加 BFF | `decisions.md`「架構與技術」 | 第一個要登入的系統，或使用者提出時 |
+| 真正的登入，和 mobile 要不要加 BFF | `decisions.md`「架構與技術」 | 第一個要登入的系統，或使用者提出時 |
 | 建好的產品專案怎麼升級，或拿到後來加的技術 | 拿不到。可能的做法：照新版本改程式、跑 `just check`；或照換技術的方式，拿同一份規格重做 | 第一次真的需要時 |
 | 怎麼發布 | 只用 `claude --plugin-dir`。走本機 marketplace 還是 git，還沒定 | 試跑都過、要正式使用時 |
 | 部署 | 見「部署要一起定的」 | 第一個系統上線前 |
