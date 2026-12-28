@@ -8,8 +8,8 @@
 // uses), the chosen skeletons and their norms, fills in the project names and the exact versions the
 // modules and the stacks pin, writes the justfile recipes, techstack.md, PREREQUISITES.md,
 // .claude/settings.json and the migration report's rules (tools/migrations.json), installs, runs every check and, in a directory that was
-// not a git repository yet, makes the first commit. A create after one that did not finish starts
-// over. What differs between stacks or ecosystems comes from stacks/ (see stacks/registry.ts).
+// not a git repository yet, makes the first commit. A directory inside someone else's repository is
+// refused, by `probe` as well. A create after one that did not finish starts over. What differs between stacks or ecosystems comes from stacks/ (see stacks/registry.ts).
 
 import { spawnSync } from 'node:child_process'
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -95,6 +95,7 @@ const reservedNames = (stacks: readonly Stack[]): readonly string[] => [
 
 // init needs the tools of every stack, chosen or not, so a missing one stops it before the user picks.
 const probe = (modules: readonly Module[], stacks: readonly Stack[]): void => {
+  refuseOuterRepo(process.cwd())
   const tools = toolsOf(modules, stacks).map(checkTool)
   const ends = endsOf(stacks).map((end) => ({
     end,
@@ -405,6 +406,23 @@ const verify = (check: Check, cwd: string, env?: Env): string => {
   return `${check.run}：${passed} 個通過`
 }
 
+// The repository this directory is only a part of: undefined at the top of one and outside any.
+const outerRepo = (directory: string): string | undefined => {
+  let there = directory
+  while (!existsSync(there) && dirname(there) !== there) there = dirname(there)
+  const { status, stdout } = spawnSync('git', ['rev-parse', '--show-toplevel', '--show-prefix'], { cwd: there, encoding: 'utf8' })
+  if (status !== 0) return undefined
+  const [top, prefix] = stdout.split(/\r?\n/)
+  return there === directory && prefix === '' ? undefined : top
+}
+
+// A project has a repository of its own: /build reads from git what changed, and commits whatever
+// the repository holds.
+const refuseOuterRepo = (directory: string): void => {
+  const top = outerRepo(directory)
+  if (top !== undefined) fail(`${directory} 在別的 git repo 裡：${top}。一個產品專案要有自己的 repo，請到外面開一個空的資料夾，在那裡重新執行`)
+}
+
 const isGitRepo = (cwd: string): boolean =>
   spawnSync('git rev-parse --is-inside-work-tree', { cwd, shell: true }).status === 0
 
@@ -413,7 +431,7 @@ const isGitRepo = (cwd: string): boolean =>
 // leaves no repository behind to make the next run skip the commit. The project is finished by then:
 // a commit that fails is for the user to fix, not a failed run.
 const initGit = (cwd: string): string => {
-  if (isGitRepo(cwd)) return '✔ 目錄原本就在 git repo 裡，未自動 commit'
+  if (isGitRepo(cwd)) return '✔ 這個資料夾原本就有自己的 git repo，未自動 commit'
   const commands = ['git init', 'git add -A', 'git commit -m "chore: initialize project with specforge"']
   for (const command of commands) {
     const { status, stderr } = spawnSync(command, { cwd, shell: true, encoding: 'utf8' })
@@ -515,6 +533,7 @@ const create = (shared: readonly Module[], all: readonly Stack[], title: string,
   const modules = modulesFor(shared, stacks)
   const names = deriveNames(title, options.get('name'), reservedNames(all))
   const target = resolve(options.get('dir') ?? '.')
+  refuseOuterRepo(target)
   const sources = sourcesOf(shared, all)
   const { verbatim, outputs } = assemble(shared, stacks, sources, names, target)
 

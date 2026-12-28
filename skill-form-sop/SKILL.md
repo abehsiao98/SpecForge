@@ -98,10 +98,10 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP，也能
    - [EDIT] [REQUIREMENTS]：加上使用者的答案
    - [EDIT] [DESIGN]：把使用者的答案改進對應的步驟和規定
    - [GOTO]「問到完整」
-5. [CONFIRM] [DESIGN]：列出每個 skill 的 Phase、會動到的檔案、每一條規定和出處、合併或改寫或刪掉的舊規則、以後可能的修改各動哪裡、AI 決定的做法、每一句測試、測試最多花多少
+5. [CONFIRM] [DESIGN]：列出每個 skill 的 Phase、會動到的檔案、每一條規定和出處、合併或改寫或刪掉的舊規則、以後可能的修改各動哪裡、AI 決定的做法、每一句測試
 6. [IF] 使用者要改：
    - [GOTO]「設計流程」
-7. [EDIT] [DESIGN]：最上面加一行「使用者同意了」和測試最多花多少
+7. [EDIT] [DESIGN]：最上面加一行「使用者同意了」
 8. [GOTO]「寫成檔案」
 
 ## Phase 7 寫成檔案
@@ -140,20 +140,18 @@ description: 建立、修改或重構 skill，寫成固定格式的 SOP，也能
    - [WRITE] `{{skill_path}}/evals/{{test_name}}/case.yaml`：[DESIGN] 的每一句測試，照範本填
 3. [IF] 測試寫錯，或和改過的 skill 對不上：
    - [EDIT] `{{skill_path}}/evals/`：只改這次有問題的地方
-4. [IF] 使用者還沒同意花費，或同意的已經用完：
-   - [CONFIRM] 測試的花費：跑幾次對話、最多花多少
-5. [RUN] `claude plugin eval "{{test_root}}" --case "{{skill_name}}-*" --scaffold --ablation {{ablation}} --runs 3 -j 6 --model sonnet --allow-tools Write Edit --max-cost-usd {{budget_left}} --trust-plugin --no-publish --output-dir "skill-temp/{{job_name}}/results/{{skill_name}}/"`
-6. [IF] 重構，而且舊版還沒跑過這些測試：
+4. [RUN] `claude plugin eval "{{test_root}}" --case "{{skill_name}}-*" --scaffold --ablation {{ablation}} --runs 3 -j 6 --model sonnet --allow-tools Write Edit --trust-plugin --no-publish --output-dir "skill-temp/{{job_name}}/results/{{skill_name}}/"`
+5. [IF] 重構，而且舊版還沒跑過這些測試：
    - [COPY] `{{skill_path}}/evals/` 到 `skill-temp/{{job_name}}/backup/new-evals/{{skill_name}}/`
-   - [RUN] `claude plugin eval "skill-temp/{{job_name}}/backup/" --eval-dir new-evals --case "{{skill_name}}-*" --scaffold --ablation none --runs 3 -j 6 --model sonnet --allow-tools Write Edit --max-cost-usd {{budget_left}} --trust-plugin --no-publish --output-dir "skill-temp/{{job_name}}/old-results/{{skill_name}}/"`
-7. [READ] `skill-temp/{{job_name}}/results/`、`skill-temp/{{job_name}}/old-results/`：每一份 `aggregate-result.json`，成品在 `evidence`
-8. [SHOW] 每一句的結果：新版、舊版和沒有 skill 時各過幾次，附上每一邊 `normal` 的成品
-9. [CHOOSE] 結果是哪一種：
+   - [RUN] `claude plugin eval "skill-temp/{{job_name}}/backup/" --eval-dir new-evals --case "{{skill_name}}-*" --scaffold --ablation none --runs 3 -j 6 --model sonnet --allow-tools Write Edit --trust-plugin --no-publish --output-dir "skill-temp/{{job_name}}/old-results/{{skill_name}}/"`
+6. [READ] `skill-temp/{{job_name}}/results/`、`skill-temp/{{job_name}}/old-results/`：每一份 `aggregate-result.json`，成品在 `evidence`
+7. [SHOW] 每一句的結果：新版、舊版和沒有 skill 時各過幾次，附上每一邊 `normal` 的成品
+8. [CHOOSE] 結果是哪一種：
    - 測試寫錯：[GOTO]「測試」
-   - 小改後都過了，或小改不用測：[GOTO]「收尾」
+   - 小改後都過了，或使用者說小改不用測：[GOTO]「收尾」
    - 小改後有沒過的：[GOTO]「小改」
    - 有沒過的，或比舊版差：[GOTO]「設計流程」
-   - 都過了，或不用測：[GOTO]「試跑」
+   - 都過了，或使用者說不用測：[GOTO]「試跑」
 
 ## Phase 10 試跑
 

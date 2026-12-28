@@ -36,29 +36,29 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 1. [FIND] 還沒審完的地方：這一輪的驗收 Gherkin 裡「待確認：」的註解
 2. [IF] 有還沒審完的、沒有驗收 Gherkin，或畫面會變但這一輪沒有雛形：
    - [GOTO]「先談規格」
-3. [RUN] `git add specs/plans/{{round}}`
-4. [RUN] `git status --short specs/plans/{{round}}`
-5. [IF] 列出的有驗收 Gherkin 或雛形：
-   - [RUN] `git commit --message "docs: {{round}} 審過的規格" -- specs/plans/{{round}}`
-6. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" start {{round}}`
-7. [IF] 腳本說要先找出雛形改到哪些畫面：
+3. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" start {{round}}`
+4. [IF] 腳本說這個專案放在別的 git repo 裡：
+   - [SHOW] 接下來怎麼做：照腳本說的搬出去
+   - [END]
+5. [IF] 腳本說要先找出雛形改到哪些畫面：
    - [LOAD] `rules/tasks.md`
    - [FIND] 改到哪些畫面：照腳本說的那一份比
    - [CHECK] 找到的畫面：對照規定
    - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" start {{round}} "{{page}}"`
-8. [GOTO]「做下一行」
+6. [GOTO]「做下一行」
 
 ## Phase 3 做下一行
 
 1. [LOAD] `rules/tasks.md`
 2. [CHOOSE] 腳本印出來的下一行要做什麼：
    - 叫一個 skill：[CALL] `{{next_skill}}`：附上腳本印出來的那一句
+   - 問沒寫到的事：[GOTO]「問沒寫到的事」
    - 確認結構變更：[GOTO]「確認結構變更」
    - 全部檢查和 commit，或每一行都打勾了：[GOTO]「全部檢查和 commit」
 3. [IF] 回報有「AI 選的做法」，或修好了成品：
    - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" note {{round}} "要告訴使用者的" <<'END'`
-4. [IF] 回報有「先照建議做的」：
-   - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" redo {{round}} "確認結構變更" <<'END'`
+4. [IF] 回報有「要問使用者的」：
+   - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" redo {{round}} "問沒寫到的事" <<'END'`
 5. [IF] 剛重做了一端的測試：
    - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" redo {{round}} "審 {{end}} 的測試" <<'END'`
 6. [IF] 回報說沒做完、有「要別人改的」，或打勾的 feature 有紅題：
@@ -69,20 +69,31 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
    - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" done {{round}} "{{line}}" "{{feature}}"`
 9. [GOTO]「做下一行」
 
-## Phase 4 確認結構變更
+## Phase 4 問沒寫到的事
+
+1. [LOAD] `rules/tasks.md`
+2. [IF] 那一行底下有使用者還沒回答的題目：
+   - [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`
+   - [ASK] 還沒回答的每一題：照規定問，題數不限，全部寫在同一則
+   - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" note {{round}} "問沒寫到的事" <<'END'`
+3. [CALL] `specforge:specify`：修訂 `specs/plans/{{round}}/`，附上每一題和使用者選的，寫明之後會一起確認
+4. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" done {{round}} "問沒寫到的事"`
+5. [GOTO]「準備」
+
+## Phase 5 確認結構變更
 
 1. [LOAD] `rules/tasks.md`、`rules/structure-change.md`
 2. [RUN] `git diff {{start_commit}} -- specs/truth/data specs/truth/contracts`
 3. [IF] 有要確認、那一行底下還沒寫使用者同意的：
    - [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`
-   - [CONFIRM] 結構變更和先照建議做的：照規定寫
+   - [CONFIRM] 要確認的每一件：照規定寫
    - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" note {{round}} "確認結構變更" <<'END'`
-4. [IF] 有使用者要改的，或使用者決定了驗收 Gherkin 沒寫的事：
+4. [IF] 有使用者要改的：
    - [GOTO]「處理要改的」
 5. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" done {{round}} "確認結構變更"`
 6. [GOTO]「做下一行」
 
-## Phase 5 處理要改的
+## Phase 6 處理要改的
 
 1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/decide.md`、`rules/tasks.md`
 2. [IF] 要改的是 `tasks.md` 的某幾行：
@@ -99,7 +110,7 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
    - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" done {{round}} "{{line}}"`
 7. [GOTO]「準備」
 
-## Phase 6 找出哪裡不對
+## Phase 7 找出哪裡不對
 
 1. [LOAD] `rules/wrong-product.md`
 2. [IF] 使用者沒說清楚哪裡不對：
@@ -116,7 +127,7 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
    - 有還沒做到的：[GOTO]「準備」
    - 都沒有：[END]
 
-## Phase 7 記下要修的
+## Phase 8 記下要修的
 
 1. [LOAD] `rules/tasks.md`、`rules/wrong-product.md`
 2. [FIND] 這次的 `{{round}}`：編號最大、有 `tasks.md` 的那一輪
@@ -126,7 +137,7 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 5. [CHECK] `specs/plans/{{round}}/tasks.md`：對照使用者說的每一件
 6. [GOTO]「準備」
 
-## Phase 8 全部檢查和 commit
+## Phase 9 全部檢查和 commit
 
 1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/checks.md`、`rules/tasks.md`、`rules/commit.md`
 2. [RUN] `just check`
@@ -143,7 +154,7 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 10. [RUN] `git commit --message "{{message}}"`
 11. [GOTO]「回報完成」
 
-## Phase 9 回報完成
+## Phase 10 回報完成
 
 1. [LOAD] `rules/output.md`
 2. [READ] `specs/plans/{{round}}/`：驗收 Gherkin 和 `tasks.md`
@@ -155,7 +166,7 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 8. [SHOW] 完成報告：照規定寫
 9. [END]
 
-## Phase 10 先談規格
+## Phase 11 先談規格
 
 1. [CALL] `specforge:specify`：附上使用者說的每一件，和查到的審過的那一句
 2. [CHOOSE] 規格談得怎麼樣：

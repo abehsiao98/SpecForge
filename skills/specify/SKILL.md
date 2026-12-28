@@ -41,12 +41,12 @@ description: 把使用者說的需求整理成驗收 Gherkin，有畫面時加�
 
 1. [LOAD] `rules/handover.md`
 2. [IF] 使用者說的、回答的或附上的問題，還有沒寫進驗收 Gherkin 的，或使用者要再找一次：
-   - [CALL] `specforge:write-acceptance-gherkin`：寫 `specs/plans/{{round}}/` 的驗收 Gherkin，附上那幾件
-3. [IF] 回報說以前的輪已經寫了，或使用者說成品不對而這一輪早就寫了：
-   - [SHOW] 那幾件：需求不用改，直接用 `/build` 說哪裡不對
+   - [CALL] `specforge:write-acceptance-gherkin`：寫 `specs/plans/{{round}}/` 的驗收 Gherkin，附上還沒寫的每一件
+3. [IF] 有不用改需求的（回報說以前的輪已經寫了，或使用者說成品不對而這一輪早就寫了）：
+   - [SHOW] 不用改需求的每一件：直接用 `/build` 說哪裡不對
 4. [FIND] 還沒回答的題目：找 `specs/plans/{{round}}/acceptance/` 裡的「待確認：」
 5. [CHOOSE] 接下來做什麼：
-   - 使用者只說了那幾件：[END]
+   - 使用者說的全部都不用改需求：[END]
    - 有還沒回答的題目：[GOTO]「問清楚」
    - 還沒有 `ui/` 和 `tasks.md`，使用者也沒說「這樣就好」或「其他你決定」：[GOTO]「問清楚」
    - 都回答了：[GOTO]「畫雛形」
@@ -67,8 +67,8 @@ description: 把使用者說的需求整理成驗收 Gherkin，有畫面時加�
 1. [LOAD] `rules/handover.md`
 2. [IF] 使用者在畫面上看到的或做得到的會變，或這一輪已經有雛形：
    - [CALL] `specforge:draw-prototype`：畫 `specs/plans/{{round}}/` 的雛形，附上說到雛形的問題
-3. [IF] 回報說驗收 Gherkin 要改：
-   - [CALL] `specforge:write-acceptance-gherkin`：改 `specs/plans/{{round}}/` 的驗收 Gherkin，附上要改的每一件
+3. [IF] 回報說驗收 Gherkin 要改，或有「要問使用者的」：
+   - [CALL] `specforge:write-acceptance-gherkin`：改 `specs/plans/{{round}}/` 的驗收 Gherkin，附上回報的每一件
 4. [FIND] 還沒回答的題目：找 `specs/plans/{{round}}/acceptance/` 裡的「待確認：」
 5. [CHOOSE] 接下來做什麼：
    - 有還沒回答的題目：[GOTO]「問清楚」
@@ -80,7 +80,7 @@ description: 把使用者說的需求整理成驗收 Gherkin，有畫面時加�
 2. [READ] `specs/plans/{{round}}/acceptance/`：每一份驗收 Gherkin
 3. [CHECK] 審查摘要：對照每一條規定
 4. [SHOW] 審查摘要：照規定寫
-5. [IF] 別的 skill 叫的，而且附上的每一件使用者都選過了：
+5. [IF] 叫這個 skill 時寫明之後會一起確認：
    - [END]
 6. [ASK] 審查結果：可以了，還是要改哪裡
 7. [IF] 使用者要改：

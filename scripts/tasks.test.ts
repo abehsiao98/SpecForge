@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { after, describe, test } from 'node:test'
@@ -20,16 +21,19 @@ const DESIGN = ['資料模型', 'API 契約', '確認結構變更', 'Gherkin 和
 const LAST = '全部檢查和 commit'
 
 const folders: string[] = []
-after(() => folders.forEach((folder) => rmSync(folder, { recursive: true, force: true })))
+// All at once: one after the other takes longer than the tests.
+after(() => Promise.all(folders.map((folder) => rm(folder, { recursive: true, force: true }))))
 const folder = (): string => {
   const root = mkdtempSync(join(tmpdir(), 'tasks-'))
   folders.push(root)
   return root
 }
 
+// The script commits as well, so whoever runs the tests need not have told git who they are.
+const env = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@example.com' }
 const execute = (file: string, args: string[], cwd: string, input = ''): Promise<{ code: number | null; output: string }> =>
   new Promise((resolve) => {
-    const child = execFile(file, args, { cwd }, (_error, stdout, stderr) => resolve({ code: child.exitCode, output: stdout + stderr }))
+    const child = execFile(file, args, { cwd, env }, (_error, stdout, stderr) => resolve({ code: child.exitCode, output: stdout + stderr }))
     child.stdin?.on('error', () => {}) // git ends without reading it, which on Linux fails the write
     child.stdin?.end(input)
   })
@@ -37,18 +41,13 @@ const execute = (file: string, args: string[], cwd: string, input = ''): Promise
 // What a test does in the project in one folder.
 const inside = (root: string) => {
   const git = async (...args: string[]): Promise<string> => {
-    const { code, output } = await execute('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'core.autocrlf=false', ...args], root)
+    const { code, output } = await execute('git', ['-c', 'core.autocrlf=false', ...args], root)
     assert.equal(code, 0, output)
     return output.trim()
   }
   const write = (file: string, text = `${file} ${Math.random()}\n`): void => {
     mkdirSync(dirname(join(root, file)), { recursive: true })
     writeFileSync(join(root, file), text)
-  }
-  // Like /build's own commit of a reviewed spec: nothing but the round's folder.
-  const commitPlans = async (): Promise<void> => {
-    await git('add', 'specs/plans')
-    await git('commit', '--quiet', '--message', 'docs: spec', '--', 'specs/plans')
   }
   const run = (args: string[], text = '') => execute(process.execPath, [TASKS, ...args], root, text)
   const tasks = async (command: string, lines: string[] = [], text = ''): Promise<string> => {
@@ -69,7 +68,7 @@ const inside = (root: string) => {
   const next = (): string | undefined => rows().find((row) => !row.startsWith('x '))
   const start = (): string => /^起點：(.+)$/m.exec(read())?.[1] ?? ''
 
-  return { root, git, write, commitPlans, run, tasks, read, rows, under, next, start, exists: () => existsSync(file) }
+  return { root, git, write, run, tasks, read, rows, under, next, start, exists: () => existsSync(file) }
 }
 
 // A project whose first round has been reviewed and committed.
@@ -198,7 +197,7 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     const before = p.start()
     await p.tasks('note', ['要告訴使用者的'], '上次說過的：做法')
     await p.tasks('note', ['確認結構變更'], '使用者同意：標題改成 50 字')
-    await p.commitPlans()
+    await p.git('commit', '--quiet', '--all', '--message', 'feat: todo')
     await p.tasks('redo', ['畫面：清單'], '按鈕是藍色的')
     assert.notEqual(p.start(), before)
     assert.equal(p.start(), await p.git('rev-parse', '--short', 'HEAD'))
@@ -226,7 +225,6 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     p.write(DATA)
     await p.tasks('done', ['資料模型'])
     p.write(ADD, 'Feature: 新增\n\n  Rule: 標題最多 50 字\n    Example: 50 字\n')
-    await p.commitPlans()
 
     assert.match(await p.tasks('start'), /改回沒打勾或加上的：資料模型/)
     assert.deepEqual(p.under('資料模型'), ['[ ] 驗收改了 add-todo.feature：加上「標題最多 50 字」、拿掉「標題最多 100 字」'])
@@ -237,18 +235,60 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     assert.equal(p.read(), text, 'the same change is not told twice')
   })
 
+  test('start commits the reviewed specs, and nothing else the user changed', async () => {
+    const p = await project()
+    await p.tasks('start')
+    p.write(ADD, gherkin('標題最多 50 字'))
+    p.write('notes.txt')
+    assert.match(await p.tasks('start'), /^審過的規格存成 commit 了：docs: 001-todo 審過的規格\n/)
+    assert.equal(await p.git('log', '-1', '--format=%s'), 'docs: 001-todo 審過的規格')
+    assert.deepEqual((await p.git('show', '--name-only', '--format=', 'HEAD')).split('\n'), [ADD, `${PLAN}/tasks.md`])
+    assert.equal(await p.git('status', '--short', '--', 'notes.txt'), '?? notes.txt')
+    assert.doesNotMatch(await p.tasks('start'), /存成 commit/, 'what is left to do is not a spec')
+  })
+
+  test('a project inside another repository stops before touching either', async () => {
+    const outer = folder()
+    const p = inside(join(outer, 'app'))
+    p.write(ADD, gherkin('標題最多 100 字'))
+    p.write('../half-done.txt')
+    await execute('git', ['init', '--quiet'], outer)
+    for (const args of [['start', '001-todo'], ['redo', '001-todo', 'web 的測試']]) {
+      p.write(`${PLAN}/tasks.md`, '# 001-todo 做到哪裡\n')
+      const { code, output } = await p.run(args, '太鬆')
+      assert.equal(code, 2)
+      assert.match(output, /這個專案放在別的 git repo 裡：.*app 整個搬到外面/)
+      assert.equal(p.read(), '# 001-todo 做到哪裡\n')
+      assert.equal((await execute('git', ['status', '--short'], outer)).output, '?? app/\n?? half-done.txt\n')
+    }
+  })
+
+  test('what the design finds missing is asked in one go, after both designs and before the confirmation', async () => {
+    const p = await project()
+    await p.tasks('start')
+    await p.tasks('redo', ['問沒寫到的事'], '標題空白：擋下來或照存，建議擋下來')
+    assert.match(await p.tasks('done', ['資料模型']), /下一行：API 契約\n/)
+    await p.tasks('redo', ['問沒寫到的事'], '同名的待辦：可以或不行，建議可以')
+    assert.match(await p.tasks('done', ['API 契約']), /下一行：問沒寫到的事\n接著做 Phase 「問沒寫到的事」\n- \[ \] 標題空白：.*\n- \[ \] 同名的待辦：.*\n$/)
+
+    await p.tasks('note', ['問沒寫到的事'], '標題空白：擋下來\n同名的待辦：可以')
+    assert.match(await p.tasks('start'), /下一行：問沒寫到的事\n[^]*\n- 標題空白：擋下來\n- 同名的待辦：可以\n$/, 'interrupted here, the answers are still there')
+    p.write(ADD, gherkin('標題最多 100 字', '標題不能空白'))
+    assert.match(await p.tasks('done', ['問沒寫到的事']), /下一行：確認結構變更\n/)
+    assert.match(await p.tasks('start'), /下一行：資料模型\n.*\n- \[ \] 驗收改了 add-todo\.feature：加上「標題不能空白」\n$/)
+    assert.deepEqual(p.rows(), ['資料模型', 'API 契約', 'x 問沒寫到的事', '確認結構變更', 'Gherkin 和 DSL', LAST])
+  })
+
   test('a changed look goes back to the Gherkin only, a changed prototype to its pages', async () => {
     const p = await project({ [PAGE]: 'one' })
     await p.tasks('start', ['清單', '設定'])
     for (const line of DESIGN) await p.tasks('done', [line])
     await p.tasks('done', ['畫面：清單'])
     p.write(ADD, 'Feature: 新增\n  - 畫面：按鈕是綠色的\n\n  Rule: 標題最多 100 字\n    Example: 100 字\n')
-    await p.commitPlans()
     await p.tasks('start')
     assert.deepEqual(p.rows(), ['x 資料模型', 'x API 契約', 'x 確認結構變更', 'Gherkin 和 DSL', 'x 畫面：清單', '畫面：設定', LAST])
 
     p.write(PAGE, 'two')
-    await p.commitPlans()
     assert.match(await p.tasks('start'), /先找出雛形改到哪些畫面：看 git diff/)
     assert.ok(p.rows().includes('x 畫面：清單'))
     await p.tasks('start', ['清單'])
@@ -325,7 +365,6 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     await p.tasks('start', ['清單'])
     for (const line of [...DESIGN, '畫面：清單']) await p.tasks('done', [line])
     p.write(`${PLAN}/ui/data.js`, 'two')
-    await p.commitPlans()
     assert.match(await p.tasks('start'), /一個都沒有就寫 "沒有"/)
     assert.match(await p.tasks('start', ['沒有']), /下一行：全部檢查和 commit/)
     assert.doesNotMatch(p.read(), /畫面：沒有/)
@@ -446,7 +485,7 @@ describe('tasks.ts', { concurrency: 8 }, () => {
   test('every line of the template leads to a skill or a Phase that is there', async () => {
     const skill = readFileSync(join(BUILD, 'SKILL.md'), 'utf8')
     const lines = readFileSync(join(BUILD, 'templates', 'tasks.md'), 'utf8').split('\n').filter((line) => line.startsWith('- [ ] '))
-    assert.equal(lines.length, 10)
+    assert.equal(lines.length, 11)
     for (const line of lines) {
       const [, called, phase] = / → (?:specforge:([\w-]+)|「(.+)」)$/.exec(line) ?? []
       if (called) assert.ok(existsSync(join(BUILD, '..', called, 'SKILL.md')), line)

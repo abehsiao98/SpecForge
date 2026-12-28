@@ -6,6 +6,7 @@
 
 - [ ] 資料模型 → specforge:design-data
 - [ ] API 契約 → specforge:design-api
+- [ ] 問沒寫到的事 → 「問沒寫到的事」
 - [ ] 確認結構變更 → 「確認結構變更」
 - [ ] Gherkin 和 DSL → specforge:write-interface-gherkin
 - [ ] 接上資料模型和契約 → specforge:write-code

@@ -1,7 +1,7 @@
 // 管 tasks.md：做到哪裡、下一行做什麼、規格改了之後哪幾行要重做。這份檔案只有這支程式改。
 //
 // 用法（在專案的根目錄）：
-//   node tasks.ts start <這一輪> [改到的畫面…]  還沒有就照範本產生，審過的規格改了就把後面的改回沒打勾，再印出下一行要做什麼
+//   node tasks.ts start <這一輪> [改到的畫面…]  審過的規格先存成 commit。還沒有 tasks.md 就照範本產生，規格改了就把後面的改回沒打勾，再印出下一行要做什麼
 //   node tasks.ts done <這一輪> "<行>" [先後…]  打勾，specs/truth/ 改了就把後面的改回沒打勾，再印出下一行要做什麼
 //                                               多了好幾個 feature 時，要接上它們的先後才會打勾
 //   node tasks.ts redo <這一輪> "<行>"…         改回沒打勾，沒有的行就加上，要寫的字是要改什麼
@@ -25,6 +25,7 @@ const FILE = `${PLAN}/tasks.md`;
 const TRUTH = "specs/truth";
 const EMPTY = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"; // git 的空資料夾，和它比，每個檔案都是新的
 
+const ASK = "問沒寫到的事"; // 有要問的才有這一行，底下就是每一題
 const GHERKIN = "Gherkin 和 DSL";
 const DESIGN = ["資料模型", "API 契約", "確認結構變更", GHERKIN];
 const CONNECT = "接上資料模型和契約";
@@ -52,9 +53,14 @@ const isNew = !fs.existsSync(FILE);
 if (isNew && command !== "start") stop(`還沒有 ${FILE}，先跑 start`);
 if (!isNew) load();
 
+// 改了什麼都和 git 比，做完也存進同一個 repo，所以專案要有自己的 repo
+const [prefix, seenPath] = git("rev-parse", "--show-prefix", "--git-path", "specforge-seen").split("\n");
+if (prefix) stop(`這個專案放在別的 git repo 裡：${git("rev-parse", "--show-toplevel")}。把 ${process.cwd()} 整個搬到外面，在裡面執行 git init、git add --all 和 git commit --message "chore: init"，再用一次 /build`);
+
 // 上次打勾時的規格，記在 .git 裡自己的檔案，不用 git 的暫存區：那是使用者的，隨時會取消暫存或先 commit
-const SEEN = path.resolve(git("rev-parse", "--git-path", "specforge-seen"));
+const SEEN = path.resolve(seenPath);
 const SEEN_ENV = { ...process.env, GIT_INDEX_FILE: SEEN };
+if (command === "start") commitReviewed();
 if (isNew || !fs.existsSync(SEEN)) seen("read-tree", "HEAD");
 
 if (command === "start") begin();
@@ -74,6 +80,15 @@ if (command === "start" || command === "done") {
 }
 
 // ---------- 四個指令 ----------
+
+// 只存這一輪的資料夾，使用者改到一半的別的檔案不動。只改了 tasks.md 的話不存，做完那一次會一起存
+function commitReviewed(): void {
+  git("add", "--", PLAN);
+  if (!git("status", "--short", "--", `${PLAN}/acceptance`, `${PLAN}/ui`)) return;
+  const message = `docs: ${round} 審過的規格`;
+  git("commit", "--quiet", "--message", message, "--", PLAN);
+  console.log(`審過的規格存成 commit 了：${message}`);
+}
 
 // 起點之後，審過的規格改了什麼；第一次就是全部
 function begin(): void {
@@ -147,7 +162,7 @@ function redo(reasons: string[]): void {
   for (const name of names) {
     reopen(name, reasons);
     const row = rowOf(name);
-    if (isFresh(row)) add(row, " ", [WHOLE, ...reasons]);
+    if (isFresh(row)) add(row, " ", name === ASK ? reasons : [WHOLE, ...reasons]);
   }
 }
 

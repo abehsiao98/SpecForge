@@ -15,9 +15,9 @@ disable-model-invocation: true
    - [SHOW] 已經建好了：這個資料夾有專案了，寫需求用 `/specify`
    - [END]
 3. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/init.ts" probe`
-4. [IF] 印出來的 `tools` 有 `ok` 是 `false` 的：
+4. [IF] 腳本說這個資料夾在別的 git repo 裡，或印出來的 `tools` 有 `ok` 是 `false` 的：
    - [LOAD] `rules/output.md`
-   - [SHOW] 缺的工具：照規定寫
+   - [SHOW] 還不能建的原因：照規定寫
    - [END]
 5. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`、`rules/questions.md`
 6. [IF] 使用者還沒說名稱，或有好幾種可以選的端還沒選：

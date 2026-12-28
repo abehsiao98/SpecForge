@@ -459,6 +459,32 @@ test('a run that failed does not pass for a project, and the next one starts ove
   assert.ok(there(...TECHSTACK))
 })
 
+test("a directory inside someone else's repository is refused, by probe as well, before anything is written", (t) => {
+  const outer = newDir()
+  const dir = join(outer, 'shop')
+  const { printed, run } = creatingIn(t, dir)
+  t.after(() => rmSync(outer, { recursive: true, force: true }))
+  spawnSync('git', ['init', '--quiet', outer])
+  assert.throws(() => run(stacks, 'My Shop', 'hono'), /exit/)
+  assert.match(printed.join('\n'), /^✘ .*shop 在別的 git repo 裡：/m)
+  assert.deepEqual(readdirSync(outer), ['.git'])
+
+  mkdirSync(dir)
+  const { status, stdout, stderr } = spawnSync(process.execPath, [INIT, 'probe'], { cwd: dir, encoding: 'utf8' })
+  assert.equal(status, 1)
+  assert.equal(stdout, '')
+  assert.match(stderr, /shop 在別的 git repo 裡：/)
+})
+
+test('a directory that already has a repository of its own is used, and committing is left to the user', (t) => {
+  const dir = newDir()
+  const { printed, there, run } = creatingIn(t, dir)
+  spawnSync('git', ['init', '--quiet', dir])
+  run(stacks, 'My Shop', 'hono')
+  assert.ok(there(...TECHSTACK))
+  assert.match(printed.join('\n'), /^✔ .*自己的 git repo，未自動 commit$/m)
+})
+
 test('a project that could not be committed is finished all the same, and says how to commit', (t) => {
   const dir = newDir()
   const { printed, there, run } = creatingIn(t, dir)
