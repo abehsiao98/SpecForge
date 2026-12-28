@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { filesUnder, sourcesOf, STACKS } from '../skills/init/scripts/init.ts'
 import { loadShared, loadStacks } from '../stacks/registry.ts'
-import { type Answer, ask, formatReport, newerThan, pinned } from './upgrade-inventory.ts'
+import { type Answer, ask, formatReport, newerThan, pinned, toolsOf } from './upgrade-inventory.ts'
 
 // What each address answers; any other one is a 404.
 const answering = (t: TestContext, answers: Readonly<Record<string, unknown>>): void => {
@@ -41,6 +41,13 @@ test('every version stacks/ writes is asked about, also of what only /build inst
   )
   assert.ok(written.length > 0)
   assert.deepEqual(written.filter((name) => !pins.some((pin) => pin.name === name)), [])
+})
+
+test('the tools come with the versions the project files write for them', () => {
+  const tools = toolsOf(modules, stacks)
+  for (const start of ['pnpm：', 'pnpm（package.json）：', 'node（package.json）：', '.NET SDK（global.json）：']) {
+    assert.ok(tools.some((line) => line.startsWith(start) && /\d/.test(line)), `${start} is missing from\n${tools.join('\n')}`)
+  }
 })
 
 test('newerThan gives the newest that should still work and the newest of all, and says which may not', () => {
