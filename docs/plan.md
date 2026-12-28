@@ -8,7 +8,7 @@
 ## 現在
 
 - 模板：core 的 .NET 和 Hono、web 的 Next.js 做好了，mobile 還沒做。實機驗證上次全部通過是 2026-12-20；`new-project.ts` 在 2026-12-28 改過，之後沒有通過的紀錄。
-- `/discuss-requirements`、`/build-product`：第一輪試跑（2026-12-27）做到全綠。之後又改過 skill，測試還沒重跑。「改需求」和「修成品」這兩條路，用現在的 skill 還沒試跑過。
+- `/discuss-requirements`、`/build-product`：第一輪試跑（2026-12-27）做到全綠。之後又改過 skill，測試在 2026-12-28 重跑，每一句都連過 3 次。「改需求」和「修成品」這兩條路，用現在的 skill 還沒試跑過。
 - `new-project`、`upgrade-stacks`：2026-12-28 重寫過，使用者還沒實際用過。
 
 ## 順序
@@ -17,7 +17,7 @@
 
 | 順序 | 做什麼 | 誰做 | 做完的標準 |
 | --- | --- | --- | --- |
-| 1 | 重跑測試 | AI。實機驗證要 Docker 和 `just` | 每一句測試都連過 3 次，兩個 core 的實機驗證都通過 |
+| 1 | 實機驗證 | AI，在有 Docker 和 `just` 的電腦 | 兩個 core 都通過 |
 | 2 | 改 skill | AI | 靜態檢查通過，受影響的每一句測試都連過 3 次 |
 | 3 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-sandbox` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
 | 4 | 驗證換技術 | AI，很吃額度，開始前先問使用者 | 同一份規格換另一個 core 重做，做到全綠 |
@@ -32,10 +32,9 @@
 - 重新設計格式排最後，是使用者決定的。代價是模板收尾、更新技術和 mobile 加進 `stacks/` 的東西，到時要再搬一次。
 - 部署沒有排進來：第一個系統要上線前才做（「待決定」）。
 
-## 重跑測試
+## 實機驗證
 
-- `skills/discuss-requirements/evals/` 的 8 句和 `skills/build-product/evals/` 的 4 句：各跑 3 次，都要過。只讀寫檔案，不用 Docker。
-- `node scripts/real-run.ts`：兩個 core 都要通過。電腦上沒有 Docker 或 `just`，就先告訴使用者，不跳到下一項。
+執行 `node scripts/real-run.ts`，兩個 core 都要通過。電腦上沒有 Docker 或 `just`，就先告訴使用者，不跳到下一項。
 
 ## 改 skill
 
