@@ -30,6 +30,13 @@ test("the user's / menu has only new-project, discuss-requirements and build-pro
   assert.deepEqual(having('disable-model-invocation: true'), ['new-project'])
 })
 
+// The format's checker reads the steps, not the descriptions.
+test('a description that sends the reader to another skill names one that is there', () => {
+  const sent = skills.flatMap(({ name, text }) => [...(/^description: .+$/m.exec(text)?.[0] ?? '').matchAll(/那是 ([\w-]+)/g)].map(([, other]) => ({ name, other })))
+  assert.notEqual(sent.length, 0)
+  assert.deepEqual(sent.filter(({ other }) => !skills.some(({ name }) => name === other)), [])
+})
+
 test('every copy of the constitution is the one in write-skill', () => {
   const law = join('rules', 'shared', 'constitution.md')
   for (const copy of [join(SHARED, 'constitution.md'), join(UPGRADE, law)]) {
