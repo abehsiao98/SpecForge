@@ -19,12 +19,13 @@
 | --- | --- | --- | --- |
 | 1 | 實機驗證 | AI，在有 Docker 和 `just` 的電腦 | 兩個 core 都通過 |
 | 2 | 改 skill | AI | 靜態檢查通過，受影響的每一句測試都連過 3 次 |
-| 3 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-sandbox` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
-| 4 | 驗證換技術 | AI，很吃額度，開始前先問使用者 | 同一份規格換另一個 core 重做，做到全綠 |
-| 5 | 模板收尾（G） | AI | 每一件都通過實機驗證 |
-| 6 | 更新技術（H） | AI，每一項由使用者決定 | 兩個 core 的實機驗證都通過 |
-| 7 | mobile | AI | 符合 `docs/adding-a-stack.md` 的「合格條件」 |
-| 8 | 重新設計 `stacks/` 的格式 | 先和使用者討論，再由 AI 做 | 兩個 core 的實機驗證都通過 |
+| 3 | `write-skill` 的問題一次問完 | AI | `write-skill/evals/` 的 `normal`、`merge`、`refactor` 都連過 3 次 |
+| 4 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-sandbox` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
+| 5 | 驗證換技術 | AI，很吃額度，開始前先問使用者 | 同一份規格換另一個 core 重做，做到全綠 |
+| 6 | 模板收尾（G） | AI | 每一件都通過實機驗證 |
+| 7 | 更新技術（H） | AI，每一項由使用者決定 | 兩個 core 的實機驗證都通過 |
+| 8 | mobile | AI | 符合 `docs/adding-a-stack.md` 的「合格條件」 |
+| 9 | 重新設計 `stacks/` 的格式 | 先和使用者討論，再由 AI 做 | 兩個 core 的實機驗證都通過 |
 
 為什麼這樣排：
 - 模板收尾之前，每一項都不改 `stacks/`：試跑出問題時，才分得出是 skill 還是模板的錯。
@@ -44,6 +45,13 @@
 - **雛形的假資料要夠多**：`skills/draw-prototype/rules/prototype.md` 加一條，清單比一個畫面長，有字數上限的欄位有一筆剛好到上限。第一輪的雛形只有 5 筆，審的時候看不出清單很長時提示會跑到畫面外。
 
 受影響的測試：`skills/build-product/evals/` 的 4 句，和 `skills/discuss-requirements/evals/` 裡會畫雛形的 `normal`、`next-round`、`revise`。
+
+## `write-skill` 的問題一次問完
+
+使用者 2026-12-28 選的：重構 skill 時，要問的事第一次就全部列出來，會改變流程的排前面，細節排後面。
+
+- 要改的只有 `write-skill/rules/undecided.md`「怎麼問」的「順序」那一條。它現在寫「先問會改變流程的，都決定了才問細節」，AI 照著做會分兩次問，`refactor` 那句測試就不過（12 次碰到 1 次）。測試不用改。
+- 改完跑格式檢查 `node write-skill/scripts/check.ts write-skill` 和靜態檢查，再跑那 3 句測試。
 
 ## 第二輪試跑（E）
 
@@ -138,7 +146,6 @@
 | 驗收 Gherkin 要不要長期保留、能執行 | 留在每一輪的資料夾，做完不再維護 | 第二輪試跑後 |
 | 程式要不要另外派 AI 審 | 不做，由寫程式的同一個 Claude 整理，可能有盲點。第一輪的程式看不出需要 | 第二輪試跑後 |
 | skill 要不要各自限制工具、換便宜的模型 | 只有 `review-tests` 限制只能讀檔案。第一輪 8 個被叫的 skill 跑了 132 分鐘，95 分在等指令和等使用者同意，換模型不會快多少 | 第二輪試跑後 |
-| 用 `write-skill` 重構時，要問的事分幾次問 | `write-skill/rules/undecided.md` 寫「先問會改變流程的，都決定了才問細節」，`write-skill/evals/refactor/` 卻要求第一次就全部列出來。AI 照前者分兩次問時，那句測試就不過，12 次碰到 1 次 | 2026-12-28 問了使用者，等回答 |
 | 產品專案自己的規範放哪裡 | `.claude/constitution/`：每個 skill 都要多一步去讀，沒有規範時也會讀到空的說明。改放 `.claude/rules/` 的話，Claude Code 會自動載入 | 重新設計 `stacks/` 的格式時 |
 | mobile 用什麼測試工具 | 還沒選 | 做 mobile 時 |
 | 真正的登入，和 mobile 要不要加 BFF | `decisions.md`「架構與技術」 | 第一個要登入的系統，或使用者提出時 |
