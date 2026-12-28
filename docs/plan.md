@@ -18,7 +18,7 @@
 | 順序 | 做什麼 | 誰做 | 做完的標準 |
 | --- | --- | --- | --- |
 | 1 | 改 skill | AI | 靜態檢查通過 |
-| 2 | 重跑測試 | AI，要 Docker 和 `just`，花錢之前先問使用者 | 每一句測試都連過 3 次，兩個 core 的實機驗證都通過 |
+| 2 | 重跑測試 | AI。`evals/` 要花錢，先問使用者；實機驗證要 Docker 和 `just` | 每一句測試都連過 3 次，兩個 core 的實機驗證都通過 |
 | 3 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-sandbox` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
 | 4 | 驗證換技術 | AI，很吃額度，開始前先問使用者 | 同一份規格換另一個 core 重做，做到全綠 |
 | 5 | 重新設計 `stacks/` 的格式 | 先和使用者討論，再由 AI 做 | 兩個 core 的實機驗證都通過 |
@@ -39,19 +39,22 @@
 1. **`/build` 最多停 2 次**（`decisions.md`「規格結構變更」）。
    - 現在：設計時找到規格沒寫的事，先照建議設計完，再和結構變更放在同一則問。
    - 改成：先標出來，資料和 API 都設計完才一次問完；回答寫成規則、補進設計之後，再和結構變更一起確認。
+   - 要顧到：`tasks.md` 分得出哪幾件還沒問、哪幾件問過了在等確認，中斷後再開才不會漏問或重問；「不受一次最多 3 題限制」也寫進 skill。
    - 位置：搜尋「先照建議做的」，在 `skills/build/SKILL.md`、`skills/build/rules/structure-change.md`、`skills/build/rules/tasks.md`、`shared-rules/report.md`。
    - 同一段流程的 F23、F24 一起修。
 2. **F25**：`tasks.ts` 讀舊規格的路徑。
 3. **`init` 選技術只列名稱**（`decisions.md`「init」）。
    - `skills/init/rules/questions.md` 的「問什麼」：拿掉「建好之後不能換」、`summary` 和「再說一次差在哪裡」。
    - `init.ts` 的 `probe`：不再印 `summary`。
+   - `skills/init/SKILL.md` 的 description：「core 用哪一種」改成每一端。
+   - F29 要改的也是這幾個檔案，一起修。
 4. **F28**：`init` 在磁碟根目錄重跑。
+5. **F30**：會讓 AI 看錯意思的幾句話。
 
 ## 重跑測試
 
-- `skills/specify/evals/` 的 8 句和 `skills/build/evals/` 的 4 句：各跑 3 次，都要過。先問使用者最多花多少。
-- `node scripts/real-run.ts`：兩個 core 都要通過。
-- 電腦上沒有 Docker 或 `just`，就先告訴使用者，不跳到下一項。
+- `skills/specify/evals/` 的 8 句和 `skills/build/evals/` 的 4 句：各跑 3 次，都要過。只讀寫檔案，不用 Docker。先問使用者最多花多少。
+- `node scripts/real-run.ts`：兩個 core 都要通過。電腦上沒有 Docker 或 `just`，就先告訴使用者，不跳到下一項。
 
 ## 第二輪試跑（E）
 
@@ -102,8 +105,8 @@
 1. F1、F2：先把修法列給使用者選。
 2. F3：單獨改、單獨審。
 3. F9、F12、F22：.NET 的檢查和錯誤訊息。
-4. F5、F8、F20、F21：web 的測試太慢、太常停。
-5. 登入預留：照 `decisions.md`「架構與技術」的登入，只做 core 的部分。.NET 加 `Microsoft.AspNetCore.Authentication.JwtBearer`。endpoint 若預設要登入，實機驗證送的請求也要帶測試用的 token。
+4. F5、F8、F20、F21、F31：web 的測試太慢、太常停，和暫存的檔案。
+5. 登入預留：照 `decisions.md`「架構與技術」的登入，只做 core 的部分。.NET 加 `Microsoft.AspNetCore.Authentication.JwtBearer`。endpoint 若預設要登入，實機驗證送的請求也要帶測試用的 token。`stacks/` 裡寫著 no auth 的 4 個檔案，一起改成只預留驗 token、還沒有登入，`/specify` 才會繼續把登入當成缺的技術。
 6. web 的固定做法（見「web 的固定做法」）：加 `@tanstack/react-form`。要用到登入的 401／403，所以排最後。
 
 登入預留和 web 的固定做法要加的套件，使用者同意了；做的時候發現用不到就不加，並告訴使用者。
@@ -145,7 +148,7 @@
 
 | 要決定什麼 | 現在 | 什麼時候決定 |
 | --- | --- | --- |
-| 怎麼抓假綠 | 只有兩道：新寫的題目要先紅，另一個 Claude 讀過測試。程式變綠之後，沒有實際證明產品做錯時測試會紅。使用者可能用基因演算法做 | 使用者提出時 |
+| 怎麼抓假綠 | 只有兩道：新寫的題目要先紅，另一個 Claude 讀過測試。程式變綠之後，沒有實際證明產品做錯時測試會紅；稽核腳本也只比規則的標題，例子漏掉或數字寫錯，要靠讀的才看得出來。使用者可能用基因演算法做 | 使用者提出時 |
 | 驗收 Gherkin 要不要長期保留、能執行 | 留在每一輪的資料夾，做完不再維護 | 第二輪試跑後 |
 | 程式要不要另外派 AI 審 | 不做，由寫程式的同一個 Claude 整理，可能有盲點。第一輪的程式看不出需要 | 第二輪試跑後 |
 | skill 要不要各自限制工具、換便宜的模型 | 只有 `review-tests` 限制只能讀檔案。第一輪 8 個被叫的 skill 跑了 132 分鐘，95 分在等指令和等使用者同意，換模型不會快多少 | 第二輪試跑後 |

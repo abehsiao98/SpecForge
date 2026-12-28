@@ -33,7 +33,7 @@
 | --- | --- | --- | --- |
 | 驗收 Gherkin、UI 雛形 | `specs/plans/NNN-<slug>/` | 每一輪審一次 | 使用者 |
 | 做到哪裡 `tasks.md` | `specs/plans/NNN-<slug>/` | 不審 | 只由 `/build` 的腳本改 |
-| 介面 Gherkin、`dsl.md` | `specs/truth/features/<端>/` | 不審 | 稽核腳本、測試 |
+| 介面 Gherkin、`dsl.md` | `specs/truth/features/<端>/` | 不審 | 稽核腳本（每一句對到 DSL、規則的標題和審過的一樣）、另一個 Claude 審測試、測試 |
 | API 契約（OpenAPI） | `specs/truth/contracts/` | 只確認規格結構變更 | 契約 lint、從契約產生的程式、型別檢查 |
 | 資料模型（DBML） | `specs/truth/data/` | 只確認規格結構變更 | 測試會驗資料庫的狀態 |
 | 用了哪些技術 `techstack.md` | `specs/truth/` | 不審 | `init` 寫好之後不改 |

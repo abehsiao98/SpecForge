@@ -57,7 +57,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `init` �
 | --- | --- |
 | 程式、skill 或模板 | 靜態檢查：`node --test "scripts/*.test.ts"`，不用錢，不用 Docker |
 | `stacks/` 或 `init.ts` | 再加實機驗證：`node scripts/real-run.ts`，每個 core 各建一個全新的產品專案，跑完全部檢查，再送固定的請求和契約比對。要網路、Docker 和 `just`；`--core <id>` 只跑一個 |
-| skill 的行為 | 再加它的 `evals/`，做法在 `skill-form-sop/SKILL.md`「測試」。要花錢，跑之前先問使用者 |
+| skill 的行為 | 再加它的 `evals/`，做法在 `skill-form-sop/SKILL.md`「測試」。不用 Docker，但是要花錢，跑之前先問使用者 |
 | 只有文件 | 不用跑測試，確認指到的檔案和章節都在 |
 
 ## 規則

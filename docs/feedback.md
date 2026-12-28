@@ -7,16 +7,16 @@
 
 ## 改 skill 時修
 
-### F23 在 `/build` 裡提新需求，可能沒給使用者審就結束
+### F23 `/specify` 有時沒請使用者審就結束
 
-- 問題：`/build` 把使用者說的新需求交給 `/specify`。`/specify` 規定「別的 skill 叫的，而且附上的每一件使用者都選過了」就不用審，使用者自己說的需求也可能被當成選過了。讀規則看出來的，還沒重現。
-- 位置：`skills/specify/SKILL.md`「交給使用者審」第 5 步。
-- 修法：條件再加上「這一輪以前審過」。
+- 問題：別的 skill 叫它，而且附上的每一件使用者都選過時，就不再請使用者審。有兩種情況不該跳過：使用者在 `/build` 裡提新需求，整輪會沒有審過；做到一半改規格，定案要給使用者看差異、確認。讀規則看出來的，還沒重現。
+- 位置：`skills/specify/SKILL.md`「交給使用者審」第 5 步。這一步是跟著「先照建議設計完」加進來的，使用者選的不是那個做法。
+- 修法：只有設計時一次問完的那幾件可以跳過，因為會和規格結構變更一起確認；其他的都要審。
 
 ### F24 使用者剛審過的規則，`/build` 又問一次
 
 - 問題：做到一半使用者改了驗收 Gherkin，`tasks.ts` 會在「確認結構變更」那一行底下寫「驗收改了 …」。規定把那一行底下的每一件都當成要確認的，所以資料表和 API 都沒變也會停下來問。
-- 位置：`skills/build/rules/structure-change.md`「要確認的」最後一條。
+- 位置：`skills/build/rules/structure-change.md`「要確認的」最後一條。那些字是 `skills/build/scripts/tasks.ts` 的 `begin` 寫的。
 - 修法：和「最多停 2 次」一起改，只確認規格結構變更，和這次問完定下來的規則。
 
 ### F25 產品專案放在別的 git repo 的子資料夾時，做完的規則被說成新加的
@@ -30,6 +30,20 @@
 - 問題：在 `P:\` 這種位置重跑 `init`，上次產生的檔案清不掉，還會說那些是使用者原本的檔案。很少人會這樣放。
 - 位置：`skills/init/scripts/init.ts` 的 `removeUnfinished`。根目錄已經以分隔符號結尾，又再加一個去比對。
 - 修法：改用相對路徑判斷檔案在不在專案裡。
+
+### F29 `init` 重跑前，不一定會先告訴使用者要刪掉什麼
+
+- 問題：沒建好再跑一次，會刪掉上次產生的資料夾，後來放進去的檔案也一起刪。規定寫了確認時要先說，但是沒有一步去看有沒有上次的紀錄，AI 沒想到就不會說。
+- 位置：`skills/init/scripts/init.ts` 的 `probe`，和 `skills/init/rules/questions.md`「確認時列出什麼」。
+- 修法：`probe` 也印出有沒有上次沒建好的，AI 照著列。
+
+### F30 幾句話會讓 AI 看錯意思
+
+- 問題和位置：
+  - `skills/specify/SKILL.md`「寫驗收 Gherkin」第 5 步的「使用者只說了那幾件」：同一個 Phase 的「那幾件」有兩種意思，看錯就會提早結束。
+  - 憲法最後一條「派出去的 AI」：只寫 [UNDECIDED] 寫進回報，沒寫 [ASK] 和 [CONFIRM] 也是，現在靠 `shared-rules/report.md` 補充。
+  - `skills/write-interface-gherkin/scripts/audit.ts` 開頭的說明：看起來像整條規則都比，其實只比標題。
+- 修法：第一句寫明是以前就寫過的需求和成品的問題；憲法補上 [ASK] 和 [CONFIRM]；第三句寫明只比標題，例子由審測試的 Claude 看。
 
 ## 模板收尾時修
 
@@ -77,7 +91,7 @@
 
 ### F8 web 的測試很慢
 
-- 問題：第一輪試跑 158 分鐘，網頁占 99 分。45 題跑一次要 2 到 3 分鐘，每跑一次先花 7 到 9 秒啟動，而且一次只跑一題。
+- 問題：第一輪試跑 158 分鐘，網頁占 99 分。45 題跑一次要 2 到 3 分鐘，而且一次只跑一題。拆開量：每跑一次先花 7 到 9 秒啟動（測試資料庫 3 秒、core 1 到 3 秒、web 2 秒），過一題 0.6 秒，還沒做的一題要等滿逾時。
 - 位置：`stacks/web/nextjs/skeleton/playwright.config.ts` 的 `webServer` 和 `workers: 1`。
 - 修法：還沒定。每一題都會清空同一個測試資料庫，所以現在不能同時跑。
 
@@ -93,12 +107,18 @@
 - 位置：`stacks/shared/project/module.ts` 和 `stacks/web/nextjs/stack.ts` 的 `packageCommands`。
 - 修法：每個網頁都會用到的套件直接裝在模板裡。測試結束時拍照的程式、每個人各用一個瀏覽器的工具也放進去，現在每個專案都會重寫一次。
 
+### F31 產品專案的 `.gitignore` 沒有 `skill-temp/`
+
+- 問題：照雛形改畫面時，照片暫時放在 `skill-temp/`。做到一半中斷的話，只靠 AI 在 commit 之前記得刪，不然會一起存進去。
+- 位置：`stacks/shared/project/skeleton/.gitignore`。
+- 修法：加一行 `skill-temp/`。
+
 ## 更新技術時修
 
 ### F6 模板鎖定的開發工具帶進 7 到 8 個已知漏洞
 
 - 問題：新的產品專案跑 `just audit` 會列出 7 個（1 個 critical、5 個 high、1 個 moderate），選 Hono 的再多 1 個 moderate。`/build` 每次的完成報告都會列。只有開發時用，成品用不到。
-- 位置：`packages/contracts` 的 `@hey-api/openapi-ts`，和 Hono core 的 `drizzle-kit`。
+- 位置：`packages/contracts` 的 `@hey-api/openapi-ts` 帶進 `cross-spawn`、`js-yaml`、`semver`，Hono core 的 `drizzle-kit` 帶進 `esbuild`。
 - 修法：兩個都已經是最新版，更新修不掉（2026-12-28 查）。查能不能指定它們帶進來的套件用修好的版本。
 
 ### F26 更新技術驗證到一半中斷，再開時可能不會接著驗證
