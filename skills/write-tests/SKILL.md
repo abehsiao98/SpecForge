@@ -26,5 +26,5 @@ background: false
 12. [RUN] `{{end_check_commands}}`
 13. [RUN] `{{feature_test_command}}`
 14. [CHECK] 測試：對照每一句 DSL、每一條規定、檢查列出的每一個問題和每一題紅的原因
-15. [SHOW] 回報：照規定寫，附上每一個 feature 有幾題、幾題是紅的
+15. [SHOW] 回報：照規定寫，附上跑過的每一個 feature 有幾題、幾題是紅的
 16. [END]
