@@ -26,7 +26,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者以 `init` �
 - `stacks/`：stack 模組，目錄即 registry（說明在 `stacks/registry.ts` 開頭）：`shared/` 是共用層，依領域分資料夾（語言在 `shared/languages/<語言>/`），`<端>/<id>/` 是各 stack 的 `stack.ts`、骨架與規範。版本寫死在這裡的精確版號，`init` 只照抄。
 - `scripts/`：維護這個 repo 用的檢查與實機驗證。
 - `skill-form-sop/`：建立、修改、重構 skill 用的 skill（維護者用，plugin 不載入）。`~/.claude/skills/skill-form-sop` 是連到這裡的資料夾連結，改這一份就生效；換電腦要重建連結。
-- `.claude/skills/upgrade-stacks/`：維護者更新或新增技術的 skill（不隨 plugin 出貨；只有它會改 `stacks/` 的技術與版本）。
+- `.claude/skills/upgrade-stacks/`：維護者更新或新增技術的 skill（不隨 plugin 出貨）。`stacks/` 的技術與版本只由它改；新增一整個 stack 照 `docs/adding-a-stack.md`。
 
 ## 驗證
 
