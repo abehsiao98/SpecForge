@@ -7,13 +7,6 @@
 
 ## 使用者選了現在修
 
-### F35 審測試一次比一次嚴，成品一直沒開始修
-
-- 問題：2026-12-28 修「捲到下面勾選被擋下，看不到提示」，使用者回答後 6 分鐘，測試就已經因為這件事變紅，之後 17 分鐘都在補測試。審了 3 次，每次都找到新的做錯方式：先是提示自己消失、位置不對，再來是淡出、字變透明，越來越少見，多半只是長相。第 4 次停下來問使用者要不要再補，這是技術問題，使用者判斷不了。
-- 對照：第一輪試跑，兩端都是第 2 次審就過，找到的 13 件都是真的會做錯的事，沒有一件是長相。長相由「和雛形比」那一步抓得到：這次逐項比了大小、位置和顏色，連雛形多捲 133px 都抓到。
-- 位置：`skills/review-tests/rules/review.md`「算問題的」，想得出產品怎麼做錯就算，沒寫到哪裡為止；`write-test-scenarios` 和 `write-test-code` 的回報也會提新的漏洞。`skills/build-product/SKILL.md`「處理要改的」第 3 步，第 4 次就問使用者。
-- 修法：長相不算測試的漏洞。補過之後再審，只看上次找到的改好了沒，不再找別種做錯。補了 3 次還有漏的寫進完成報告，不問使用者。
-
 ### F36 修成品時，問使用者畫面要改成怎樣
 
 - 問題：同一次試跑，動手前先問了提示要出現在哪裡。畫面的細節照 `shared-rules/decide.md` 由 AI 決定，不該問。它建議、使用者也選的「浮在視窗底部」，不合雛形的規定：提示要在剛操作的地方旁邊。那個選項寫的「清單不跳動、下一次操作才消失」還變成要驗的：F35 第一次審到的 3 件都從這裡來，畫面做完後又為它多改一次雛形、多跑一次全部的網頁測試。
@@ -42,11 +35,41 @@
 - 位置：每個 core 的 `stack.ts` 的 `testServer.env`。
 - 修法：在那裡把 `RATE_LIMIT_PER_SECOND` 調高。
 
+### F8 web 的測試很慢
+
+- 問題：第一輪試跑 158 分鐘，網頁占 99 分。45 題跑一次要 2 到 3 分鐘，而且一次只跑一題。拆開量：每跑一次先花 7 到 9 秒啟動（測試資料庫 3 秒、core 1 到 3 秒、web 2 秒），過一題 0.6 秒，還沒做的一題要等滿逾時。
+- 位置：`stacks/web/nextjs/skeleton/playwright.config.ts` 的 `webServer` 和 `workers: 1`。
+- 修法：寫通用測試的計畫時定。每一題都會清空同一個測試資料庫，所以現在不能同時跑。
+
+### F20 網頁只跑一個 feature 的指令，會多跑別的 feature
+
+- 問題：用標題篩選，別的 feature 有同樣的字也會跑：要跑 9 題，實際跑了 15 題，多的都還沒做，只能等到逾時。
+- 位置：`stacks/web/nextjs/rules/nextjs-web.md` 的「聚焦執行」。
+- 修法：`just` 加一個只跑一端一個 feature 的指令，用檔名選，不用標題。
+
+### F31 產品專案的 `.gitignore` 沒有 `skill-temp/`
+
+- 問題：照雛形改畫面時，照片暫時放在 `skill-temp/`。做到一半中斷的話，只靠 AI 在 commit 之前記得刪，不然會一起存進去。
+- 位置：`stacks/shared/project/skeleton/.gitignore`。
+- 修法：加一行 `skill-temp/`。
+
 ### F34 web 的測試檢查「看到提示」，提示在畫面外也會過
 
 - 問題：步驟用 Playwright 的 `toBeVisible` 檢查，捲到畫面外的也算看得到，所以清單很長、捲到最下面勾選而被擋下時，清單最上面的提示看不到，測試還是綠的。2026-12-28 實測：51 筆的清單捲到最下面，`toBeVisible` 過，`toBeInViewport` 不過；只有 3 筆時兩種都過。
 - 位置：現在由 AI 替每個專案寫步驟，`stacks/web/nextjs/rules/nextjs-web.md` 沒有提到。
-- 修法：通用測試碼檢查操作之後才出現的提示，一律用 `toBeInViewport`。清單會變長的，`write-test-scenarios` 寫例子時，先放到要捲動才看得完，再操作最下面那一筆。
+- 修法：通用測試碼檢查操作之後才出現的提示，一律用 `toBeInViewport`。清單會變長的，`write-bindings` 加一個例子：先放到要捲動才看得完，再操作最下面那一筆。
+
+### F35 審測試一次比一次嚴，成品一直沒開始修
+
+- 問題：2026-12-28 修「捲到下面勾選被擋下，看不到提示」，使用者回答後 6 分鐘，測試就已經因為這件事變紅，之後 17 分鐘都在補測試。審了 3 次，每次都找到新的做錯方式：先是提示自己消失、位置不對，再來是淡出、字變透明，越來越少見，多半只是長相。第 4 次停下來問使用者要不要再補，這是技術問題，使用者判斷不了。
+- 位置：`skills/review-tests/rules/review.md`「算問題的」，想得出產品怎麼做錯就算，沒寫到哪裡為止。`skills/build-product/SKILL.md`「處理要改的」第 3 步，第 4 次就問使用者。
+- 修法：改成審綁定，只看有沒有做到、驗到那句話說的事，產品會怎麼做錯交給突變測試找。補過之後再審，只看上次找到的改好了沒。補了 3 次還有漏的寫進完成報告，不問使用者。
+
+### F38 測試拍的手機照片，左下角被 Next.js 開發模式的圓鈕蓋住
+
+- 問題：web 的測試跑的是 `next dev`，每個畫面的左下角都有一個「N」圓鈕。2026-12-29 修好的提示浮在視窗底部，手機寬度的照片上，提示的第一個字被它蓋住，要靠 AI 自己認出那不是產品的東西。
+- 位置：`stacks/web/nextjs/skeleton/next.config.ts`。
+- 修法：加 `devIndicators: false`，編譯和執行的錯誤還是會顯示。
 
 ## 模板收尾時修
 
@@ -86,35 +109,11 @@
 - 位置：`stacks/core/dotnet/skeleton/Api/Infrastructure/Http/ContractJson.cs`。
 - 修法：兩種都擋下，回 400。
 
-### F8 web 的測試很慢
-
-- 問題：第一輪試跑 158 分鐘，網頁占 99 分。45 題跑一次要 2 到 3 分鐘，而且一次只跑一題。拆開量：每跑一次先花 7 到 9 秒啟動（測試資料庫 3 秒、core 1 到 3 秒、web 2 秒），過一題 0.6 秒，還沒做的一題要等滿逾時。
-- 位置：`stacks/web/nextjs/skeleton/playwright.config.ts` 的 `webServer` 和 `workers: 1`。
-- 修法：還沒定。每一題都會清空同一個測試資料庫，所以現在不能同時跑。
-
-### F20 網頁只跑一個 feature 的指令，會多跑別的 feature
-
-- 問題：用標題篩選，別的 feature 有同樣的字也會跑：要跑 9 題，實際跑了 15 題，多的都還沒做，只能等到逾時。
-- 位置：`stacks/web/nextjs/rules/nextjs-web.md` 的「聚焦執行」。
-- 修法：改成用檔名篩選，例如 `playwright test todo-creation`。`just test-<端>` 也要能指定 feature。
-
 ### F21 裝模板已經寫死版本的套件，還要使用者按同意
 
 - 問題：第一次做畫面時裝 Tailwind、TanStack Query 和 shadcn，停下來 2 次、等了 7 分鐘。使用者離開的話，整輪停在那裡。
 - 位置：`stacks/shared/project/module.ts` 和 `stacks/web/nextjs/stack.ts` 的 `packageCommands`。
 - 修法：每個網頁都會用到的套件直接裝在模板裡。
-
-### F31 產品專案的 `.gitignore` 沒有 `skill-temp/`
-
-- 問題：照雛形改畫面時，照片暫時放在 `skill-temp/`。做到一半中斷的話，只靠 AI 在 commit 之前記得刪，不然會一起存進去。
-- 位置：`stacks/shared/project/skeleton/.gitignore`。
-- 修法：加一行 `skill-temp/`。
-
-### F38 測試拍的手機照片，左下角被 Next.js 開發模式的圓鈕蓋住
-
-- 問題：web 的測試跑的是 `next dev`，每個畫面的左下角都有一個「N」圓鈕。2026-12-29 修好的提示浮在視窗底部，手機寬度的照片上，提示的第一個字被它蓋住，要靠 AI 自己認出那不是產品的東西。
-- 位置：`stacks/web/nextjs/skeleton/next.config.ts`。
-- 修法：加 `devIndicators: false`，編譯和執行的錯誤還是會顯示。
 
 ## 更新技術時修
 

@@ -8,7 +8,8 @@
 ## 現在
 
 - 模板：core 的 .NET 和 Hono、web 的 Next.js 做好了，mobile 還沒做。實機驗證上次全部通過是 2026-12-28。
-- `/discuss-requirements`、`/build-product`：第一輪試跑（2026-12-27）做到全綠。之後又改過 skill，測試在 2026-12-28 重跑，每一句都連過 3 次。第二輪試跑：「修成品」2026-12-29 走完了，成品修好、檢查全過；「改需求」還沒走到底。
+- `/discuss-requirements`、`/build-product`：第一輪試跑（2026-12-27）做到全綠。之後又改過 skill，測試在 2026-12-28 重跑，每一句都連過 3 次。第二輪試跑：「修成品」2026-12-29 走完了，成品修好、檢查全過；「改需求」等「通用測試和突變測試」做完再試。
+- 測試的新做法 2026-12-29 定案，程式還沒開始改。
 - `new-project`、`upgrade-stacks`：2026-12-28 重寫過，使用者還沒實際用過。
 
 ## 順序
@@ -17,9 +18,9 @@
 
 | 順序 | 做什麼 | 誰做 | 做完的標準 |
 | --- | --- | --- | --- |
-| 1 | 修 F35、F36、F37 | AI | 這次試跑的情況重放一次，不再多審、多問；相關的測試每一句連過 3 次 |
-| 2 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-sandbox` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
-| 3 | 通用測試和突變測試 | AI，動手前先給使用者看計畫 | 兩個 core 的實機驗證都通過；故意改壞程式，測試會紅；改到的 skill，測試每一句連過 3 次 |
+| 1 | 修 F36、F37 | AI | 「修成品」的情況重放一次：不問畫面要改成怎樣，雛形改完馬上存成 commit；相關的測試每一句連過 3 次 |
+| 2 | 通用測試和突變測試 | AI，動手前先給使用者看計畫 | 兩個 core 的實機驗證都通過，故意做錯的例子都會紅；改到的 skill，測試每一句連過 3 次；第一輪的需求用新做法重做到全綠 |
+| 3 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-trial` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
 | 4 | 驗證換技術 | AI，很吃額度，開始前先問使用者 | 同一份規格換另一個 core 重做，做到全綠 |
 | 5 | 模板收尾（G） | AI | 每一件都通過實機驗證 |
 | 6 | 更新技術（H） | AI，每一項由使用者決定 | 兩個 core 的實機驗證都通過 |
@@ -27,21 +28,21 @@
 | 8 | 重新設計 `stacks/` 的格式 | 先和使用者討論，再由 AI 做 | 兩個 core 的實機驗證都通過 |
 
 為什麼這樣排：
-- 第二輪試跑做完之前不改 `stacks/`：試跑出問題時，才分得出是 skill 還是模板的錯。做完之後、模板收尾之前，只有「通用測試和突變測試」可以改。
-- 通用測試排在驗證換技術前面，是使用者決定的：換 core 時測試碼不用重寫，兩個 core 跑的也是同一份測試。
+- 通用測試排在第二輪試跑和驗證換技術前面，是使用者決定的：試跑一次就試到最後的做法，換 core 時測試也不用重寫。代價是試跑出問題時，比較難分是 skill 還是新測試的錯。
+- 模板收尾之前，只有「通用測試和突變測試」可以改 `stacks/`：試跑和換技術出問題時，要找的地方才不會更多。
 - 更新技術排在模板收尾後面：收尾會加套件，一次更新完。
 - 重新設計格式排最後，是使用者決定的。代價是通用測試、模板收尾、更新技術和 mobile 加進 `stacks/` 的東西，到時要再搬一次。
 - 部署沒有排進來：第一個系統要上線前才做（「待決定」）。
 
 ## 第二輪試跑（E）
 
-第一輪用一份待辦清單從 `new-project` 做到全綠，`/build-product` 花了 158 分鐘，停下來問 4 次。成品在 `C:\specforge-sandbox`，使用者 2026-12-28 照完成報告「怎麼試」試過，每一條都對。第二輪的修成品試完了，還要試的是改需求和改過的 `new-project`。
+「修成品」試完了，還要試的是改需求和改過的 `new-project`。用的是「通用測試和突變測試」最後重做好的 `C:\specforge-trial`。
 
 使用者照著做：
 
 1. 打開 Docker Desktop，等它顯示執行中。在 `C:\SpecForge` 執行 `git pull`，拿到改過的 skill。
-2. 開新的 PowerShell 視窗（Windows 內建的），在 `C:\specforge-sandbox` 執行 `claude --plugin-dir C:\SpecForge --permission-mode auto --model sonnet --settings '{\"syncClaudeAiPlugins\":false,\"syncClaudeAiSkills\":false}'`。`--settings` 那一段讓帳號同步來的 plugin（例如 superpowers）這次不載入，不然看不出 skill 是不是自己啟用。不要接著用第一輪的對話，它讀的是舊的 skill。
-3. 用第 2 步的指令再開一個新對話，說一個還沒想清楚的新功能，例如「我想讓待辦可以貼標籤，不要太多個」，不提 `/discuss-requirements`。
+2. 開新的 PowerShell 視窗（Windows 內建的），在 `C:\specforge-trial` 執行 `claude --plugin-dir C:\SpecForge --permission-mode auto --model sonnet --settings '{\"syncClaudeAiPlugins\":false,\"syncClaudeAiSkills\":false}'`。`--settings` 那一段讓帳號同步來的 plugin（例如 superpowers）這次不載入，不然看不出 skill 是不是自己啟用。
+3. 說一個還沒想清楚的新功能，加上一條要改的舊規則，例如「我想讓待辦可以貼標籤，不要太多個，標題也改成最多 50 字」，不提 `/discuss-requirements`。
 4. 審完之後開新對話，用 `/build-product` 做到全綠。大約 2 小時，很吃額度，在 5 小時額度剛重置時開始；做到一半停掉，就開新對話說「接著做」。
 5. 建一個空的資料夾，在裡面用第 2 步的指令開 Claude Code，打 `/new-project`。大約十幾分鐘，試完資料夾可以刪。
 6. 照 `write-skill/rules/trial.md` 的每一條回報。
@@ -50,6 +51,9 @@
 
 - 停下來幾次、值不值得問：`/build-product` 開工後最多 2 次。使用者說停之前，AI 有沒有替使用者決定。
 - 第一輪的問題有沒有再出現：定過的規則又列一次、做完的事又做一次、用電腦上沒有的 Python、等一定會紅的題目等很久、篩選由畫面自己做、操作失敗的提示看不到。
+- 改掉的規則，測試有沒有自己跟著變，不用另外改。這是做通用測試的原因。
+- 突變測試找到的是不是真的漏洞，多花了多久。
+- 驗收 Gherkin 的句子變固定之後，還好不好讀。
 - 是不是只改到受影響的地方，原本的測試有沒有都還是綠的，新欄位的限制有沒有真的檢查到（F9）。
 - 雛形的清單現在至少 30 筆：審的時候好不好用，想看清單空的樣子要一筆一筆刪，會不會嫌麻煩。
 - 規格、程式和測試有沒有互相矛盾。出現一次，就加一個檢查一致性的 skill（使用者選了先不加）。
@@ -58,42 +62,52 @@
 
 ## 通用測試和突變測試
 
-解決兩件事：功能改了，測試忘了改；產品做錯了，測試還是綠的。要做成的樣子在 `decisions.md`「規格」和「驗證關卡」。
+解決兩件事：功能改了，測試忘了改；產品做錯了，測試還是綠的。要做成的樣子在 `decisions.md`「規格」、「skill」和「驗證關卡」。
 
-現在的 skill 和模板還是舊做法：`dsl.md` 是說明文字，由 AI 逐句寫成測試碼，也沒有突變測試。
+現在的 skill 和模板還是舊做法：AI 替每一端各抄一份 Gherkin，用 `dsl.md` 寫說明，再逐句寫成測試碼；沒有 IR，也沒有突變測試。
 
-1. 先決定「驗收 Gherkin 要不要能直接執行」（「待決定」），它會影響綁定檔怎麼寫。再把綁定檔的格式和 skill 的分工寫成計畫，給使用者看過才動手。
-2. 通用測試碼：兩個 core 和 web 各一份，放進骨架、列進 `protected`。缺的動作加在旁邊沒有保護的檔案：這樣不用每次都問使用者，也放寬不了原本的檢查。web 的那一份還要有：
-   - `decisions.md`「驗證關卡」裡，有畫面的端多的那兩項檢查。試「連不上 core」要擋掉請求，`stacks/web/nextjs/rules/nextjs-web.md` 寫的「不攔截」跟著改。
-   - 檢查提示時，提示要真的在畫面裡（F34）。
-   - 遇到未處理的例外或 hydration 錯誤，直接算失敗。
-   - 每一題結束時拍照，每個人各用一個瀏覽器。
-3. 突變測試：`just` 加一個指令，指定端和 feature，列出改壞了卻沒有測試變紅的地方。先修 F5，不然大量的請求會被 core 的限流擋下。
-4. 改 skill：
-   - `write-test-scenarios`：改成寫綁定檔。它的 `rules/dsl.md` 規定不寫資料表的欄位和畫面上的東西怎麼找，和新做法相反。`scripts/audit.ts` 要檢查綁定寫的東西在契約、資料模型和雛形裡都有。
-   - `write-test-code`：不用再逐句寫步驟。剩下的工作放哪裡，第 1 步一起定。
-   - `review-tests`：改成審綁定。
-   - `build-product`：每個 feature 整理完，加上突變測試。
-5. `skills/build-product/evals/todo-project/` 的兩份 `dsl.md` 轉成 `dsl.yaml`，再重跑改到的 skill 的測試。
-6. `docs/adding-a-stack.md` 加上這兩件的合格條件。
+1. **先試通**：IR 和直接跑驗收 Gherkin 都還沒試過。在暫存的專案，拿 `skills/build-product/evals/todo-project/` 的驗收 Gherkin，在 Hono 和 .NET 上跑。行不通就回頭和使用者談。
+2. **寫計畫**，給使用者看過才動手。要定的有：
+   - `bindings.yaml` 和 IR 的格式。缺的動作怎麼加：不用每次都問使用者，也不能放寬原本的檢查。
+   - 使用者審過的例子和 AI 加的例子怎麼分。
+   - 兩個 core 的通用測試碼還要不要經過 cucumber 和 Reqnroll。
+   - web 的測試能不能同時跑好幾題（F8）。
+   - 突變測試的時間上限，和由哪個 skill 判斷是不是真的漏洞。
+3. **模板**：
+   - 轉 IR 的程式一支，每個產品專案都用同一支；通用測試碼兩個 core 和 web 各一份。都列進 `protected`。
+   - web 的通用測試碼還要做到：提示真的在畫面裡才算看到（F34）；遇到未處理的例外或 hydration 錯誤，直接算失敗；每個人各用一個瀏覽器；每一題結束時拍照（F38）。
+   - `just` 加兩個指令：只跑一端的一個 feature（F20），和對它做突變測試。先修 F5，不然大量的請求會被 core 的限流擋下。
+   - `.gitignore` 加上 IR 和 `skill-temp/`（F31）。
+   - stack 規範刪掉教 AI 寫測試步驟的段落。`nextjs-web.md` 寫的「不攔截」也要改，因為試「連不上 core」要擋掉請求。
+   - 資安基線和執行它的步驟不動。
+4. **實機驗證**：`scripts/real-run.ts` 加上故意做錯的例子，每一個都要紅。
+5. **skill**：
+   - `build-product`：開工時由腳本併入驗收 Gherkin。`templates/tasks.md` 的「Gherkin 和 DSL」改成「綁定」，每一端的「測試」和「審測試」合成一行「審綁定」。
+   - `write-test-scenarios` 改名 `write-bindings`，只寫綁定和加例子。它的 `scripts/audit.ts` 刪掉，由轉 IR 的程式檢查。
+   - `write-test-code` 刪掉。`review-tests` 改名 `review-bindings`（F35）。
+   - `write-product-code`：每個 feature 整理完做突變測試。
+   - `write-acceptance-rules` 和 `shared-rules/gherkin.md`：意思一樣的事用同一種句子，每一端都綁得起來。
+   - 樣本 `skills/build-product/evals/todo-project/` 轉成新格式，再重跑改到的 skill 的測試。
+6. **文件**：`docs/adding-a-stack.md` 加上合格條件，`CLAUDE.md` 的「程式在哪」和「驗證」跟著改。用 `git grep -i "dsl\|write-test-\|review-tests"` 確定沒有留下舊說法。
+7. **從頭做一次**：在有 `C:\specforge-sandbox` 的那台電腦建新的產品專案 `C:\specforge-trial`，core 和第一輪用同一種，放進第一輪審過的 `acceptance/` 和 `ui/`，跑 `/build-product` 做到全綠。`C:\specforge-sandbox` 是舊模板建的，新的 skill 在那裡不能用。記下花多久、停下來幾次，和第一輪的 158 分鐘、4 次比。很吃額度，開始前先問使用者。
 
 改 `stacks/` 的每一步，照「模板收尾」每一件的做法驗證、審查。
 
-2026-12-29 在暫存的專案試過，程式沒有留下。要用到的：
+2026-12-29 在暫存的專案試過，程式沒有留下。那時還沒有 IR，每個 stack 各自解讀綁定，跑的也不是驗收 Gherkin。要用到的：
 
-- 四個 stack 都做得到：兩個 core 跑同一份 feature 和綁定檔，web 和 Expo 也共用一份。第一輪待辦清單的 DSL，web 的 35 句實際改寫、跑過，core 的 33 句只確認寫得出來。
+- 四個 stack 都做得到：兩個 core 跑同一份 feature 和綁定，web 和 Expo 也共用一份。
+- 突變測試花的時間：小功能在 Hono、.NET 和 web 上各約 2 到 4 分鐘，大功能還沒量過。
 - Hono：Stryker 10.3.0 的 cucumber 外掛不支援 cucumber 13，修正還沒合併（stryker-js 的 PR 6364）。先看出了沒；還沒有的話，把外掛裡的 `format: [href]` 改成 `format: [[href, '']]` 就能跑。
-- .NET：`dotnet-stryker` 5.2.0 直接能用。Reqnroll 只認得寫在程式裡的句子，要從 `dsl.yaml` 產生一個檔案，放在 `obj/`，不然 `SuppressionTests` 會擋。
+- .NET：`dotnet-stryker` 5.2.0 直接能用。Reqnroll 只認得寫在程式裡的句子，要經過它的話，得先產生一個檔案放在 `obj/`，不然 `SuppressionTests` 會擋。
 - web：Stryker 不支援 Playwright。做法是用它的 `@stryker-mutator/instrumenter` 改寫元件，再用 `page.addInitScript` 設 `globalThis.__stryker__.activeMutant` 切換要弄壞哪一處，不用重新建置。例子要在同一個程序裡跑：待辦清單的 31 個例子、弄壞 96 處，每一處都重開 Playwright 要 15 分鐘，同一個程序只要 2 分鐘。
 - core 的測試每啟動一次就開一個新的 PostgreSQL 容器。突變測試會啟動很多次，要改成共用一個容器、每次各建一個資料庫。
-- web 的例子可以先在雛形上跑，成品還沒寫就知道綁定對不對，31 題過了 30 題。但每個專案的假資料長得不一樣，那次寫了待辦清單專用的轉換。要不要先規定假資料的格式，第 1 步一起定。
 
 ## 驗證換技術
 
 證明規格夠當設計圖：同一份規格換一套技術，也做得出一樣的產品（`decisions.md`「架構與技術」）。
 
 1. `/build-product` 現在只做這一輪改到的，先替它加上「照整份規格重做」的流程。
-2. 建一個 core 選另一種的新專案（試跑用 .NET 就選 Hono），放進第二輪做完的規格，`dsl.md` 先轉成 `dsl.yaml`，再跑 `/build-product` 做到全綠。
+2. 建一個 core 選另一種的新專案（試跑用 .NET 就選 Hono），放進第二輪做完的規格，跑 `/build-product` 做到全綠。
 3. 規格缺了什麼就補。
 
 ## 模板收尾（G）
@@ -103,8 +117,8 @@
 1. F1、F2：先把修法列給使用者選。
 2. F3：單獨改、單獨審。
 3. F9、F12、F22：.NET 的檢查和錯誤訊息。
-4. F8、F20、F21、F31、F38：web 的測試太慢、太常停，還有照片上的圓鈕和暫存的檔案。
-5. 登入預留：照 `decisions.md`「架構與技術」的登入，只做 core 的部分。.NET 加 `Microsoft.AspNetCore.Authentication.JwtBearer`。endpoint 若預設要登入，實機驗證送的請求也要帶測試用的 token。`stacks/` 裡寫著 no auth 的 4 個檔案，一起改成只預留驗 token、還沒有登入，`/discuss-requirements` 才會繼續把登入當成缺的技術。`techstack.template.md` 的 BFF 那一行也只留 web。
+4. F21：web 裝套件時太常停。
+5. 登入預留：照 `decisions.md`「架構與技術」的登入，只做 core 的部分。.NET 加 `Microsoft.AspNetCore.Authentication.JwtBearer`。endpoint 若預設要登入，實機驗證和通用測試碼送的請求也要帶測試用的 token。`stacks/` 裡寫著 no auth 的 4 個檔案，一起改成只預留驗 token、還沒有登入，`/discuss-requirements` 才會繼續把登入當成缺的技術。`techstack.template.md` 的 BFF 那一行也只留 web。
 6. web 的固定做法（見「web 的固定做法」）：加 `@tanstack/react-form`。要用到登入的 401／403，所以排最後。
 
 登入預留和 web 的固定做法要加的套件，使用者同意了；做的時候發現用不到就不加，並告訴使用者。
@@ -153,7 +167,6 @@
 
 | 要決定什麼 | 現在 | 什麼時候決定 |
 | --- | --- | --- |
-| 驗收 Gherkin 要不要能直接執行、長期保留 | 不執行，留在每一輪的資料夾，做完不再維護。AI 照它替每一端各抄一份介面 Gherkin，抄漏例子或抄錯數字時，稽核腳本看不出來（只比規則的標題），突變測試也抓不到，要靠另一個 Claude 讀。改成每一端直接綁定驗收 Gherkin，就不用抄：第一輪的待辦清單，兩端每一條規則的標題都和驗收的一樣，只是換句話說。代價是句子要寫到每一端都綁得起來。不改的話，可以讓稽核腳本也比例子的標題，但只抓得到整個漏掉的 | 第二輪試跑後，做「通用測試和突變測試」的第一步 |
 | 程式要不要另外派 AI 審 | 不做，由寫程式的同一個 Claude 整理，可能有盲點。第一輪的程式看不出需要 | 第二輪試跑後 |
 | skill 要不要各自限制工具、換便宜的模型 | 只有 `review-tests` 限制只能讀檔案。第一輪 8 個被叫的 skill 跑了 132 分鐘，95 分在等指令和等使用者同意，換模型不會快多少 | 第二輪試跑後 |
 | 產品專案自己的規範放哪裡 | `.claude/constitution/`：每個 skill 都要多一步去讀，沒有規範時也會讀到空的說明。改放 `.claude/rules/` 的話，Claude Code 會自動載入 | 重新設計 `stacks/` 的格式時 |
