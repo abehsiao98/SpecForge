@@ -34,6 +34,20 @@
 - 位置：`skills/write-product-code/SKILL.md`「照雛形改畫面」第 8、9 步，不管有沒有改都跑。
 - 修法：沒有不一樣的地方就直接回報，不跑。
 
+## 做通用測試和突變測試時修
+
+### F5 web 的測試準備超過 100 筆資料，會被 core 的限流擋下
+
+- 問題：測試從 API 準備資料，超過每秒 100 個請求就拿到 429。每個專案的 AI 都要自己寫「被擋就等一秒再試」，沒寫的話測試時過時不過。突變測試的請求更多。
+- 位置：每個 core 的 `stack.ts` 的 `testServer.env`。
+- 修法：在那裡把 `RATE_LIMIT_PER_SECOND` 調高。
+
+### F34 web 的測試檢查「看到提示」，提示在畫面外也會過
+
+- 問題：步驟用 Playwright 的 `toBeVisible` 檢查，捲到畫面外的也算看得到，所以清單很長、捲到最下面勾選而被擋下時，清單最上面的提示看不到，測試還是綠的。2026-12-28 實測：51 筆的清單捲到最下面，`toBeVisible` 過，`toBeInViewport` 不過；只有 3 筆時兩種都過。
+- 位置：現在由 AI 替每個專案寫步驟，`stacks/web/nextjs/rules/nextjs-web.md` 沒有提到。
+- 修法：通用測試碼檢查操作之後才出現的提示，一律用 `toBeInViewport`。清單會變長的，`write-test-scenarios` 寫例子時，先放到要捲動才看得完，再操作最下面那一筆。
+
 ## 模板收尾時修
 
 ### F1 契約的參數用 `content` 寫，.NET 的 endpoint 每個請求都回 500
@@ -72,12 +86,6 @@
 - 位置：`stacks/core/dotnet/skeleton/Api/Infrastructure/Http/ContractJson.cs`。
 - 修法：兩種都擋下，回 400。
 
-### F5 web 的測試準備超過 100 筆資料，會被 core 的限流擋下
-
-- 問題：測試從 API 準備資料，超過每秒 100 個請求就拿到 429。每個專案的 AI 都要自己寫「被擋就等一秒再試」，沒寫的話測試時過時不過。
-- 位置：每個 core 的 `stack.ts` 的 `testServer.env`。
-- 修法：在那裡把 `RATE_LIMIT_PER_SECOND` 調高。
-
 ### F8 web 的測試很慢
 
 - 問題：第一輪試跑 158 分鐘，網頁占 99 分。45 題跑一次要 2 到 3 分鐘，而且一次只跑一題。拆開量：每跑一次先花 7 到 9 秒啟動（測試資料庫 3 秒、core 1 到 3 秒、web 2 秒），過一題 0.6 秒，還沒做的一題要等滿逾時。
@@ -94,19 +102,13 @@
 
 - 問題：第一次做畫面時裝 Tailwind、TanStack Query 和 shadcn，停下來 2 次、等了 7 分鐘。使用者離開的話，整輪停在那裡。
 - 位置：`stacks/shared/project/module.ts` 和 `stacks/web/nextjs/stack.ts` 的 `packageCommands`。
-- 修法：每個網頁都會用到的套件直接裝在模板裡。測試結束時拍照的程式、每個人各用一個瀏覽器的工具也放進去，現在每個專案都會重寫一次。
+- 修法：每個網頁都會用到的套件直接裝在模板裡。
 
 ### F31 產品專案的 `.gitignore` 沒有 `skill-temp/`
 
 - 問題：照雛形改畫面時，照片暫時放在 `skill-temp/`。做到一半中斷的話，只靠 AI 在 commit 之前記得刪，不然會一起存進去。
 - 位置：`stacks/shared/project/skeleton/.gitignore`。
 - 修法：加一行 `skill-temp/`。
-
-### F34 web 的測試檢查「看到提示」，提示在畫面外也會過
-
-- 問題：步驟用 Playwright 的 `toBeVisible` 檢查，捲到畫面外的也算看得到，所以清單很長、捲到最下面勾選而被擋下時，清單最上面的提示看不到，測試還是綠的。2026-12-28 實測：51 筆的清單捲到最下面，`toBeVisible` 過，`toBeInViewport` 不過；只有 3 筆時兩種都過。
-- 位置：`stacks/web/nextjs/rules/nextjs-web.md`，寫測試的規定沒有提到。
-- 修法：操作之後才出現的提示改用 `toBeInViewport` 檢查。清單會變長的，先放到要捲動才看得完，再操作最下面那一筆。
 
 ### F38 測試拍的手機照片，左下角被 Next.js 開發模式的圓鈕蓋住
 

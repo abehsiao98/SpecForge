@@ -49,7 +49,7 @@
    - 其他生態系：stack 自己提供 `packages`，例如 .NET 的 `nuget.ts`。
    - PostgreSQL：core 的測試讀 `compose.yaml` 的映像，不另外寫版本。
    - `/build-product` 之後才會裝的套件也先列進來。跟框架綁死的套件，主版號要和框架一樣，例如 net10.0 配 `10.0.x`。
-5. **前端的測試打真的 core**：測試自己起 `just core-for-tests`（port 5100）和前端（web 用 port 3100），不攔截、不假造回應。每一題之前清空測試資料庫，一次只跑一題，跑完用 `just db-test-stop` 移除：每個專案都用 port 5433。`just dev` 開著時也要能跑。
+5. **前端的測試打真的 core**：測試自己起 `just core-for-tests`（port 5100）和前端（web 用 port 3100），不假造回應，只有試「連不上 core」時才擋掉請求。每一題之前清空測試資料庫，一次只跑一題，跑完用 `just db-test-stop` 移除：每個專案都用 port 5433。`just dev` 開著時也要能跑。
 
 ## 驗證
 
