@@ -58,7 +58,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `new-pro
 
 - `skills/`：plugin 的 skill。每個 skill 的測試在它自己的 `evals/`。
 - `shared-rules/`：好幾個 skill 共用的規定。
-- `agents/reader.md`：`review-tests` 用的 AI，只能讀檔案。
+- `agents/reader.md`：`review-bindings` 用的 AI，只能讀檔案。
 - `stacks/`：模板和寫死的版本。結構和每個欄位的說明在 `stacks/registry.ts`。
 - `scripts/`：這個 repo 的靜態檢查，和實機驗證的 `real-run.ts`。
 - `write-skill/`：建立、修改、重構 skill 一律照它做（維護者用，plugin 不載入）。`~/.claude/skills/write-skill` 是連到這裡的資料夾連結，換電腦要重建。

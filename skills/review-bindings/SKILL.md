@@ -1,5 +1,5 @@
 ---
-name: review-tests
+name: review-bindings
 description: 找出產品做錯了、一端的測試卻還是會過的地方，只讀不改。別的 skill 叫它時使用。不用於檢查程式的寫法和跑測試。
 user-invocable: false
 context: fork

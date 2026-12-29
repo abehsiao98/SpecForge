@@ -64,7 +64,7 @@
 
 解決兩件事：功能改了，測試忘了改；產品做錯了，測試還是綠的。要做成的樣子在 `decisions.md`「規格」、「skill」和「驗證關卡」。
 
-現在的 skill 和模板還是舊做法：AI 替每一端各抄一份 Gherkin，用 `dsl.md` 寫說明，再逐句寫成測試碼；沒有 IR，也沒有突變測試。
+現在的 skill 和模板還是舊做法：AI 替每一端各抄一份 Gherkin，用 `dsl.md` 寫說明，再逐句寫成測試碼；沒有 IR，也沒有突變測試。`write-bindings` 和 `review-bindings` 只先換了名字，做的事還是舊的。
 
 1. **先試通**：IR 和直接跑驗收 Gherkin 都還沒試過。在暫存的專案，拿 `skills/build-product/evals/todo-project/` 的驗收 Gherkin，在 Hono 和 .NET 上跑。行不通就回頭和使用者談。
 2. **寫計畫**，給使用者看過才動手。要定的有：
@@ -83,13 +83,13 @@
 4. **實機驗證**：`scripts/real-run.ts` 加上故意做錯的例子，每一個都要紅。
 5. **skill**：
    - `build-product`：開工時由腳本併入驗收 Gherkin。`templates/tasks.md` 的「Gherkin 和 DSL」改成「綁定」，每一端的「測試」和「審測試」合成一行「審綁定」。
-   - `write-test-scenarios` 改名 `write-bindings`，只寫綁定和加例子。它的 `scripts/audit.ts` 刪掉，由轉 IR 的程式檢查。
-   - `write-test-code` 刪掉。`review-tests` 改名 `review-bindings`（F35）。
+   - `write-bindings`：改成只寫綁定和加例子。它的 `scripts/audit.ts` 刪掉，由轉 IR 的程式檢查。
+   - `write-test-code` 刪掉。`review-bindings`：改成只審綁定（F35）。
    - `write-product-code`：每個 feature 整理完做突變測試。
    - `write-acceptance-rules` 和 `shared-rules/gherkin.md`：意思一樣的事用同一種句子，每一端都綁得起來。
    - 樣本 `skills/build-product/evals/todo-project/` 轉成新格式，再重跑改到的 skill 的測試。
-6. **文件**：`docs/adding-a-stack.md` 加上合格條件，`CLAUDE.md` 的「程式在哪」和「驗證」跟著改。用 `git grep -i "dsl\|write-test-\|review-tests"` 確定沒有留下舊說法。
-7. **從頭做一次**：在有 `C:\specforge-sandbox` 的那台電腦建新的產品專案 `C:\specforge-trial`，core 和第一輪用同一種，放進第一輪審過的 `acceptance/` 和 `ui/`，跑 `/build-product` 做到全綠。`C:\specforge-sandbox` 是舊模板建的，新的 skill 在那裡不能用。記下花多久、停下來幾次，和第一輪的 158 分鐘、4 次比。很吃額度，開始前先問使用者。
+6. **文件**：`docs/adding-a-stack.md` 加上合格條件，`CLAUDE.md` 的「程式在哪」和「驗證」跟著改。用 `git grep -i "dsl\|write-test-"` 確定沒有留下舊說法。
+7. **從頭做一次**：在有 `C:\specforge-sandbox` 的那台電腦建新的產品專案 `C:\specforge-trial`，core 和第一輪用同一種，放進第一輪審過的 `acceptance/` 和 `ui/`，跑 `/build-product` 做到全綠。`C:\specforge-sandbox` 是舊模板建的，新的 skill 在那裡不能用。記下花多久、停下來幾次，和第一輪的 158 分鐘、4 次比。使用者同意做了，不用再問；很吃額度，在 5 小時額度剛重置時開始。
 
 改 `stacks/` 的每一步，照「模板收尾」每一件的做法驗證、審查。
 
@@ -168,7 +168,7 @@
 | 要決定什麼 | 現在 | 什麼時候決定 |
 | --- | --- | --- |
 | 程式要不要另外派 AI 審 | 不做，由寫程式的同一個 Claude 整理，可能有盲點。第一輪的程式看不出需要 | 第二輪試跑後 |
-| skill 要不要各自限制工具、換便宜的模型 | 只有 `review-tests` 限制只能讀檔案。第一輪 8 個被叫的 skill 跑了 132 分鐘，95 分在等指令和等使用者同意，換模型不會快多少 | 第二輪試跑後 |
+| skill 要不要各自限制工具、換便宜的模型 | 只有 `review-bindings` 限制只能讀檔案。第一輪 8 個被叫的 skill 跑了 132 分鐘，95 分在等指令和等使用者同意，換模型不會快多少 | 第二輪試跑後 |
 | 產品專案自己的規範放哪裡 | `.claude/constitution/`：每個 skill 都要多一步去讀，沒有規範時也會讀到空的說明。改放 `.claude/rules/` 的話，Claude Code 會自動載入 | 重新設計 `stacks/` 的格式時 |
 | mobile 用什麼測試工具 | 還沒選。2026-12-29 試過 `jest-expo` 加 React Native Testing Library：不用模擬器，web 的 feature 和綁定檔直接能跑，突變測試也有官方工具，但只測到元件，沒測到裝在手機上的 App。環境變數要設 `EXPO_PUBLIC_USE_RN_FETCH=1`，測試才連得到 core | 做 mobile 時，和要不要模擬器（「mobile」）一起定 |
 | 真正的登入，和 mobile 要不要加 BFF | `decisions.md`「架構與技術」 | 第一個要登入的系統，或使用者提出時 |

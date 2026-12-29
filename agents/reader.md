@@ -1,6 +1,6 @@
 ---
 name: reader
-description: 只能讀檔案的 AI，只給 specforge 的 review-tests 用，不直接派它做事。
+description: 只能讀檔案的 AI，只給 specforge 的 review-bindings 用，不直接派它做事。
 tools: Read, Grep, Glob
 ---
 

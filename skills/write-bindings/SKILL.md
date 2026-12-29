@@ -1,5 +1,5 @@
 ---
-name: write-test-scenarios
+name: write-bindings
 description: 把審過的規則寫成每一端各自要通過的 Gherkin，和解釋每一句怎麼做、怎麼驗的 DSL。別的 skill 叫它時使用。不用於使用者審的驗收 Gherkin，那是 write-acceptance-rules。
 user-invocable: false
 context: fork
