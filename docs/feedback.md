@@ -5,7 +5,7 @@
 - 修完就刪掉那一個。編號不重用，所以會跳號。
 - 決定不修的移到最後一節，寫一句說明，之後不再提。
 
-## 使用者選了現在修
+## 最先修
 
 ### F36 修成品時，問使用者畫面要改成怎樣
 
@@ -19,15 +19,19 @@
 - 位置：`skills/build-product/scripts/tasks.ts` 的 `showNext`。
 - 修法：「雛形」打勾後，腳本不印下一行，改印先跑 `start`，第 9 步就能拿掉。
 
-## 第二輪試跑發現的，使用者還沒選要不要修
-
 ### F39 畫面和雛形一樣、不用改，還是重跑全部的網頁測試
 
 - 問題：2026-12-29 比了兩次畫面，兩次都沒有要改的，還是各重跑一次全部的網頁測試，多等 3 分半。那時測試剛全過，程式也沒再動過。
 - 位置：`skills/write-product-code/SKILL.md`「照雛形改畫面」第 8、9 步，不管有沒有改都跑。
 - 修法：沒有不一樣的地方就直接回報，不跑。
 
-## 做通用測試和突變測試時修
+## 做通用測試時修
+
+### F3 .NET 把列舉存成 C# 的名稱，不是契約的值
+
+- 問題：.NET 存 `Active`，DBML 和 Hono 存契約的值 `active`。照 DBML 在 migration 補值的資料，.NET 查不到；同一份綁定去驗資料庫，一定有一個 core 會紅。
+- 位置：`stacks/core/dotnet/skeleton/Api/Infrastructure/Data/DataConventions.cs`。
+- 修法：改存 `ContractEnums` 的字串；只在資料庫用的列舉，值照 DBML 寫。
 
 ### F5 web 的測試準備超過 100 筆資料，會被 core 的限流擋下
 
@@ -84,12 +88,6 @@
 - 問題：沒寫 `type` 的 schema（`{}`、只寫 `enum`、`nullable` 加 `allOf`）都被報成整數沒寫 format。可以是 null 的引用補上 `type` 之後，物件的能過，列舉的又被文字長度的規則擋。`design-api` 會卡在這裡。
 - 位置：`stacks/shared/contract/skeleton/redocly.yaml` 的 `rule/integer-format`，`where` 少了 `defined: true`。`stacks/shared/project/techstack.template.md` 也沒寫可以是 null 的引用怎麼寫。
 - 修法：還沒定，先列給使用者選。
-
-### F3 .NET 把列舉存成 C# 的名稱，不是契約的值
-
-- 問題：.NET 存 `Active`，DBML 和 Hono 存契約的值 `active`。照 DBML 在 migration 補值的資料，.NET 查不到。
-- 位置：`stacks/core/dotnet/skeleton/Api/Infrastructure/Data/DataConventions.cs`。
-- 修法：改存 `ContractEnums` 的字串；只在資料庫用的列舉，值照 DBML 寫。
 
 ### F9 .NET 的長度檢查把一個表情符號算成 2 個字
 
