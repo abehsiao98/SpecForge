@@ -75,6 +75,20 @@
 - 位置：`stacks/web/nextjs/skeleton/next.config.ts`。
 - 修法：加 `devIndicators: false`，編譯和執行的錯誤還是會顯示。
 
+## 突變測試前修
+
+### F40 C# 規範的範例，會把違反業務規則做成 500
+
+- 問題：訂單狀態不對時，範例丟 `InvalidOperationException`。全域處理器只認得 `AppException` 那幾種，照著寫的話使用者看到的是固定文字的 500，不是 409 和說明原因的字。審查時讀出來的，還沒在產品專案看到。
+- 位置：`stacks/shared/languages/csharp/rules/csharp.md`「屬性可變性：逐級解鎖」的 `MarkAsPaid`。
+- 修法：改丟 `ConflictException`，訊息用介面語言寫。
+
+### F41 TypeScript 規範的 `Result` 規定得太死，和 stack 的做法衝突
+
+- 問題：規範要 adapter 一律回 `Result`，`throw` 只准三處。但 `hono-api.md` 要資料庫的錯誤交給 `onError`，骨架的 `updateVersioned` 遇到版本衝突也是直接丟例外；「web 的固定做法」（`plan.md`）用的 TanStack Query，也要丟例外才知道查詢失敗。審查時讀出來的。
+- 位置：`stacks/shared/languages/typescript/rules/typescript.md` 的「核心原則」第 3 條和「錯誤處理：分層 Result」。
+- 修法：改成一條：呼叫端要分別處理的失敗用 `Result`，錯誤用 `kind` 區分；其他照常丟例外，交給框架的錯誤出口。照抄 `packages/shared/result.ts` 的那段和「規範總結」刪掉，`hono-api.md` 提到 `Result` 的地方一起對過。
+
 ## 模板收尾時修
 
 ### F1 契約的參數用 `content` 寫，.NET 的 endpoint 每個請求都回 500
@@ -112,6 +126,31 @@
 - 問題：第一次做畫面時裝 Tailwind、TanStack Query 和 shadcn，停下來 2 次、等了 7 分鐘。使用者離開的話，整輪停在那裡。
 - 位置：`stacks/shared/project/module.ts` 和 `stacks/web/nextjs/stack.ts` 的 `packageCommands`。
 - 修法：每個網頁都會用到的套件直接裝在模板裡。
+
+### F42 語言規範有寫錯、和定案衝突、不該寫的內容
+
+- 問題：審查 `stacks/shared/languages/` 時讀出來的。
+  - C#：
+    - 「不可變用 `record struct`」是錯的，它預設可變，要寫 `readonly record struct`。
+    - 集合用 `IReadOnlyList<T>` 的理由寫了參考相等，但它一樣是比參考。只留「避免被外部修改」，並寫明含集合的 `record` 不能靠 `==` 比內容。
+    - 依賴一律用介面，和 `dotnet-api.md` 直接注入 Handler 的範例衝突。改成有兩種以上實作才抽介面。
+  - TypeScript：
+    - `// CAST:` 的範例還沒驗證就用 `as` 轉型。改成先當 `unknown`，再用 Zod `parse`。
+    - `?:` 和 `| undefined` 寫成「依資料庫 nullable 規則擇一」，但資料庫的空值是 `null`。寫清楚三者的差別，API 的形狀照契約。
+    - 「Node 直接執行的 TS」多半已由 tsconfig 和骨架處理，只留 import 寫 `.ts`、不用 `paths`。
+    - 「依賴版本」不是 TypeScript 的寫法，而且只在碰到 `.ts`、`.tsx` 時載入。移到 `stacks/shared/project/techstack.template.md`。
+  - 兩份都教人測試時注入假的實作，和 `decisions.md`「架構與技術」的測試打真的環境衝突。刪掉，只留換時鐘。
+- 位置：`stacks/shared/languages/csharp/rules/csharp.md`、`stacks/shared/languages/typescript/rules/typescript.md`。
+- 修法：照上面每一條改。
+
+### F43 語言規範和 lint 漏掉幾種會悄悄出錯的寫法
+
+- 問題：審查時讀出來的，還沒在產品專案看到。
+  - 兩種語言都沒寫不能吞掉例外：空的 `catch`，或只記 log 就當成功，產品壞了也看不出來。
+  - TypeScript 只擋手寫的 `any`，`JSON.parse()` 回傳的擋不到；`forEach(async …)` 這種沒人等的 callback 也沒擋。
+  - C# 沒禁 `.Result`、`.Wait()`，也沒提 `await using`。
+- 位置：F42 的兩份規範，和 `stacks/shared/languages/typescript/skeleton/packages/eslint-config/index.ts`。
+- 修法：能用 lint 擋的就不寫進規範。TypeScript 開 typescript-eslint 的 `no-unsafe-*` 和 `no-misused-promises`，C# 先查現成的分析器擋不擋得到，剩下的才寫。
 
 ## 更新技術時修
 
