@@ -33,6 +33,17 @@ internal sealed record BadCodePrice(int Amount)
     public int Total => Rounded(Amount);
 }
 
+// ✗ BusinessCodeTests.InterfacesShouldHaveMoreThanOneClass
+internal interface IBadCodeSize
+{
+    int Size { get; }
+}
+
+internal sealed class BadCodeSize : IBadCodeSize
+{
+    public int Size => 1;
+}
+
 // ✗ BusinessCodeTests.AsyncMethodsShouldTakeACancellationToken
 internal static class BadCodeWaiting
 {

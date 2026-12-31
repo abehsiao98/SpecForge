@@ -30,8 +30,6 @@
 
 ## 程式碼約束
 
-C# 共通的寫法見 csharp.md；以下是這個 stack 另外的規定。
-
 寫法、禁用的 API 和相依的方向由 build 與架構測試管，紅了照訊息改。警告不能在程式裡關；規則真的要調整，改 `.editorconfig`（受保護，要使用者同意）。
 
 - ASP.NET Core 不需要 `ConfigureAwait(false)`。

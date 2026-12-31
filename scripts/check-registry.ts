@@ -163,7 +163,7 @@ export const validateStacks = async (stacksDir: string): Promise<string[]> => {
 
   // Norms are copied into the project's .claude/rules/, where links between them would break.
   const norms = [
-    ...modules.map((m) => ({ owner: ownerOf(m), dir: m.rules, frontmatter: true, required: m.language })),
+    ...modules.map((m) => ({ owner: ownerOf(m), dir: m.rules, frontmatter: true, required: false })),
     ...stacks.map((s) => ({ owner: ownerOf(s), dir: s.rules, frontmatter: false, required: true })),
   ]
   for (const { owner, dir, frontmatter, required } of norms) {

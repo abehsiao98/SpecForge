@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using {{PROJECT_NAMESPACE}}.Infrastructure.Routing;
 using ArchUnitNET.Domain;
 using ArchUnitNET.Domain.Extensions;
 using ArchUnitNET.Loader;
@@ -99,6 +100,22 @@ public sealed partial class BusinessCodeTests
         Assert.Empty(BusinessTypes("Features", "Domain", "Infrastructure.Data.Entities")
             .Where(type => type is { IsClass: true, IsAbstract: true, IsSealed: false } && !type.IsAssignableTo(typeof(Exception)))
             .Select(type => type.FullName));
+
+    // A fake in the tests counts: standing in for another service is what an interface is for.
+    [Fact]
+    public void InterfacesShouldHaveMoreThanOneClass()
+    {
+        var classes = new[] { typeof(Program).Assembly, typeof(BusinessCodeTests).Assembly }
+            .SelectMany(assembly => assembly.GetTypes())
+            .Where(type => !type.IsInterface)
+            .ToArray();
+        Assert.Empty(BusinessTypes("Features", "Domain", "Infrastructure")
+            .Where(type => type.IsInterface && type != typeof(IEndpointModule)
+                && classes.Count(candidate => candidate.GetInterfaces().Any(contract => Definition(contract) == type)) < 2)
+            .Select(type => type.FullName));
+    }
+
+    private static System.Type Definition(System.Type type) => type.IsGenericType ? type.GetGenericTypeDefinition() : type;
 
     // A constructor that takes the provider hides what the class needs.
     [Fact]

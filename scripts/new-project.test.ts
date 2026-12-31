@@ -230,13 +230,10 @@ test("a project gets its norms, protected paths, checks, root files and every st
   // Its versions are pinned, so it is no plain copy.
   assert.ok(dotnet.some((o) => o.path.replaceAll('\\', '/') === '/p/.config/dotnet-tools.json'))
   for (const { path, text: body } of [...dotnet, ...outputs]) assert.doesNotMatch(body, /\{\{[A-Z]/, path)
-  // A language's norms and settings reach only the projects written in it; its norms keep their own paths.
-  const csharp = dotnet.find((o) => o.path.replaceAll('\\', '/') === '/p/.claude/rules/csharp.md')
-  assert.match(csharp?.text ?? '', /^---\npaths:\n {2}- "\*\*\/\*\.cs"\n---\n\n# /)
+  // A language's settings reach only the projects written in it.
   const copied = (project: typeof honoProject, path: string): boolean => project.verbatim.some((c) => c.to.replaceAll('\\', '/') === path)
   assert.ok(copied(dotnetProject, '/p/.editorconfig'))
   assert.ok(!copied(honoProject, '/p/.editorconfig'))
-  assert.ok(!outputs.some((o) => o.path.replaceAll('\\', '/') === '/p/.claude/rules/csharp.md'))
   // The contract's code is TypeScript, so every project gets the TypeScript module.
   assert.ok(copied(dotnetProject, '/p/biome.json') && copied(honoProject, '/p/biome.json'))
 
