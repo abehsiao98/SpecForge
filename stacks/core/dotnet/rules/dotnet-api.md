@@ -57,7 +57,8 @@ services/core/
 │   ├── Infrastructure/
 │   │   ├── Data/
 │   │   │   ├── AppDbContext.cs          # 預設 NoTracking；設定類別自動登記；沒有 DbSet（slice 用 db.Set<T>()）
-│   │   │   ├── DataConventions.cs       # 和 EF Core 預設不同的慣例：不連帶刪除、列舉存文字、Version 是並行檢查欄位
+│   │   │   ├── DataConventions.cs       # 和 EF Core 預設不同的慣例：不連帶刪除、Version 是並行檢查欄位
+│   │   │   ├── ContractStorage.cs       # 列舉存契約的字串，JSON 欄位裡的名稱照契約
 │   │   │   ├── RowStamps.cs             # 存檔時從 TimeProvider 填 CreatedAt／UpdatedAt、Version 加一
 │   │   │   ├── RowWrites.cs             # ExpectVersion（更新帶版本）、UpdateWhereAsync、DeleteWhereAsync（照條件一次更新、刪除多筆）
 │   │   │   ├── Paging.cs                # 列表的 limit／offset（契約的共用參數，ContractParameters 已檢查、補預設值）；ReadAsync 排序最後加 id，回 items 與 total
@@ -257,7 +258,7 @@ internal sealed class AppValidationException(IReadOnlyDictionary<string, string[
 - 回應預設 `no-store`：能快取的 endpoint 自己設 `Cache-Control`。
 - body 與 path／query 的值直接寫成 handler 的參數，名稱與型別和契約一致（`Guid id`、`ProductStatus? status`、`DateTimeOffset? updatedSince`；契約沒給預設值的選填參數要能是 null）；要設標頭、cookie 時收 `HttpResponse`。列表加一個 `Paging paging` 參數（就是契約的 `limit`、`offset`），查詢用 `await paging.ReadAsync(rows.OrderBy…(…), ct)`：排序最後加 id，回這一頁與總筆數。
 - 時間從注入的 `TimeProvider` 拿（`time.GetUtcNow()`）；業務上的「今天」用 `time.GetBusinessToday()`（業務時區的日期，techstack.md）。時間字串用 `ContractTime.TryParse`（只收 `Z`）。驗收提到時間時，用「現在時間是 "2026-01-31 09:30"」（業務時區）設定；沒設的 scenario 停在 2000-01-01 00:00 UTC。
-- 資料表：entity 放 `Infrastructure/Data/Entities/`，名稱以 `Row` 結尾（`ItemRow`），和契約產生的型別（`Item`）分開：endpoint 兩個都會用到。設定類別放 `Configurations/`，`builder.ToTable("…")` 寫 DBML 的表名；欄位名由 snake_case 慣例從屬性名轉換，不另寫。slice 用 `db.Set<T>()`，不改 `AppDbContext`。每個 entity 都有 `DateTimeOffset CreatedAt`、`UpdatedAt`，契約有 PUT 的再加 `int Version`：存檔時由 `RowStamps` 填，slice 不寫。建立一律經過 `Create`，每個值都在那裡給。列舉直接用 C# enum，存成文字。
+- 資料表：entity 放 `Infrastructure/Data/Entities/`，名稱以 `Row` 結尾（`ItemRow`），和契約產生的型別（`Item`）分開：endpoint 兩個都會用到。設定類別放 `Configurations/`，`builder.ToTable("…")` 寫 DBML 的表名；欄位名由 snake_case 慣例從屬性名轉換，不另寫。slice 用 `db.Set<T>()`，不改 `AppDbContext`。每個 entity 都有 `DateTimeOffset CreatedAt`、`UpdatedAt`，契約有 PUT 的再加 `int Version`：存檔時由 `RowStamps` 填，slice 不寫。建立一律經過 `Create`，每個值都在那裡給。列舉直接用 C# enum，JSON 欄位用 `ToJson()`：存進資料庫的是契約的字串和欄位名（`ContractStorage`）。只在資料庫用的列舉，每個值用 `[EnumMember(Value = "…")]` 寫 DBML 的值。
 
   ```csharp
   internal sealed class ItemRow

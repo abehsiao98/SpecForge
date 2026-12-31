@@ -32,7 +32,7 @@
 
 - **命名**：資料庫一律 snake_case，和 DBML 一致。
 - **id／時間／日期**：id 用 UUID v7（應用層產生，DB 不設 default），契約 `format: uuid`。時間一律存 UTC，契約欄位 `format: date-time`、只收 `Z` 結尾；只有日期的值（到期日、生日）用日期型別、契約 `format: date`（TS 維持 `2026-01-31` 字串，不轉 Date）。
-- **列舉／數字**：列舉存成文字（不用 PostgreSQL 的 enum 型別），契約只收列出的字串。數字一律寫 `minimum`、`maximum`，整數標 `int32`／`int64`（對應 DBML 的 `int`／`bigint`），`int64` 不超過 2^53−1。金額先不定，第一個需要的功能出現時再定。
+- **列舉／數字**：列舉存成文字，值就是契約的字串（不用 PostgreSQL 的 enum 型別），JSON 欄位裡的名稱也和契約一樣，契約只收列出的字串。數字一律寫 `minimum`、`maximum`，整數標 `int32`／`int64`（對應 DBML 的 `int`／`bigint`），`int64` 不超過 2^53−1。金額先不定，第一個需要的功能出現時再定。
 - **每張表的固定欄位**：每張表都有 `created_at`、`updated_at`，由基礎設施自動填（取自注入的時鐘，DB 不設 `now()` 預設）。契約有 PUT（會被更新）的表另加 `version`（更新時加一）；唯讀／查找／只增的表不加。
 - **關聯與索引**：外鍵預設不連帶刪除，刪到被引用的資料回 409；要連帶刪除在 DBML 的關聯寫明。外鍵、以及列表會用到的篩選／排序欄位，DBML 都要有索引。不可重複的規則用唯一索引；要指出是哪個欄位時，在表定義旁寫明該唯一索引對應哪個請求欄位。
 - **分頁**：回多筆的 GET 都分頁，預設 offset：引用契約的共用參數 `Limit`、`Offset`（`components/parameters.yaml`；每頁的預設與上限只改那裡），回 `items`＋`total`（`items` 的 `maxItems` 等於 `Limit` 的上限），排序最後一律加 id；core 有現成的寫法，契約 lint 檢查。cursor 格式（傳 `limit`＋`cursor`，回 `items`＋`nextCursor`）留給第一個需要的功能（例如無限捲動），到時再加程式與契約規則。

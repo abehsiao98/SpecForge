@@ -10,7 +10,7 @@ internal static class DataConventions
     {
         // Deleting a row that others refer to answers 409 instead of taking them with it.
         configurationBuilder.Conventions.Remove<CascadeDeleteConvention>();
-        configurationBuilder.Properties<Enum>().HaveConversion<string>();
+        configurationBuilder.Conventions.Add(_ => new ContractStorage());
     }
 
     public static void Finish(ModelBuilder modelBuilder)

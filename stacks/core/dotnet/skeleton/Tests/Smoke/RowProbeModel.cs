@@ -11,7 +11,15 @@ public sealed class RowProbeModel(ModelCustomizerDependencies dependencies) : Re
     public override void Customize(ModelBuilder modelBuilder, DbContext context)
     {
         ArgumentNullException.ThrowIfNull(modelBuilder);
-        modelBuilder.Entity<RowProbeRow>().ToTable("probe", Schema, table => table.ExcludeFromMigrations());
+        modelBuilder.Entity<RowProbeRow>(row =>
+        {
+            row.ToTable("probe", Schema, table => table.ExcludeFromMigrations());
+            row.ComplexCollection(r => r.Parts, parts =>
+            {
+                parts.ToJson();
+                parts.ComplexProperty(part => part.InnerPart, inner => inner.Ignore(part => part.InnerPart));
+            });
+        });
         base.Customize(modelBuilder, context);
     }
 }

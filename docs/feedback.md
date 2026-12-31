@@ -7,12 +7,6 @@
 
 ## 做通用測試時修
 
-### F3 .NET 把列舉存成 C# 的名稱，不是契約的值
-
-- 問題：.NET 存 `Active`，DBML 和 Hono 存契約的值 `active`。照 DBML 在 migration 補值的資料，.NET 查不到；同一份綁定去寫或驗資料庫，一定有一個 core 會錯。
-- 位置：`stacks/core/dotnet/skeleton/Api/Infrastructure/Data/DataConventions.cs`。
-- 修法：改存 `ContractEnums` 的字串；只在資料庫用的列舉，值照 DBML 寫。
-
 ### F5 web 的測試準備超過 100 筆資料，會被 core 的限流擋下
 
 - 問題：測試從 API 準備資料，超過每秒 100 個請求就拿到 429。每個專案的 AI 都要自己寫「被擋就等一秒再試」，沒寫的話測試時過時不過。突變測試的請求更多。

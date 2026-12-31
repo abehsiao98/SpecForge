@@ -7,7 +7,8 @@ using System.Text.Json.Serialization;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Http;
 
-// An enum travels as the contract's string (NSwag's [EnumMember]), matched exactly: no C# names, other casing or numbers.
+// An enum travels and is stored as the contract's string (NSwag's [EnumMember]), matched exactly: no C# names, other
+// casing or numbers.
 internal static class ContractEnums
 {
     private static readonly ConcurrentDictionary<Type, Dictionary<string, Enum>> Values = new();
@@ -17,6 +18,9 @@ internal static class ContractEnums
         value = null;
         return text is not null && ValuesOf(type).TryGetValue(text, out value);
     }
+
+    public static Enum Parse(Type type, string text) =>
+        TryParse(type, text, out var value) ? value : throw new InvalidOperationException($"{type.Name} has no value \"{text}\"");
 
     public static string TextOf(Enum value) =>
         ValuesOf(value.GetType()).First(pair => pair.Value.Equals(value)).Key;

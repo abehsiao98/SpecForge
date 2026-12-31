@@ -17,14 +17,18 @@ namespace {{PROJECT_NAMESPACE}}.Tests.Smoke;
 [Binding]
 public sealed class RowStampSteps(AppFactory factory, ResponseContext context)
 {
-    // Named as the conventions name them, so a context that names them otherwise fails here.
+    // Named as the conventions name them, so a context that names them otherwise fails here; so does one
+    // that stores an enum or a JSON field in any other spelling than the contract's.
     private const string CreateProbeTable = $"""
         DROP SCHEMA IF EXISTS {RowProbeModel.Schema} CASCADE;
         CREATE SCHEMA {RowProbeModel.Schema};
         CREATE TABLE {RowProbeModel.Schema}.probe (
             id uuid PRIMARY KEY,
             name text NOT NULL,
-            kind text NOT NULL,
+            kind text NOT NULL CHECK (kind = 'plain-row'),
+            kinds text[] NOT NULL CHECK (kinds = ARRAY['special-row']),
+            parts jsonb NOT NULL CHECK (parts = jsonb_build_array(jsonb_build_object(
+                'partKind', 'special-row', 'innerPart', jsonb_build_object('partKind', 'special-row')))),
             created_at timestamp with time zone NOT NULL,
             updated_at timestamp with time zone NOT NULL,
             version integer NOT NULL);

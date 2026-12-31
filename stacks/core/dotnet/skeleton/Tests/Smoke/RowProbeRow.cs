@@ -8,6 +8,10 @@ public sealed class RowProbeRow
 
     public RowProbeKind Kind { get; set; }
 
+    public List<RowProbeKind> Kinds { get; set; } = [RowProbeKind.Special];
+
+    public List<RowProbePart> Parts { get; set; } = [new() { InnerPart = new() }];
+
     public DateTimeOffset CreatedAt { get; set; }
 
     public DateTimeOffset UpdatedAt { get; set; }
