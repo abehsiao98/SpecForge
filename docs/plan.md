@@ -164,7 +164,7 @@ lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `
    - 樣本 `skills/build-product/evals/todo-project/` 轉成新格式，再重跑改到的 skill 的測試。
 5. **走一遍**：在新建的產品專案，用新的 skill 把樣本的一個 feature 從綁定做到全綠，確定整條路是通的。整輪重做很吃額度，留到「突變測試」最後做一次就好。
 6. **刪掉舊做法**：
-   - `write-test-code`，和 `write-bindings` 的 `scripts/audit.ts`（改由通用測試碼執行前檢查）、`rules/dsl.md`、`templates/dsl.md`。
+   - `write-test-code`，和 `write-bindings` 的 `scripts/audit.ts`（改由通用測試碼執行前檢查，連同這個 repo 的 `scripts/audit.test.ts`）、`rules/dsl.md`、`templates/dsl.md`。
    - `stacks/shared/project/techstack.template.md` 的各端 BDD 工具、feature 由誰執行和「Gherkin/DSL」，連同 `stacks/registry.ts` 的 `techstack.bdd`、`techstack.features`，和每個 `stack.ts` 的 `techstack.tests`。測試策略不再寫「每一端都是 E2E」：`core` 是從 API 測，`web` 才是 E2E。
    - 只用來管 AI 寫的測試步驟的 lint、架構測試（.NET 的 `StepTests`）和它們在 `scripts/bad-code/` 的樣本。資安基線的步驟還用得到的留著。
    - stack 規範裡教 AI 寫測試步驟的段落。`nextjs-web.md` 寫的「不攔截」也要改，因為試「連不上 core」要擋掉請求。

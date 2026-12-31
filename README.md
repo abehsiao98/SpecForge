@@ -1,6 +1,6 @@
 # specforge
 
-Claude-only BDD 框架（Claude Code plugin）。你只需要 `/discuss-requirements` 與 `/build-product`，AI 會產出規格、程式碼與測試。
+Claude-only BDD 框架（Claude Code plugin）。用 `/new-project` 建好專案之後，只需要 `/discuss-requirements` 與 `/build-product`：你談想法和審查，AI 產出規格、程式碼與測試。
 
 ## 安裝
 
