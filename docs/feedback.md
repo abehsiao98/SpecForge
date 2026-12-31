@@ -5,6 +5,26 @@
 - 修完就刪掉那一個。編號不重用，所以會跳號。
 - 決定不修的移到最後一節，寫一句說明，之後不再提。
 
+## 驗證做好的標準時修
+
+### F52 測試碼幾乎沒有檢查，什麼都沒驗也是綠的
+
+- 問題：2026-12-31 實測都沒擋下：`Then` 內容空白、`assert.ok(true)`、`if` 成立才檢查、把失敗吞掉、跳過，網頁的再加上假造後端回應、固定等幾秒、只看一次畫面。.NET 的測試碼還沒試。
+- 位置：Hono 和 web 的 `eslint.rules.ts`，.NET 的 `Tests/Architecture/`。
+- 修法：在各自的 lint 和架構測試擋下。通用測試碼做好之前，步驟都是 AI 寫的。
+
+### F53 Hono 多出契約沒有的 API，檢查不出來
+
+- 問題：.NET 的 `EndpointContractTests` 會紅，Hono 沒有一樣的檢查。
+- 位置：`stacks/core/hono/skeleton/`。
+- 修法：lint 時比對 app 註冊的路由和契約，不用資料庫。
+
+### F54 資安的寫法和繞過規則的寫法沒擋下
+
+- 問題：2026-12-31 實測。兩個 core：密碼寫進 log、cookie 沒有安全屬性、自己開放 CORS、轉址到算出來的網址、同步讀檔、直接結束程式。Hono：`db`、`tx` 改名就避開規則、狀態放進物件、交易中呼叫外部服務、不經驗證讀網址和標頭、SQL 字串放進變數再執行、MD5、算出來的 regex、計時器、檔案循環引用、時間欄位沒有時區。.NET：`catch (Exception) when`、把沒等的工作存進變數、繞過 `private set`。web：`document.cookie`、`srcDoc`、直接改網址、後端資料存進 Zustand、換個寫法在 effect 取資料、畫面裡的計時器、輸入框沒有標籤。
+- 位置：Hono 和 web 的 `eslint.rules.ts`、`biome.json`，.NET 的 `BannedSymbols.txt` 和 `BusinessCodeTests.cs`。
+- 修法：各自擋下。
+
 ## 通用測試前修
 
 ### F36 修成品時，問使用者畫面要改成怎樣
@@ -118,6 +138,12 @@
 - 問題：它依賴 `recharts`，再依賴 `reselect@5.1.1`。pnpm 判斷這一版的發佈來源比以前不可信，可能被盜用，所以整個安裝停下。2026-12-31 實測。產品要畫圖表時會卡住。
 - 位置：`stacks/web/nextjs/stack.ts` 的套件清單。
 - 修法：先查 `reselect` 那一版是不是真的有問題。沒問題就把能裝的版本寫死；有問題就換別的圖表套件。不關掉 pnpm 的這道檢查。
+
+### F55 網頁直接呼叫 API 時，失敗了沒有人知道
+
+- 問題：契約產生的函式失敗時不丟例外，只放在回傳的 `error`。沒看它的話，畫面當作成功。經過 TanStack Query 的不會這樣。
+- 位置：`stacks/web/nextjs/skeleton/lib/api.ts`。
+- 修法：做「錯誤解析」時一起定。
 
 ## 更新技術時修
 
