@@ -1,14 +1,14 @@
 import * as shared from '@{{PROJECT_NAME}}/eslint-config'
 import boundaries from 'eslint-plugin-boundaries'
 
-const { defaultExportBan, mutableTypeBans, syntaxBans } = shared
+const { defaultExportBan, mutableTypeBans, stepBans, syntaxBans } = shared
 
 // A later block replaces a rule's option list, so each list below repeats the earlier bans.
 const productBans = [...syntaxBans, ...mutableTypeBans, defaultExportBan]
 
 const rawSqlExecuteBan = {
   selector:
-    'CallExpression[callee.property.name="execute"][arguments.0.type=/^(Literal|TemplateLiteral|BinaryExpression)$/]',
+    'CallExpression[callee.property.name="execute"][arguments.0.type!="TaggedTemplateExpression"]',
   message: 'Give db.execute() a sql`…` template; a string runs as raw SQL (security.md G-7).',
 }
 
@@ -22,6 +22,17 @@ const transactionBans = [
     selector:
       'CallExpression[callee.property.name="transaction"] > :function Identifier[name="db"]:not(Property > Identifier.key)',
     message: 'Use tx inside the transaction: db runs outside it.',
+  },
+  {
+    selector:
+      'CallExpression[callee.property.name="transaction"] > :function > .params:not([name="tx"])',
+    message: 'Call it tx: lint knows it by that name.',
+  },
+  {
+    selector:
+      'CallExpression[callee.property.name="transaction"] CallExpression[callee.name="fetch"]',
+    message:
+      'The rows stay locked until the other service answers, and a rollback does not undo the call: make it outside the transaction.',
   },
   {
     selector:
@@ -50,7 +61,7 @@ const pgEnumBan = {
   message: 'Store an enum as text: text({ enum: [...] }).',
 }
 
-const INPUT_READ = '/^(json|text|parseBody|formData|arrayBuffer|blob|param|query|queries)$/'
+const INPUT_READ = '/^(json|text|parseBody|formData|arrayBuffer|blob|param|query|queries|header)$/'
 const inputMessage = 'Read input via validate() + c.req.valid(...) (security.md §5).'
 const rawInputBans = [
   {
@@ -60,6 +71,11 @@ const rawInputBans = [
   {
     // The same read after destructuring: const { req } = c; await req.json()
     selector: `CallExpression[callee.property.name=${INPUT_READ}][callee.object.name='req']`,
+    message: inputMessage,
+  },
+  {
+    selector:
+      'MemberExpression[property.name=/^(url|raw)$/]:matches([object.name="req"], [object.property.name="req"])',
     message: inputMessage,
   },
 ]
@@ -187,6 +203,70 @@ const moduleStateBans = [
   },
 ]
 
+const changeInPlaceBan = {
+  selector:
+    ':matches(AssignmentExpression > MemberExpression.left, UpdateExpression > MemberExpression)',
+  message: 'Change data by making a new object: this one may be shared by every request.',
+}
+
+const databaseNameBan = {
+  selector: 'Property[key.name="db"][value.type="Identifier"][value.name!="db"]',
+  message: 'Call it db: lint knows it by that name.',
+}
+
+const securityBans = [
+  {
+    selector: 'CallExpression[callee.name="log"] Property[key.name=/(password|secret|token)$/i]',
+    message: 'No secret in the log (security.md G-5).',
+  },
+  {
+    selector:
+      'CallExpression[callee.name=/^set(Signed)?Cookie$/]:not(:has(Property[key.name="httpOnly"]):has(Property[key.name="secure"]):has(Property[key.name="sameSite"]))',
+    message: 'Give httpOnly, secure and sameSite (security.md §2).',
+  },
+  {
+    selector:
+      'CallExpression[callee.property.name="header"][arguments.0.value=/^(set-cookie|access-control-.*)$/i]',
+    message: 'A cookie goes through setCookie(); CORS is set once, in app.ts (security.md §2, §4).',
+  },
+  {
+    selector: 'CallExpression[callee.property.name="redirect"][arguments.0.type!="Literal"]',
+    message: 'A computed address can send the user to another site: write the address here.',
+  },
+  {
+    selector: 'CallExpression[callee.name="createHash"][arguments.0.value=/^(md5|sha-?1)$/i]',
+    message: 'It is broken: use sha256, and scrypt for a password.',
+  },
+  {
+    selector:
+      ':matches(NewExpression, CallExpression)[callee.name="RegExp"][arguments.0.type!="Literal"]',
+    message: 'A pattern from a request can hang the server: write the pattern as /…/.',
+  },
+]
+
+const blockingBans = [
+  {
+    selector: 'CallExpression:matches([callee.name=/Sync$/], [callee.property.name=/Sync$/])',
+    message: 'Every other request waits for it: use the async one.',
+  },
+]
+const exitBan = {
+  object: 'process',
+  property: 'exit',
+  message: 'It stops the server for everyone: throw, and onError answers 500.',
+}
+const TIMER = 'The work is lost when the server restarts, and nobody sees it fail: await it.'
+const timerBans = ['setTimeout', 'setInterval', 'setImmediate'].map((name) => ({
+  name,
+  message: TIMER,
+}))
+
+const timeZoneBan = {
+  selector:
+    'CallExpression[callee.name="timestamp"]:not(:has(Property[key.name="withTimezone"][value.value=true]))',
+  message: 'Write timestamp({ withTimezone: true }): without it the zone is lost.',
+}
+
 const UUID_MESSAGE = 'Keys are UUID v7: use randomUUIDv7() from node:crypto.'
 const uuidImportBan = { name: 'node:crypto', importNames: ['randomUUID'], message: UUID_MESSAGE }
 const uuidPropertyBan = { object: 'crypto', property: 'randomUUID', message: UUID_MESSAGE }
@@ -243,6 +323,7 @@ export default [
         rawSqlExecuteBan,
         ...transactionBans,
         ...rowColumnBans,
+        timeZoneBan,
         ...schemaClockBans.syntax,
       ],
       'no-restricted-properties': ['error', sqlRawBan, envBan, ...schemaClockBans.properties],
@@ -263,6 +344,8 @@ export default [
         ...clockSyntaxBans,
         ...refusalBans,
         ...moduleStateBans,
+        changeInPlaceBan,
+        ...securityBans,
       ],
       'no-restricted-properties': [
         'error',
@@ -291,6 +374,10 @@ export default [
         ...queryPerItemBans,
         ...wholeTableBans,
         ...moduleStateBans,
+        changeInPlaceBan,
+        databaseNameBan,
+        ...securityBans,
+        ...blockingBans,
       ],
       'no-restricted-properties': [
         'error',
@@ -298,7 +385,9 @@ export default [
         envBan,
         ...clockPropertyBans,
         uuidPropertyBan,
+        exitBan,
       ],
+      'no-restricted-globals': ['error', ...timerBans],
       'no-restricted-imports': [
         'error',
         {
@@ -351,7 +440,10 @@ export default [
   {
     // cucumber hands the World to step functions as `this`, which arrow functions cannot receive.
     files: ['tests/**/*.ts'],
-    rules: { 'func-style': 'off' },
+    rules: {
+      'func-style': 'off',
+      'no-restricted-syntax': ['error', ...syntaxBans, ...mutableTypeBans, ...stepBans],
+    },
   },
   {
     plugins: { boundaries },

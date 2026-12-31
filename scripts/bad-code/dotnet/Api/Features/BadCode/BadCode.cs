@@ -55,6 +55,16 @@ public sealed class BadCode(AppDbContext db)
 
     public Task RunsOnAsync(CancellationToken ct) => Task.Run(() => db.SaveChangesAsync(ct), ct); // ✗ RS0030
 
+    public static void OpenCookie(HttpResponse response) => response.Cookies.Append("session", "x"); // ✗ RS0030
+
+    public static void OpenCors(HttpResponse response) => response.Headers.AccessControlAllowOrigin = "*"; // ✗ RS0030
+
+    public static object SendsAway(string next) => TypedResults.Redirect(next); // ✗ RS0030
+
+    public static string Blocks(string path) => File.ReadAllText(path); // ✗ RS0030
+
+    public static void Stops() => Environment.Exit(1); // ✗ RS0030
+
     public List<string> Tags { get; } = []; // ✗ CA1002
 
     public void Prints() => Console.WriteLine("x"); // ✗ RS0030

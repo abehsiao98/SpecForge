@@ -103,7 +103,7 @@ pnpm --filter web exec bddgen && pnpm --filter web exec playwright test --grep "
 
 - 每個 scenario 由 Playwright 提供獨立的 `BrowserContext` + `Page`（隔離 cookie／state）。
 - step definitions 以 `createBdd(test)` 取得 `Given`／`When`／`Then`，共享狀態走 `e2e/fixtures.ts`。
-- 不攔截、不假造後端回應：scenario 驗的是畫面與真的 core 合起來的行為。前置資料經 core 的 API 建立（step 直接 import `@{{PROJECT_NAME}}/contracts` 的函式：`e2e/fixtures.ts` 已把 client 指向測試 core），不直接寫資料庫。
+- 前置資料經 core 的 API 建立（step 直接 import `@{{PROJECT_NAME}}/contracts` 的函式：`e2e/fixtures.ts` 已把 client 指向測試 core），不直接寫資料庫。
 
 ---
 

@@ -87,3 +87,12 @@ export const keepsOnWindow = (token: string) => window.localStorage.setItem('tok
 export const asks = () => confirm('x') // ✗ no-restricted-globals
 export const browserTime = (at: string) => new Date(at).toLocaleString() // ✗ no-restricted-syntax
 export const browserDate = (at: Date) => at.toLocaleDateString('zh-TW') // ✗ no-restricted-syntax
+export const setsCookie = (): void => {
+  document.cookie = 'a=b' // ✗ no-restricted-syntax
+}
+export const goes = (url: string): void => {
+  window.location.href = url // ✗ no-restricted-syntax
+}
+export const Frame = ({ html }: { readonly html: string }) => <iframe title="x" srcDoc={html} /> // ✗ no-restricted-syntax
+export const NoLabel = () => <input type="text" /> // ✗ no-restricted-syntax
+export const ticks = (run: () => void) => setInterval(run, 1000) // ✗ no-restricted-globals

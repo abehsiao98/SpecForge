@@ -14,10 +14,11 @@
     "./react-query": {
       "types": "./dist/@tanstack/react-query.gen.d.ts",
       "default": "./dist/@tanstack/react-query.gen.js"
-    }
+    },
+    "./api.json": "./dist/openapi.json"
   },
   "scripts": {
-    "generate": "redocly bundle ../../specs/truth/contracts/openapi.yaml --output dist/openapi.yaml && openapi-ts && tsc -p tsconfig.build.json"
+    "generate": "redocly bundle ../../specs/truth/contracts/openapi.yaml --output dist/openapi.json && openapi-ts && tsc -p tsconfig.build.json"
   },
   "dependencies": {
     "zod": "catalog:"

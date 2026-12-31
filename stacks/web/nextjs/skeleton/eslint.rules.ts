@@ -2,7 +2,7 @@ import * as shared from '@{{PROJECT_NAME}}/eslint-config'
 import boundaries from 'eslint-plugin-boundaries'
 import reactHooks from 'eslint-plugin-react-hooks'
 
-const { defaultExportBan, mutableTypeBans, syntaxBans } = shared
+const { defaultExportBan, mutableTypeBans, stepBans, syntaxBans } = shared
 
 const NO_FETCH = 'Call the backend through lib/api.ts, not fetch (security.md G-1).'
 const OWN_REQUEST = 'Call the backend through lib/api.ts (security.md G-1).'
@@ -29,6 +29,14 @@ const pageBans = [
 const pagePropertyBans = ['window', 'globalThis'].flatMap((object) =>
   pageBans.map(({ name, message }) => ({ object, property: name, message })),
 )
+
+const globalBans = [
+  { name: 'fetch', message: NO_FETCH },
+  { name: 'XMLHttpRequest', message: OWN_REQUEST },
+  { name: 'EventSource', message: OWN_REQUEST },
+  ...pageBans,
+]
+const TIMER = 'Put it in a hook whose effect clears it: here every render starts another.'
 
 const envBan = {
   object: 'process',
@@ -63,6 +71,43 @@ const webBans = [
       ':matches(AssignmentExpression > MemberExpression.left[property.name=/^(innerHTML|outerHTML)$/], CallExpression[callee.property.name="insertAdjacentHTML"])',
     message: 'It runs whatever script the text holds: render the text with JSX.',
   },
+  {
+    selector: 'JSXAttribute[name.name="srcDoc"]',
+    message: 'It runs whatever script the text holds: render the text with JSX.',
+  },
+  {
+    selector: 'MemberExpression[object.name="document"][property.name="cookie"]',
+    message:
+      'Any script on the page can read it: the core sets cookies, HttpOnly (security.md §2).',
+  },
+  {
+    selector:
+      ':matches(AssignmentExpression > MemberExpression.left:matches([property.name="location"], [object.name="location"], [object.property.name="location"]), CallExpression[callee.property.name=/^(assign|replace)$/]:matches([callee.object.name="location"], [callee.object.property.name="location"]), CallExpression[callee.object.name="window"][callee.property.name="open"])',
+    message: 'Go to a page with <Link> or useRouter(), and to another site with <a href>.',
+  },
+  {
+    selector:
+      'JSXOpeningElement[name.name=/^(input|select|textarea|Input|Textarea)$/]:not(:has(> JSXAttribute[name.name=/^(id|aria-label|aria-labelledby)$/])):not(:has(> JSXAttribute[name.name="type"][value.value="hidden"])):not(:has(> JSXSpreadAttribute)):not(JSXElement[openingElement.name.name=/^(label|Label)$/] *)',
+    message:
+      'Nobody can tell what it is for: give it an id that a <label htmlFor> names, or aria-label.',
+  },
+]
+
+const browserStepBans = [
+  {
+    selector: 'CallExpression[callee.property.name="waitForTimeout"]',
+    message: 'Wait for what the user sees: await expect(...).toBeVisible().',
+  },
+  {
+    selector: 'CallExpression[callee.property.name=/^(route|routeFromHAR|routeWebSocket)$/]',
+    message: 'No made-up answers: the scenario runs against the real core.',
+  },
+  {
+    selector:
+      'CallExpression[callee.name="expect"] > AwaitExpression > CallExpression[callee.property.name=/^(is[A-Z]|textContent|innerText|inputValue|count$)/]',
+    message:
+      'It looks once, too early or too late: await expect(locator).toBeVisible(), toHaveText()...',
+  },
 ]
 
 const CLOCK_MESSAGE =
@@ -86,6 +131,13 @@ const fetchInEffectBan = {
   message: 'Data comes from useQuery (lib/api.ts), not from an effect.',
 }
 
+const fetchAroundEffectBan = {
+  // The call hidden in a function of its own, which the effect then runs.
+  selector:
+    'Program:has(ImportSpecifier[imported.name=/^use(Layout|Insertion)?Effect$/]):has(ImportDeclaration[importKind="value"][source.value=/lib.api$/]) CallExpression[callee.type="Identifier"][callee.name=/^(get|list|create|update|delete)[A-Z]/]:not([callee.name=/(Options|Mutation|Key)$/])',
+  message: 'Data comes from useQuery (lib/api.ts), not from an effect.',
+}
+
 const FOLDER_MESSAGE =
   'Put it in app/, components/, hooks/, lib/ or store/: the rules are set by folder.'
 
@@ -105,13 +157,7 @@ export default [
   {
     files: ['**/*.ts', '**/*.tsx'],
     rules: {
-      'no-restricted-globals': [
-        'error',
-        { name: 'fetch', message: NO_FETCH },
-        { name: 'XMLHttpRequest', message: OWN_REQUEST },
-        { name: 'EventSource', message: OWN_REQUEST },
-        ...pageBans,
-      ],
+      'no-restricted-globals': ['error', ...globalBans],
       'no-restricted-properties': ['error', ...fetchPropertyBans, ...pagePropertyBans, envBan],
     },
   },
@@ -164,7 +210,24 @@ export default [
         ...webBans,
         ...clockBans,
         fetchInEffectBan,
+        fetchAroundEffectBan,
         defaultExportBan,
+      ],
+    },
+  },
+  {
+    files: ['e2e/**/*.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', ...webBans, ...stepBans, ...browserStepBans],
+    },
+  },
+  {
+    files: ['{app,components}/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...globalBans,
+        ...['setTimeout', 'setInterval'].map((name) => ({ name, message: TIMER })),
       ],
     },
   },
@@ -189,6 +252,22 @@ export default [
               name: 'react',
               importNames: ['useEffect', 'useLayoutEffect', 'useInsertionEffect'],
               message: EFFECT_MESSAGE,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['store/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '/lib/api$',
+              message: 'TanStack Query keeps what the core sent: a copy here goes stale.',
             },
           ],
         },

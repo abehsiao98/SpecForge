@@ -11,6 +11,12 @@ public sealed class BadCodeWaits(AppDbContext db)
     // ✗ BusinessCodeTests.AsyncWorkShouldBeAwaited
     public void Forgets(CancellationToken ct) => _ = db.SaveChangesAsync(ct);
 
+    // ✗ BusinessCodeTests.EntitiesShouldChangeThroughTheirMethods
+    public void Overwrites(object row, object other) => db.Entry(row).CurrentValues.SetValues(other);
+
+    // ✗ BusinessCodeTests.SecretsShouldStayOutOfTheLog
+    public const string LoginMessage = "Login with {Password}";
+
     public async Task<bool> SavesAsync(string key, CancellationToken ct)
     {
         try

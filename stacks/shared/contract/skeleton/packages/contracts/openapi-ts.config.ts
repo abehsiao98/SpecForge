@@ -3,7 +3,7 @@ import { defineConfig } from '@hey-api/openapi-ts'
 export default defineConfig({
   // The contract bundled into one file (package.json's generate): read split, every type's name
   // would start with its file's.
-  input: './dist/openapi.yaml',
+  input: './dist/openapi.json',
   output: { path: 'generated/', clean: true, module: { extension: '.js' } },
   plugins: [
     '@hey-api/typescript',

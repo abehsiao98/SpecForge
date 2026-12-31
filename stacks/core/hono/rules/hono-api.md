@@ -70,6 +70,7 @@ services/core/
 │   │   ├── world.ts                      # AppWorld：app、db、response、now（app 的時鐘讀它）
 │   │   ├── hooks.ts                      # TZ=UTC；BeforeAll：確認沒漏產 migration、PostgreSQL container＋套用 migration；Before：清表＋新 app；AfterAll：關閉
 │   │   ├── clock.steps.ts                # 「現在時間是 "yyyy-MM-dd HH:mm"」
+│   │   ├── contract-routes.ts            # lint 時跑：app 的路由都要在契約裡
 │   │   └── database.ts                   # schemaIsMigrated、postgresImage（讀 compose.yaml）、truncateAllTables
 │   ├── smoke/                            # 基線（specs/baseline/core）的步驟：資安、時鐘、資料慣例、時間與版本
 │   └── steps/                            # /build-product 的 step definitions
@@ -170,4 +171,3 @@ services/core/
 - 設定只經 `loadConfig` 取得，從 `deps.config` 讀：新設定加進 `config.ts` 的 schema（它放資安預設值，受保護，改時會跳確認）。
 - 時間從 `deps.clock` 拿：`clock.now()`；業務上的「今天」用 `clock.today()`（業務時區的日期 `YYYY-MM-DD`，techstack.md）。service 要時間就把 `clock` 當參數收。驗收提到時間時，用「現在時間是 "2026-01-31 09:30"」（業務時區）設定；沒設的 scenario 停在 2000-01-01 00:00 UTC。
 - 要記 log 用 `log(level, fields)`（`infrastructure/http/trace.ts`），帶 `traceId: traceIdOf(c)`；不帶密鑰、token、連線字串（G-5）與資料值。
-- 若設定 `Set-Cookie`，必須符合 security.md §2 Cookie 規範。

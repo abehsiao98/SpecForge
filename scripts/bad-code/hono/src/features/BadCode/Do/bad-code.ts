@@ -1,10 +1,13 @@
 import { readFileSync } from 'fs' // ✗ lint/style/useNodejsImportProtocol
 import { execSync } from 'node:child_process' // ✗ no-restricted-imports
-import { randomUUID } from 'node:crypto' // ✗ no-restricted-imports
+import { createHash, randomUUID } from 'node:crypto' // ✗ no-restricted-imports
 import { eq } from 'drizzle-orm'
+import type { Context } from 'hono'
+import { setCookie } from 'hono/cookie'
 import { HTTPException } from 'hono/http-exception'
 import { createDatabase, type Database } from '../../../infrastructure/db/client.ts' // ✗ no-restricted-imports
 import { probeItems } from '../../../infrastructure/db/schema/index.ts'
+import { log } from '../../../infrastructure/http/trace.ts'
 
 type Shape = { readonly name?: string; readonly tags: readonly string[] }
 
@@ -144,3 +147,31 @@ export const serverHour = (time: Date) => time.getHours() // ✗ no-restricted-s
 export const oldKey = () => randomUUID()
 export const globalKey = () => crypto.randomUUID() // ✗ no-restricted-properties
 export const command = (name: string) => execSync(`convert ${name}`)
+export const renamed = async ({ db: database }: { readonly db: Database }) => // ✗ no-restricted-syntax
+  database.select().from(probeItems)
+export const renamedTx = async (db: Database, id: string) =>
+  db.transaction(async (trx) => { // ✗ no-restricted-syntax
+    await trx.delete(probeItems).where(eq(probeItems.id, id))
+  })
+export const paysInside = async (db: Database, id: string) =>
+  db.transaction(async (tx) => {
+    await fetch('https://pay.example') // ✗ no-restricted-syntax
+    await tx.delete(probeItems).where(eq(probeItems.id, id))
+  })
+export const runsText = async (db: Database, text: string) => db.execute(text) // ✗ no-restricted-syntax
+const counter = { count: 0 }
+export const counts = (): number => {
+  counter.count += 1 // ✗ no-restricted-syntax
+  return counter.count
+}
+export const readsUrl = (c: Context) => new URL(c.req.url).searchParams.get('q') // ✗ no-restricted-syntax
+export const readsHeader = (c: Context) => c.req.header('x-user') // ✗ no-restricted-syntax
+export const logsPassword = (password: string): void => log('info', { password }) // ✗ no-restricted-syntax
+export const openCookie = (c: Context): void => setCookie(c, 'session', 'x', { httpOnly: true }) // ✗ no-restricted-syntax
+export const opensCors = (c: Context): void => c.header('Access-Control-Allow-Origin', '*') // ✗ no-restricted-syntax
+export const sendsAway = (c: Context, next: string) => c.redirect(next) // ✗ no-restricted-syntax
+export const weakHash = (text: string) => createHash('md5').update(text).digest('hex') // ✗ no-restricted-syntax
+export const anyPattern = (pattern: string) => new RegExp(pattern) // ✗ no-restricted-syntax
+export const blocks = (name: string) => readFileSync(name, 'utf8') // ✗ no-restricted-syntax
+export const stops = (): void => process.exit(1) // ✗ no-restricted-properties
+export const later = (run: () => void) => setTimeout(run, 1000) // ✗ no-restricted-globals

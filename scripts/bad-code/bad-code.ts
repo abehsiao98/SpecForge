@@ -85,6 +85,13 @@ const knip = async (slot: string): Promise<readonly Finding[]> => {
   )
 }
 
+// A core's own check of its routes against the contract. It names routes, not lines: red, it has caught the marked ones.
+const CONTRACT_ROUTES = 'tests/support/contract-routes.ts'
+const contractRoutes = async (slot: string, samples: readonly Sample[]): Promise<readonly Finding[]> =>
+  existsSync(join(slot, CONTRACT_ROUTES)) && (await output(`node ${CONTRACT_ROUTES}`, slot)).includes('Not in the contract: GET /bad-code/')
+    ? expected(samples).filter((finding) => finding.endsWith(' contract-routes'))
+    : []
+
 const build = async (slot: string): Promise<readonly Finding[]> =>
   [...(await output('dotnet build Api', slot)).matchAll(/([\w.\\/:~ -]+\.cs)\((\d+),\d+\): error (\w+):/g)].map(
     ([, path = '', line, rule]) => `${relative(slot, path.trim()).replaceAll('\\', '/')}:${line} ${rule}`,
@@ -117,7 +124,7 @@ const typescript = async (folder: string, slot: string): Promise<readonly string
   const samples = samplesOf(folder, '')
   const paths = samples.map((s) => s.path)
   return within(slot, samples, async () => {
-    const found = await Promise.all([eslint(slot, paths.join(' ')), biome(slot, paths), knip(slot)])
+    const found = await Promise.all([eslint(slot, paths.join(' ')), biome(slot, paths), knip(slot), contractRoutes(slot, samples)])
     return missed(expected(samples), found.flat())
   })
 }

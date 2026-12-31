@@ -111,3 +111,15 @@ M:System.DateTime.TryParseExact(System.ReadOnlySpan{System.Char},System.ReadOnly
 M:System.DateTime.TryParseExact(System.ReadOnlySpan{System.Char},System.String[],System.IFormatProvider,System.Globalization.DateTimeStyles,System.DateTime@);It reads a time without a zone in the server's time zone: use ContractTime.TryParse
 M:System.Convert.ToDateTime(System.String);It reads a time without a zone in the server's time zone: use ContractTime.TryParse
 M:System.Convert.ToDateTime(System.String,System.IFormatProvider);It reads a time without a zone in the server's time zone: use ContractTime.TryParse
+M:System.Environment.Exit(System.Int32);It stops the server for everyone: throw, and the handler answers 500
+M:System.Threading.Thread.Sleep(System.Int32);Use await: this blocks the thread
+M:System.Threading.Thread.Sleep(System.TimeSpan);Use await: this blocks the thread
+M:System.IO.File.ReadAllText(System.String);Use the Async one: this blocks the thread
+M:System.IO.File.ReadAllBytes(System.String);Use the Async one: this blocks the thread
+M:System.IO.File.ReadAllLines(System.String);Use the Async one: this blocks the thread
+M:System.IO.File.WriteAllText(System.String,System.String);Use the Async one: this blocks the thread
+M:System.IO.File.WriteAllBytes(System.String,System.Byte[]);Use the Async one: this blocks the thread
+M:System.IO.File.AppendAllText(System.String,System.String);Use the Async one: this blocks the thread
+M:Microsoft.AspNetCore.Http.IResponseCookies.Append(System.String,System.String);Give CookieOptions with HttpOnly, Secure and SameSite (security.md §2)
+P:Microsoft.AspNetCore.Http.IHeaderDictionary.AccessControlAllowOrigin;CORS is set once, in Program.cs (security.md §4)
+M:Microsoft.AspNetCore.Http.TypedResults.Redirect(System.String,System.Boolean,System.Boolean);A computed address can send the user to another site: use TypedResults.LocalRedirect

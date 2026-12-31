@@ -41,6 +41,32 @@ export const mutableTypeBans = [
   },
 ]
 
+// A step that checks nothing is green whatever the product does.
+export const stepBans = [
+  {
+    selector: 'CallExpression[callee.name="Then"] > :function[body.type="BlockStatement"][body.body.length=0]',
+    message: 'It checks nothing: assert what the step says.',
+  },
+  {
+    selector:
+      ':matches(CallExpression[callee.object.name="assert"], CallExpression[callee.name=/^(assert|expect)$/]) > Literal.arguments:first-child',
+    message: 'It checks a constant: assert what the product did.',
+  },
+  {
+    selector: 'CallExpression[callee.name="Then"] > :function IfStatement',
+    message: 'When the condition is false it checks nothing: assert the condition too.',
+  },
+  {
+    selector: ':matches(CatchClause, CallExpression[callee.property.name="catch"])',
+    message: 'It hides the failure the step is there to show: let it through.',
+  },
+  {
+    selector:
+      ':matches(ReturnStatement, ArrowFunctionExpression) > Literal[value=/^(skipped|pending)$/], CallExpression[callee.property.name=/^(skip|fixme|fail|only)$/][callee.object.name="test"], CallExpression[callee.property.name="skip"][callee.object.type="ThisExpression"]',
+    message: 'A skipped step proves nothing: write what it checks.',
+  },
+]
+
 export const defaultExportBan = {
   selector: ':matches(ExportDefaultDeclaration, ExportSpecifier[exported.name="default"])',
   message: 'Use a named export.',

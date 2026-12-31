@@ -21,11 +21,17 @@ public sealed partial class BusinessCodeTests
     [GeneratedRegex(@"\b(null|default)!")]
     private static partial Regex NullForgiven();
 
-    [GeneratedRegex(@"\bcatch\s*\(\s*[\w.]*\b(Db|Npgsql|Postgres)\w*Exception\b")]
+    [GeneratedRegex(@"\bcatch\s*\(\s*[\w.]*\b((Db|Npgsql|Postgres)\w*)?Exception\b")]
     private static partial Regex DatabaseErrorCaught();
 
-    [GeneratedRegex(@"(^|[\s>])_ = (?!await\b)[^;]*Async\(")]
+    [GeneratedRegex(@"(^|[\s>])(_|(var|Task(<.+>)?) \w+) = (?![^;]*\bawait\b)[^;]*Async\(")]
     private static partial Regex WorkNotAwaited();
+
+    [GeneratedRegex(@"\{@?\w*(Password|Secret|Token)\}.*""", RegexOptions.IgnoreCase)]
+    private static partial Regex SecretLogged();
+
+    [GeneratedRegex(@"\.(CurrentValues?|SetValues)\b")]
+    private static partial Regex SetterPassedBy();
 
     [Fact]
     public void RefusalsShouldBeAppExceptions() =>
@@ -117,7 +123,15 @@ public sealed partial class BusinessCodeTests
     [Fact]
     public void DatabaseErrorsShouldReachTheHandler() => Assert.Empty(BusinessLines(DatabaseErrorCaught()));
 
-    // A discard silences the compiler's CS4014, and the work's failure with it.
+    // The template of a log message.
+    [Fact]
+    public void SecretsShouldStayOutOfTheLog() => Assert.Empty(BusinessLines(SecretLogged()));
+
+    // EF Core's entry sets a property the entity keeps private, past the rules its methods check.
+    [Fact]
+    public void EntitiesShouldChangeThroughTheirMethods() => Assert.Empty(BusinessLines(SetterPassedBy()));
+
+    // A discard, or a variable nobody awaits, silences the compiler's CS4014, and the work's failure with it.
     [Fact]
     public void AsyncWorkShouldBeAwaited() => Assert.Empty(BusinessLines(WorkNotAwaited()));
 
