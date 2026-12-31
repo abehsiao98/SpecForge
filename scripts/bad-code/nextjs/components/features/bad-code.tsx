@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { request } from 'node:http' // ✗ @typescript-eslint/no-restricted-imports
 import { Client } from 'pg' // ✗ @typescript-eslint/no-restricted-imports
 import { useEffect, useMemo, useState } from 'react' // ✗ no-restricted-imports
-import { getHealth } from '../../lib/api'
+import { getHealth, getHealthOptions } from '../../lib/api'
 
 type Item = { readonly id: string; readonly price: number }
 type Props = { readonly items: readonly Item[]; readonly query: string }
@@ -138,3 +138,9 @@ export const callsOnWindow = () => window.fetch('/x') // ✗ no-restricted-prope
 export const beacons = () => navigator.sendBeacon('/x') // ✗ no-restricted-properties
 export const asksOnWindow = () => window.confirm('x') // ✗ no-restricted-properties
 export const readsSetting = () => process.env['NEXT_PUBLIC_X'] // ✗ no-restricted-properties
+export const CopiesAnswer = () => {
+  const { data } = useQuery(getHealthOptions())
+  const [status, setStatus] = useState(data?.status ?? '') // ✗ no-restricted-syntax
+  const [open, setOpen] = useState(false) // ✓
+  return <button type="button" onClick={() => { setStatus('x'); setOpen(!open) }}>{status}</button>
+}

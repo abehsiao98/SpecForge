@@ -92,6 +92,12 @@ const webBans = [
     message: 'Use a class: style is for a value computed while rendering.',
   },
   {
+    selector:
+      ':matches(FunctionDeclaration, ArrowFunctionExpression):has(CallExpression[callee.name=/^use(Suspense)?Query$/]) CallExpression[callee.name="useState"] > .arguments:matches(Identifier[name="data"], :has(Identifier[name="data"]))',
+    message:
+      'The copy goes stale: read data where you show it, and keep only what the user changed.',
+  },
+  {
     selector: 'JSXAttribute[name.name="srcDoc"]',
     message: 'It runs whatever script the text holds: render the text with JSX.',
   },

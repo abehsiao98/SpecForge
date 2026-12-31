@@ -119,6 +119,15 @@ M:System.DateTime.TryParseExact(System.ReadOnlySpan{System.Char},System.ReadOnly
 M:System.DateTime.TryParseExact(System.ReadOnlySpan{System.Char},System.String[],System.IFormatProvider,System.Globalization.DateTimeStyles,System.DateTime@);It reads a time without a zone in the server's time zone: use ContractTime.TryParse
 M:System.Convert.ToDateTime(System.String);It reads a time without a zone in the server's time zone: use ContractTime.TryParse
 M:System.Convert.ToDateTime(System.String,System.IFormatProvider);It reads a time without a zone in the server's time zone: use ContractTime.TryParse
+M:System.Net.Http.HttpClient.#ctor;Take HttpClient http in the constructor: AddHttpClient in AddServices gives it its address
+M:System.Net.Http.HttpClient.#ctor(System.Net.Http.HttpMessageHandler);Take HttpClient http in the constructor: AddHttpClient in AddServices gives it its address
+M:System.Net.Http.HttpClient.#ctor(System.Net.Http.HttpMessageHandler,System.Boolean);Take HttpClient http in the constructor: AddHttpClient in AddServices gives it its address
+T:System.Net.Http.IHttpClientFactory;Take HttpClient http in the constructor: AddHttpClient in AddServices gives it its address
+M:System.IO.StreamReader.#ctor(System.String);Open it with File: FilesShouldBeNamedByUs checks its name there
+M:System.IO.StreamWriter.#ctor(System.String);Open it with File: FilesShouldBeNamedByUs checks its name there
+M:System.IO.FileInfo.#ctor(System.String);Open it with File: FilesShouldBeNamedByUs checks its name there
+M:System.IO.FileStream.#ctor(System.String,System.IO.FileMode);Open it with File: FilesShouldBeNamedByUs checks its name there
+M:System.IO.FileStream.#ctor(System.String,System.IO.FileMode,System.IO.FileAccess);Open it with File: FilesShouldBeNamedByUs checks its name there
 M:System.Environment.Exit(System.Int32);It stops the server for everyone: throw, and the handler answers 500
 M:System.Threading.Thread.Sleep(System.Int32);Use await: this blocks the thread
 M:System.Threading.Thread.Sleep(System.TimeSpan);Use await: this blocks the thread

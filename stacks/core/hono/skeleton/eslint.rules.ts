@@ -259,6 +259,34 @@ const securityBans = [
   },
 ]
 
+// The value of a request may fill in a part of the address or the name, never choose the host or the folder.
+const OUR_ADDRESS = [
+  '[arguments.0.type="Literal"]',
+  '[arguments.0.quasis.0.value.raw=/^https:\\/\\/[^/]+\\//]',
+  '[arguments.0.expressions.0.object.name="config"][arguments.0.quasis.0.value.raw=""][arguments.0.quasis.1.value.raw=/^\\//]',
+].join(', ')
+const OUTSIDE_CLIENT = 'Call another service with fetch(): lint checks its address there.'
+const FILE_CALL =
+  '/^(readFile|writeFile|appendFile|copyFile|unlink|rm|rmdir|readdir|createReadStream|createWriteStream)$/'
+const FILE_CALLS = `CallExpression:matches([callee.name=${FILE_CALL}], [callee.object.name="fs"][callee.property.name=${FILE_CALL}])`
+const FILE_MESSAGE =
+  'A name from a request can reach any file: join(config.xxx, basename(name)), or a name written here (security.md G-9).'
+const requestChoosesBans = [
+  {
+    selector: `CallExpression[callee.name="fetch"]:not(:matches(${OUR_ADDRESS}))`,
+    message:
+      'A computed address can reach a server inside: in the call, write config.xxxUrl and then the path (security.md G-3).',
+  },
+  {
+    selector: `${FILE_CALLS}:not(:matches([arguments.0.type="Literal"], [arguments.0.callee.name="join"]))`,
+    message: FILE_MESSAGE,
+  },
+  {
+    selector: `${FILE_CALLS} > CallExpression.arguments[callee.name="join"] > :matches(.arguments:first-child:not(Literal):not([object.name="config"]):not([object.type="MetaProperty"]), .arguments:not(:first-child):not(Literal):not(CallExpression[callee.name="basename"]))`,
+    message: FILE_MESSAGE,
+  },
+]
+
 const blockingBans = [
   {
     selector: 'CallExpression:matches([callee.name=/Sync$/], [callee.property.name=/Sync$/])',
@@ -306,6 +334,11 @@ const ownConnectionBans = [
     message: 'Take db from deps: the app makes the one connection pool.',
   },
 ]
+
+const outsideClientBan = {
+  regex: '^((node:)?https?2?|undici|axios|got|ky|node-fetch)$',
+  message: OUTSIDE_CLIENT,
+}
 
 const frameworkBan = {
   regex: '^(?!\\.{1,2}/|@{{PROJECT_NAME}}/|node:crypto$)',
@@ -408,6 +441,7 @@ export default [
         changeInPlaceBan,
         databaseNameBan,
         ...securityBans,
+        ...requestChoosesBans,
         ...blockingBans,
       ],
       'no-restricted-properties': [
@@ -417,13 +451,14 @@ export default [
         ...clockPropertyBans,
         uuidPropertyBan,
         exitBan,
+        { object: 'globalThis', property: 'fetch', message: OUTSIDE_CLIENT },
       ],
       'no-restricted-globals': ['error', ...timerBans],
       'no-restricted-imports': [
         'error',
         {
           paths: [...envImportBans, pgEnumBan, uuidImportBan, shellBan],
-          patterns: [zodImportBan, ...ownConnectionBans],
+          patterns: [zodImportBan, ...ownConnectionBans, outsideClientBan],
         },
       ],
     },

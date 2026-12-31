@@ -40,3 +40,7 @@ export const kind = (size: 'big' | 'small'): string => {
 }
 // @ts-expect-error ✗ @typescript-eslint/ban-ts-comment
 export const hiddenType: string = 1
+/** @public */ // ✗ no-warning-comments
+export const unusedOnPurpose = 1
+/* biome-ignore lint: x */ // ✗ no-warning-comments
+export const quiet = 1

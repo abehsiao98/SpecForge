@@ -1,6 +1,9 @@
 import { readFileSync } from 'fs' // ✗ lint/style/useNodejsImportProtocol
 import { execSync } from 'node:child_process' // ✗ no-restricted-imports
 import { createHash, randomUUID } from 'node:crypto' // ✗ no-restricted-imports
+import { readFile } from 'node:fs/promises'
+import { request } from 'node:https' // ✗ no-restricted-imports
+import { basename, join } from 'node:path'
 import { env } from 'node:process' // ✗ no-restricted-imports
 import { pgEnum } from 'drizzle-orm/pg-core' // ✗ no-restricted-imports
 import { z } from 'zod' // ✗ no-restricted-imports
@@ -13,6 +16,7 @@ import { createDatabase, type Database } from '../../../infrastructure/db/client
 import { probeItems } from '../../../infrastructure/db/schema/index.ts'
 import { inTransaction } from '../../../infrastructure/db/transaction.ts'
 import { log } from '../../../infrastructure/http/trace.ts'
+import type { AppConfig } from '../../../config.ts'
 import { validate } from '../../../infrastructure/http/validate.ts'
 
 type Shape = { readonly name?: string; readonly tags: readonly string[] }
@@ -241,3 +245,16 @@ export const today = () => Date.now() // ✗ no-restricted-properties
 export const answersRaw = (c: Context) => c.json({ id: 1 }) // ✗ no-restricted-syntax
 export const keepsOldFields = new Hono().put('/x', validate('json', z.object({ name: z.string() })), (c) => c.notFound()) // ✗ no-restricted-syntax
 export const reachesAll = new Hono().use(async (_c, next) => next()) // ✗ no-restricted-syntax
+type Outside = AppConfig & { readonly payUrl: string; readonly uploadFolder: string }
+export const callsAnywhere = async (url: string) => fetch(url) // ✗ no-restricted-syntax
+export const callsAnyHost = async (host: string) => fetch(`https://${host}/orders`) // ✗ no-restricted-syntax
+export const extendsHost = async (config: Outside, id: string) => fetch(`${config.payUrl}${id}`) // ✗ no-restricted-syntax
+export const callsPay = async (config: Outside, id: string) => fetch(`${config.payUrl}/orders/${id}`) // ✓
+export const callsFixed = async (id: string) => fetch(`https://pay.example/orders/${id}`) // ✓
+export const callsAround = async (url: string) => globalThis.fetch(url) // ✗ no-restricted-properties
+export const ownRequest = (url: string) => request(url)
+export const readsAny = async (name: string) => readFile(name) // ✗ no-restricted-syntax
+export const readsUp = async (config: Outside, name: string) => readFile(join(config.uploadFolder, name)) // ✗ no-restricted-syntax
+export const readsFolder = async (folder: string) => readFile(join(folder, 'a.txt')) // ✗ no-restricted-syntax
+export const readsUpload = async (config: Outside, name: string) => readFile(join(config.uploadFolder, basename(name))) // ✓
+export const readsOwn = async () => readFile(join(import.meta.dirname, 'mail.html')) // ✓

@@ -24,6 +24,7 @@ dotnet_code_quality.CA1819.api_surface = all
 dotnet_diagnostic.CA1054.severity = none
 dotnet_diagnostic.CA1055.severity = none
 dotnet_diagnostic.CA1056.severity = none
+dotnet_diagnostic.CA2234.severity = none
 # 正規化要轉大寫：email 習慣存小寫
 dotnet_diagnostic.CA1308.severity = none
 # 沒人建立的 internal 類別：由依賴注入建立的它看不到

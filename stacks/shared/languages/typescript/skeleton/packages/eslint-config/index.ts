@@ -128,7 +128,8 @@ export default defineConfig(
       'no-empty': 'error',
       'no-nested-ternary': 'error',
       'no-param-reassign': ['error', { props: true }],
-      'no-warning-comments': ['error', { terms: ['biome-ignore'], location: 'start' }],
+      // Each switches a check off: Biome's, or Knip's for an export nobody uses.
+      'no-warning-comments': ['error', { terms: ['biome-ignore', '@public', '@beta', '@internal', '@alias'], location: 'anywhere' }],
       'prefer-object-has-own': 'error',
       'prefer-object-spread': 'error',
       'preserve-caught-error': 'error',

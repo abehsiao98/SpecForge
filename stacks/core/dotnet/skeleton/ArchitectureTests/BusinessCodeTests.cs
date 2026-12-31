@@ -15,7 +15,7 @@ namespace {{PROJECT_NAMESPACE}}.ArchitectureTests;
 // What no analyzer of the SDK checks.
 public sealed partial class BusinessCodeTests
 {
-    private static readonly ArchUnitNET.Domain.Architecture Architecture =
+    private static readonly Architecture Architecture =
         new ArchLoader()
             .LoadAssemblies(typeof(Program).Assembly)
             .Build();
@@ -44,8 +44,17 @@ public sealed partial class BusinessCodeTests
     [GeneratedRegex(@"(^|[\s>])(_|(var|Task(<.+>)?) \w+) = (?![^;]*\bawait\b)[^;]*Async\(")]
     private static partial Regex WorkNotAwaited();
 
-    [GeneratedRegex(@"\{@?\w*(Password|Secret|Token)\}.*""", RegexOptions.IgnoreCase)]
+    // Not in an interpolated text, whose values are no log fields, nor in a route, which starts with a slash.
+    [GeneratedRegex(@"(?<!\$)""(?!/)([^""\\]|\\.)*\{@?\w*(Password|Secret|Token|Authorization|Cookie|Email|Phone)\}", RegexOptions.IgnoreCase)]
     private static partial Regex SecretLogged();
+
+    // An address written here, whose path alone may hold values, or one of the settings.
+    [GeneratedRegex(@"(\b_?http\.(Get|Post|Put|Patch|Delete)\w*(<[^()]*>)?\(|new HttpRequestMessage\(\s*HttpMethod\.\w+,)(?!\s*\$?""(https://[^{}""/]+/|/?\w(?!\w*:)))|\bRequestUri\s*=|\bBaseAddress\s*=(?![^;]*\.Value\.)")]
+    private static partial Regex AddressComputed();
+
+    // A name written here, or a folder of ours with a name that Path.GetFileName has taken the folders off.
+    [GeneratedRegex(@"\b(File\.(?!Exists\b)\w+|PhysicalFile|SendFileAsync)\((?!\s*(""|Path\.Combine\(\s*(AppContext\.BaseDirectory|[\w.]+\.Value\.\w+)(\s*,\s*(""[^""]*""|Path\.GetFileName\(([^()]|\(\))*\)))+\s*\)))")]
+    private static partial Regex FileNameComputed();
 
     [GeneratedRegex(@"\.(CurrentValues?|SetValues)\b")]
     private static partial Regex SetterPassedBy();
@@ -172,6 +181,23 @@ public sealed partial class BusinessCodeTests
     [Fact]
     public void SecretsShouldStayOutOfTheLog() => Assert.Empty(BusinessLines(SecretLogged()));
 
+    // A request that chooses the host reaches the servers behind ours (security.md G-3). The name lets the
+    // pattern find the calls.
+    [Fact]
+    public void RequestsShouldGoToOurAddresses()
+    {
+        var misnamed = BusinessCode.Types()
+            .SelectMany(type => type.GetConstructors())
+            .SelectMany(constructor => constructor.GetParameters())
+            .Where(parameter => parameter.ParameterType == typeof(HttpClient) && parameter.Name != "http")
+            .Select(parameter => $"{parameter.Member.DeclaringType}: call the HttpClient http, not {parameter.Name}");
+        Assert.Empty(BusinessPlaces(AddressComputed()).Concat(misnamed));
+    }
+
+    // A name such as ../../appsettings.json reaches any file (security.md G-9).
+    [Fact]
+    public void FilesShouldBeNamedByUs() => Assert.Empty(BusinessPlaces(FileNameComputed()));
+
     // EF Core's entry sets a property the entity keeps private, past the rules its methods check.
     [Fact]
     public void EntitiesShouldChangeThroughTheirMethods() => Assert.Empty(BusinessLines(SetterPassedBy()));
@@ -185,6 +211,13 @@ public sealed partial class BusinessCodeTests
             .SelectMany(SuppressionTests.LinesOf)
             .Where(entry => pattern.IsMatch(entry.Line))
             .Select(entry => entry.Place);
+
+    // For what may run over several lines: where each match starts.
+    private static IEnumerable<string> BusinessPlaces(Regex pattern) =>
+        BusinessCode.Sources()
+            .Select(path => (path, text: string.Join('\n', SuppressionTests.LinesOf(path).Select(entry => entry.Line))))
+            .SelectMany(file => pattern.Matches(file.text)
+                .Select(match => $"{file.path}:{file.text[..match.Index].Count(letter => letter == '\n') + 1}"));
 
     // A row that is not there answers 500, not 404. An entity's navigation property is the one place EF Core
     // fills in after the constructor; the template's own files read what the framework promises.

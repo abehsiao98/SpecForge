@@ -19,7 +19,7 @@
 | Linter | **Roslyn Analyzers + SonarAnalyzer.CSharp** |
 | Architecture Guard | **ArchUnitNET** |
 | BDD Acceptance | **xUnit + Reqnroll + WebApplicationFactory**——`Reqnroll.Tools.MsBuild.Generation` 必須安裝 |
-| Formatter | **`dotnet format`**——SDK 內建，依 `.editorconfig` 排版；不另裝工具 |
+| Formatter | **`dotnet format`**——SDK 內建的自動整理工具，標準和 build 一樣（`.editorconfig`）。build 因為排版或寫法報錯時，跑 `dotnet format services/core` 自動改好，改不了的再手動改 |
 | Logging | **Microsoft.Extensions.Logging（ILogger）**——console 每行一個 JSON（`appsettings.json`） |
 
 ### 版本
@@ -284,6 +284,8 @@ internal sealed class AppValidationException(IReadOnlyDictionary<string, string[
 - 外鍵預設不連帶刪除：刪除還被引用的資料回 409。DBML 的關聯寫明連帶刪除時，在設定類別寫 `OnDelete(DeleteBehavior.Cascade)`。
 - 唯一性不先查再新增：衝突由 `AppExceptionHandler` 回 409。要指出欄位時（例如「email 已被使用」），在 entity 的 configuration 寫明索引對應的請求欄位（契約的欄位名）：`builder.HasIndex(u => u.Email).IsUnique().ReportsConflictOn("email");`（`Infrastructure.ErrorHandling`）。
 - 新增時引用的資料不存在，外鍵衝突一樣回 409；驗收要求回 404 時，先查它存不存在再新增。
+- 呼叫外部服務：建構子收 `HttpClient http`，在 `AddServices` 用 `AddHttpClient<T>((provider, http) => http.BaseAddress = new Uri(…Value.PayUrl))` 給它設定裡的位址；呼叫時只寫路徑：`http.GetStringAsync($"orders/{id}", ct)`（G-3）。
+- 讀寫檔案用 `File`：`File.ReadAllTextAsync(Path.Combine(settings.Value.UploadFolder, Path.GetFileName(name)), ct)`，或寫死的檔名（G-9）。
 - 若設定 `Set-Cookie`（handler 收 `HttpResponse response` 與 `IHostEnvironment env`），必須符合 security.md §2 Cookie 規範：
 
   ```csharp

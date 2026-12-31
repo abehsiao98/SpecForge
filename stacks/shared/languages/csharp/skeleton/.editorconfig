@@ -103,9 +103,10 @@ dotnet_naming_style.t_pascal_case.capitalization = pascal_case
 dotnet_naming_style.underscore_camel_case.required_prefix = _
 dotnet_naming_style.underscore_camel_case.capitalization = camel_case
 
-csharp_style_var_for_built_in_types = true:suggestion
-csharp_style_var_when_type_is_apparent = true:suggestion
-csharp_style_var_elsewhere = false:suggestion
+# 不加 :suggestion：加了 build 就不擋，只有 dotnet format 會改
+csharp_style_var_for_built_in_types = true
+csharp_style_var_when_type_is_apparent = true
+csharp_style_var_elsewhere = true
 
 csharp_style_expression_bodied_methods = when_on_single_line:error
 csharp_style_expression_bodied_properties = true:error

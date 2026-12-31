@@ -123,7 +123,7 @@ internal sealed class BadCode(AppDbContext db)
 
     public int Deep(int[] sizes, bool counts)
     {
-        var total = 0;
+        int total = 0; // ✗ IDE0007
         if (counts)
         {
             foreach (var size in sizes)
@@ -181,6 +181,8 @@ internal sealed class BadCode(AppDbContext db)
     public static IResult Undeclared() => Results.NoContent(); // ✗ RS0030
 
     public static void Bundled([AsParameters] string size) => _ = size; // ✗ RS0030
+
+    public static object OwnClient() => new HttpClient(); // ✗ RS0030
 
     public static object OwnConnection(string settings) => new Npgsql.NpgsqlConnection(settings); // ✗ RS0030
 

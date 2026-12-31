@@ -99,7 +99,7 @@ public sealed class EndpointContractTests
         }
 
         // Results<A, B> answers as A or as B.
-        Type[] results = returned.IsGenericType && returned.GetGenericArguments().All(typeof(IResult).IsAssignableFrom)
+        var results = returned.IsGenericType && returned.GetGenericArguments().All(typeof(IResult).IsAssignableFrom)
             ? returned.GetGenericArguments()
             : [returned];
         return results.SelectMany(result => ResultProblems(name, result));

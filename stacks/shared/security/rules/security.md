@@ -137,11 +137,12 @@ CSP 高度依賴應用內容，故骨架**只預設與內容無關的指令**：
 |:---|:---|:---|
 | **G-1** | 前端呼叫後端只用由契約生成的 client（位置見該端規範），後端位址只在該端規範指定的一處由環境變數設定；不直接用原生 `fetch()` 等自己發請求的方式 | web、mobile |
 | **G-2** | 禁止 `eval()` / `new Function()` | 全部 |
-| **G-3** | Server-side 對外請求的 base URL 必須來自環境變數，禁止拼接 user input（SSRF） | web、mobile 的 BFF |
+| **G-3** | Server-side 對外請求的主機必須寫死或來自設定，請求帶來的值只能填在路徑裡（SSRF） | core、web 與 mobile 的 BFF |
 | **G-4** | Cookie 設定必須符合 §2 規範 | 全部 |
 | **G-5** | 禁止把密鑰／token 原文寫進 log、AI prompt 或產生的程式碼（密鑰一律依 §1 由環境變數／secret store 注入） | 全部 |
 | **G-6** | 禁止在 error response 中返回 stack trace 或內部路徑 | 全部 |
 | **G-7** | 禁止 Raw SQL：查詢一律參數化（各 stack 禁用的 API 見該 stack 的規範；測試 hooks 豁免） | core |
 | **G-8** | 禁止為了讓測試通過而修改或刪除基線（`specs/baseline/` 與各端執行它的步驟）：紅了就修產品碼；只有使用者明確決定放寬某個 Tier 1 值時才隨之修改。這些檔案受保護，改之前 Claude Code 會先問使用者 | 全部 |
+| **G-9** | 讀寫檔案的資料夾必須寫死或來自設定，請求帶來的檔名先去掉路徑再用 | core、web 與 mobile 的 BFF |
 
 受保護的檔案列在 `.claude/settings.json` 的 `ask`：資安骨架、lint 與型別設定、架構測試、基線、migration 與版本清單；加套件、升套件的指令也在裡面。改這些檔案、跑這些指令前先說明原因，由使用者確認；不用其他指令或工具繞過這個確認。
