@@ -95,6 +95,12 @@
 - 位置：`stacks/core/dotnet/skeleton/Api/Infrastructure/Http/ContractJson.cs`。
 - 修法：兩種都擋下，回 400。
 
+### F74 契約的 `pattern` 沒寫 `^` 和 `$` 時，兩個 core 收的資料不一樣
+
+- 問題：2026-12-31 契約寫 `pattern: '\S'`（至少一個不是空白的字），契約的 lint 沒有擋。Hono 只要裡面有就收，.NET 要整串都符合，所以標題「買牛奶」在 .NET 回 400。body 的欄位實際碰到，path 和 query 還沒查。
+- 位置：`stacks/shared/contract/skeleton/redocly.yaml`；.NET 用的是產生的程式上的 `RegularExpression`。
+- 修法：契約的 lint 規定 `pattern` 要用 `^` 開頭、`$` 結尾，兩個 core 就會一樣。
+
 ### F21 裝模板已經寫死版本的套件，還要使用者按同意
 
 - 問題：第一次做畫面時裝 Tailwind、shadcn 等套件，停下來 2 次、等了 7 分鐘。使用者離開的話，整輪停在那裡。
