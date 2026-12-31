@@ -20,7 +20,7 @@
 | 順序 | 做什麼 | 誰做 | 做完的標準 |
 | --- | --- | --- | --- |
 | 1 | 驗證做好的標準 | AI，在有 Docker 和 `just` 的電腦 | 兩個 core 的實機驗證都通過 |
-| 2 | 確認測試程式的做法 | AI，在有 Docker 的電腦；有做不到的才問使用者 | 那一節「還要試的」都做得到，結果寫進那一節，「通用測試」和「突變測試」的計畫照它寫 |
+| 2 | 確認測試程式的做法 | AI，在有 Docker 和 `just` 的電腦；有做不到的才問使用者 | 那一節「還要試的」都做得到，結果寫進那一節，「通用測試」和「突變測試」的計畫照它寫 |
 | 3 | 修 F36、F37、F39 | AI | 「修成品」的情況重放一次：不問畫面要改成怎樣，雛形改完馬上存成 commit，畫面不用改時不重跑測試；相關的測試每一句連過 3 次 |
 | 4 | 通用測試 | AI，動手前先給使用者看計畫 | 兩個 core 的實機驗證都通過，故意做錯的例子都會紅；改到的 skill 都有測試，每一句連過 3 次；用新的 skill 把一個 feature 做到全綠；舊做法都刪掉了 |
 | 5 | 把模板做好（G） | AI | 每一件都通過實機驗證 |
@@ -57,13 +57,13 @@ lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `
 - 測試程式忘了等檢查做完時，產品壞了也會回報 0 個有錯。所以才要每一句 `Then` 都記一筆，這個做法還沒試過。
 - `decisions.md`「驗證關卡」每一端都做的檢查，除了「每一句 `Then` 都記一筆」，在 Hono 上都試過：故意放的錯都抓到，做對時沒有誤報。
 
-還要試的，在暫存的專案用真的模板和 PostgreSQL，驗收 Gherkin 用 `skills/build-product/evals/todo-project/` 的：
+還要試的，在暫存的專案用真的模板和 PostgreSQL，驗收 Gherkin 用 `skills/build-product/evals/todo-project/` 的。那裡沒有契約、資料模型、綁定和產品程式，要先各寫一份夠試的，綁定照「通用測試」的草稿寫；待辦的狀態先不用列舉，避開 F3：
 1. 在 Hono 和 .NET 上跑。.NET 用 `WebApplicationFactory` 的 `UseKestrel(0)` 和 `StartServer()` 開真的連接埠，時鐘用 `ConfigureTestServices` 換掉。
 2. 在 web 上跑：用 Playwright 照同一份綁定操作 Next.js，「驗證關卡」每一端都做的檢查也要做得到。
 3. 故意讓測試程式漏做檢查，每一種都要紅：忘了等檢查做完、跳過一句 `Then`、跳過一個「看不到」的檢查。
 4. 突變測試要多久：有一個例子紅了就停。Hono 用 StrykerJS 的 `command` runner，.NET 用一個 xUnit 測試去啟動外面的測試程式。
 
-有做不到的，寫明是哪一項，拿替代的做法問使用者。
+有做不到的，寫明是哪一項，拿替代的做法問使用者。突變測試慢到不能用時，替代的做法是只有後端改成每種語言各一支，網頁、Gherkin 和綁定不變。
 
 ## 第二輪試跑（E）
 
@@ -102,16 +102,49 @@ lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `
 先加新的，舊的留到全部換好才刪。使用者會在別台電腦 `git pull`，所以做到一半，`main` 上的 `/build-product` 也要能用。
 
 1. **寫計畫**，給使用者看過才動手。要定的有：
-   - `bindings.yaml` 的格式。缺的動作怎麼加：不用每次都問使用者，也不能放寬原本的檢查。
+   - `bindings.yaml` 的格式，從下面的草稿開始。缺的動作怎麼加：不用每次都問使用者，也不能放寬原本的檢查。
    - 規則改掉時，AI 加在它底下的例子怎麼處理。
    - web 的測試能不能同時跑好幾題（F8）。
    - 雛形和成品用的控制項不一樣時怎麼綁，例如日期和下拉選單。
    - 「同時送出」的動作：兩個人同一時間送出同一個操作，例如剩 1 件時同時下單。要跑到結果穩定，不能時過時不過。
    - 新加的例子一開始就是綠的怎麼辦，例如規則只有一端要改。
    - 通用測試碼本身有錯時怎麼處理：它是受保護的檔案，但使用者判斷不了。
+
+   綁定的草稿，使用者看過：
+
+   ```yaml
+   # Given：直接寫進資料庫，每一端共用，沒寫到的欄位補預設值
+   - step: 商品 {name} 的庫存有 {stock} 件
+     data:
+       products: { name: "{name}", stock: "{stock}" }
+
+   # When：每一端各自怎麼做
+   - step: 下單 {quantity} 件 {name}
+     core:
+       call: createOrder                      # 契約的操作
+       body: { productId: "products[name={name}].id", quantity: "{quantity}" }
+     web:
+       open: 商品列表                          # 雛形的畫面
+       within: "{name}"
+       fill: { 數量: "{quantity}" }
+       click: 下單
+     changes: [orders, products.stock]        # 成功時只准動到這些
+
+   # Then：每一端各自檢查什麼
+   - step: 下單被拒絕，提示 {message}
+     rejected: true                           # 資料庫前後要一樣
+     core: { status: 409, response: { detail: "{message}" } }
+     web: { see: "{message}" }
+   - step: 商品 {name} 的庫存剩 {stock} 件
+     core: { skip: 下單的回應沒有庫存，已經直接查資料庫 }
+     web: { within: "{name}", see: "庫存 {stock} 件" }
+     data:
+       products[name={name}]: { stock: "{stock}" }
+   ```
+
 2. **模板**：
    - 先修 F3，單獨改、單獨審。
-   - 通用測試碼一支，每個產品專案都用同一支；每個 stack 只加怎麼啟動。都列進 `protected`。
+   - 通用測試碼一支，每個產品專案都用同一支；每個 stack 只加怎麼啟動和換時鐘。都列進 `protected`。
    - 通用測試碼測 web 時還要做到：提示真的在畫面裡才算看到（F34）；遇到未處理的例外或 hydration 錯誤，直接算失敗；每個人各用一個瀏覽器；每一題結束時拍照（F38）。
    - `just` 加一個指令，只跑一端的一個 feature（F20）。也修 F5。
    - `.gitignore` 加上 `skill-temp/`（F31）。
@@ -130,7 +163,7 @@ lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `
 5. **走一遍**：在新建的產品專案，用新的 skill 把樣本的一個 feature 從綁定做到全綠，確定整條路是通的。整輪重做很吃額度，留到「突變測試」最後做一次就好。
 6. **刪掉舊做法**：
    - `write-test-code`，和 `write-bindings` 的 `scripts/audit.ts`（改由通用測試碼執行前檢查）、`rules/dsl.md`、`templates/dsl.md`。
-   - `stacks/shared/project/techstack.template.md` 的各端 BDD 工具、feature 由誰執行和「Gherkin/DSL」，連同 `stacks/registry.ts` 的 `techstack.bdd` 和 `techstack.features`。
+   - `stacks/shared/project/techstack.template.md` 的各端 BDD 工具、feature 由誰執行和「Gherkin/DSL」，連同 `stacks/registry.ts` 的 `techstack.bdd`、`techstack.features`，和每個 `stack.ts` 的 `techstack.tests`。測試策略不再寫「每一端都是 E2E」：`core` 是從 API 測，`web` 才是 E2E。
    - 只用來管 AI 寫的測試步驟的 lint、架構測試（.NET 的 `StepTests`）和它們在 `scripts/bad-code/` 的樣本。資安基線的步驟還用得到的留著。
    - stack 規範裡教 AI 寫測試步驟的段落。`nextjs-web.md` 寫的「不攔截」也要改，因為試「連不上 core」要擋掉請求。
    - 用 `git grep -i "dsl\|write-test-"` 確定沒有留下舊說法。
@@ -170,10 +203,10 @@ lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `
 1. F1、F2：先把修法列給使用者選。
 2. F9、F12、F22：.NET 的檢查和錯誤訊息。
 3. 照契約的亂數測試（`decisions.md`「驗證關卡」）：用 Docker 跑寫死版本的 Schemathesis。先只驗模板：對兩個 core 的 `probe/` 跑，接進 `scripts/real-run.ts`。記下誤報多不多、要多久：誤報少又跑得快，才也放進產品專案的 `just check`。限流照 F5 的修法調高。把 F1 和 F22 的錯放回去，要抓得到。
-4. F21：web 裝套件時太常停。
+4. F21、F46：web 裝套件時太常停，和圖表套件裝不起來。
 5. 登入預留：照 `decisions.md`「架構與技術」的登入，只做 core 的部分。.NET 加 `Microsoft.AspNetCore.Authentication.JwtBearer`。endpoint 預設要登入，所以實機驗證、通用測試碼和亂數測試送的請求也要帶測試用的 token。`stacks/` 裡寫著 no auth 的 4 個檔案，一起改成只預留驗 token、還沒有登入，`/discuss-requirements` 才會繼續把登入當成缺的技術。`techstack.template.md` 的 BFF 那一行也只留 web。
 6. 後端的效能：同一個列表，通用測試比較有 1 筆和多筆資料時查了幾次資料庫，變多就紅，抓在迴圈裡查資料庫的寫法。.NET 只靠這個抓：2026-12-31 實測，分析器和架構測試都不擋。先確認兩個 core 都能從外面數到次數，做不到就告訴使用者。
-7. web 的固定做法（見「web 的固定做法」）：加 `@tanstack/react-form`。要用到登入的 401／403，所以排在登入預留後面。
+7. web 的固定做法（見「web 的固定做法」），連同 F55：加 `@tanstack/react-form`。要用到登入的 401／403，所以排在登入預留後面。
 8. 前端的效能：開 React Compiler（加 `babel-plugin-react-compiler`），不手寫 `useMemo`、`useCallback`，由 lint 擋；圖片和字型用 Next 內建的。建置變慢太多就不開 React Compiler。
 9. 攻擊和效能測試：前面都做好後，在本機用模板建兩個暫存的產品專案（.NET 和 Hono 各一個），各做一個有登入、列表和表單的小功能，由 AI 實際去打，只打本機的。
    - 攻擊：繞過登入、偽造或改過的 token、看別人的資料、SQL injection、XSS、CORS、超大或很慢的請求、繞過限流、錯誤訊息洩漏內部資訊。
