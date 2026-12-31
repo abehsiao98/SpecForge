@@ -4,6 +4,7 @@
 //   node tasks.ts start <這一輪> [改到的畫面…]  驗收 Gherkin 和雛形先存成 commit。還沒有 tasks.md 就照範本產生，規格改了就把後面的改回沒打勾，再印出下一行要做什麼
 //   node tasks.ts done <這一輪> "<行>" [先後…]  打勾，specs/truth/ 改了就把後面的改回沒打勾，再印出下一行要做什麼
 //                                               多了好幾個 feature 時，要接上它們的先後才會打勾
+//                                               驗收 Gherkin 或雛形改了，要先跑 start 才知道下一行
 //   node tasks.ts redo <這一輪> "<行>"…         改回沒打勾，沒有的行就加上，要寫的字是要改什麼
 //   node tasks.ts note <這一輪> "<行>"…         使用者決定的記在那一行底下，做完也留著，或記在「要告訴使用者的」
 // redo 和 note 要寫的字接在指令後面，一行一件：<<'END'
@@ -22,6 +23,7 @@ type Row = { name: string; done: boolean; items: Item[] };
 const [, , command = "", round = "", ...names] = process.argv;
 const PLAN = `specs/plans/${round}`;
 const FILE = `${PLAN}/tasks.md`;
+const REVIEWED = [`${PLAN}/acceptance`, `${PLAN}/ui`]; // 使用者審的驗收 Gherkin 和雛形
 const TRUTH = "specs/truth";
 const EMPTY = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"; // git 的空資料夾，和它比，每個檔案都是新的
 
@@ -85,7 +87,7 @@ if (command === "start" || command === "done") {
 // 只存這一輪的資料夾，使用者改到一半的別的檔案不動。只改了 tasks.md 的話不存，做完那一次會一起存
 function commitSpecs(): void {
   git("add", "--", PLAN);
-  if (!git("status", "--short", "--", `${PLAN}/acceptance`, `${PLAN}/ui`)) return;
+  if (!git("status", "--short", "--", ...REVIEWED)) return;
   const message = `docs: ${round} 的驗收 Gherkin 和雛形`;
   git("commit", "--quiet", "--message", message, "--", PLAN);
   console.log(`存成 commit 了：${message}`);
@@ -94,7 +96,7 @@ function commitSpecs(): void {
 // 起點之後，驗收 Gherkin 和雛形改了什麼；第一次就是全部
 function begin(): void {
   const since = isNew ? EMPTY : start;
-  const changed = git("diff", "--name-only", "--no-renames", since, "HEAD", "--", `${PLAN}/acceptance`, `${PLAN}/ui`).split("\n").filter(Boolean);
+  const changed = git("diff", "--name-only", "--no-renames", since, "HEAD", "--", ...REVIEWED).split("\n").filter(Boolean);
   if (!isNew && !changed.length) return;
 
   const isDrawn = changed.some((file) => file.startsWith(`${PLAN}/ui/`));
@@ -279,6 +281,11 @@ function save(): void {
 
 function showNext(): void {
   if (reopened.size && !isNew) console.log(`改回沒打勾或加上的：${[...reopened].join("、")}`);
+  // AI 會照印出來的往下做，所以 start 還沒看過改了什麼時，不印下一行：那一行可能是錯的
+  if (command === "done" && (git("status", "--short", "--", ...REVIEWED) || git("diff", "--name-only", start, "HEAD", "--", ...REVIEWED))) {
+    console.log("驗收 Gherkin 或雛形改了，還沒算出要重做哪幾行");
+    return console.log("接著做 Phase 「準備」");
+  }
   const row = rows.find(({ done }) => !done);
   if (!row) return console.log("每一行都打勾了");
   const { next } = kindOf(row.name);

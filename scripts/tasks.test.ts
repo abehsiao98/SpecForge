@@ -19,6 +19,8 @@ const gherkin = (...rules: string[]): string => `Feature: x\n${rules.map((rule) 
 
 const DESIGN = ['資料模型', 'API 契約', '確認結構變更', 'Gherkin 和 DSL']
 const LAST = '全部檢查和 commit'
+// What to redo is not known until `start` has seen the new acceptance rules or prototype.
+const AGAIN = '驗收 Gherkin 或雛形改了，還沒算出要重做哪幾行\n接著做 Phase 「準備」\n'
 
 const folders: string[] = []
 // All at once: one after the other takes longer than the tests.
@@ -262,6 +264,18 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     assert.equal(p.read(), text, 'the same change is not told twice')
   })
 
+  test('while a changed spec waits for start, done does not say what is next', async () => {
+    const p = await project()
+    await p.tasks('start')
+    p.write(ADD, gherkin('標題最多 50 字'))
+    assert.equal(await p.tasks('done', ['資料模型']), AGAIN)
+    await p.git('add', '--all')
+    await p.git('commit', '--quiet', '--message', 'mine')
+    assert.equal(await p.tasks('done', ['API 契約']), AGAIN, 'the user committed it')
+    assert.match(await p.tasks('start'), /改回沒打勾或加上的：資料模型、API 契約\n下一行：資料模型\n/)
+    assert.match(await p.tasks('done', ['資料模型']), /下一行：API 契約\n/)
+  })
+
   test('start commits the specs of the round, and nothing else the user changed', async () => {
     const p = await project()
     await p.tasks('start')
@@ -301,7 +315,7 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     await p.tasks('note', ['問沒寫到的事'], '標題空白：擋下來\n同名的待辦：可以')
     assert.match(await p.tasks('start'), /下一行：問沒寫到的事\n[^]*\n- 標題空白：擋下來\n- 同名的待辦：可以\n$/, 'interrupted here, the answers are still there')
     p.write(ADD, gherkin('標題最多 100 字', '標題不能空白'))
-    assert.match(await p.tasks('done', ['問沒寫到的事']), /下一行：確認結構變更\n/)
+    assert.equal(await p.tasks('done', ['問沒寫到的事']), AGAIN, 'the line after this one would skip the design')
     assert.match(await p.tasks('start'), /下一行：資料模型\n.*\n- \[ \] 驗收改了 add-todo\.feature：加上「標題不能空白」\n$/)
     assert.deepEqual(p.rows(), ['資料模型', 'API 契約', 'x 問沒寫到的事', '確認結構變更', 'Gherkin 和 DSL', LAST])
   })
@@ -338,8 +352,8 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     assert.deepEqual(p.under('雛形'), [`[ ] ${wrong}`], 'only what is wrong, the rest of the prototype stays')
 
     p.write(PAGE, 'two')
-    await p.tasks('done', ['雛形'])
-    assert.match(await p.tasks('start'), /先找出雛形改到哪些畫面：看 git diff/)
+    assert.equal(await p.tasks('done', ['雛形']), AGAIN)
+    assert.match(await p.tasks('start'), /^存成 commit 了：.*\n先找出雛形改到哪些畫面：看 git diff/)
     assert.match(await p.tasks('start', ['清單']), /下一行：Gherkin 和 DSL\n/)
     assert.deepEqual(p.under('畫面：清單'), ['[ ] 雛形改了'])
     assert.deepEqual(p.rows(), ['x 雛形', 'x 資料模型', 'x API 契約', 'x 確認結構變更', 'Gherkin 和 DSL', '畫面：清單', LAST])

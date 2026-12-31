@@ -50,7 +50,8 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 ## Phase 3 做下一行
 
 1. [LOAD] `rules/tasks.md`
-2. [CHOOSE] 腳本印出來的下一行要做什麼：
+2. [CHOOSE] 腳本印出來接著要做什麼：
+   - 驗收 Gherkin 或雛形改了：[GOTO]「準備」
    - 叫一個 skill：[CALL] `{{next_skill}}`：附上腳本印出來的那一句
    - 問沒寫到的事：[GOTO]「問沒寫到的事」
    - 確認結構變更：[GOTO]「確認結構變更」
@@ -67,9 +68,7 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 8. [IF] 腳本說要先排好 feature 的先後：
    - [FIND] 哪一個要等哪一個：看 `specs/truth/features/` 裡那幾個 feature 的每一個 `When`
    - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" done {{round}} "{{line}}" "{{feature}}"`
-9. [IF] 剛改了雛形：
-   - [GOTO]「準備」
-10. [GOTO]「做下一行」
+9. [GOTO]「做下一行」
 
 ## Phase 4 問沒寫到的事
 
@@ -114,7 +113,7 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 
 ## Phase 7 找出哪裡不對
 
-1. [LOAD] `rules/wrong-product.md`
+1. [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/decide.md`、`rules/wrong-product.md`
 2. [IF] 使用者沒說清楚哪裡不對：
    - [LOAD] `${CLAUDE_PLUGIN_ROOT}/shared-rules/ask.md`
    - [ASK] 哪裡不對：在哪一個畫面、做了什麼、看到什麼，應該是什麼
