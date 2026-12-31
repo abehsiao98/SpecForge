@@ -209,7 +209,7 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
   - 真正的登入優先用外部的登入服務，用哪一家由使用者用 `upgrade-stacks` 決定。core 只用現成的函式庫驗 token、做業務上的授權，不存密碼、不自己寫加密。有成本或資料落地的需求，才改用成熟的自架方案。
   - web 會有 BFF（web 自己的一層薄伺服器），和真正的登入一起做，在那之前不加：只做轉接、登入 session 和彙整呼叫，不放業務規則、不碰資料庫、不算一個端。mobile 要不要也有，到時一起定。
 - 腳本一律 TypeScript，由 Node 直接執行、不建置。唯一的例外是 ESLint 設定那一行 `.mjs` 轉接：改成 `.ts` 就得多裝 `jiti` 或開實驗旗標。
-- TypeScript 用 Biome 排版、ESLint 管架構，兩套都留。
+- TypeScript 用 Biome 排版、ESLint 管架構、Knip 找沒人用的檔案和多餘的 `export`，三套都留。
 
 ## stack 與版本
 

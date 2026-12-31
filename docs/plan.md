@@ -52,7 +52,7 @@ lint 擋不到、要判斷的寫法，由新的 skill `refactor-product-code` �
 
 ## 驗證做好的標準
 
-lint、寫法和架構的限制 2026-12-31 改好了，改的是 `stacks/` 和 `scripts/bad-code/`。那台電腦的 Docker 開不起來（沒裝 WSL），也沒有 `just`，只驗過不用它們的：兩個 core 和 web 的 lint、型別檢查或編譯（.NET 用 SDK 10）、.NET 的架構測試，和故意寫錯的程式都擋得下。
+lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `stacks/` 和 `scripts/bad-code/`。那台電腦的 Docker 開不起來（沒裝 WSL），也沒有 `just`，只驗過不用它們的：兩個 core 和 web 的 lint、型別檢查或編譯（.NET 用 SDK 10）、.NET 的架構測試，和故意寫錯的程式都擋得下。
 
 還要做的：在有 Docker 的電腦跑 `node scripts/real-run.ts`。Hono 的請求驗證、路由載入和基線測試的步驟改寫過，web 的「呼叫得到後端」改用 TanStack Query，都還沒打過真的資料庫和後端。.NET 的 entity 改成 `private set`，建立和修改都經過自己的方法，只驗過產生得出 migration，還沒真的存取過資料庫。有紅的就修，通過後刪掉這一項。
 
