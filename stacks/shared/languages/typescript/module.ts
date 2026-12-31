@@ -16,9 +16,11 @@ knip: 6.59.0
 "@types/node": 26.6.12`,
     ALLOW_BUILDS: '"@biomejs/biome": false',
   },
+  verify: [{ run: 'pnpm -C packages/shared lint' }, { run: 'pnpm -C packages/shared typecheck' }],
   protected: [
     'packages/eslint-config/**',
     'packages/tsconfig/**',
+    'packages/shared/eslint.rules.ts',
     // At any depth: ESLint uses the config nearest to each file, so a new one would override these.
     '**/eslint.config.*',
     // What ESLint's --suppress-all and --suppress-rule write, and then apply on every run.

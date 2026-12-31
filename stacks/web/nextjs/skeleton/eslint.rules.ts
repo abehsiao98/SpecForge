@@ -2,7 +2,7 @@ import * as shared from '@{{PROJECT_NAME}}/eslint-config'
 import boundaries from 'eslint-plugin-boundaries'
 import reactHooks from 'eslint-plugin-react-hooks'
 
-const { defaultExportBan, mutableTypeBans, stepBans, syntaxBans } = shared
+const { CATCH, defaultExportBan, mutableTypeBans, stepBans, syntaxBans } = shared
 
 const NO_FETCH = 'Call the backend through lib/api.ts, not fetch (security.md G-1).'
 const OWN_REQUEST = 'Call the backend through lib/api.ts (security.md G-1).'
@@ -60,6 +60,17 @@ const generatedUiBans = [
 const webBans = [
   ...generatedUiBans,
   ...mutableTypeBans,
+  {
+    selector: CATCH,
+    message:
+      'The user would not see it fail: show isError or error of useQuery or useMutation, or let it reach error.tsx.',
+  },
+  {
+    selector:
+      ':matches(CallExpression[callee.object.name="router"][callee.property.name=/^(push|replace)$/], CallExpression[callee.object.callee.name="useRouter"][callee.property.name=/^(push|replace)$/], CallExpression[callee.name=/^(redirect|permanentRedirect)$/])[arguments.0.type=/^(Identifier|MemberExpression|CallExpression|LogicalExpression)$/]',
+    message:
+      'A computed address can send the user to another site: write the path here, with only its values filled in.',
+  },
   {
     // React.useEffect would also get past the ban on importing it.
     selector:
@@ -121,7 +132,7 @@ const clockBans = [
   {
     // A number has toLocaleString() too: only a date written in the call is told apart.
     selector:
-      ':matches(CallExpression[callee.property.name=/^(get(FullYear|Month|Date|Day|Hours|Minutes)|to(Locale)?(Date|Time)String)$/], CallExpression[callee.property.name="toLocaleString"][callee.object.callee.name="Date"], NewExpression[callee.object.name="Intl"][callee.property.name="DateTimeFormat"])',
+      ':matches(CallExpression[callee.property.name=/^(get(UTC)?(FullYear|Month|Date|Day|Hours|Minutes)|to(Locale)?(Date|Time)String)$/], CallExpression[callee.property.name="toLocaleString"][callee.object.callee.name="Date"], NewExpression[callee.object.name="Intl"][callee.property.name="DateTimeFormat"])',
     message: CLOCK_MESSAGE,
   },
 ]
@@ -184,6 +195,7 @@ export default [
               allowTypeImports: true,
               message: 'Import it from lib/api.ts, which sets the address (security.md G-1).',
             },
+            { name: 'pg', message: 'The core keeps the data: call it through lib/api.ts.' },
             ...NODE_HTTP.map((name) => ({ name, allowTypeImports: true, message: OWN_REQUEST })),
           ],
         },

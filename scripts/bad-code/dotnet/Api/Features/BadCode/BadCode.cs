@@ -141,6 +141,16 @@ public sealed class BadCode(AppDbContext db)
         return total;
     }
 
+    public static DateTime UtcDay(DateTimeOffset time) => time.Date; // ✗ RS0030
+
+    public static DateOnly UtcToday(DateTimeOffset time) => DateOnly.FromDateTime(time.UtcDateTime); // ✗ RS0030
+
+    public static DateOnly OffsetToday(DateTimeOffset time) => DateOnly.FromDateTime(time.DateTime); // ✗ RS0030
+
+    public static object OwnConnection(string settings) => new Npgsql.NpgsqlConnection(settings); // ✗ RS0030
+
+    public object BorrowedConnection() => db.Database.GetDbConnection(); // ✗ RS0030
+
     public void Locks()
     {
         lock (_gate)

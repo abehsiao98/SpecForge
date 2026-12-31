@@ -1,14 +1,14 @@
 import * as shared from '@{{PROJECT_NAME}}/eslint-config'
 import boundaries from 'eslint-plugin-boundaries'
 
-const { defaultExportBan, mutableTypeBans, stepBans, syntaxBans } = shared
+const { CATCH, defaultExportBan, mutableTypeBans, stepBans, syntaxBans } = shared
 
 // A later block replaces a rule's option list, so each list below repeats the earlier bans.
 const productBans = [...syntaxBans, ...mutableTypeBans, defaultExportBan]
 
 const rawSqlExecuteBan = {
   selector:
-    'CallExpression[callee.property.name="execute"][arguments.0.type!="TaggedTemplateExpression"]',
+    'CallExpression[callee.property.name="execute"][arguments.length>0][arguments.0.type!=/^(TaggedTemplate|Object)Expression$/]',
   message: 'Give db.execute() a sql`…` template; a string runs as raw SQL (security.md G-7).',
 }
 
@@ -104,9 +104,9 @@ const clockSyntaxBans = [
   { selector: "CallExpression[callee.name='Date']", message: CLOCK_MESSAGE },
   {
     selector:
-      'CallExpression[callee.property.name=/^((get|set)(FullYear|Month|Date|Day|Hours|Minutes)|getTimezoneOffset|to(Locale)?(Date|Time)String)$/]',
+      'CallExpression[callee.property.name=/^((get|set)(UTC)?(FullYear|Month|Date|Day|Hours|Minutes)|getTimezoneOffset|to(Locale)?(Date|Time)String)$/]',
     message:
-      "It uses the server's time zone, not the business's: use clock.today(), or Temporal with BUSINESS_TIME_ZONE.",
+      "It uses the server's time zone or UTC, not the business's: use clock.today(), or Temporal with BUSINESS_TIME_ZONE.",
   },
 ]
 const SCHEMA_CLOCK_MESSAGE =
@@ -153,7 +153,7 @@ const refusalBans = [
       'The user would not see why: return err(conflict(...)). For a value that must be there, use assertDefined().',
   },
   {
-    selector: ':matches(CatchClause, CallExpression[callee.property.name="catch"])',
+    selector: CATCH,
     message:
       "It hides the error from onError, which logs it: let it through, or map a third party's with tryCatchAsync().",
   },
@@ -184,10 +184,17 @@ const wholeTableBans = [
   },
   {
     selector:
-      'CallExpression[callee.property.name="set"][callee.object.callee.property.name="update"]:not(MemberExpression[property.name="where"] > CallExpression)',
+      'CallExpression[callee.property.name="set"][callee.object.callee.property.name="update"]:not(MemberExpression[property.name="where"] CallExpression)',
     message: WHOLE_TABLE,
   },
 ]
+
+const wholeReadBan = {
+  selector:
+    'CallExpression[callee.property.name=/^(filter|find|findLast|slice|some|every|toSorted|reduce)$/] > MemberExpression > AwaitExpression.object:has(CallExpression[callee.object.name=/^(db|tx)$/][callee.property.name=/^select/]):not(:has(MemberExpression[property.name=/^(where|limit)$/]))',
+  message:
+    'It reads the whole table first: filter, sort and page in the query (.where(), .orderBy(), readPage()).',
+}
 
 const MODULE_STATE =
   'Every request shares it, and a restart loses it: keep it in the database, or make it inside the function.'
@@ -216,8 +223,9 @@ const databaseNameBan = {
 
 const securityBans = [
   {
-    selector: 'CallExpression[callee.name="log"] Property[key.name=/(password|secret|token)$/i]',
-    message: 'No secret in the log (security.md G-5).',
+    selector:
+      'CallExpression[callee.name="log"] Property[key.name=/(password|secret|token|authorization|cookie|email|phone)$/i]',
+    message: 'No secret or personal data in the log (security.md G-5).',
   },
   {
     selector:
@@ -301,6 +309,16 @@ const frameworkBan = {
 const FOLDER_MESSAGE =
   'Put it in src/features/, src/domain/ or src/infrastructure/: the rules are set by folder.'
 
+// The template's own files, which stack.ts protects. Any other is the product's, held to the rules of a slice.
+const TEMPLATE_INFRASTRUCTURE = [
+  'src/infrastructure/db/{client,conflicts,migrate,paging,rows}.ts',
+  'src/infrastructure/{http,routing,time}/**',
+]
+const PRODUCT_CODE = {
+  files: ['src/{features,infrastructure}/**/*.ts'],
+  ignores: [...TEMPLATE_INFRASTRUCTURE, 'src/infrastructure/db/schema/**'],
+}
+
 export default [
   ...shared.default,
   {
@@ -358,7 +376,7 @@ export default [
     },
   },
   {
-    files: ['src/features/**/*.ts'],
+    ...PRODUCT_CODE,
     rules: {
       'no-restricted-syntax': [
         'error',
@@ -373,6 +391,7 @@ export default [
         ...refusalBans,
         ...queryPerItemBans,
         ...wholeTableBans,
+        wholeReadBan,
         ...moduleStateBans,
         changeInPlaceBan,
         databaseNameBan,
@@ -419,7 +438,8 @@ export default [
   },
   {
     // Not even with void: a write nobody waits for fails after the answer said it worked.
-    files: ['src/{features,domain}/**/*.ts'],
+    files: ['src/{features,domain,infrastructure}/**/*.ts'],
+    ignores: TEMPLATE_INFRASTRUCTURE,
     rules: { '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }] },
   },
   {

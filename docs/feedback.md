@@ -9,18 +9,6 @@
 
 2026-12-31 由沒看過設計討論的 AI 寫樣本實際跑過找到的。.NET 的架構測試要 Docker，那次沒跑，標「推論」的是讀程式看出來的。
 
-### F56 lint 設定漏擋和誤擋的寫法
-
-- 問題：
-  - Hono 誤擋：`update().set().from().where()` 有寫 `where` 也被說會改到整張表，沒帶參數的 `.execute()` 被當成原始 SQL。
-  - UTC 日期當成業務日期，三個 stack 都沒擋，台灣早上 8 點前會差一天。
-  - Hono 讀出整張表才用程式篩選、分頁。
-  - Hono 放在 `infrastructure/` 的業務程式、兩邊的 `.mts` 檔，和 `packages/shared` 都沒檢查。
-  - web 的 `catch` 只寫註解就過，頁面可以直接連資料庫，也可以照網址的參數換頁。
-  - .NET 直接用 `Npgsql` 拼 SQL；Hono 把 email、`authorization` 寫進 log。
-- 位置：三個 stack 的 `eslint.rules.ts`、共用的 `packages/eslint-config/`、.NET 的 `BannedSymbols.txt`。
-- 修法：只改設定，不自訂規則。每一種都在 `scripts/bad-code/` 加樣本。
-
 ### F57 Hono 的交易裡回傳 `err()`，寫到一半的資料會存下來
 
 - 問題：Drizzle 只有丟例外才 rollback，正常 return 就 commit。但 lint 不准 `throw new`，所以先寫訂單、再發現庫存不足時，使用者看到失敗，訂單卻存在。最嚴重的一個：是規則把 AI 推向錯的寫法。

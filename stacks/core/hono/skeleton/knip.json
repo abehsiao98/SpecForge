@@ -5,7 +5,8 @@
     "src/server.ts",
     "src/features/*/*/route.ts",
     "src/domain/errors.ts",
-    "src/infrastructure/**/*.ts",
+    "src/infrastructure/db/{client,conflicts,migrate,paging,rows}.ts",
+    "src/infrastructure/{db/schema,http,routing,time}/**/*.ts",
     "tests/**/*.ts"
   ],
   "project": ["src/**/*.ts"]

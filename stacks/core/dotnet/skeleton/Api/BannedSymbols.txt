@@ -40,6 +40,9 @@ M:System.TimeProvider.GetLocalNow;The server's time zone is not the business's: 
 P:System.TimeProvider.LocalTimeZone;The server's time zone is not the business's: use BusinessTime.Zone
 P:System.TimeZoneInfo.Local;The server's time zone is not the business's: use BusinessTime.Zone
 P:System.DateTimeOffset.LocalDateTime;The server's time zone is not the business's: use BusinessTime.Zone
+P:System.DateTimeOffset.Date;It is UTC's date, not the business's: use GetBusinessToday(), or TimeZoneInfo.ConvertTime with BusinessTime.Zone
+P:System.DateTimeOffset.DateTime;It is UTC's date, not the business's: use GetBusinessToday(), or TimeZoneInfo.ConvertTime with BusinessTime.Zone
+P:System.DateTimeOffset.UtcDateTime;It is UTC's date, not the business's: use GetBusinessToday(), or TimeZoneInfo.ConvertTime with BusinessTime.Zone
 M:System.DateTime.ToLocalTime;The server's time zone is not the business's: use BusinessTime.Zone
 M:System.DateTimeOffset.ToLocalTime;The server's time zone is not the business's: use BusinessTime.Zone
 M:System.DateTime.ToUniversalTime;It reads a time without a zone in the server's time zone
@@ -55,6 +58,11 @@ M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRaw
 M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);Use ExecuteSqlAsync with an interpolated string: it sends the values as parameters (security.md G-7)
 M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Collections.Generic.IEnumerable{System.Object},System.Threading.CancellationToken);Use ExecuteSqlAsync with an interpolated string: it sends the values as parameters (security.md G-7)
 M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Threading.CancellationToken);Use ExecuteSqlAsync with an interpolated string: it sends the values as parameters (security.md G-7)
+T:Npgsql.NpgsqlConnection;Use AppDbContext: SQL put together by hand can run what a request sent (security.md G-7)
+T:Npgsql.NpgsqlCommand;Use AppDbContext: SQL put together by hand can run what a request sent (security.md G-7)
+T:Npgsql.NpgsqlBatch;Use AppDbContext: SQL put together by hand can run what a request sent (security.md G-7)
+T:Npgsql.NpgsqlDataSource;Use AppDbContext: SQL put together by hand can run what a request sent (security.md G-7)
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetDbConnection(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade);Use AppDbContext: SQL put together by hand can run what a request sent (security.md G-7)
 M:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ExecuteUpdate``1(System.Linq.IQueryable{``0},System.Action{Microsoft.EntityFrameworkCore.Query.UpdateSettersBuilder{``0}});Use UpdateWhereAsync (RowWrites): it also moves updated_at and version
 M:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ExecuteUpdateAsync``1(System.Linq.IQueryable{``0},System.Action{Microsoft.EntityFrameworkCore.Query.UpdateSettersBuilder{``0}},System.Threading.CancellationToken);Use UpdateWhereAsync (RowWrites): it also moves updated_at and version
 M:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ExecuteDelete``1(System.Linq.IQueryable{``0});Use DeleteWhereAsync (RowWrites): it asks for the condition

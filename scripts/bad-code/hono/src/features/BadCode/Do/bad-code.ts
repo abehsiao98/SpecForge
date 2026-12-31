@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs' // ✗ lint/style/useNodejsImportProtocol
 import { execSync } from 'node:child_process' // ✗ no-restricted-imports
 import { createHash, randomUUID } from 'node:crypto' // ✗ no-restricted-imports
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { Context } from 'hono'
 import { setCookie } from 'hono/cookie'
 import { HTTPException } from 'hono/http-exception'
@@ -175,3 +175,19 @@ export const anyPattern = (pattern: string) => new RegExp(pattern) // ✗ no-res
 export const blocks = (name: string) => readFileSync(name, 'utf8') // ✗ no-restricted-syntax
 export const stops = (): void => process.exit(1) // ✗ no-restricted-properties
 export const later = (run: () => void) => setTimeout(run, 1000) // ✗ no-restricted-globals
+export const utcDay = (time: Date) => time.toISOString().slice(0, 10) // ✗ no-restricted-syntax
+export const utcSplit = (time: Date) => time.toISOString().split('T')[0] // ✗ no-restricted-syntax
+export const utcHour = (time: Date) => time.getUTCHours() // ✗ no-restricted-syntax
+export const utcZone = (time: Temporal.Instant) => time.toZonedDateTimeISO('UTC') // ✗ no-restricted-syntax
+export const written = (time: Date) => time.toISOString() // ✓
+export const filtersAll = async (db: Database, name: string) =>
+  (await db.select().from(probeItems)).filter((item) => item.name === name) // ✗ no-restricted-syntax
+export const filtersSome = async (db: Database, id: string) =>
+  (await db.select().from(probeItems).where(eq(probeItems.id, id))).filter((item) => item.name !== '') // ✓
+export const updatesFrom = async (db: Database, other: typeof probeItems) =>
+  db.update(probeItems).set({ quantity: sql`${probeItems.quantity} - 1` }).from(other).where(eq(probeItems.id, other.id)) // ✓
+export const updatesAll = async (db: Database, other: typeof probeItems) =>
+  db.update(probeItems).set({ quantity: 0 }).from(other) // ✗ no-restricted-syntax
+export const executes = async (db: Database, id: string) => db.select().from(probeItems).where(eq(probeItems.id, id)).execute() // ✓
+export const logsEmail = (email: string): void => log('info', { email }) // ✗ no-restricted-syntax
+export const logsHeader = (authorization: string): void => log('info', { authorization }) // ✗ no-restricted-syntax

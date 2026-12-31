@@ -1,6 +1,7 @@
 // Code written wrong on purpose, to show that the templates' checks still stop it: a rule that a tool
 // silently drops (a plugin that no longer loads, a preset that changed) shows up here and nowhere else.
-// A folder is laid out as the slot of its stack, and each line to be caught names its rule after ✗.
+// A folder is laid out as the slot of its stack (shared: packages/shared), and each line to be caught names
+// its rule after ✗. A line marked ✓ is right, and no TypeScript check may stop it.
 // dotnet-architecture/ builds, and its comments name the tests that must fail, and no other may: when
 // the run itself breaks, every test fails and proves nothing.
 //
@@ -12,7 +13,9 @@ import { dirname, join, relative } from 'node:path'
 
 const CORE = 'services/core'
 const WEB = 'apps/web'
+const SHARED = 'packages/shared'
 const MARK = /✗ (\S+)/
+const RIGHT = /\/\/ ✓/
 
 type Sample = { readonly path: string; readonly text: string }
 
@@ -37,6 +40,12 @@ export const expected = (samples: readonly Sample[]): readonly Finding[] =>
       return rule === undefined ? [] : [`${path}:${i + 1} ${rule}`]
     }),
   )
+
+// What the checks stopped on the lines marked ✓.
+export const wronglyStopped = (samples: readonly Sample[], found: readonly Finding[]): readonly Finding[] => {
+  const right = samples.flatMap(({ path, text }) => text.split('\n').flatMap((line, i) => (RIGHT.test(line) ? [`${path}:${i + 1} `] : [])))
+  return found.filter((finding) => right.some((place) => finding.startsWith(place))).map((finding) => `${finding}（不該擋）`)
+}
 
 const output = (command: string, cwd: string): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -120,12 +129,13 @@ const within = async <T>(slot: string, samples: readonly Sample[], step: () => P
 
 const missed = (wanted: readonly string[], found: readonly string[]): readonly string[] => wanted.filter((one) => !found.includes(one))
 
-const typescript = async (folder: string, slot: string): Promise<readonly string[]> => {
+// Knip and the routes are checks of an end: packages/shared has neither.
+const typescript = async (folder: string, slot: string, end = true): Promise<readonly string[]> => {
   const samples = samplesOf(folder, '')
   const paths = samples.map((s) => s.path)
   return within(slot, samples, async () => {
-    const found = await Promise.all([eslint(slot, paths.join(' ')), biome(slot, paths), knip(slot), contractRoutes(slot, samples)])
-    return missed(expected(samples), found.flat())
+    const found = await Promise.all([eslint(slot, paths.join(' ')), biome(slot, paths), ...(end ? [knip(slot), contractRoutes(slot, samples)] : [])])
+    return [...missed(expected(samples), found.flat()), ...wronglyStopped(samples, found.flat())]
   })
 }
 
@@ -154,6 +164,7 @@ export const badCodeMissed = async (dir: string, core: string): Promise<readonly
   // Each end takes its samples back out before an error of either is thrown.
   const ends = await Promise.allSettled([
     typescript('nextjs', join(root, WEB)),
+    typescript('shared', join(root, SHARED), false),
     core === 'dotnet' ? dotnet(slot) : typescript(core, slot),
   ])
   return ends.flatMap((end) => {

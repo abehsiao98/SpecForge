@@ -9,6 +9,7 @@ public static class BusinessTime
     public static DateOnly GetBusinessToday(this TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(time);
-        return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime);
+        var now = TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone);
+        return new DateOnly(now.Year, now.Month, now.Day);
     }
 }

@@ -1,6 +1,8 @@
 'use client'
 
 import { useQuery } from '@tanstack/react-query'
+import { useRouter } from 'next/navigation'
+import { Client } from 'pg' // ✗ @typescript-eslint/no-restricted-imports
 import { useEffect, useMemo, useState } from 'react' // ✗ no-restricted-imports
 import { getHealth } from '../../lib/api'
 
@@ -96,3 +98,21 @@ export const goes = (url: string): void => {
 export const Frame = ({ html }: { readonly html: string }) => <iframe title="x" srcDoc={html} /> // ✗ no-restricted-syntax
 export const NoLabel = () => <input type="text" /> // ✗ no-restricted-syntax
 export const ticks = (run: () => void) => setInterval(run, 1000) // ✗ no-restricted-globals
+export const hidesError = async (save: () => Promise<void>): Promise<void> => {
+  try {
+    await save()
+  } catch { // ✗ no-restricted-syntax
+    // Nobody is told.
+  }
+}
+export const connects = () => new Client()
+export const utcDay = (at: Date) => at.toISOString().slice(0, 10) // ✗ no-restricted-syntax
+export const utcMonth = (at: Date) => at.getUTCMonth() // ✗ no-restricted-syntax
+export const useSendsAway = (next: string, id: string) => {
+  const router = useRouter()
+  return {
+    away: () => router.push(next), // ✗ no-restricted-syntax
+    order: () => router.push(`/orders/${id}`), // ✓
+    home: () => router.replace('/'), // ✓
+  }
+}

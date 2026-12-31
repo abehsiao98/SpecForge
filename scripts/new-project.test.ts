@@ -291,7 +291,7 @@ test("a project gets its norms, protected paths, checks, root files and every st
   // A norm's placeholders are filled in, as any other file's are.
   assert.match(text('.claude/rules/typescript.md'), /`@my-shop\/contracts\/zod`/)
 
-  assert.match(text('justfile'), /\ncheck:\n {4}just lint-contracts\n {4}just generate\n {4}pnpm --filter core lint\n/)
+  assert.match(text('justfile'), /\ncheck:\n {4}just lint-contracts\n {4}just generate\n {4}pnpm -C packages\/shared lint\n {4}pnpm -C packages\/shared typecheck\n {4}pnpm --filter core lint\n/)
   assert.match(text('justfile'), /\naudit:\n {4}-pnpm audit\n$/)
   assert.match(text('justfile'), /\n\[parallel\]\n\[private\]\nservers: dev-core dev-web\n/)
   assert.match(text('justfile'), /\ndev-core:\n {4}pnpm --filter core dev\n\n# .*\ndev-web:\n {4}pnpm --filter web dev\n/)

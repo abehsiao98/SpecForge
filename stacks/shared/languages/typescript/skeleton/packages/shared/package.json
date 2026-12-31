@@ -6,5 +6,16 @@
     "./types": "./types.ts",
     "./assert": "./assert.ts",
     "./result": "./result.ts"
+  },
+  "scripts": {
+    "lint": "eslint . && biome check .",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@{{PROJECT_NAME}}/eslint-config": "workspace:*",
+    "@{{PROJECT_NAME}}/tsconfig": "workspace:*",
+    "eslint": "catalog:",
+    "typescript": "catalog:"
   }
 }
