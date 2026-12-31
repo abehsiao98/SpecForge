@@ -104,7 +104,6 @@ lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `
 1. **寫計畫**，給使用者看過才動手。要定的有：
    - `bindings.yaml` 的格式。缺的動作怎麼加：不用每次都問使用者，也不能放寬原本的檢查。
    - 規則改掉時，AI 加在它底下的例子怎麼處理。
-   - 通用測試碼做好後，兩個 core 的 cucumber 和 Reqnroll 還要不要留，例如資安基線還在用。
    - web 的測試能不能同時跑好幾題（F8）。
    - 雛形和成品用的控制項不一樣時怎麼綁，例如日期和下拉選單。
    - 「同時送出」的動作：兩個人同一時間送出同一個操作，例如剩 1 件時同時下單。要跑到結果穩定，不能時過時不過。
@@ -116,7 +115,7 @@ lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `
    - 通用測試碼測 web 時還要做到：提示真的在畫面裡才算看到（F34）；遇到未處理的例外或 hydration 錯誤，直接算失敗；每個人各用一個瀏覽器；每一題結束時拍照（F38）。
    - `just` 加一個指令，只跑一端的一個 feature（F20）。也修 F5。
    - `.gitignore` 加上 `skill-temp/`（F31）。
-   - 資安基線和執行它的步驟不動。
+   - 資安基線和執行它的步驟不動，所以 cucumber、Reqnroll 和 playwright-bdd 都留著，但只跑 `specs/baseline/`。功能的 Gherkin 只由通用測試碼跑。
 3. **實機驗證**：`scripts/real-run.ts` 加上故意做錯的例子，每一個都要紅。至少要有：綁定寫太鬆、產品動到例子沒說到的資料、動作失敗但例子只驗「看不到」、測試程式漏做檢查。
 4. **skill**：全部改好才一次 commit。
    - 併入驗收 Gherkin 的腳本只有一支：`discuss-requirements` 給使用者審之前用它試併，`build-product` 開工時用它併入。
@@ -126,13 +125,16 @@ lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `
    - `write-bindings` 和 `review-bindings` 現在沒有 `evals/`，要補。審的考題用故意寫錯的綁定，只放程式抓不到的：做的不是那句話的意思、不用驗的原因不成立、加的例子超出規則。
    - `write-acceptance-rules`：找出這一輪的改變讓以前哪些例子不成立，那條規則照「原本：」的寫法重寫一份，只換例子。現在的規定寫「只有例子要換的不寫」，要改掉。
    - `write-acceptance-rules` 和 `shared-rules/gherkin.md`：意思一樣的事用同一種句子，每一端都綁得起來。
+   - 其他還寫著舊做法的一起改：`shared-rules/places.md`（檔案位置）、`shared-rules/checks.md`（怎麼跑一個 feature 的測試）、`skills/build-product/rules/wrong-product.md`（要重做哪幾行）、`skills/write-product-code/`（讀 DSL、把錯交回哪一行）。
    - 樣本 `skills/build-product/evals/todo-project/` 轉成新格式，再重跑改到的 skill 的測試。
 5. **走一遍**：在新建的產品專案，用新的 skill 把樣本的一個 feature 從綁定做到全綠，確定整條路是通的。整輪重做很吃額度，留到「突變測試」最後做一次就好。
 6. **刪掉舊做法**：
    - `write-test-code`，和 `write-bindings` 的 `scripts/audit.ts`（改由通用測試碼執行前檢查）、`rules/dsl.md`、`templates/dsl.md`。
+   - `stacks/shared/project/techstack.template.md` 的各端 BDD 工具、feature 由誰執行和「Gherkin/DSL」，連同 `stacks/registry.ts` 的 `techstack.bdd` 和 `techstack.features`。
+   - 只用來管 AI 寫的測試步驟的 lint、架構測試（.NET 的 `StepTests`）和它們在 `scripts/bad-code/` 的樣本。資安基線的步驟還用得到的留著。
    - stack 規範裡教 AI 寫測試步驟的段落。`nextjs-web.md` 寫的「不攔截」也要改，因為試「連不上 core」要擋掉請求。
    - 用 `git grep -i "dsl\|write-test-"` 確定沒有留下舊說法。
-7. **文件**：`docs/adding-a-stack.md` 加上合格條件，`CLAUDE.md` 的「程式在哪」和「驗證」跟著改。
+7. **文件**：`docs/adding-a-stack.md` 改成新的 stack 只要交代怎麼啟動，不用自己接功能的 BDD 測試：改 `verify`、`testServer`、合格條件第 5 點和「驗證」第 3 點，再加上通用測試的合格條件。`CLAUDE.md` 的「程式在哪」和「驗證」跟著改。
 
 2026-12-29 在暫存的專案試過，程式沒有留下：兩個 core 跑同一份 feature 和綁定，web 和 Expo 也共用一份，都做得到。那時每個 stack 各自解讀綁定，跑的也不是驗收 Gherkin。
 
@@ -148,8 +150,8 @@ lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `
 
 2026-12-29 在暫存的專案試過，程式沒有留下。要用到的：
 
-- 花的時間：小功能在 Hono 和 .NET 上各約 2 到 3 分鐘，大功能還沒量過。
-- .NET：`dotnet-stryker` 5.2.0 直接能用。
+- 這次的測試在 core 自己的程序裡跑，不是從外面測。要花多久，以「確認測試程式的做法」量到的為準。
+- .NET 用 `dotnet-stryker` 5.2.0。
 
 ## 驗證換技術
 
@@ -230,7 +232,7 @@ lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `
 | web 要不要做突變測試 | 先不做。沒有現成的工具，要自己寫，做法見「web 的突變測試」 | 第二輪試跑後，看 `core` 多花的時間和找到的漏洞 |
 | skill 要不要各自限制工具、換便宜的模型 | 只有 `review-bindings` 限制只能讀檔案。第一輪 8 個被叫的 skill 跑了 132 分鐘，95 分在等指令和等使用者同意，換模型不會快多少 | 第二輪試跑後 |
 | 產品專案自己的規範放哪裡 | `.claude/constitution/`：每個 skill 都要多一步去讀，沒有規範時也會讀到空的說明。改放 `.claude/rules/` 的話，Claude Code 會自動載入 | 重新設計 `stacks/` 的格式時 |
-| mobile 用什麼測試工具 | 還沒選。2026-12-29 試過 `jest-expo` 加 React Native Testing Library：不用模擬器，web 的 feature 和綁定檔直接能跑，突變測試也有官方工具，但只測到元件，沒測到裝在手機上的 App。環境變數要設 `EXPO_PUBLIC_USE_RN_FETCH=1`，測試才連得到 core | 做 mobile 時，和要不要模擬器（「mobile」）一起定 |
+| mobile 用什麼測試工具 | 還沒選。2026-12-29 試過 `jest-expo` 加 React Native Testing Library：不用模擬器，web 的 feature 和綁定檔直接能跑，突變測試也有官方工具，但只測到元件，沒測到裝在手機上的 App，不合「從外面測」（`decisions.md`「規格」）。選的工具要能由同一支通用測試碼操作。環境變數要設 `EXPO_PUBLIC_USE_RN_FETCH=1`，測試才連得到 core | 做 mobile 時，和要不要模擬器（「mobile」）一起定 |
 | 真正的登入，和 mobile 要不要加 BFF | `decisions.md`「架構與技術」 | 第一個要登入的系統，或使用者提出時 |
 | 怎麼發布 | 只用 `claude --plugin-dir`。走本機 marketplace 還是 git，還沒定 | 試跑都過、要正式使用時 |
 | 部署 | 見「部署要一起定的」 | 第一個系統上線前 |
