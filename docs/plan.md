@@ -119,13 +119,13 @@ lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `
 3. **實機驗證**：`scripts/real-run.ts` 加上故意做錯的例子，每一個都要紅。至少要有：綁定寫太鬆、產品動到例子沒說到的資料、動作失敗但例子只驗「看不到」、測試程式漏做檢查。
 4. **skill**：全部改好才一次 commit。
    - 併入驗收 Gherkin 的腳本只有一支：`discuss-requirements` 給使用者審之前用它試併，`build-product` 開工時用它併入。
-   - `build-product`：`templates/tasks.md` 的「Gherkin 和 DSL」改成「綁定」，每一端的「測試」和「審測試」合成一行「審綁定」。
+   - `build-product`：`templates/tasks.md` 的「Gherkin 和 DSL」改成「綁定」，「測試」和「審測試」換成兩種：一行「審綁定」，所有的端一起審；每一端開始前一行「先紅」，由程式判斷是不是因為產品還沒做到才紅。`SKILL.md`「做下一行」第 5 步、`rules/tasks.md` 和 `scripts/tasks.ts` 裡認這幾行的地方一起改。
    - `write-bindings`：改成寫綁定和加例子，不再抄 Gherkin，也不換例子。加的例子寫在 AI 自己的那個檔案。
    - `review-bindings`：改成只審綁定和 AI 加的例子（F35）。
    - `write-bindings` 和 `review-bindings` 現在沒有 `evals/`，要補。審的考題用故意寫錯的綁定，只放程式抓不到的：做的不是那句話的意思、不用驗的原因不成立、加的例子超出規則。
    - `write-acceptance-rules`：找出這一輪的改變讓以前哪些例子不成立，那條規則照「原本：」的寫法重寫一份，只換例子。現在的規定寫「只有例子要換的不寫」，要改掉。
-   - `write-acceptance-rules` 和 `shared-rules/gherkin.md`：意思一樣的事用同一種句子，每一端都綁得起來。
-   - 其他還寫著舊做法的一起改：`shared-rules/places.md`（檔案位置）、`shared-rules/checks.md`（怎麼跑一個 feature 的測試）、`skills/build-product/rules/wrong-product.md`（要重做哪幾行）、`skills/write-product-code/`（讀 DSL、把錯交回哪一行）。
+   - `write-acceptance-rules` 和 `shared-rules/gherkin.md`：意思一樣的事用同一種句子，每一端都綁得起來。也寫明哪些不寫進 Gherkin（`decisions.md`「要管的事寫在哪裡」）。
+   - 其他還寫著舊做法的一起改：`shared-rules/places.md`（檔案位置）、`shared-rules/checks.md`（怎麼跑一個 feature 的測試）、`skills/build-product/rules/wrong-product.md`（要重做哪幾行）、`skills/write-product-code/`（讀 DSL、把錯交回哪一行）、`skills/refactor-product-code/SKILL.md`（從分端的資料夾讀規則）。
    - 樣本 `skills/build-product/evals/todo-project/` 轉成新格式，再重跑改到的 skill 的測試。
 5. **走一遍**：在新建的產品專案，用新的 skill 把樣本的一個 feature 從綁定做到全綠，確定整條路是通的。整輪重做很吃額度，留到「突變測試」最後做一次就好。
 6. **刪掉舊做法**：
@@ -143,7 +143,7 @@ lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `
 解決「產品做錯了，測試還是綠的」：故意改壞程式的一小處，看測試會不會紅。要做成的樣子在 `decisions.md`「驗證關卡」。先只做 `core`，web 要不要做見「待決定」。
 
 1. **寫計畫**，給使用者看過才動手。要定的有：時間上限，和時間不夠時先改壞哪些地方；由哪個 skill 判斷是不是真的漏洞；補的例子和綁定什麼時候審。
-2. **模板**：`just` 加一個指令，對 `core` 的一個 feature 做突變測試。兩個 core 都有現成的工具。core 的測試每啟動一次就開一個新的 PostgreSQL 容器，突變測試會啟動很多次，要改成共用一個容器、每次各建一個資料庫。
+2. **模板**：`just` 加一個指令，對 `core` 的一個 feature 做突變測試。兩個 core 都有現成的工具。測試每啟動一次就重建一個 PostgreSQL 容器，突變測試會啟動很多次，要改成共用一個容器、每次各建一個資料庫。
 3. **skill**：`core` 的每個 feature 重構完做突變測試，再重跑改到的 skill 的測試。
 4. **文件**：`docs/adding-a-stack.md` 的合格條件和 `CLAUDE.md` 的「驗證」跟著改。
 5. **從頭做一次**：在有 `C:\specforge-sandbox` 的那台電腦建新的產品專案 `C:\specforge-trial`，core 和第一輪用同一種，放進第一輪審過的 `acceptance/` 和 `ui/`，跑 `/build-product` 做到全綠。`C:\specforge-sandbox` 是舊模板建的，新的 skill 在那裡不能用。記下花多久、停下來幾次，和第一輪的 158 分鐘、4 次比。使用者同意做了，不用再問；很吃額度，在 5 小時額度剛重置時開始。
