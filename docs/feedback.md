@@ -5,6 +5,41 @@
 - 修完就刪掉那一個。編號不重用，所以會跳號。
 - 決定不修的移到最後一節，寫一句說明，之後不再提。
 
+## 驗證做好的標準時修
+
+### F47 AI 常犯的危險寫法，lint 和架構測試沒擋
+
+- 問題：2026-12-31 在暫存的專案實測，下面的寫法全部檢查都過。
+  - 兩個 core：刪除沒寫條件，整張表清空；吞掉資料庫的錯誤（Hono 用 `.catch()`）；不等結果就往下做；用全域變數存資料。
+  - Hono：整張表更新沒寫條件；先 `map` 出查詢再一起等，還是一筆一筆查；用伺服器的時區算時間；丟 `HTTPException`、`RangeError` 拒絕使用者；主鍵用 `randomUUID()`，不是 v7；執行系統指令；`domain` 引用 `config.ts`、`app.ts`。
+  - web：設定 `innerHTML`；用 `localStorage`；用瀏覽器的時區顯示時間；`alert`。
+- 位置：`stacks/core/hono/skeleton/eslint.rules.ts`、`stacks/web/nextjs/skeleton/eslint.rules.ts`、`stacks/core/dotnet/skeleton/` 的 `Api/BannedSymbols.txt` 和 `Tests/Architecture/`。
+- 修法：用工具內建的規則擋，不自己寫 ESLint 規則。
+
+### F48 資料庫連不上時，log 沒寫原因
+
+- 問題：兩個 core 的 `/health/ready` 都回 503，但 log 什麼都沒有。Hono 閒置的連線斷掉時，錯誤也直接丟掉。
+- 位置：`stacks/core/hono/skeleton/src/infrastructure/` 的 `http/health.ts` 和 `db/client.ts`；`stacks/core/dotnet/skeleton/Api/Infrastructure/Observability/ReadinessCheck.cs`。
+- 修法：記一行 log，不帶連線字串。
+
+### F49 `ContractParameters.cs` 的 `Check` 一次做好幾件事
+
+- 問題：60 多行裡同時檢查、補預設值、轉列舉和改寫請求，從名稱看不出它會改請求。
+- 位置：`stacks/core/dotnet/skeleton/Api/Infrastructure/Http/ContractParameters.cs`。
+- 修法：檢查和改寫請求拆開，做的事不變。
+
+### F50 Hono 的時鐘和衝突欄位放在全域變數
+
+- 問題：`createApp` 用 `setRowClock` 換掉整個程序共用的時鐘，同時有兩個 app 時會互相影響。這違反 `decisions.md`「架構與技術」的「時鐘由外面傳入」。唯一鍵對應的欄位也是載入檔案時寫進共用的 `Map`。
+- 位置：`stacks/core/hono/skeleton/src/infrastructure/db/` 的 `rows.ts` 和 `conflicts.ts`。
+- 修法：先查 Drizzle 能不能把時鐘跟著 `db` 傳進去。做不到就移到「決定不修」，寫明原因。
+
+### F51 故意寫錯的程式檢查到一半出錯，樣本留在專案裡
+
+- 問題：一端出錯時整支程式馬上結束，另一端的樣本沒刪，再跑一次就說檔案已經存在。
+- 位置：`scripts/bad-code/bad-code.ts` 的 `badCodeMissed`。
+- 修法：等每一端都收拾完，才回報錯誤。
+
 ## 通用測試前修
 
 ### F36 修成品時，問使用者畫面要改成怎樣
@@ -92,7 +127,7 @@
 ### F9 .NET 的長度檢查把一個表情符號算成 2 個字
 
 - 問題：契約、資料庫和網頁都算 1 個字。上限 100 字時，60 個表情符號網頁放行、後端拒絕。自動檢查回的又是英文，給不了規格寫的字，所以 AI 會把那個 endpoint 的檢查關掉，以後新加的欄位就沒人檢查。
-- 位置：`stacks/core/dotnet/skeleton/Api/Program.cs` 的 `AddValidation()`。
+- 位置：body 在 `stacks/core/dotnet/skeleton/Api/Program.cs` 的 `AddValidation()`，網址的參數在 `Api/Infrastructure/Http/ContractParameters.cs` 的 `TextCheck`。
 - 修法：長度照契約的算法，也要能回規格寫的字。
 
 ### F12 .NET 兩個人同一瞬間改同一筆時，只能回模板固定的字

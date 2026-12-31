@@ -45,7 +45,10 @@
 
 lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `stacks/` 和 `scripts/bad-code/`。那台電腦的 Docker 開不起來（沒裝 WSL），也沒有 `just`，只驗過不用它們的：兩個 core 和 web 的 lint、型別檢查或編譯（.NET 用 SDK 10）、.NET 的架構測試，和故意寫錯的程式都擋得下。
 
-還要做的：在有 Docker 的電腦跑 `node scripts/real-run.ts`。Hono 的請求驗證、路由載入和基線測試的步驟改寫過，web 的「呼叫得到後端」改用 TanStack Query，都還沒打過真的資料庫和後端。.NET 的 entity 改成 `private set`，建立和修改都經過自己的方法，只驗過產生得出 migration，還沒真的存取過資料庫。有紅的就修，通過後刪掉這一項。
+還要做的，照順序：
+
+1. 修 `feedback.md`「驗證做好的標準時修」的每一個。lint 和架構測試新擋的寫法，都在 `scripts/bad-code/` 加一個樣本。不用 Docker。
+2. 在有 Docker 的電腦跑 `node scripts/real-run.ts`。Hono 的請求驗證、路由載入和基線測試的步驟改寫過，web 的「呼叫得到後端」改用 TanStack Query，都還沒打過真的資料庫和後端。.NET 的 entity 改成 `private set`，建立和修改都經過自己的方法，只驗過產生得出 migration，還沒真的存取過資料庫。有紅的就修，通過後刪掉這一項。
 
 ## 決定測試程式的做法
 
@@ -183,9 +186,9 @@ A 和 C 都要能指定「今天是幾號」。開關不寫進產品：每個 co
 3. 照契約的亂數測試（`decisions.md`「驗證關卡」）：用 Docker 跑寫死版本的 Schemathesis。先對兩個 core 的 `probe/` 試跑，看誤報多不多、要多久，再決定放進 `just check` 還是另一個指令。限流照 F5 的修法調高。把 F1 和 F22 的錯放回去，要抓得到。
 4. F21：web 裝套件時太常停。
 5. 登入預留：照 `decisions.md`「架構與技術」的登入，只做 core 的部分。.NET 加 `Microsoft.AspNetCore.Authentication.JwtBearer`。endpoint 預設要登入，所以實機驗證、通用測試碼和亂數測試送的請求也要帶測試用的 token。`stacks/` 裡寫著 no auth 的 4 個檔案，一起改成只預留驗 token、還沒有登入，`/discuss-requirements` 才會繼續把登入當成缺的技術。`techstack.template.md` 的 BFF 那一行也只留 web。
-6. 後端的效能：同一個列表，通用測試比較有 1 筆和多筆資料時查了幾次資料庫，變多就紅，抓在迴圈裡查資料庫的寫法。先確認兩個 core 都能從外面數到次數，做不到就告訴使用者。
+6. 後端的效能：同一個列表，通用測試比較有 1 筆和多筆資料時查了幾次資料庫，變多就紅，抓在迴圈裡查資料庫的寫法。.NET 只靠這個抓：2026-12-31 實測，分析器和架構測試都不擋。先確認兩個 core 都能從外面數到次數，做不到就告訴使用者。
 7. web 的固定做法（見「web 的固定做法」）：加 `@tanstack/react-form`。要用到登入的 401／403，所以排在登入預留後面。
-8. 前端的效能：開 React Compiler（加 `babel-plugin-react-compiler`），不手寫 `useMemo`、`useCallback`；圖片和字型用 Next 內建的。建置變慢太多就不開 React Compiler。
+8. 前端的效能：開 React Compiler（加 `babel-plugin-react-compiler`），不手寫 `useMemo`、`useCallback`，由 lint 擋；圖片和字型用 Next 內建的。建置變慢太多就不開 React Compiler。
 9. 攻擊和效能測試：前面都做好後，在本機用模板建兩個暫存的產品專案（.NET 和 Hono 各一個），各做一個有登入、列表和表單的小功能，由 AI 實際去打，只打本機的。
    - 攻擊：繞過登入、偽造或改過的 token、看別人的資料、SQL injection、XSS、CORS、超大或很慢的請求、繞過限流、錯誤訊息洩漏內部資訊。
    - 效能：先放大量資料，再量列表、新增和更新在很多人同時用時的回應時間和錯誤率，看連線池用完時會怎樣；網頁量載入時間和 JavaScript 大小。
