@@ -169,7 +169,7 @@ lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `
 
 1. F1、F2：先把修法列給使用者選。
 2. F9、F12、F22：.NET 的檢查和錯誤訊息。
-3. 照契約的亂數測試（`decisions.md`「驗證關卡」）：用 Docker 跑寫死版本的 Schemathesis。先對兩個 core 的 `probe/` 試跑，看誤報多不多、要多久，再決定放進 `just check` 還是另一個指令。限流照 F5 的修法調高。把 F1 和 F22 的錯放回去，要抓得到。
+3. 照契約的亂數測試（`decisions.md`「驗證關卡」）：用 Docker 跑寫死版本的 Schemathesis。先只驗模板：對兩個 core 的 `probe/` 跑，接進 `scripts/real-run.ts`。記下誤報多不多、要多久：誤報少又跑得快，才也放進產品專案的 `just check`。限流照 F5 的修法調高。把 F1 和 F22 的錯放回去，要抓得到。
 4. F21：web 裝套件時太常停。
 5. 登入預留：照 `decisions.md`「架構與技術」的登入，只做 core 的部分。.NET 加 `Microsoft.AspNetCore.Authentication.JwtBearer`。endpoint 預設要登入，所以實機驗證、通用測試碼和亂數測試送的請求也要帶測試用的 token。`stacks/` 裡寫著 no auth 的 4 個檔案，一起改成只預留驗 token、還沒有登入，`/discuss-requirements` 才會繼續把登入當成缺的技術。`techstack.template.md` 的 BFF 那一行也只留 web。
 6. 後端的效能：同一個列表，通用測試比較有 1 筆和多筆資料時查了幾次資料庫，變多就紅，抓在迴圈裡查資料庫的寫法。.NET 只靠這個抓：2026-12-31 實測，分析器和架構測試都不擋。先確認兩個 core 都能從外面數到次數，做不到就告訴使用者。
