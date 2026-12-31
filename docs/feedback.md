@@ -5,6 +5,88 @@
 - 修完就刪掉那一個。編號不重用，所以會跳號。
 - 決定不修的移到最後一節，寫一句說明，之後不再提。
 
+## 驗證做好的標準時修
+
+2026-12-31 由沒看過設計討論的 AI 寫樣本實際跑過找到的。.NET 的架構測試要 Docker，那次沒跑，標「推論」的是讀程式看出來的。
+
+### F56 lint 設定漏擋和誤擋的寫法
+
+- 問題：
+  - Hono 誤擋：`update().set().from().where()` 有寫 `where` 也被說會改到整張表，沒帶參數的 `.execute()` 被當成原始 SQL。
+  - UTC 日期當成業務日期，三個 stack 都沒擋，台灣早上 8 點前會差一天。
+  - Hono 讀出整張表才用程式篩選、分頁。
+  - Hono 放在 `infrastructure/` 的業務程式、兩邊的 `.mts` 檔，和 `packages/shared` 都沒檢查。
+  - web 的 `catch` 只寫註解就過，頁面可以直接連資料庫，也可以照網址的參數換頁。
+  - .NET 直接用 `Npgsql` 拼 SQL；Hono 把 email、`authorization` 寫進 log。
+- 位置：三個 stack 的 `eslint.rules.ts`、共用的 `packages/eslint-config/`、.NET 的 `BannedSymbols.txt`。
+- 修法：只改設定，不自訂規則。每一種都在 `scripts/bad-code/` 加樣本。
+
+### F57 Hono 的交易裡回傳 `err()`，寫到一半的資料會存下來
+
+- 問題：Drizzle 只有丟例外才 rollback，正常 return 就 commit。但 lint 不准 `throw new`，所以先寫訂單、再發現庫存不足時，使用者看到失敗，訂單卻存在。最嚴重的一個：是規則把 AI 推向錯的寫法。
+- 位置：`stacks/core/hono/skeleton/eslint.rules.ts` 的 `refusalBans`，和 `src/infrastructure/db/`。
+- 修法：模板提供一個交易函式，回傳 `err` 時自動 rollback，lint 禁止直接呼叫 `db.transaction`。要用真的 PostgreSQL 驗。
+
+### F58 .NET 放在 `Infrastructure/` 的業務程式沒檢查
+
+- 問題：吞資料庫的錯、公開的 setter、靜態的 `Dictionary`、沒等的 `SaveChangesAsync`，build 都過；架構測試多半只看 Features、Domain 和 Entities（推論）。
+- 位置：`stacks/core/dotnet/skeleton/Tests/Architecture/BusinessCodeTests.cs`。
+- 修法：`Infrastructure/` 只准有模板的檔案、資料表和它的設定，其他的一律紅。
+
+### F59 .NET 的 `row!.Name` 沒擋
+
+- 問題：架構測試只認 `null!` 和 `default!`。找不到資料時回 500，不是 404。
+- 位置：`BusinessCodeTests.cs` 的 `NullForgiven`。
+- 修法：擴大到每一種 `!`。
+
+### F60 兩個 core 都可以多次寫入而沒有包交易
+
+- 問題：中途失敗會留下一半的資料。工具很難判斷準。
+- 位置：`skills/refactor-product-code/rules/problems.md`。
+- 修法：列成要找的問題。
+
+### F61 .NET 讀出整張表才用程式篩選、分頁
+
+- 問題：比較查詢次數的檢查也抓不到，因為次數不變。
+- 位置：`BusinessCodeTests.cs`。
+- 修法：架構測試比對同一行的寫法，隔幾行才篩選的由 `refactor-product-code` 找。
+
+### F62 `just check` 跑到 0 個 .NET 測試也算過
+
+- 問題：`dotnet test --filter` 對不到測試時結束碼是 0。「0 個算失敗」只有 `new-project` 建專案時檢查。
+- 位置：`skills/new-project/scripts/new-project.ts` 的 `CHECK_COMMANDS`。
+- 修法：讓 `just check` 也檢查。
+
+### F63 .NET 的架構測試要有 Docker 才能跑
+
+- 問題：和 BDD 測試同一個專案，一啟動就先開資料庫的容器，Docker 沒開就全紅。
+- 位置：`stacks/core/dotnet/skeleton/Tests/Hooks/ContainerHooks.cs`。
+- 修法：拆成自己的測試專案。先做這個，F58、F59、F61 才能在沒有 Docker 的電腦驗。
+
+### F64 故意寫錯的樣本沒涵蓋全部的規則
+
+- 問題：哪一條規則失效了，不會有人知道。.NET 缺功能互相引用、Domain 引用 Infrastructure、sealed、讀設定、關警告、endpoint 對契約；Hono 有 16 種。另外只比對規則的名稱，Hono 幾十條禁令共用 `no-restricted-syntax`，分不出是不是對的那條擋下。
+- 位置：`scripts/bad-code/`。
+- 修法：補樣本，標記也能寫出要看到的訊息。
+
+### F65 還沒擋的資安寫法
+
+- 問題：兩個 core 請求使用者給的網址；.NET 用使用者給的名稱讀檔案，和把個人資料寫進 log。
+- 位置：兩個 core 的 lint 設定和架構測試。
+- 修法：還沒定。正常呼叫外部服務和讀檔案的寫法不能一起擋掉。
+
+### F66 規範叫 AI 跑 `dotnet format`，它和 build 的標準不一樣
+
+- 問題：它會報 286 處 `var`（`IDE0008`），build 卻放行。照做會改到大量檔案，包含受保護的。
+- 位置：`stacks/core/dotnet/rules/dotnet-api.md` 的技術棧、共用的 `.editorconfig`。
+- 修法：兩邊改成同一個標準，並放進檢查。
+
+### F67 其他漏擋的小地方
+
+- 問題：Hono 沒看 `Result` 就往下走；`/** @public */` 讓 Knip 略過沒人用的 export；web 把查詢結果複製進 `useState`。
+- 位置：TypeScript 的 lint 設定、`knip.json` 和 `refactor-product-code` 的規定。
+- 修法：能用設定擋的就擋，不能的由 `refactor-product-code` 找。
+
 ## 通用測試前修
 
 ### F36 修成品時，問使用者畫面要改成怎樣
