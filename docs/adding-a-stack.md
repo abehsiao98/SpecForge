@@ -31,7 +31,7 @@
 
 ### 新的語言
 
-加 `stacks/shared/languages/<語言>/`：`rules/` 放這個語言的寫法（frontmatter 寫 `paths:`），`skeleton/` 放專案根目錄的設定，`module.ts`（可以沒有）寫它保護的檔案和 npm 版本。框架的寫法留在 stack。
+加 `stacks/shared/languages/<語言>/`：`skeleton/` 放專案根目錄的設定，寫法靠它擋；`rules/`（可以沒有）只寫工具擋不到的寫法（frontmatter 寫 `paths:`）；`module.ts`（可以沒有）寫它保護的檔案和 npm 版本。框架的寫法留在 stack。
 
 ## 合格條件
 
