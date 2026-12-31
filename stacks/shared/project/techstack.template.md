@@ -7,10 +7,7 @@
 | 項目 | 內容 |
 | --- | --- |
 | 系統有哪些端 | {{ENDS_ANSWER}} |
-| 各端的 BDD 工具 | {{BDD_ANSWER}} |
-| 測試策略 | **E2E**：每一端都是 |
-
-每一端的 feature 由誰執行：{{FEATURE_OWNERSHIP}}
+| 功能的測試 | 每一端都用同一支通用測試碼（`packages/acceptance`），照 `specs/truth/features/` 的 Gherkin 和 `bindings.yaml` 從外面測：`core` 從 API，`web` 用真的瀏覽器接真的 core（E2E） |
 
 ## 技術堆疊總覽
 
@@ -63,7 +60,7 @@ npm 套件的版本只寫在 `pnpm-workspace.yaml` 的 `catalog`，`package.json
 - 驗證／授權（登入、token、密碼雜湊、路由保護）
 - Desktop app
 - PWA（Service Worker、離線快取）
-- core 之間的遷移工具：換 core 時由契約＋Gherkin/DSL 重新產生，不做遷移
+- core 之間的遷移工具：換 core 時由契約、Gherkin 和綁定重新產生，不做遷移
 
 ### 已設計，之後引入
 - 行動端 `apps/mobile`

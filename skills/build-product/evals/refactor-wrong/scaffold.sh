@@ -2,8 +2,8 @@
 # 「兌換點數」變綠、還沒重構的產品專案：扣點和留紀錄沒包交易，點數讀出來算好再寫回。
 set -euo pipefail
 cp -r "$(dirname "${BASH_SOURCE[0]}")/../shop-project/." .
-sed -i -e 's/^- \[ \] 重構/- [x] 重構/' -e 's|^- \[ \] core/orders/cancel-order$|- [x] core/points/redeem-points\n- [ ] 重構 core/points/redeem-points\n&|' specs/plans/001-shop/tasks.md
-mkdir -p services/core/src/features/points/redeem-points specs/truth/features/core/points
+sed -i -e 's/^- \[ \] 重構/- [x] 重構/' -e 's|^- \[ \] core/cancel-order$|- [x] core/redeem-points\n- [ ] 重構 core/redeem-points\n&|' specs/plans/001-shop/tasks.md
+mkdir -p services/core/src/features/points/redeem-points
 cat > specs/plans/001-shop/acceptance/redeem-points.feature <<'END'
 Feature: 兌換點數
 
@@ -13,7 +13,7 @@ Feature: 兌換點數
   Rule: 點數不夠就拒絕
     Example: 有 200 點，換 300 點的杯子，看到「點數不夠」，點數還是 200
 END
-cp specs/plans/001-shop/acceptance/redeem-points.feature specs/truth/features/core/points/
+cp specs/plans/001-shop/acceptance/redeem-points.feature specs/truth/features/
 cat > services/core/src/features/points/redeem-points/route.ts <<'END'
 import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'

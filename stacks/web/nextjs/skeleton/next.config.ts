@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
   // Only TypeScript becomes a page or route: the lint and the type checks read nothing else.
   pageExtensions: ['tsx', 'ts'],
   poweredByHeader: false,
+  // Its badge would cover the page in the pictures the acceptance tests take.
+  devIndicators: false,
   headers: () => [{ source: '/(.*)', headers: securityHeaders }],
   // Else next dev writes an AGENTS.md telling agents to follow Next's upgrade reminders.
   agentRules: false,

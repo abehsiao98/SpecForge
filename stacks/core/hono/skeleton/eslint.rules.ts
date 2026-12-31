@@ -1,7 +1,7 @@
 import * as shared from '@{{PROJECT_NAME}}/eslint-config'
 import boundaries from 'eslint-plugin-boundaries'
 
-const { CATCH, defaultExportBan, mutableTypeBans, stepBans, syntaxBans } = shared
+const { CATCH, defaultExportBan, mutableTypeBans, syntaxBans } = shared
 
 // A later block replaces a rule's option list, so each list below repeats the earlier bans.
 const classBan = {
@@ -509,7 +509,7 @@ export default [
     files: ['tests/**/*.ts'],
     rules: {
       'func-style': 'off',
-      'no-restricted-syntax': ['error', ...syntaxBans, ...mutableTypeBans, ...stepBans],
+      'no-restricted-syntax': ['error', ...syntaxBans, ...mutableTypeBans],
     },
   },
   {

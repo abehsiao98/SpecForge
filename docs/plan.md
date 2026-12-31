@@ -7,10 +7,10 @@
 
 ## 現在
 
-- 模板：core 的 .NET 和 Hono、web 的 Next.js 做好了，mobile 還沒做。實機驗證 2026-12-31 兩個 core 都全部通過。
+- 模板：core 的 .NET 和 Hono、web 的 Next.js 做好了，mobile 還沒做。實機驗證 2027-01-01 兩個 core 都全部通過。
 - `/discuss-requirements`、`/build-product`：第一輪試跑（2026-12-27）做到全綠。之後又改過 skill，測試在 2026-12-28 重跑，每一句都連過 3 次。第二輪試跑：「修成品」2026-12-29 走完了，成品修好、檢查全過，2027-01-01 用改好的 skill 又重放一次，也都對；「改需求」等「突變測試」做完再試。
 - `refactor-product-code`（每個 feature 變綠後重構）2026-12-31 加進 `/build-product`。測試只看它找出什麼、打算怎麼改；真的改程式、跑測試和還原，還沒在產品專案裡跑過，第二輪試跑時看。
-- 測試的新做法 2026-12-29 定案，程式還沒開始改。只用一支 TypeScript 通用測試碼，2026-12-31 在真的模板上試過，兩個 core 和 web 都做得到，見「確認測試程式的做法」。
+- 通用測試做好了：每個產品專案都用同一支測試碼（`stacks/shared/acceptance/`），AI 只寫綁定。剩下在真的產品專案走一遍，見「通用測試」。
 - `new-project`、`upgrade-stacks`：2026-12-28 重寫過，使用者還沒實際用過。
 
 ## 順序
@@ -19,7 +19,7 @@
 
 | 順序 | 做什麼 | 誰做 | 做完的標準 |
 | --- | --- | --- | --- |
-| 1 | 通用測試 | AI，動手前先給使用者看計畫 | 兩個 core 的實機驗證都通過，故意做錯的例子都會紅；改到的 skill 都有測試，每一句連過 3 次；用新的 skill 把一個 feature 做到全綠；舊做法都刪掉了 |
+| 1 | 通用測試：走一遍 | AI | 用新的 skill 把一個 feature 做到全綠 |
 | 2 | 把模板做好（G） | AI | 每一件都通過實機驗證 |
 | 3 | 突變測試，先只做 `core` | AI，動手前先給使用者看計畫 | 兩個 core 的實機驗證都通過；改到的 skill 都有測試，每一句連過 3 次；第一輪的需求用新做法重做到全綠 |
 | 4 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-trial` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
@@ -37,34 +37,6 @@
 - 更新技術排在把模板做好後面：那一項會加套件，一次更新完。
 - 重新設計格式排最後，是使用者決定的。代價是前面每一項加進 `stacks/` 的東西，到時都要再搬一次。
 - 部署沒有排進來：第一個系統要上線前才做（「待決定」）。
-
-## 確認測試程式的做法
-
-「通用測試」和「突變測試」的計畫照這裡的結果寫，兩項都做完就刪掉這一節。
-
-2026-12-31 在暫存的專案試過，用真的模板、PostgreSQL 和樣本 30 個審過的例子。契約、資料表、產品程式、綁定和測試碼都是為了試才寫的，沒有放進這個 repo。要確認的都做得到，不用改成每種語言各一支：
-
-- **兩個 core**：同一支測試碼、同一份綁定，Hono 和 .NET 都全過。30 個例子 Hono 約 1 秒，.NET 約 2 到 4 秒。
-  - 每次從套好 migration 的資料庫複製一個來用（PostgreSQL 的 `create database … template …`），容器共用一個。
-  - .NET 用 `WebApplicationFactory` 的 `UseKestrel(0)` 和 `StartServer()` 開真的連接埠，測試主機另外開一個連接埠讓測試碼設定時間。時鐘要自己寫一個 `TimeProvider`：`FakeTimeProvider` 不能往回調，下一個例子就回不到預設的時間。
-  - 試的時候把限流調高了（`RATE_LIMIT_PER_SECOND`）：測試送得很快，預設每秒只收 100 個請求。
-- **web**：Playwright 照同一份綁定操作 Next.js，後端接 Hono 和 .NET 都全過。全部跑完 40 到 45 秒：30 個例子一個約 1 秒，5 個 API 各擋一次共約 20 秒，因為 TanStack Query 重試完才顯示提示。
-  - 每個動作做完，要等它引起的請求都回來才檢查，不然「看不到」的檢查會在畫面更新前就通過。
-  - 比對雛形和成品的按鈕、欄位時，名稱裡的資料（例如「刪除『買牛奶』」）要先換掉，空白也要去掉。
-- **每一端都做的檢查**（`decisions.md`「驗證關卡」）：都做得到，做對時沒有誤報。故意把網頁的篩選寫反、勾選時改到標題、拿掉連不上時的提示，都會紅。拿掉 Hono 的新增功能，會用到它的 10 個例子都紅在「產品沒做到」。
-  - 「應該做哪些檢查」要由另一段程式只看 Gherkin 和綁定算出來，不和做檢查的程式共用，漏做才數得出來。
-  - `changes` 指的是哪一筆，要在動作之前就認好：動作可能改掉用來找它的欄位。
-- **故意讓測試程式漏做檢查**：忘了等檢查做完、跳過一句 `Then`、跳過「看不到」的檢查，在 Hono 和 web 上都會紅。試的時候抓不到的一種：「看不到」的檢查有做，但寫成永遠通過，30 個例子還是全綠。所以改成也要換一次（`decisions.md`「驗證關卡」），這個改法還沒試過。
-- **突變測試**：夠快。同時跑 6 個，只改壞待辦功能的程式：
-
-  | core | 改壞幾處 | 全部時間 | 沒抓到 |
-  | --- | --- | --- | --- |
-  | Hono（StrykerJS 10.3.0 的 `command` runner） | 43 | 14 秒 | 2 |
-  | .NET（`dotnet-stryker` 5.2.0，一個 xUnit 測試啟動測試碼） | 19 | 約 60 秒，其中建置和分析約 25 秒 | 2 |
-
-  - 沒抓到的 4 處都不是例子的漏洞：3 處改的是內部錯誤訊息、`Location` 標頭和馬上會被蓋掉的預設值，1 處是修改時去掉標題的空白，而樣本沒有修改標題的功能。
-  - 紅的都是因為產品壞了：不是「產品沒做到」，就是改壞後根本啟動不了，沒有因為環境出錯而紅的。
-  - .NET 另外有 4 處改壞後編譯不過，不算在內。
 
 ## 第二輪試跑（E）
 
@@ -96,82 +68,7 @@
 
 ## 通用測試
 
-解決「功能改了，測試忘了改」：測試直接跑審過的 Gherkin，不用再替每個功能寫測試碼。要做成的樣子在 `decisions.md`「規格」、「skill」和「驗證關卡」。
-
-現在的 skill 和模板還是舊做法：AI 替每一端各抄一份 Gherkin，用 `dsl.md` 寫說明，再逐句寫成測試碼；沒有通用測試碼，也沒有突變測試。`write-bindings` 和 `review-bindings` 只先換了名字，做的事還是舊的。
-
-先加新的，舊的留到全部換好才刪。使用者會在別台電腦 `git pull`，所以做到一半，`main` 上的 `/build-product` 也要能用。
-
-1. **做法**，2026-12-31 使用者看過計畫、同意開始：
-   - 檔案：`specs/truth/features/<名稱>.feature` 放審過的，`<名稱>.ai.feature` 放 AI 加的例子，不分端也不分模組。綁定都寫在 `specs/truth/features/bindings.yaml`。
-   - 併入：照檔名和規則的標題找。規則改掉或刪掉時，AI 加在它底下的例子由程式拿掉並列出來，還適用的由 `write-bindings` 再寫回去。
-   - 缺的動作：AI 加在另一個不受保護的檔案。只能加新的動作，不能蓋掉原本的，也不能加檢查；做完一樣要過通用測試碼的每一項檢查。
-   - 控制項：綁定只寫欄位的名稱和值，測試碼自己看成品是輸入框、日期、下拉選單還是選項來操作。
-   - 同時送出：先鎖住綁定的 `changes` 寫到的資料表（擋寫入，不擋一般的讀），兩個請求都卡住或做完了才放開，結果每次都一樣。只在 `core` 做。2026-12-31 在 PostgreSQL 上試過各 100 次：先讀再寫的每次都賣超，兩種正確寫法一次都沒有。
-   - 新的例子一開始就是綠的：`write-bindings` 寫明原因（例如規則只有另一端要改），`review-bindings` 審原因成不成立。
-   - web 一次只跑一題：30 題約 45 秒，不用同時跑。
-   - 草稿不夠用、試的時候另外加的：字和值的對應（例如「已完成」是 `true`）、表格的每一列和「有 3 筆」各寫一筆資料、設定今天的日期、別人刪掉一筆、畫面上連續好幾個動作、`Then` 自己再呼叫一次 API、列表由上到下的順序，以及 `changes` 寫明是新增、刪除，還是改哪一筆的哪一欄。
-
-   綁定的草稿，使用者看過：
-
-   ```yaml
-   # Given：直接寫進資料庫，每一端共用，沒寫到的欄位補預設值
-   - step: 商品 {name} 的庫存有 {stock} 件
-     data:
-       products: { name: "{name}", stock: "{stock}" }
-
-   # When：每一端各自怎麼做
-   - step: 下單 {quantity} 件 {name}
-     core:
-       call: createOrder                      # 契約的操作
-       body: { productId: "products[name={name}].id", quantity: "{quantity}" }
-     web:
-       open: 商品列表                          # 雛形的畫面
-       within: "{name}"
-       fill: { 數量: "{quantity}" }
-       click: 下單
-     changes: [orders, products.stock]        # 成功時只准動到這些
-
-   # Then：每一端各自檢查什麼
-   - step: 下單被拒絕，提示 {message}
-     rejected: true                           # 資料庫前後要一樣
-     core: { status: 409, response: { detail: "{message}" } }
-     web: { see: "{message}" }
-   - step: 商品 {name} 的庫存剩 {stock} 件
-     core: { skip: 下單的回應沒有庫存，已經直接查資料庫 }
-     web: { within: "{name}", see: "庫存 {stock} 件" }
-     data:
-       products[name={name}]: { stock: "{stock}" }
-   ```
-
-2. **模板**：
-   - 通用測試碼一支，每個產品專案都用同一支；每個 core 加一個測試用的啟動檔，管怎麼啟動和換時鐘，web 的測試也用它。.NET 的可以是單獨的執行檔，不用 xUnit（2026-12-31 試過）。都列進 `protected`。
-   - 一個指令把測試碼更新到已經建好的專案（`decisions.md`「stack 與版本」）。
-   - 通用測試碼測 web 時還要做到：提示真的在畫面裡才算看到（F34）；遇到未處理的例外或 hydration 錯誤，直接算失敗；每個人各用一個瀏覽器；每一題結束時拍照（F38）。
-   - `just` 加一個指令，只跑一端的一個 feature（F20）。也修 F5。
-   - `.gitignore` 加上 `skill-temp/`（F31）。
-   - 資安基線和執行它的步驟不動，所以 cucumber、Reqnroll 和 playwright-bdd 都留著，但只跑 `specs/baseline/`。功能的 Gherkin 只由通用測試碼跑。
-3. **實機驗證**：`scripts/real-run.ts` 加上故意做錯的例子，每一個都要紅。至少要有：綁定寫太鬆、產品動到例子沒說到的資料、動作失敗但例子只驗「看不到」、測試程式漏做檢查、「看不到」的檢查寫成永遠通過。
-4. **skill**：全部改好才一次 commit。
-   - 併入驗收 Gherkin 的腳本只有一支：`discuss-requirements` 給使用者審之前用它試併，`build-product` 開工時用它併入。
-   - `build-product`：`templates/tasks.md` 的「Gherkin 和 DSL」改成「綁定」，「測試」和「審測試」換成兩種：一行「審綁定」，所有的端一起審；每一端開始前一行「先紅」，由程式判斷是不是因為產品還沒做到才紅。`SKILL.md`「做下一行」第 5 步、`rules/tasks.md` 和 `scripts/tasks.ts` 裡認這幾行的地方一起改。
-   - `write-bindings`：改成寫綁定和加例子，不再抄 Gherkin，也不換例子。加的例子寫在 AI 自己的那個檔案。
-   - `review-bindings`：改成只審綁定和 AI 加的例子（F35）。
-   - `write-bindings` 和 `review-bindings` 現在沒有 `evals/`，要補。審的考題用故意寫錯的綁定，只放程式抓不到的：做的不是那句話的意思、不用驗的原因不成立、加的例子超出規則。
-   - `write-acceptance-rules`：找出這一輪的改變讓以前哪些例子不成立，那條規則照「原本：」的寫法重寫一份，只換例子。現在的規定寫「只有例子要換的不寫」，要改掉。
-   - `write-acceptance-rules` 和 `shared-rules/gherkin.md`：意思一樣的事用同一種句子，每一端都綁得起來。也寫明哪些不寫進 Gherkin（`decisions.md`「要管的事寫在哪裡」）。
-   - 其他還寫著舊做法的一起改：`shared-rules/places.md`（檔案位置）、`shared-rules/checks.md`（怎麼跑一個 feature 的測試）、`skills/build-product/rules/wrong-product.md`（要重做哪幾行）、`skills/write-product-code/`（讀 DSL、把錯交回哪一行）、`skills/refactor-product-code/SKILL.md`（從分端的資料夾讀規則）。
-   - 樣本 `skills/build-product/evals/todo-project/` 轉成新格式，再重跑改到的 skill 的測試。
-5. **走一遍**：在新建的產品專案，用新的 skill 把樣本的一個 feature 從綁定做到全綠，確定整條路是通的。整輪重做很吃額度，留到「突變測試」最後做一次就好。
-6. **刪掉舊做法**：
-   - `write-test-code`，和 `write-bindings` 的 `scripts/audit.ts`（改由通用測試碼執行前檢查，連同這個 repo 的 `scripts/audit.test.ts`）、`rules/dsl.md`、`templates/dsl.md`。
-   - `stacks/shared/project/techstack.template.md` 的各端 BDD 工具、feature 由誰執行和「Gherkin/DSL」，連同 `stacks/registry.ts` 的 `techstack.bdd`、`techstack.features`，和每個 `stack.ts` 的 `techstack.tests`。測試策略不再寫「每一端都是 E2E」：`core` 是從 API 測，`web` 才是 E2E。
-   - 只用來管 AI 寫的測試步驟的 lint、架構測試（.NET 的 `StepTests`）和它們在 `scripts/bad-code/` 的樣本。資安基線的步驟還用得到的留著。
-   - stack 規範裡教 AI 寫測試步驟的段落。`nextjs-web.md` 寫的「不攔截」也要改，因為試「連不上 core」要擋掉請求。
-   - 用 `git grep -i "dsl\|write-test-"` 確定沒有留下舊說法。
-7. **文件**：`docs/adding-a-stack.md` 改成新的 stack 只要交代怎麼啟動，不用自己接功能的 BDD 測試：改 `verify`、`testServer`、合格條件第 5 點和「驗證」第 3 點，再加上通用測試的合格條件。`CLAUDE.md` 的「程式在哪」和「驗證」跟著改。
-
-怎麼做得到、要注意什麼，見「確認測試程式的做法」。Expo 只在 2026-12-29 試過和 web 共用一份 feature 和綁定，那時是每個 stack 各自解讀綁定。
+在新建的產品專案，用新的 skill 把樣本（`skills/build-product/evals/todo-project/`）的一個 feature 從綁定做到全綠，確定整條路是通的：併入、綁定、審綁定、先紅、寫程式、重構、比對畫面。整輪重做很吃額度，留到「突變測試」最後做一次就好。
 
 ## 突變測試
 
@@ -183,7 +80,18 @@
 4. **文件**：`docs/adding-a-stack.md` 的合格條件和 `CLAUDE.md` 的「驗證」跟著改。
 5. **從頭做一次**：在有 `C:\specforge-sandbox` 的那台電腦建新的產品專案 `C:\specforge-trial`，core 和第一輪用同一種，放進第一輪審過的 `acceptance/` 和 `ui/`，跑 `/build-product` 做到全綠。`C:\specforge-sandbox` 是舊模板建的，新的 skill 在那裡不能用。記下花多久、停下來幾次，和第一輪的 158 分鐘、4 次比。使用者同意做了，不用再問；很吃額度，在 5 小時額度剛重置時開始。
 
-用什麼工具、要花多久，見「確認測試程式的做法」。
+2026-12-31 在暫存的專案試過要用什麼工具、花多久：
+
+- **突變測試**：夠快。同時跑 6 個，只改壞待辦功能的程式：
+
+  | core | 改壞幾處 | 全部時間 | 沒抓到 |
+  | --- | --- | --- | --- |
+  | Hono（StrykerJS 10.3.0 的 `command` runner） | 43 | 14 秒 | 2 |
+  | .NET（`dotnet-stryker` 5.2.0，一個 xUnit 測試啟動測試碼） | 19 | 約 60 秒，其中建置和分析約 25 秒 | 2 |
+
+  - 沒抓到的 4 處都不是例子的漏洞：3 處改的是內部錯誤訊息、`Location` 標頭和馬上會被蓋掉的預設值，1 處是修改時去掉標題的空白，而樣本沒有修改標題的功能。
+  - 紅的都是因為產品壞了：不是「產品沒做到」，就是改壞後根本啟動不了，沒有因為環境出錯而紅的。
+  - .NET 另外有 4 處改壞後編譯不過，不算在內。
 
 ## 精簡 skill 的格式檢查
 

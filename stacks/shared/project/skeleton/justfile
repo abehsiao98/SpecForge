@@ -1,7 +1,10 @@
 set dotenv-load
 set windows-shell := ["powershell.exe", "-NoProfile", "-Command"]
 
-# Every check of every end: contract lint and code, lint, type check, architecture and BDD tests
+# How the acceptance tests start each end
+{{ACCEPTANCE_ENV}}
+
+# Every check of every end: contract lint and code, lint, type check, architecture tests, the baseline and the examples
 check:
     {{CHECK_COMMANDS}}
 
@@ -10,6 +13,14 @@ lint-contracts:
     pnpm exec redocly lint specs/truth/contracts/openapi.yaml
 
 {{TEST_RECIPES}}
+
+# Run the examples of specs/truth/features/ against one end, or only some features: just accept core todo-creation ("check" only looks for what is wrong before anything starts)
+accept end *features:
+    node packages/acceptance/src/cli.ts {{end}} {{features}}
+
+# Run the examples new or changed since a commit before the product is built: each must be red because the product does not do it yet
+accept-red end since:
+    node packages/acceptance/src/cli.ts red {{end}} {{since}}
 
 # Regenerate clients / schemas from specs/truth/contracts/openapi.yaml
 generate:

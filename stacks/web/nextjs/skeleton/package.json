@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "acceptance": "node e2e/acceptance-host.ts",
     "lint": "eslint . && biome check . && knip --no-config-hints",
     "typecheck": "next typegen && tsc --noEmit",
     "test:bdd": "bddgen && playwright test"

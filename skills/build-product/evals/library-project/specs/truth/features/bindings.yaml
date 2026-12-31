@@ -1,0 +1,38 @@
+people: [小明]
+start: /
+words: {}
+steps:
+  # ---- Given
+  - step: '書 "{title}" 還有 {n} 本'
+    data: { books: { title: "{title}", copies: "{n}" } }
+  - step: '{who}借了 "{title}"'
+    data: { loans: { book_id: "books[title={title}].id", borrower: "{who}" } }
+  - step: '{who}正在看借閱清單'
+    core: { skip: 每次查詢都重新問一次，沒有「正在看」這回事 }
+    web: { do: [{ open: "/loans?borrower={who}" }] }
+
+  # ---- When
+  - step: '{who}借 "{title}"'
+    core: { call: borrowBook, body: { bookId: "books[title={title}].id", borrower: "{who}" } }
+    web: { do: [{ open: / }, { fill: { 借書的人: "{who}" } }, { click: "借「{title}」" }] }
+    changes: ["+loans", "books[title={title}].copies"]
+  - step: '{who}還 "{title}"'
+    core: { call: returnLoan, path: { id: "loans[borrower={who}].id" } }
+    web: { do: [{ click: "還「{title}」" }] }
+    changes: ["-loans[borrower={who}]", "books[title={title}].copies"]
+
+  # ---- Then
+  - step: '{who}的借閱清單有 "{title}"'
+    core: { call: listLoans, query: { borrower: "{who}" }, row: { title: "{title}", borrower: "{who}" } }
+    web: { do: [{ open: / }], see: "{title}" }
+  - step: '{who}的借閱清單沒有 "{title}"'
+    core: { call: listLoans, query: { borrower: "{who}" }, noRow: { title: "{title}" } }
+    web: { do: [{ open: "/loans?borrower={who}" }], notSee: "{title}" }
+  - step: '書 "{title}" 剩 {n} 本'
+    core: { call: listBooks, row: { title: "{title}", copies: "{n}" } }
+    web: { skip: 網頁沒有顯示還有幾本 }
+    data: { "books[title={title}]": { copies: "{n}" } }
+  - step: '{who}看到錯誤提示 "{message}"'
+    rejected: true
+    core: { status: 409, response: { detail: "{message}" } }
+    web: { alert: "{message}" }

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head><meta charset="utf-8" /><title>社區圖書館</title></head>
+  <body>
+    <nav><a href="#books">找書</a> <a href="#loans">我的借閱</a></nav>
+    <main id="books">
+      <h1>找書</h1>
+      <label>借書的人 <input name="borrower" /></label>
+      <p role="alert"></p>
+      <ul>
+        <li>小王子 <span>剩 2 本</span> <button aria-label="借「小王子」">借</button></li>
+        <li>老人與海 <span>剩 0 本</span> <button aria-label="借「老人與海」">借</button></li>
+      </ul>
+    </main>
+    <!-- 網址是 /loans?borrower=名字；空的時候寫「沒有借書」 -->
+    <main id="loans" hidden>
+      <h1>我的借閱</h1>
+      <ul>
+        <li>小王子 <button aria-label="還「小王子」">還</button></li>
+      </ul>
+    </main>
+  </body>
+</html>

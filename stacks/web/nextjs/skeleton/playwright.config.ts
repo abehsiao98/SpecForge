@@ -3,10 +3,7 @@ import { defineBddConfig } from 'playwright-bdd'
 
 const testDir = defineBddConfig({
   featuresRoot: '../../specs',
-  features: [
-    '../../specs/truth/features/web/**/*.feature',
-    '../../specs/baseline/web/**/*.feature',
-  ],
+  features: '../../specs/baseline/web/**/*.feature',
   steps: ['e2e/fixtures.ts', 'e2e/hooks.ts', 'e2e/steps/**/*.ts'],
 })
 

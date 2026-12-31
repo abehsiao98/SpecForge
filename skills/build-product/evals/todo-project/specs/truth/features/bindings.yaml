@@ -1,0 +1,149 @@
+people: [使用者, 小明, 小美]
+start: /
+words:
+  state: { 未完成: false, 已完成: true }
+  filter: { 全部: null, 未完成: false, 已完成: true }
+steps:
+  # ---- Given
+  - step: '清單沒有任何待辦'
+    empty: [todos]
+  - step: '清單有{state}的待辦 "{title}"'
+    data: { todos: { title: "{title}", completed: "{state:state}" } }
+  - step: '清單有待辦 "{title}"'
+    data: { todos: { title: "{title}" } }
+  - step: '清單有 {n} 筆{state}的待辦'
+    data: { todos: { title: "第 {#} 筆{state}", completed: "{state:state}" } }
+    times: "{n}"
+  - step: '清單有這些待辦'
+    data: { todos: { title: "{標題}", completed: "{狀態:state}" } }
+  - step: '使用者依序新增了待辦 "{a}"、"{b}"、"{c}"'
+    data: { todos: [{ title: "{a}" }, { title: "{b}" }, { title: "{c}" }] }
+  - step: '{who}新增了待辦 "{title}"'
+    data: { todos: { title: "{title}" } }
+  - step: '{who}新增了未完成的待辦 "{title}"'
+    data: { todos: { title: "{title}" } }
+  - step: '今天是 "{date}"'
+    clock: "{date} 09:00"
+  - step: '{who}看得到待辦 "{title}"'
+    data: { todos: { title: "{title}" } }
+    web: { do: [{ open: / }] }
+  - step: '{who}看得到未完成的待辦 "{title}"'
+    data: { todos: { title: "{title}" } }
+    web: { do: [{ open: / }] }
+  - step: '{who}刪除了待辦 "{title}"'
+    delete: { todos: { title: "{title}" } }
+  - step: '{who}正在篩選 "{filter}"'
+    core: { skip: 每次查詢自己帶篩選，沒有「正在篩選」這回事 }
+    web: { do: [{ open: / }, { click: "{filter}" }] }
+
+  # ---- When
+  - step: '{who}打開待辦清單'
+    core: { call: listTodos }
+    web: { do: [{ open: / }] }
+  - step: '{who}新增標題是 "{title}" 的待辦'
+    core: { call: createTodo, body: { title: "{title}" } }
+    web: { do: [{ fill: { 標題: "{title}" } }, { click: 新增 }] }
+    changes: ["+todos"]
+  - step: '{who}新增標題是 {n} 個 "{word}" 的待辦'
+    core: { call: createTodo, body: { title: "{word*n}" } }
+    web: { do: [{ fill: { 標題: "{word*n}" } }, { click: 新增 }] }
+    changes: ["+todos"]
+  - step: '{who}新增標題是 "{title}"、截止日期是 "{date}" 的待辦'
+    core: { call: createTodo, body: { title: "{title}", dueDate: "{date}" } }
+    web: { do: [{ fill: { 標題: "{title}", 截止日期（選填）: "{date}" } }, { click: 新增 }] }
+    changes: ["+todos"]
+  - step: '{who}送出沒有填標題的待辦'
+    core: { call: createTodo, body: { title: "" } }
+    web: { do: [{ click: 新增 }] }
+  - step: '{who}把待辦 "{title}" 切換成{state}'
+    core:
+      call: updateTodo
+      path: { id: "todos[title={title}].id" }
+      body: { title: "{title}", dueDate: "todos[title={title}].due_date", completed: "{state:state}", version: "todos[title={title}].version" }
+    web: { do: [{ within: "{title}", check: "{state:state}" }] }
+    changes: ["todos[title={title}].completed"]
+  - step: '{who}把其中 1 筆切換成{state}'
+    core:
+      call: updateTodo
+      path: { id: "todos[title=第 1 筆未完成].id" }
+      body: { title: 第 1 筆未完成, dueDate: "todos[title=第 1 筆未完成].due_date", completed: "{state:state}", version: "todos[title=第 1 筆未完成].version" }
+    web: { do: [{ within: 第 1 筆未完成, check: "{state:state}" }] }
+    changes: ["todos[title=第 1 筆未完成].completed"]
+  - step: '{who}刪除待辦 "{title}"'
+    core: { call: deleteTodo, path: { id: "todos[title={title}].id" } }
+    web: { do: [{ within: "{title}", click: "刪除「{title}」" }] }
+    changes: ["-todos[title={title}]"]
+  - step: '{who}篩選 "{filter}"'
+    core: { call: listTodos, query: { completed: "{filter:filter}" } }
+    web: { do: [{ click: "{filter}" }] }
+
+  # ---- Then
+  - step: '清單出現待辦 "{title}"'
+    core: { status: 201, response: { title: "{title}" } }
+    web: { within: "{title}", see: "{title}" }
+    data: { "todos[title={title}]": { title: "{title}" } }
+  - step: '清單出現標題是 {n} 個 "{word}" 的待辦'
+    core: { status: 201, response: { title: "{word*n}" } }
+    web: { see: "{word*n}" }
+    data: { "todos[title={word*n}]": { title: "{word*n}" } }
+  - step: '待辦 "{title}" 是{state}'
+    core: { call: listTodos, row: { title: "{title}", completed: "{state:state}" } }
+    web: { within: "{title}", checked: "{state:state}" }
+    data: { "todos[title={title}]": { completed: "{state:state}" } }
+  - step: '待辦 "{title}" 的截止日期是 "{date}"'
+    core: { status: 201, response: { dueDate: "{date}" } }
+    web: { within: "{title}", see: "截止日期：{date}" }
+    data: { "todos[title={title}]": { due_date: "{date}" } }
+  - step: '待辦 "{title}" 沒有截止日期'
+    core: { status: 201, response: { title: "{title}", dueDate: null } }
+    web: { within: "{title}", see: "{title}", notSee: 截止日期 }
+    data: { "todos[title={title}]": { due_date: null } }
+  - step: '{who}看到錯誤提示 "請輸入待辦事項標題"'
+    rejected: true
+    core: { status: 400, field: title }
+    web: { alert: 請輸入待辦事項標題 }
+  - step: '{who}看到錯誤提示 "待辦事項標題最多 100 字"'
+    rejected: true
+    core: { status: 400, field: title }
+    web: { alert: 待辦事項標題最多 100 字 }
+  - step: '{who}看到錯誤提示 "這筆待辦已經被刪除"'
+    rejected: true
+    core: { status: 404, response: { detail: 這筆待辦已經被刪除 } }
+    web: { alert: 這筆待辦已經被刪除 }
+  - step: '{who}沒有看到錯誤提示'
+    core: { status: 204 }
+    web: { noAlert: true }
+  - step: '清單仍然沒有任何待辦'
+    core: { call: listTodos, list: { title: [] } }
+    web: { see: 目前沒有待辦事項 }
+    data: { todos: none }
+  - step: '{who}看到待辦 "{title}"'
+    core: { call: listTodos, row: { title: "{title}" } }
+    web: { within: "{title}", see: "{title}" }
+  - step: '{who}看不到待辦 "{title}"'
+    core: { call: listTodos, noRow: { title: "{title}" } }
+    web: { notSee: "{title}" }
+  - step: '{who}重新打開待辦清單時，待辦 "{title}" 是{state}'
+    core: { call: listTodos, row: { title: "{title}", completed: "{state:state}" } }
+    web: { do: [{ open: / }], within: "{title}", checked: "{state:state}" }
+  - step: '{who}重新打開待辦清單時，看不到待辦 "{title}"'
+    core: { call: listTodos, noRow: { title: "{title}" } }
+    web: { do: [{ open: / }], notSee: "{title}" }
+  - step: '{who}只看到待辦 "{title}"'
+    core: { list: { title: ["{title}"] } }
+    web: { list: ["{title}"] }
+  - step: '{who}在目前的篩選看不到待辦 "{title}"'
+    core: { skip: 每次查詢自己帶篩選，沒有「目前的篩選」 }
+    web: { notSee: "{title}" }
+  - step: '待辦由上到下是 "{a}"、"{b}"、"{c}"'
+    core: { list: { title: ["{a}", "{b}", "{c}"] } }
+    web: { list: ["{a}", "{b}", "{c}"] }
+  - step: '進度統計是 "已完成 {done} / 總共 {total} 項"'
+    core: { call: getTodoProgress, response: { completed: "{done:number}", total: "{total:number}" } }
+    web: { see: "已完成 {done} / 總共 {total} 項" }
+  - step: '{who}看到提示 "目前沒有待辦事項"'
+    core: { list: { title: [] } }
+    web: { see: 目前沒有待辦事項 }
+  - step: '{who}看到提示 "沒有符合篩選的待辦事項"'
+    core: { list: { title: [] } }
+    web: { see: 沒有符合篩選的待辦事項 }

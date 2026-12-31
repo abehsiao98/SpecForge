@@ -40,6 +40,10 @@ dotnet_diagnostic.S1144.severity = none
 [Api/Program.cs]
 dotnet_diagnostic.S3903.severity = none
 
+# 不能寫成 top-level：會有兩個 Program，分不出是 Api 的還是它自己的
+[AcceptanceHost/Host.cs]
+dotnet_diagnostic.IDE0210.severity = none
+
 # just migration 產生的 EF Core migration：和其他產生的程式一樣，分析器不檢查
 [Api/Infrastructure/Data/Migrations/**.cs]
 generated_code = true

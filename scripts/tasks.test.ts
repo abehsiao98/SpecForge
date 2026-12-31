@@ -13,12 +13,17 @@ const ADD = `${PLAN}/acceptance/add-todo.feature`
 const PAGE = `${PLAN}/ui/index.html`
 const DATA = 'specs/truth/data/data-model.dbml'
 const API = 'specs/truth/contracts/openapi.yaml'
-const feature = (end: string, name = 'todo-creation'): string => `specs/truth/features/${end}/todos/${name}.feature`
+const FEATURES = 'specs/truth/features'
+const BINDINGS = `${FEATURES}/bindings.yaml`
+const AI = `${FEATURES}/add-todo.ai.feature`
+const TECHSTACK = '| 系統有哪些端 | **`core`**（`services/core`） + **`web`**（`apps/web`） |\n'
 
 const gherkin = (...rules: string[]): string => `Feature: x\n${rules.map((rule) => `\n  Rule: ${rule}\n    Example: x\n`).join('')}`
 
-const DESIGN = ['資料模型', 'API 契約', '確認結構變更', 'Gherkin 和 DSL']
+const DESIGN = ['資料模型', 'API 契約', '確認結構變更', '綁定']
 const LAST = '全部檢查和 commit'
+// What every end does once the bindings of these features are written.
+const built = (...names: string[]): string[] => ['審綁定', ...['core', 'web'].flatMap((end) => [`${end} 先紅`, ...names.map((name) => `${end}/${name}`)])]
 // What to redo is not known until `start` has seen the new acceptance rules or prototype.
 const AGAIN = '驗收 Gherkin 或雛形改了，還沒算出要重做哪幾行\n接著做 Phase 「準備」\n'
 
@@ -77,7 +82,7 @@ const inside = (root: string) => {
 const project = async (files: Record<string, string> = {}) => {
   const p = inside(folder())
   await p.git('init', '--quiet', '--initial-branch', 'main')
-  p.write('specs/truth/techstack.md')
+  p.write('specs/truth/techstack.md', TECHSTACK)
   for (const [name, text] of Object.entries({ [ADD]: 'Feature: 新增\n\n  Rule: 標題最多 100 字\n    Example: 100 字\n', ...files })) p.write(name, text)
   await p.git('add', '--all')
   await p.git('commit', '--quiet', '--message', 'init')
@@ -95,9 +100,9 @@ const copyOf = (from: string) => {
 const finish = async (): Promise<string> => {
   const p = await project()
   await p.tasks('start')
-  const writes: Record<string, string[]> = { 資料模型: [DATA], 'API 契約': [API], 'Gherkin 和 DSL': [feature('core'), feature('web'), 'specs/truth/features/web/todos/dsl.md'] }
+  const writes: Record<string, string> = { 資料模型: DATA, 'API 契約': API, 綁定: BINDINGS }
   for (let line = p.next(); line; line = p.next()) {
-    for (const file of writes[line] ?? []) p.write(file, file.endsWith('.feature') ? gherkin('標題最多 100 字') : undefined)
+    if (writes[line] !== undefined) p.write(writes[line])
     await p.tasks('done', [line])
     assert.notEqual(p.next(), line)
   }
@@ -132,7 +137,7 @@ describe('tasks.ts', { concurrency: 8 }, () => {
   })
 
   test('adds what the design asks for, end by end with core first', async () => {
-    const p = await project()
+    const p = await project({ [`${PLAN}/acceptance/shared-list.feature`]: gherkin('大家看到同一份') })
     await p.tasks('start')
     p.write(DATA)
     await p.tasks('done', ['資料模型'])
@@ -140,36 +145,30 @@ describe('tasks.ts', { concurrency: 8 }, () => {
 
     p.write(API)
     await p.tasks('done', ['API 契約'])
-    assert.match(await p.tasks('done', ['確認結構變更']), /下一行：Gherkin 和 DSL/)
-    for (const file of [feature('web'), feature('core', 'shared-list'), feature('core'), feature('web', 'shared-list'), 'specs/truth/features/core/dsl.md']) p.write(file)
+    assert.match(await p.tasks('done', ['確認結構變更']), /下一行：綁定/)
+    p.write(BINDINGS)
     const before = p.read()
-    const ask = /^還沒打勾，先排好這幾個 feature 的先後：todos\/shared-list、todos\/todo-creation\n/
-    assert.match(await p.tasks('done', ['Gherkin 和 DSL']), ask)
-    assert.match(await p.tasks('done', ['Gherkin 和 DSL', 'todos/todo-creation']), ask, 'one is still missing')
+    const ask = /^還沒打勾，先排好這幾個 feature 的先後：add-todo、shared-list\n/
+    assert.match(await p.tasks('done', ['綁定']), ask)
+    assert.match(await p.tasks('done', ['綁定', 'shared-list']), ask, 'one is still missing')
     assert.equal(p.read(), before)
-    await p.tasks('done', ['Gherkin 和 DSL', 'todos/todo-creation', 'todos/shared-list'])
-    assert.deepEqual(p.rows().slice(4), [
-      '接上資料模型和契約',
-      'core 的測試', '審 core 的測試', 'core/todos/todo-creation', 'core/todos/shared-list',
-      'web 的測試', '審 web 的測試', 'web/todos/todo-creation', 'web/todos/shared-list',
-      LAST,
-    ])
+    await p.tasks('done', ['綁定', 'shared-list', 'add-todo'])
+    assert.deepEqual(p.rows().slice(4), ['審綁定', '接上資料模型和契約', ...built('shared-list', 'add-todo').slice(1), LAST])
     assert.doesNotMatch(p.read(), /^ {2}/m, 'the first time, every line is done as a whole')
   })
 
   test('each feature is refactored before the next one is written', async () => {
-    const p = await project()
+    const p = await project({ [`${PLAN}/acceptance/shared-list.feature`]: gherkin('大家看到同一份') })
     await p.tasks('start')
     for (const line of DESIGN.slice(0, 3)) await p.tasks('done', [line])
-    for (const name of ['todo-creation', 'shared-list']) p.write(feature('core', name))
-    await p.tasks('done', ['Gherkin 和 DSL', 'todos/todo-creation', 'todos/shared-list'])
-    for (const line of ['core 的測試', '審 core 的測試']) await p.tasks('done', [line])
+    await p.tasks('done', ['綁定', 'add-todo', 'shared-list'])
+    for (const line of ['審綁定', 'core 先紅']) await p.tasks('done', [line])
 
-    const [first, second] = ['core/todos/todo-creation', 'core/todos/shared-list']
-    assert.match(await p.tasks('done', [first]), /下一行：重構 core\/todos\/todo-creation\n叫 specforge:refactor-product-code，/)
-    assert.match(await p.tasks('done', [`重構 ${first}`]), /下一行：core\/todos\/shared-list\n/)
+    const [first, second] = ['core/add-todo', 'core/shared-list']
+    assert.match(await p.tasks('done', [first]), /下一行：重構 core\/add-todo\n叫 specforge:refactor-product-code，/)
+    assert.match(await p.tasks('done', [`重構 ${first}`]), /下一行：core\/shared-list\n/)
     await p.tasks('done', [second])
-    assert.deepEqual(p.rows().slice(-5), [`x ${first}`, `x 重構 ${first}`, `x ${second}`, `重構 ${second}`, LAST])
+    assert.deepEqual(p.rows().slice(6, 10), [`x ${first}`, `x 重構 ${first}`, `x ${second}`, `重構 ${second}`])
 
     await p.tasks('done', [`重構 ${second}`])
     await p.tasks('redo', [first], '少了一種情況')
@@ -178,47 +177,59 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     assert.deepEqual(p.under(`重構 ${first}`), [], 'why it was changed is not something to refactor')
   })
 
-  test('a product that is wrong goes back through the tests, and again when their review sends the example back', async () => {
+  test('a product that is wrong gets an example first, and again when the review sends it back', async () => {
     const p = await finished()
     const seen: (string | undefined)[] = []
     const step = (): void => void seen.push(p.next())
     assert.match(await p.tasks('start'), /每一行都打勾了/)
 
     const wrong = '成品不對：標題前面打了全形空白，`just dev` 跳出 "錯誤"，應該自動去掉'
-    await p.tasks('redo', ['Gherkin 和 DSL', 'web 的測試', '審 web 的測試', 'web/todos/todo-creation'], wrong)
+    await p.tasks('redo', ['綁定', '審綁定', 'web 先紅', 'web/add-todo'], wrong)
     await p.tasks('redo', ['畫面：清單'], '修好之後，整個畫面和雛形再比一次')
     step()
-    p.write(feature('web'))
-    await p.tasks('done', ['Gherkin 和 DSL'])
+    await p.tasks('done', ['綁定'])
     step()
-    await p.tasks('done', ['web 的測試'])
-    step()
-    assert.deepEqual(p.under('審 web 的測試'), [`[ ] ${wrong}`])
+    assert.deepEqual(p.under('審綁定'), [`[ ] ${wrong}`])
 
     const again = '例子只有半形空白，全形的會放過'
-    await p.tasks('redo', ['Gherkin 和 DSL'], again)
-    await p.tasks('done', ['審 web 的測試'])
+    await p.tasks('redo', ['綁定'], again)
+    await p.tasks('done', ['審綁定'])
     step()
-    p.write(feature('web'))
-    await p.tasks('done', ['Gherkin 和 DSL'])
+    p.write(BINDINGS)
+    await p.tasks('done', ['綁定'])
     step()
-    assert.deepEqual(p.under('web 的測試'), [`[x] ${wrong}`, `[ ] ${again}`])
-    await p.tasks('done', ['web 的測試'])
+    assert.deepEqual(p.under('審綁定'), [`[x] ${wrong}`, `[ ] ${again}`])
+    assert.match(await p.tasks('done', ['審綁定']), new RegExp(`下一行：web 先紅\n接著做 Phase 「先紅」\n要跑的：just accept-red web ${p.start()}\n`))
     step()
-    assert.deepEqual(p.under('審 web 的測試'), [`[x] ${wrong}`, `[ ] ${again}`])
-    await p.tasks('done', ['審 web 的測試'])
-    step()
-    await p.tasks('done', ['web/todos/todo-creation'])
-    step()
-    await p.tasks('done', ['重構 web/todos/todo-creation'])
-    step()
+    for (const line of ['web 先紅', 'web/add-todo', '重構 web/add-todo']) {
+      await p.tasks('done', [line])
+      step()
+    }
     assert.deepEqual(p.under('畫面：清單'), ['[ ] 整行都要做', '[ ] 修好之後，整個畫面和雛形再比一次'])
     await p.tasks('done', ['畫面：清單'])
     step()
     assert.match(await p.tasks('done', [LAST]), /每一行都打勾了/)
 
-    assert.deepEqual(seen, ['Gherkin 和 DSL', 'web 的測試', '審 web 的測試', 'Gherkin 和 DSL', 'web 的測試', '審 web 的測試', 'web/todos/todo-creation', '重構 web/todos/todo-creation', '畫面：清單', LAST])
-    assert.ok(p.rows().includes('x core 的測試'), 'core was never touched')
+    assert.deepEqual(seen, ['綁定', '審綁定', '綁定', '審綁定', 'web 先紅', 'web/add-todo', '重構 web/add-todo', '畫面：清單', LAST])
+    assert.ok(p.rows().includes('x core 先紅'), 'core was never touched')
+  })
+
+  test("an example the AI adds is checked at every end, and only it has to be red again", async () => {
+    const p = await finished()
+    await p.tasks('redo', ['綁定'], '少了一種情況')
+    p.write(AI, gherkin('標題最多 100 字'))
+    await p.tasks('done', ['綁定'])
+    assert.deepEqual(p.rows().filter((row) => !row.startsWith('x ')), ['審綁定', 'core 先紅', 'core/add-todo', 'web 先紅', 'web/add-todo', LAST])
+    assert.deepEqual(p.under('core/add-todo'), ['[ ] add-todo.ai.feature 改了：加上「標題最多 100 字」'])
+    await p.tasks('done', ['審綁定'])
+
+    // Halfway, another example: the first one may be green by now.
+    await p.tasks('done', ['core 先紅'])
+    await p.tasks('redo', ['綁定'], '還少一種')
+    p.write(AI, gherkin('標題最多 100 字', '標題要填'))
+    await p.tasks('done', ['綁定'])
+    const since = /要跑的：just accept-red core (\w{40})\n/.exec(await p.tasks('done', ['審綁定']))?.[1] ?? ''
+    assert.equal(await p.git('show', `${since}:${AI}`), gherkin('標題最多 100 字').trim())
   })
 
   test('a finished round that is reopened counts from the last commit and has nothing to tell yet', async () => {
@@ -241,11 +252,11 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     await p.git('reset', '--quiet', '--soft', 'HEAD~1')
     await p.tasks('note', ['要告訴使用者的'], '還沒說過的：做法')
     const before = p.start()
-    await p.tasks('redo', ['web 的測試'], '太鬆')
+    await p.tasks('redo', ['審綁定'], '太鬆')
     assert.equal(p.start(), before)
     assert.match(p.read(), /還沒說過的/)
-    await p.tasks('done', ['web 的測試'])
-    assert.deepEqual(p.rows().filter((row) => !row.startsWith('x ')), ['審 web 的測試', LAST])
+    await p.tasks('done', ['審綁定'])
+    assert.deepEqual(p.rows().filter((row) => !row.startsWith('x ')), [LAST])
   })
 
   test('a spec changed halfway goes back to the design, saying which rules', async () => {
@@ -294,7 +305,7 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     p.write(ADD, gherkin('標題最多 100 字'))
     p.write('../half-done.txt')
     await execute('git', ['init', '--quiet'], outer)
-    for (const args of [['start', '001-todo'], ['redo', '001-todo', 'web 的測試']]) {
+    for (const args of [['start', '001-todo'], ['redo', '001-todo', '審綁定']]) {
       p.write(`${PLAN}/tasks.md`, '# 001-todo 做到哪裡\n')
       const { code, output } = await p.run(args, '太鬆')
       assert.equal(code, 2)
@@ -317,17 +328,17 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     p.write(ADD, gherkin('標題最多 100 字', '標題不能空白'))
     assert.equal(await p.tasks('done', ['問沒寫到的事']), AGAIN, 'the line after this one would skip the design')
     assert.match(await p.tasks('start'), /下一行：資料模型\n.*\n- \[ \] 驗收改了 add-todo\.feature：加上「標題不能空白」\n$/)
-    assert.deepEqual(p.rows(), ['資料模型', 'API 契約', 'x 問沒寫到的事', '確認結構變更', 'Gherkin 和 DSL', LAST])
+    assert.deepEqual(p.rows(), ['資料模型', 'API 契約', 'x 問沒寫到的事', '確認結構變更', '綁定', LAST])
   })
 
-  test('a changed look goes back to the Gherkin only, a changed prototype to its pages', async () => {
+  test('a changed look goes back to no test, a changed prototype to its pages', async () => {
     const p = await project({ [PAGE]: 'one' })
     await p.tasks('start', ['清單', '設定'])
     for (const line of DESIGN) await p.tasks('done', [line])
     await p.tasks('done', ['畫面：清單'])
     p.write(ADD, 'Feature: 新增\n  - 畫面：按鈕是綠色的\n\n  Rule: 標題最多 100 字\n    Example: 100 字\n')
     await p.tasks('start')
-    assert.deepEqual(p.rows(), ['x 資料模型', 'x API 契約', 'x 確認結構變更', 'Gherkin 和 DSL', 'x 畫面：清單', '畫面：設定', LAST])
+    assert.deepEqual(p.rows(), [...DESIGN.map((line) => `x ${line}`), ...built('add-todo'), 'x 畫面：清單', '畫面：設定', LAST])
 
     p.write(PAGE, 'two')
     assert.match(await p.tasks('start'), /先找出雛形改到哪些畫面：看 git diff/)
@@ -342,29 +353,38 @@ describe('tasks.ts', { concurrency: 8 }, () => {
   test('a prototype that cannot do what the rule says is changed before the tests, then its pages follow', async () => {
     const p = await project({ [PAGE]: 'one' })
     await p.tasks('start', ['清單'])
-    for (const line of [...DESIGN, '畫面：清單', LAST]) await p.tasks('done', [line])
+    for (const line of DESIGN) await p.tasks('done', [line])
+    for (const line of ['審綁定', 'core 先紅', 'core/add-todo', '重構 core/add-todo', 'web 先紅', 'web/add-todo', '重構 web/add-todo', '畫面：清單', LAST]) await p.tasks('done', [line])
     await p.git('add', '--all')
     await p.git('commit', '--quiet', '--message', 'feat: todo')
 
     const wrong = '成品不對：捲到最下面看不到提示，審過的是「看到錯誤提示」'
-    await p.tasks('redo', ['Gherkin 和 DSL', '雛形'], wrong)
+    await p.tasks('redo', ['綁定', '雛形'], wrong)
     assert.match(await p.tasks('start'), /下一行：雛形\n叫 specforge:draw-prototype，附上：specs\/plans\/001-todo\/ 的「雛形」\n- \[ \] 成品不對：.*\n$/)
     assert.deepEqual(p.under('雛形'), [`[ ] ${wrong}`], 'only what is wrong, the rest of the prototype stays')
 
     p.write(PAGE, 'two')
     assert.equal(await p.tasks('done', ['雛形']), AGAIN)
     assert.match(await p.tasks('start'), /^存成 commit 了：.*\n先找出雛形改到哪些畫面：看 git diff/)
-    assert.match(await p.tasks('start', ['清單']), /下一行：Gherkin 和 DSL\n/)
+    assert.match(await p.tasks('start', ['清單']), /下一行：綁定\n/)
     assert.deepEqual(p.under('畫面：清單'), ['[ ] 雛形改了'])
-    assert.deepEqual(p.rows(), ['x 雛形', 'x 資料模型', 'x API 契約', 'x 確認結構變更', 'Gherkin 和 DSL', '畫面：清單', LAST])
+    assert.deepEqual(p.rows().filter((row) => !row.startsWith('x ')), ['綁定', '畫面：清單', LAST])
   })
 
-  test('a sentence changed in the DSL goes back to the tests of that end, not to its features', async () => {
+  test('a changed binding goes back to its review, not to the features', async () => {
     const p = await finished()
-    await p.tasks('redo', ['Gherkin 和 DSL'], '「清單是空的」沒寫要等載入完')
-    p.write('specs/truth/features/web/todos/dsl.md')
-    await p.tasks('done', ['Gherkin 和 DSL'])
-    assert.deepEqual(p.rows().filter((row) => !row.startsWith('x ')), ['web 的測試', '審 web 的測試', LAST])
+    await p.tasks('redo', ['綁定'], '「清單是空的」沒寫要驗資料庫')
+    p.write(BINDINGS)
+    await p.tasks('done', ['綁定'])
+    assert.deepEqual(p.rows().filter((row) => !row.startsWith('x ')), ['審綁定', LAST])
+  })
+
+  test('a rule that cannot be merged stops the start, and nothing is built on it', async () => {
+    const p = await project({ [ADD]: 'Feature: 新增\n\n  Rule: 標題最多 50 字\n    原本：標題最多一百字\n    Example: 50 字\n' })
+    const { code, output } = await p.run(['start', '001-todo'])
+    assert.equal(code, 2)
+    assert.match(output, /併不進 specs\/truth\/features\/，要改的是需求：\n- .*「原本：標題最多一百字」/)
+    assert.equal(p.exists(), false)
   })
 
   // The user looks at the same git screen, so what they do there must not change what is left to do.
@@ -374,17 +394,18 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     halfway.write(DATA)
     halfway.write(API)
     for (const line of DESIGN.slice(0, 3)) await halfway.tasks('done', [line])
-    halfway.write(feature('core'))
+    halfway.write(BINDINGS)
     const lines = async (between: (p: ReturnType<typeof inside>) => unknown): Promise<string[]> => {
       const p = copyOf(halfway.root)
       await between(p)
-      await p.tasks('done', ['Gherkin 和 DSL'])
+      await p.tasks('done', ['綁定'])
+      await p.tasks('done', ['審綁定'])
       await between(p)
       await p.tasks('done', ['接上資料模型和契約'])
       return p.rows()
     }
     const expected = await lines(() => {})
-    assert.deepEqual(expected.slice(4), ['x 接上資料模型和契約', 'core 的測試', '審 core 的測試', 'core/todos/todo-creation', LAST])
+    assert.deepEqual(expected.slice(4), ['x 審綁定', 'x 接上資料模型和契約', ...built('add-todo').slice(1), LAST])
     assert.deepEqual(await lines((p) => p.git('reset', '--quiet')), expected, 'the user unstages everything')
     assert.deepEqual(await lines((p) => p.git('add', '--all')), expected, 'the user or a skill stages everything')
     const commit = async (p: ReturnType<typeof inside>): Promise<void> => {
@@ -405,9 +426,9 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     const root = folder()
     await p.git('clone', '--quiet', p.root, root)
     const other = inside(root)
-    assert.match(await other.tasks('start'), /下一行：Gherkin 和 DSL/)
-    await other.tasks('done', ['Gherkin 和 DSL'])
-    assert.deepEqual(other.rows(), [...DESIGN.map((line) => `x ${line}`), '接上資料模型和契約', LAST])
+    assert.match(await other.tasks('start'), /下一行：綁定/)
+    await other.tasks('done', ['綁定'])
+    assert.deepEqual(other.rows(), [...DESIGN.map((line) => `x ${line}`), '審綁定', '接上資料模型和契約', ...built('add-todo').slice(1), LAST])
   })
 
   test('new specs show in git diff, even after the user unstaged them', async () => {
@@ -424,7 +445,7 @@ describe('tasks.ts', { concurrency: 8 }, () => {
   test('a prototype whose pages did not change can say so', async () => {
     const p = await project({ [PAGE]: 'one', [`${PLAN}/ui/data.js`]: 'one' })
     await p.tasks('start', ['清單'])
-    for (const line of [...DESIGN, '畫面：清單']) await p.tasks('done', [line])
+    for (const line of [...DESIGN, ...built('add-todo').flatMap((one) => (one.includes('/') ? [one, `重構 ${one}`] : [one])), '畫面：清單']) await p.tasks('done', [line])
     p.write(`${PLAN}/ui/data.js`, 'two')
     assert.match(await p.tasks('start'), /一個都沒有就寫 "沒有"/)
     assert.match(await p.tasks('start', ['沒有']), /下一行：全部檢查和 commit/)
@@ -434,34 +455,30 @@ describe('tasks.ts', { concurrency: 8 }, () => {
 
   test('a feature taken out has a line, so its program goes too', async () => {
     const p = await finished()
-    await p.tasks('redo', ['Gherkin 和 DSL'], '使用者拿掉新增')
-    rmSync(join(p.root, feature('core')))
-    await p.tasks('done', ['Gherkin 和 DSL'])
-    assert.deepEqual(p.under('core/todos/todo-creation'), ['[ ] Gherkin 改了：拿掉「標題最多 100 字」'])
+    p.write('specs/plans/002-less/acceptance/global.feature', 'Feature: 全部\n  刪除：標題最多 100 字\n')
+    assert.equal((await p.run(['start', '002-less'])).code, 0)
+    assert.equal(existsSync(join(p.root, FEATURES, 'add-todo.feature')), false)
+    for (const line of ['資料模型', 'API 契約', '確認結構變更', '綁定']) assert.equal((await p.run(['done', '002-less', line])).code, 0)
+    assert.match(readFileSync(join(p.root, 'specs/plans/002-less/tasks.md'), 'utf8'), /- \[ \] core\/add-todo\n/)
   })
 
   test('a feature is told what changed in its own Gherkin, not in the others', async () => {
     const p = await finished()
-    const open = (name: string): string[] => p.under(name).filter((line) => !line.startsWith('[x]'))
-    await p.tasks('redo', ['Gherkin 和 DSL'], '少了完成')
-    p.write(feature('core', 'todo-completion'), gherkin('打勾就算完成'))
-    await p.tasks('done', ['Gherkin 和 DSL'])
-    for (const line of ['core 的測試', '審 core 的測試', 'core/todos/todo-completion']) await p.tasks('done', [line])
-
-    await p.tasks('redo', ['Gherkin 和 DSL'], '標題改成 50 字\n做完的不能再改')
-    p.write(feature('core'), gherkin('標題最多 50 字'))
-    p.write(feature('core', 'todo-completion'), gherkin('打勾就算完成', '做完的不能再改'))
-    await p.tasks('done', ['Gherkin 和 DSL'])
-    assert.deepEqual(open('core/todos/todo-creation'), ['[ ] Gherkin 改了：加上「標題最多 50 字」、拿掉「標題最多 100 字」'])
-    assert.deepEqual(open('core/todos/todo-completion'), ['[ ] Gherkin 改了：加上「做完的不能再改」'])
-    for (const line of ['core 的測試', '審 core 的測試']) assert.deepEqual(open(line), ['[ ] 標題改成 50 字', '[ ] 做完的不能再改'])
+    const other = `${FEATURES}/todo-completion.ai.feature`
+    await p.tasks('redo', ['綁定'], '少了一種')
+    p.write(AI, gherkin('標題最多 50 字'))
+    p.write(other, gherkin('打勾就算完成'))
+    await p.tasks('done', ['綁定', 'add-todo', 'todo-completion'])
+    assert.deepEqual(p.under('core/add-todo'), ['[ ] add-todo.ai.feature 改了：加上「標題最多 50 字」'])
+    assert.deepEqual(p.under('core/todo-completion'), [])
+    assert.deepEqual(p.under('審綁定'), ['[ ] 少了一種'])
   })
 
   test('a contract changed while writing code is confirmed again', async () => {
     const p = await finished()
-    await p.tasks('redo', ['web/todos/todo-creation'], '少了一個欄位')
+    await p.tasks('redo', ['web/add-todo'], '少了一個欄位')
     p.write(API)
-    assert.match(await p.tasks('done', ['web/todos/todo-creation']), /下一行：確認結構變更\n接著做 Phase 「確認結構變更」\n- \[ \] 少了一個欄位/)
+    assert.match(await p.tasks('done', ['web/add-todo']), /下一行：確認結構變更\n接著做 Phase 「確認結構變更」\n- \[ \] 少了一個欄位/)
   })
 
   test('what is written under a line is not copied to the lines after it that are not done yet', async () => {
@@ -473,7 +490,7 @@ describe('tasks.ts', { concurrency: 8 }, () => {
       p.write(DATA)
       await p.tasks('done', ['資料模型'])
     }
-    for (const line of ['API 契約', '確認結構變更', 'Gherkin 和 DSL', '接上資料模型和契約']) assert.deepEqual(p.under(line), [])
+    for (const line of ['API 契約', '確認結構變更', '綁定', '接上資料模型和契約']) assert.deepEqual(p.under(line), [])
   })
 
   test('what was done is not shown again, what the user decided is', async () => {
@@ -522,7 +539,7 @@ describe('tasks.ts', { concurrency: 8 }, () => {
   test('ticking a line twice changes nothing', async () => {
     const p = await finished()
     const text = p.read()
-    assert.match(await p.tasks('done', ['Gherkin 和 DSL']), /每一行都打勾了/)
+    assert.match(await p.tasks('done', ['綁定']), /每一行都打勾了/)
     assert.equal(p.read(), text)
   })
 
@@ -535,7 +552,7 @@ describe('tasks.ts', { concurrency: 8 }, () => {
       assert.equal(code, 2)
     }
     await fails(['done', '001-todo', 'web測試'], /沒有「web測試」這一行，現在有的：\n- 資料模型/)
-    await fails(['redo', '001-todo', 'web 的測試'], /要寫的字接在指令後面/)
+    await fails(['redo', '001-todo', '審綁定'], /要寫的字接在指令後面/)
     await fails(['redo', '001-todo'], /後面要寫是哪一行/)
     await fails(['next', '001-todo'], /用法：/)
     await fails(['start', '002-other'], /找不到 specs\/plans\/002-other\//)

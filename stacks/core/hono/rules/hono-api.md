@@ -21,7 +21,8 @@
 | Rate limit | 骨架內建（`infrastructure/http/rate-limit.ts`）——全域固定時間窗，in-process |
 | Linter | **ESLint**（共用 `packages/eslint-config`）+ **Biome** |
 | Architecture Guard | **eslint-plugin-boundaries** |
-| BDD Acceptance | **cucumber-js + Hono `app.request()`** |
+| 功能的測試 | 通用測試碼（`just accept core`），從 API 測；不在這裡寫測試 |
+| 基線測試 | **cucumber-js + Hono `app.request()`**，只跑 `specs/baseline/core/` |
 | Formatter | **Biome** |
 | Logging | **`console`**——每行一個 JSON（`infrastructure/http/trace.ts` 的 `log`） |
 
@@ -74,9 +75,9 @@ services/core/
 │   │   ├── contract-routes.ts            # lint 時跑：app 的路由都要在契約裡
 │   │   └── database.ts                   # schemaIsMigrated、postgresImage（讀 compose.yaml）、truncateAllTables
 │   ├── smoke/                            # 基線（specs/baseline/core）的步驟：資安、時鐘、資料慣例、時間與版本
-│   └── steps/                            # /build-product 的 step definitions
+│   └── acceptance-host.ts                # 通用測試碼用它啟動 core、換資料庫和設定時間
 ├── drizzle/                              # migration（`just migration <名稱>` 產生；手改要使用者同意）
-├── cucumber.json                         # default：truth features＋資安基線；focus：只跑命令列給的路徑
+├── cucumber.json                         # 只跑基線 specs/baseline/core/
 ├── drizzle.config.ts
 ├── eslint.config.mjs                     # 一行，轉出 eslint.rules.ts
 ├── eslint.rules.ts                       # 共用規則、各處的禁令（lint 訊息寫了原因）與 boundaries
@@ -117,20 +118,13 @@ services/core/
 
   型別（`Item`、`ProblemDetails`…）以 `import type` 從 `@{{PROJECT_NAME}}/contracts` 取。
 - **資料庫結構只由 migration 建立**：改了 `src/infrastructure/db/schema/` 就跑 `just migration <名稱>`，產生 `drizzle/` 裡的 SQL，接著列出這次 migration 裡刪改資料或要先處理舊資料的寫法（只列出、不擋）。測試的 `BeforeAll` 先比對 schema 與最後一個 migration，有還沒產 migration 的變更就失敗，再套用 migration；開發環境啟動時（`server.ts`，`NODE_ENV=development`）也套用。測試的 PostgreSQL 映像讀 `compose.yaml`，和 `just dev` 同一版。drizzle-kit 分不出改名還是刪了再加時會停下來問；沒有終端機時只印錯誤、不寫檔，結束碼仍是 0。這種變更分兩次做（先刪、產 migration，再加、產 migration）；要保留資料的改名，請使用者在終端機執行 `just migration`。
-- **每個 scenario 一個新 app**：`Before` 先清空 public schema 的所有資料表（通用查詢，`/build-product` 加表不必補 TRUNCATE），再用 `createApp` 建新 app，以 `app.request()` 在程式內打 API。限流計數因此不跨 scenario 累積。`createApp` 把 `rows.ts` 填時間用的時鐘換成傳入的 `clock`，整個程序只有一個：step 裡另建 app 時傳 `this.clock`。
-- **World**：step 透過 `this.app` 發請求、`this.db`（Drizzle）驗 DB 權威狀態、`this.response` 取最後一個回應。欄位型別含 `undefined`，先用 `assert.ok(…)`（`node:assert/strict`）確認再用。step 與 hook 寫成 `function (this: AppWorld) { … }`：箭頭函式拿不到 `this`；step 檔放 `tests/steps/`。
+- **每個 scenario 一個新 app**：`Before` 先清空 public schema 的所有資料表，再用 `createApp` 建新 app，以 `app.request()` 在程式內打 API。限流計數因此不跨 scenario 累積。`createApp` 把 `rows.ts` 填時間用的時鐘換成傳入的 `clock`，整個程序只有一個：step 裡另建 app 時傳 `this.clock`。
+- **World**：step 透過 `this.app` 發請求、`this.db`（Drizzle）驗 DB 權威狀態、`this.response` 取最後一個回應。欄位型別含 `undefined`，先用 `assert.ok(…)`（`node:assert/strict`）確認再用。step 與 hook 寫成 `function (this: AppWorld) { … }`：箭頭函式拿不到 `this`。只有基線用，都受保護。
 - **`NODE_ENV` 未設時等於 `development`**：dev 預設值（DB 連線字串、CORS origin）只供本機。部署必須設 `NODE_ENV=production` 與 `DATABASE_URL`（production 缺 `DATABASE_URL` 時啟動即失敗）；HSTS 也只在 production 送出。
 
-#### 聚焦執行（cucumber-js）
+#### 聚焦執行
 
-在 `services/core` 下執行（根目錄則用 `pnpm --filter core exec cucumber-js …`）；路徑相對於 `services/core`。
-
-| 範圍 | 指令 |
-| :--- | :--- |
-| 全部 | `pnpm test:bdd`（根目錄：`pnpm --filter core test:bdd` 或 `just test-core`） |
-| 單一模組 | `pnpm exec cucumber-js -p focus ../../specs/truth/features/core/<模組>/` |
-| 單一 Feature | `pnpm exec cucumber-js -p focus <feature 檔路徑>` |
-| 單一 Scenario | `pnpm exec cucumber-js --name "<名稱>"` |
+一個功能：`just accept core <功能>`，好幾個接在後面。基線：`just test-core`。
 
 `focus` profile 不含 `paths`，只跑命令列給的路徑；未定義或 pending 的 step 一律算失敗（`strict`）。
 

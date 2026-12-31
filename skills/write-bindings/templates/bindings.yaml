@@ -1,0 +1,22 @@
+people: [{{first_person}}, {{other_person}}]
+start: {{first_page_url}}
+words:
+  {{word_kind}}: { {{word}}: {{value}} }
+steps:
+  # ---- Given
+  - step: '{{given_sentence}}'
+    data: { {{table}}: { {{column}}: "{{{word_in_sentence}}}" } }
+
+  # ---- When
+  - step: '{who}{{when_sentence}}'
+    core: { call: {{operation_id}}, body: { {{field}}: "{{{word_in_sentence}}}" } }
+    web: { do: [{ fill: { {{label}}: "{{{word_in_sentence}}}" } }, { click: {{button}} }] }
+    changes: ["+{{table}}"]
+
+  # ---- Then
+  - step: '{{then_sentence}}'
+    core: { status: {{status}}, response: { {{field}}: "{{{word_in_sentence}}}" } }
+    web: { within: "{{{word_in_sentence}}}", see: "{{text}}" }
+    data: { "{{table}}[{{column}}={{{word_in_sentence}}}]": { {{column}}: "{{{word_in_sentence}}}" } }
+green:
+  - { example: '{{feature}}.feature：{{example_title}}', end: {{end}}, why: {{reason}} }

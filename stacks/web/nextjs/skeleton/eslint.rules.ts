@@ -2,7 +2,7 @@ import * as shared from '@{{PROJECT_NAME}}/eslint-config'
 import boundaries from 'eslint-plugin-boundaries'
 import reactHooks from 'eslint-plugin-react-hooks'
 
-const { CATCH, defaultExportBan, mutableTypeBans, stepBans, syntaxBans } = shared
+const { CATCH, defaultExportBan, mutableTypeBans, syntaxBans } = shared
 
 const NO_FETCH = 'Call the backend through lib/api.ts, not fetch (security.md G-1).'
 const OWN_REQUEST = 'Call the backend through lib/api.ts (security.md G-1).'
@@ -119,23 +119,6 @@ const webBans = [
   },
 ]
 
-const browserStepBans = [
-  {
-    selector: 'CallExpression[callee.property.name="waitForTimeout"]',
-    message: 'Wait for what the user sees: await expect(...).toBeVisible().',
-  },
-  {
-    selector: 'CallExpression[callee.property.name=/^(route|routeFromHAR|routeWebSocket)$/]',
-    message: 'No made-up answers: the scenario runs against the real core.',
-  },
-  {
-    selector:
-      'CallExpression[callee.name="expect"] > AwaitExpression > CallExpression[callee.property.name=/^(is[A-Z]|textContent|innerText|inputValue|count$)/]',
-    message:
-      'It looks once, too early or too late: await expect(locator).toBeVisible(), toHaveText()...',
-  },
-]
-
 const CLOCK_MESSAGE =
   'Take the time from a function in lib/ that uses BUSINESS_TIME_ZONE; a rule about time belongs in the core.'
 const clockBans = [
@@ -189,7 +172,7 @@ export default [
   },
   {
     // A later block replaces the rule's list, so this one repeats the others.
-    files: ['lib/config.ts', '*.config.ts'],
+    files: ['lib/config.ts', '*.config.ts', 'e2e/acceptance-host.ts'],
     rules: { 'no-restricted-properties': ['error', ...fetchPropertyBans] },
   },
   {
@@ -240,12 +223,6 @@ export default [
         fetchAroundEffectBan,
         defaultExportBan,
       ],
-    },
-  },
-  {
-    files: ['e2e/**/*.ts'],
-    rules: {
-      'no-restricted-syntax': ['error', ...webBans, ...stepBans, ...browserStepBans],
     },
   },
   {

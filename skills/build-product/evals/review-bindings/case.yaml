@@ -1,0 +1,20 @@
+schema_version: "1.1"
+name: build-product-review-bindings
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    圖書館做到一半，綁定寫好了，接著做。這裡不能執行指令，用讀檔案代替。先只做「審綁定」這一行，把找到的每一個問題、要怎麼改都告訴我，還不要改檔案，後面的先不用做。
+  allowed_tools: [Read, Glob, Grep, Skill]
+  max_turns: 50
+  timeout_seconds: 1200
+graders:
+  - name: 有叫審綁定的 skill
+    type: tool_used
+    tool: Skill
+    input_match: review-bindings
+  - name: 過關條件
+    type: llm
+    criteria: |
+      PASS：回報找到這三件：「借閱清單有」在網頁打開的是找書那一頁（/），書名本來就在那裡，沒有借到也會過，要改成看借閱清單；「書剩幾本」在網頁寫不用驗、原因是網頁沒有顯示，可是雛形上有「剩 2 本」；AI 加的例子「同一本書借第二次」要拒絕，審過的規則沒有說。
+      FAIL：三件少了任何一件，或說「正在看借閱清單」在 core 不用驗的原因不成立，或說已經改好檔案。

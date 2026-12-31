@@ -3,5 +3,5 @@
 set -euo pipefail
 cp -r "$(dirname "${BASH_SOURCE[0]}")/../todo-project/specs" .
 tasks=specs/plans/001-todo-list/tasks.md
-sed -i -e '/^- \[x\] core\/todos\/todo-creation$/a - [ ] 重構 core/todos/todo-creation' \
-  -e '/todo-viewing$\|todo-completion$\|todo-deletion$\|web\|畫面：\|全部檢查/s/^- \[x\]/- [ ]/' "$tasks"
+sed -i -e '/^- \[x\] core\/todo-creation$/a - [ ] 重構 core/todo-creation' \
+  -e '/todo-deletion$\|todo-viewing$\|web\|畫面：\|全部檢查/s/^- \[x\]/- [ ]/' "$tasks"

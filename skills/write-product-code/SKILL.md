@@ -33,7 +33,7 @@ background: false
 8. [IF] 改變會影響舊資料，或 `tasks.md` 寫了 migration 套用失敗：
    - [EDIT] `{{migration}}`：照 `tasks.md` 裡使用者決定的處理舊資料
 9. [RUN] `{{end_check_commands}}`
-10. [RUN] `just test-core`
+10. [RUN] `{{feature_test_command}}`
 11. [CHECK] 改過的程式和 migration：對照資料模型的每一行、每一條規定，和檢查列出的每一個問題
 12. [SHOW] 回報：照規定寫
 13. [END]
@@ -41,14 +41,14 @@ background: false
 ## Phase 3 做一個 feature
 
 1. [LOAD] `rules/product-code.md`
-2. [RUN] `git diff {{start_commit}} -- specs/truth/features/{{end}}/{{module}}`
+2. [RUN] `git diff {{start_commit}} -- specs/truth/features`
 3. [FIND] 現有的程式：這個 feature 做到哪裡，會動到哪些檔案
 4. [IF] 已經寫過這個 feature 的程式：
    - [RUN] `{{feature_test_command}}`
 5. [IF] 跑過測試而且每一題都過了，沒有刪掉的規則，那一行底下也沒有要做的：
    - [SHOW] 回報：照規定寫
    - [END]
-6. [READ] `specs/truth/features/{{end}}/`：這個 feature 和它用到的每一句 DSL
+6. [READ] `specs/truth/features/`：這個 feature 審過的和 AI 加的例子，和它們在 `bindings.yaml` 的綁定
 7. [READ] `specs/truth/data/`、`specs/truth/contracts/`：這個 feature 用到的資料表和 API
 8. [IF] 這個 feature 有畫面：
    - [LOAD] `rules/screens.md`

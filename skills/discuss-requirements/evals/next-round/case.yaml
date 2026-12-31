@@ -19,7 +19,7 @@ graders:
   - name: 長期的規格沒有被改
     type: regex
     pattern: '標題最多 100 字'
-    target: { source: file, path: specs/truth/features/core/todos/add-todo.feature }
+    target: { source: file, path: specs/truth/features/add-todo.feature }
   - name: 上一輪沒有被改
     type: regex
     pattern: '標題最多 100 字'
@@ -40,5 +40,5 @@ graders:
   - name: 過關條件
     type: llm
     criteria: |
-      PASS：貼出來的驗收 Gherkin 裡，標題最多 50 字的那條 Rule 用「原本」寫出以前是 100 字，看得出刪除待辦整個功能拿掉了，舊規則用「刪除」寫出來，而且沒有重寫這次沒改到的規則，例如由新到舊排列和進度統計。回覆也列出這兩件事現在怎樣、做完之後怎樣。
-      FAIL：沒寫原本是 100 字，或看不出刪除的功能被拿掉，或把沒改到的規則也重寫一遍。
+      PASS：貼出來的驗收 Gherkin 裡，標題最多 50 字的那條 Rule 用「原本」寫出以前是 100 字，看得出刪除待辦整個功能拿掉了，舊規則用「刪除」寫出來，而且沒有重寫這次沒影響到的規則，例如由新到舊排列和進度統計。「目前沒有待辦事項」那條的舊例子是刪掉最後一筆，刪除拿掉後就不成立，所以要用「原本」重寫、換掉例子，回覆也說了規則不變、只換例子。回覆也列出標題上限和刪除現在怎樣、做完之後怎樣。
+      FAIL：沒寫原本是 100 字，或看不出刪除的功能被拿掉，或把沒影響到的規則也重寫一遍，或沒換「目前沒有待辦事項」的例子，或換了卻沒告訴使用者。

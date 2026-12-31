@@ -1,0 +1,85 @@
+people: [小明, 小美]
+start: /probe
+words:
+  state: { 啟用中: active, 已封存: archived }
+steps:
+  # Given
+  - step: 今天是 {day}
+    clock: '{day} 09:00'
+  - step: 清單沒有任何項目
+    empty: [probe_items]
+  - step: 清單有{state}的項目 "{name}"
+    data: { probe_items: { name: '{name}', status: '{state:state}', lines: [{ name: 第一行 }] } }
+  - step: 清單有這些項目
+    data: { probe_items: { name: '{名稱}', status: '{狀態:state}' } }
+
+  # When
+  - step: '{who}新增項目 "{name}"，數量 {quantity}'
+    core:
+      call: createProbeItem
+      body:
+        name: '{name}'
+        status: active
+        quantity: '{quantity}'
+        points: 1
+        ratio: 1
+        dueDate: '2026-03-31'
+        remindAt: null
+        lines: [{ name: 第一行 }]
+    web: { do: [{ fill: { 名稱: '{name}', 數量: '{quantity}' } }, { click: 新增 }] }
+    changes: [+probe_items]
+  - step: '{who}只看{state}的項目'
+    core: { call: listProbeItems, query: { status: '{state:state}' } }
+    web: { do: [{ fill: { 顯示: '{state}' } }] }
+  - step: '{who}封存項目 "{name}"'
+    core: &archive
+      call: updateProbeItem
+      path: { id: 'probe_items[name={name}].id' }
+      body:
+        name: '{name}'
+        note: 'probe_items[name={name}].note'
+        status: archived
+        quantity: 'probe_items[name={name}].quantity'
+        points: 'probe_items[name={name}].points'
+        ratio: 'probe_items[name={name}].ratio'
+        dueDate: 'probe_items[name={name}].due_date'
+        remindAt: 'probe_items[name={name}].remind_at'
+        lines: 'probe_items[name={name}].lines'
+        version: 'probe_items[name={name}].version'
+    web: { do: [{ within: '{name}', click: '封存「{name}」' }] }
+    changes: ['probe_items[name={name}].status']
+  - step: 小明和小美同時封存項目 "{name}"
+    core: { together: [*archive, *archive] }
+    web: { skip: 同時送出只在 core 測 }
+    changes: ['probe_items[name={name}].status']
+  - step: '{who}打開項目 "{name}"'
+    core: { call: getProbeItem, path: { id: 'probe_items[name={name}].id' } }
+    web: { skip: 沒有單獨一筆的畫面 }
+
+  # Then
+  - step: 清單出現項目 "{name}"，數量 {quantity}
+    core: { status: 201, response: { name: '{name}', quantity: '{quantity}', status: active } }
+    web: { within: '{name}', see: '數量 {quantity}' }
+    data:
+      probe_items[name={name}]:
+        { quantity: '{quantity}', status: active, due_date: '2026-03-31', lines: [{ name: 第一行 }] }
+  - step: 項目 "{name}" 是{state}
+    core: { call: listProbeItems, row: { name: '{name}', status: '{state:state}' } }
+    web: { within: '{name}', see: '{state}' }
+    data: { 'probe_items[name={name}]': { status: '{state:state}' } }
+  - step: '{who}看到錯誤提示 "{message}"'
+    rejected: true
+    core: { status: 400, field: quantity }
+    web: { alert: '{message}' }
+  - step: '{who}看得到項目 "{name}"'
+    core: { row: { name: '{name}' } }
+    web: { within: '{name}', see: '{name}' }
+  - step: '{who}看不到項目 "{name}"'
+    core: { call: listProbeItems, query: { status: active }, noRow: { name: '{name}' } }
+    web: { notSee: '{name}' }
+  - step: 只有一個人成功
+    core: { statuses: [200, 409] }
+    web: { skip: 同時送出只在 core 測 }
+  - step: 打開的是項目 "{name}"
+    core: { status: 200, response: { name: '{name}' } }
+    web: { skip: 沒有單獨一筆的畫面 }

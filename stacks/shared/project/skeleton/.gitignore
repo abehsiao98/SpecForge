@@ -1,6 +1,8 @@
 node_modules/
 dist/
 coverage/
+skill-temp/
+packages/acceptance/shots/
 packages/contracts/generated/
 packages/contracts/dist/
 

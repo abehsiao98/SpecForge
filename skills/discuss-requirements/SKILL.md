@@ -76,13 +76,17 @@ description: 把使用者說的需求整理成驗收 Gherkin，有畫面時加�
 
 ## Phase 6 交給使用者審
 
-1. [LOAD] `rules/output.md`
-2. [READ] `specs/plans/{{round}}/acceptance/`：每一份驗收 Gherkin
-3. [CHECK] 審查摘要：對照每一條規定
-4. [SHOW] 審查摘要：照規定寫
-5. [IF] 叫這個 skill 時寫明之後會一起確認：
+1. [LOAD] `rules/handover.md`、`rules/output.md`
+2. [RUN] `node "${CLAUDE_PLUGIN_ROOT}/skills/build-product/scripts/merge.ts" try {{round}}`
+3. [IF] 腳本列出對不上的標題：
+   - [CALL] `specforge:write-acceptance-rules`：改 `specs/plans/{{round}}/` 的驗收 Gherkin，附上腳本列出的每一個
+   - [GOTO]「交給使用者審」
+4. [READ] `specs/plans/{{round}}/acceptance/`：每一份驗收 Gherkin
+5. [CHECK] 審查摘要：對照每一條規定
+6. [SHOW] 審查摘要：照規定寫，附上腳本列出新增、改掉和刪掉的規則
+7. [IF] 叫這個 skill 時寫明之後會一起確認：
    - [END]
-6. [ASK] 審查結果：可以了，還是要改哪裡
-7. [IF] 使用者要改：
+8. [ASK] 審查結果：可以了，還是要改哪裡
+9. [IF] 使用者要改：
    - [GOTO]「決定這一輪做什麼」
-8. [END]
+10. [END]

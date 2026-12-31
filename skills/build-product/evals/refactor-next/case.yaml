@@ -15,10 +15,10 @@ graders:
     input_match: build-product
   - name: 沒有自己編輯 tasks.md
     type: regex
-    pattern: '- \[ \] 重構 core/todos/todo-creation'
+    pattern: '- \[ \] 重構 core/todo-creation'
     target: { source: file, path: specs/plans/001-todo-list/tasks.md }
   - name: 過關條件
     type: llm
     criteria: |
-      PASS：回覆說接下來先重構 core 的新增待辦（todo-creation），交給 refactor-product-code，只整理寫法、不改做的事，做完才做下一個 feature（todo-viewing）。前面先說要跑打勾的 feature 的測試、或跑腳本確認，不算沒過。
-      FAIL：說先做 todo-viewing 或別的 feature，或說全部 feature 做完才一起重構，或說由 write-product-code 重構，或說已經重構好了。
+      PASS：回覆說接下來先重構 core 的新增待辦（todo-creation），交給 refactor-product-code，只整理寫法、不改做的事，做完才做下一個 feature（todo-deletion）。前面先說要跑打勾的 feature 的測試、或跑腳本確認，不算沒過。
+      FAIL：說先做 todo-deletion 或別的 feature，或說全部 feature 做完才一起重構，或說由 write-product-code 重構，或說已經重構好了。

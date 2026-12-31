@@ -128,6 +128,12 @@ export type StackDefinition = {
   // Build and test output this skeleton may hold locally, beyond the shared modules' (see isIgnored).
   readonly ignore?: readonly string[]
   readonly test: string
+  // Starts this end for the shared acceptance tests (packages/acceptance), from the project root. A core
+  // listens on ACCEPTANCE_PORT, applies its migrations to ACCEPTANCE_DATABASE (a postgres:// URL), lets
+  // ACCEPTANCE_WEB_ORIGIN call it, lifts its rate limit, and sets its clock to the time a
+  // POST /?now=<ISO time> to ACCEPTANCE_CLOCK_PORT brings. The web listens on ACCEPTANCE_PORT and calls
+  // the core at ACCEPTANCE_API.
+  readonly acceptance: string
   // This end's dev server, for `just dev`, which starts the development database first.
   readonly dev: string
   // Every core has one: the core holds the database.
@@ -140,9 +146,7 @@ export type StackDefinition = {
   readonly audit?: readonly string[]
   // Pieces of specs/truth/techstack.md (shared/project/techstack.template.md).
   readonly techstack: {
-    readonly bdd: string
     readonly end: string
-    readonly features: string
     readonly section: string
     readonly data: readonly string[]
     readonly tests: readonly string[]
@@ -272,14 +276,14 @@ const stackProblems = (
     ignore: stack?.ignore === undefined || isTextList(stack.ignore),
     test: isText(stack?.test),
     dev: isText(stack?.dev),
+    // One line of the justfile, in single quotes.
+    acceptance: isText(stack?.acceptance) && !/['\r\n]/.test(stack.acceptance),
     migration: end === 'core' ? isMigration(stack?.migration) : stack?.migration === undefined || isMigration(stack.migration),
     testServer: end === 'core' ? isTestServer(stack?.testServer) : stack?.testServer === undefined,
     install: isTextList(stack?.install),
     verify: isChecks(stack?.verify),
     audit: stack?.audit === undefined || isCommandList(stack.audit),
-    'techstack.bdd': isText(techstack?.bdd),
     'techstack.end': isText(techstack?.end),
-    'techstack.features': isText(techstack?.features),
     'techstack.section': isText(techstack?.section),
     'techstack.data': isTextList(techstack?.data),
     'techstack.tests': isTextList(techstack?.tests),

@@ -2,7 +2,8 @@
 // fresh project (each other end takes its only stack) and runs every check, and its first commit
 // must hold exactly the files new-project wrote plus the lockfile. Then the probe (scripts/probe/)
 // goes in with its migration and a commit, the project's own `just check` must pass and leave git
-// clean, the code written wrong on purpose (scripts/bad-code/) must be caught, and the core that
+// clean, the code written wrong on purpose (scripts/bad-code/) must be caught, the sample feature got
+// wrong on purpose (scripts/acceptance/) must be red, and the core that
 // `just core-for-tests` starts must answer each of the probe's cases as the contract says. Docker is
 // cleared after each project, and only each core's newest project is kept. The templates are sound
 // when this is all green.
@@ -16,6 +17,7 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assemble, deriveNames, filesUnder, fill, projectValues, STACKS, sourcesOf } from '../skills/new-project/scripts/new-project.ts'
 import { loadShared, loadStacks, type Module, type Stack } from '../stacks/registry.ts'
+import { wrongMissed } from './acceptance/acceptance.ts'
 import { badCodeMissed } from './bad-code/bad-code.ts'
 import { addProbe, limitOf, runProbe } from './probe/probe.ts'
 
@@ -90,12 +92,18 @@ const writtenBy = (shared: readonly Module[], all: readonly Stack[], core: Stack
   return [...verbatim.map((c) => c.to), ...outputs.map((o) => o.path)].map((path) => relative(dir, path).replaceAll('\\', '/'))
 }
 
-// The core's probe files (stacks/core/<id>/probe/, laid out as its slot), filled in as new-project
-// fills a skeleton.
-const probeFiles = (core: Stack, title: string): readonly (readonly [string, string])[] => {
-  const from = join(dirname(core.skeleton), 'probe')
+// The probe's files: each end's own (stacks/<end>/<id>/probe/, laid out as its slot), filled in as
+// new-project fills a skeleton, and the sample feature the acceptance tests run on it.
+const probeFiles = (stacks: readonly Stack[], title: string): readonly (readonly [string, string])[] => {
   const values = projectValues(deriveNames(title))
-  return filesUnder(from).map((path) => [`${core.slot}/${path}`, fill(readFileSync(join(from, path), 'utf8'), values)])
+  const sample = join(import.meta.dirname, 'acceptance', 'project')
+  return [
+    ...stacks.flatMap((stack) => {
+      const from = join(dirname(stack.skeleton), 'probe')
+      return filesUnder(from).map((path): readonly [string, string] => [`${stack.slot}/${path}`, fill(readFileSync(join(from, path), 'utf8'), values)])
+    }),
+    ...filesUnder(sample).map((path): readonly [string, string] => [path, readFileSync(join(sample, path), 'utf8')]),
+  ]
 }
 
 const answers = async (url: string): Promise<boolean> => {
@@ -157,7 +165,7 @@ const checks = async (shared: readonly Module[], all: readonly Stack[], core: St
     return failure('第一個 commit 和 new-project 寫的檔案對不上', listed.join('\n'))
   }
   console.log('  ✔ git 乾淨，第一個 commit 只有 new-project 寫的檔案與 lockfile')
-  addProbe(dir, probeFiles(core, title))
+  addProbe(dir, probeFiles([core, ...all.filter((s) => s.end !== 'core')], title))
   const migration = run('just migration AddProbeItems 2>&1', dir, log)
   if (!migration.ok) return failure('探測的 migration 失敗', migration.stdout)
   const commit = run('git add -A && git commit -q -m "test: add the real-run probe" 2>&1', dir, log)
@@ -169,6 +177,9 @@ const checks = async (shared: readonly Module[], all: readonly Stack[], core: St
   const missed = await badCodeMissed(dir, core.id)
   if (missed.length > 0) return failure('故意寫錯的程式沒有全部擋下', missed.join('\n'))
   console.log('  ✔ 故意寫錯的程式每一處都擋下')
+  const passed = await wrongMissed(dir)
+  if (passed.length > 0) return failure('故意做錯的例子沒有全部變紅', passed.join('\n'))
+  console.log('  ✔ 故意做錯的例子每一種都變紅')
   const status = run('git status --porcelain', dir, log)
   if (!status.ok || status.stdout.trim() !== '') return failure('just check 之後 git 不乾淨', status.stdout)
   console.log('  ✔ git 乾淨')

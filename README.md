@@ -72,13 +72,13 @@ AI 寫程式很快，但常見三個問題：猜錯你的意思、測試是綠�
 
 | 誰 | 寫什麼 |
 | --- | --- |
-| 模板 | 架構、資安、錯誤處理、通用測試（🚧）這類每個系統都一樣的 |
+| 模板 | 架構、資安、錯誤處理、通用測試這類每個系統都一樣的 |
 | AI | 功能資料夾裡的業務程式 |
 | 腳本 | 固定、重複的工作 |
 
 架構用 VSA（Vertical Slice Architecture）：一個功能的程式放在一起，加功能就是加資料夾，不用改共用的檔案。
 
-### 3. 不為每個功能寫測試 🚧
+### 3. 不為每個功能寫測試
 
 測試程式只有一支，用 TypeScript 寫，放在模板裡。它直接跑你審過的 Gherkin，從外面操作產品：對後端送請求、查資料庫，對網頁開瀏覽器。
 
@@ -111,7 +111,7 @@ Gherkin ─┐
       ↓
 /build-product
   1. 設計資料表和 API → 【大的結構變更你確認】
-  2. 寫綁定，由另一個 AI 審 🚧
+  2. 寫綁定，由另一個 AI 審
   3. 先做後端，再做網頁，一個功能一個功能來：
        紅燈 → 綠燈 → 重構 → 突變測試（只有後端 🚧）
   4. 畫面和雛形比對
@@ -119,8 +119,6 @@ Gherkin ─┐
       ↓
 【你操作成品】→ 想改或想加功能，回到 /discuss-requirements
 ```
-
-第 2 步現在是舊做法：AI 替每一端各寫一份 Gherkin 和測試程式，再由另一個 AI 審測試。
 
 ## 每個 skill 做什麼
 
@@ -135,9 +133,8 @@ Gherkin ─┐
 | `build-product` | 你 | 照 `tasks.md` 一步一步做完 | `tasks.md`、commit、完成報告 |
 | `design-database` | `build-product` | 設計資料表 | `data-model.dbml` |
 | `design-api` | `build-product` | 設計 API | `openapi.yaml` 和它引用的檔案 |
-| `write-bindings` | `build-product` | 🚧 寫綁定。現在是替每一端寫 Gherkin 和說明 | 🚧 `bindings.yaml`，現在是 `.feature` 和 `dsl.md` |
-| `write-test-code` | `build-product` | 寫測試程式，通用測試做好後刪掉 | 測試程式 |
-| `review-bindings` | `build-product` | 🚧 審綁定。現在是審測試會不會假綠 | 只回報，不改檔案 |
+| `write-bindings` | `build-product` | 寫綁定，需要時在你審過的規則底下加例子 | `bindings.yaml`、`.ai.feature` |
+| `review-bindings` | `build-product` | 審綁定是不是照 Gherkin 的意思做和檢查 | 只回報，不改檔案 |
 | `write-product-code` | `build-product` | 寫業務程式到測試變綠，照雛形改畫面 | 產品程式 |
 | `refactor-product-code` | `build-product` | 測試通過後整理程式，改壞就還原 | 整理過的程式 |
 
@@ -160,7 +157,7 @@ Gherkin ─┐
 specs/
 ├── truth/                     系統現在的樣子，每一種規格只有這一份
 │   ├── techstack.md           用了哪些技術
-│   ├── features/              Gherkin 和綁定（🚧）
+│   ├── features/              Gherkin 和綁定
 │   ├── contracts/             API（OpenAPI）
 │   └── data/                  資料表（DBML）
 ├── baseline/                  資安基線，AI 要改得先經你同意
@@ -173,6 +170,7 @@ specs/
 services/core/                 後端
 apps/web/                      網頁
 packages/contracts/            從 API 契約產生的程式，不手寫
+packages/acceptance/           通用測試
 ```
 
 你要看的只有 `acceptance/` 和 `ui/`，加上結構變更時的說明。

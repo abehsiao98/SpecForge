@@ -1,0 +1,21 @@
+Table probe_items {
+  id uuid [pk]
+  name text [not null]
+  note text [note: '空的代表沒有備註']
+  status text [not null]
+  quantity int [not null]
+  points bigint [not null]
+  ratio double [not null]
+  due_date date [not null]
+  remind_at timestamptz [note: '空的代表不提醒']
+  lines jsonb [not null]
+  internal_note text [not null]
+  version int [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  Indexes {
+    status [name: 'ix_probe_items_status']
+    updated_at [name: 'ix_probe_items_updated_at']
+  }
+}

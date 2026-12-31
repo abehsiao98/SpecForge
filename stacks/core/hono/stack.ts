@@ -1,7 +1,7 @@
 import type { StackDefinition } from '../../registry.ts'
 
 export default {
-  title: 'Hono on Node 26 (cucumber-js)',
+  title: 'Hono on Node 26',
   summary: 'TypeScript / Node 26；core 與 web 同一套工具鏈、共用契約型別與 Zod',
   slot: 'services/core',
   languages: ['typescript'],
@@ -40,6 +40,7 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
     'src/infrastructure/routing/**',
     'src/infrastructure/time/**',
     'tests/smoke/**',
+    'tests/acceptance-host.ts',
     'tests/support/hooks.ts',
     'tests/support/database.ts',
     'tests/support/clock.steps.ts',
@@ -48,6 +49,7 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
     'eslint.rules.ts',
   ],
   test: 'pnpm --filter core test:bdd',
+  acceptance: 'node services/core/tests/acceptance-host.ts',
   dev: 'pnpm --filter core dev',
   migration: {
     add: 'pnpm --filter core exec drizzle-kit generate --name {{name}}',
@@ -89,6 +91,8 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
       PORT: '5100',
       DATABASE_URL: 'postgres://postgres:dev-only-postgres-password@localhost:5433/{{PROJECT_DB_NAME}}',
       CORS_ORIGIN: 'http://localhost:3100',
+      // The tests send far more in a second than a person does.
+      RATE_LIMIT_PER_SECOND: '1000000',
     },
   },
   install: [],
@@ -99,11 +103,10 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
       run: 'pnpm --filter core test:bdd',
       count: { pattern: /(\d+) scenarios? \(\d+ passed\)/, sample: '6 scenarios (6 passed)' },
     },
+    { run: 'just accept core' },
   ],
   techstack: {
-    bdd: '核心 `core`：**cucumber-js**（Node 直接執行 TS + Testcontainers）',
     end: '**`core`**（`services/core`）',
-    features: '`specs/truth/features/core/` 由後端 cucumber-js 執行',
     section: `### 後端（\`services/core\`）
 
 | 類別 | 採用技術 | 用途 |
@@ -120,7 +123,7 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
       '| ORM | `Drizzle ORM` + `pg`（`drizzle-kit`） | 資料存取與 schema |',
     ],
     tests: [
-      '| 後端 BDD techstack | `cucumber-js` + `@testcontainers/postgresql` + `app.request()` | 後端 E2E：跑 `specs/truth/features/core/` Gherkin，程式內打 API 並驗 DB 權威狀態；時間由「現在時間是…」設定 |',
+      '| 基線測試（後端） | `cucumber-js` + `@testcontainers/postgresql` + `app.request()` | 只跑 `specs/baseline/core/`：資安、時鐘、資料慣例 |',
       '| 架構守門（後端） | `eslint-plugin-boundaries` | VSA 切片隔離 |',
       '| Lint / Format（後端） | `ESLint` + `Biome` | 程式碼規則與排版 |',
     ],

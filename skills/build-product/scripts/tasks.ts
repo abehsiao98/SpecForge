@@ -2,6 +2,7 @@
 //
 // 用法（在專案的根目錄）：
 //   node tasks.ts start <這一輪> [改到的畫面…]  驗收 Gherkin 和雛形先存成 commit。還沒有 tasks.md 就照範本產生，規格改了就把後面的改回沒打勾，再印出下一行要做什麼
+//                                               審過的規則由 merge.ts 併進 specs/truth/features/
 //   node tasks.ts done <這一輪> "<行>" [先後…]  打勾，specs/truth/ 改了就把後面的改回沒打勾，再印出下一行要做什麼
 //                                               多了好幾個 feature 時，要接上它們的先後才會打勾
 //                                               驗收 Gherkin 或雛形改了，要先跑 start 才知道下一行
@@ -16,6 +17,7 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { apply, merge } from "./merge.ts";
 
 type Item = { mark: "" | " " | "x"; text: string }; // 沒有 mark 的不是要做的，是使用者決定過的
 type Row = { name: string; done: boolean; items: Item[] };
@@ -25,11 +27,14 @@ const PLAN = `specs/plans/${round}`;
 const FILE = `${PLAN}/tasks.md`;
 const REVIEWED = [`${PLAN}/acceptance`, `${PLAN}/ui`]; // 使用者審的驗收 Gherkin 和雛形
 const TRUTH = "specs/truth";
+const FEATURES = `${TRUTH}/features`;
 const EMPTY = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"; // git 的空資料夾，和它比，每個檔案都是新的
 
 const ONLY_LISTED = ["雛形", "問沒寫到的事"]; // 有要改、要問的才有這兩行，只做底下寫的每一件
-const GHERKIN = "Gherkin 和 DSL";
-const DESIGN = ["資料模型", "API 契約", "確認結構變更", GHERKIN];
+const BINDINGS = "綁定";
+const REVIEW = "審綁定";
+const RED = " 先紅"; // 前面接哪一端
+const DESIGN = ["資料模型", "API 契約", "確認結構變更", BINDINGS];
 const CONNECT = "接上資料模型和契約";
 const LAST = "全部檢查和 commit";
 const REFACTOR = "重構 "; // 後面接 feature 的那一行
@@ -64,10 +69,11 @@ if (prefix) stop(`這個專案放在別的 git repo 裡：${git("rev-parse", "--
 const SEEN = path.resolve(seenPath);
 const SEEN_ENV = { ...process.env, GIT_INDEX_FILE: SEEN };
 if (command === "start") commitSpecs();
-if (isNew || !fs.existsSync(SEEN)) seen("read-tree", "HEAD");
+if (isNew) seen("read-tree", "HEAD");
+else if (!fs.existsSync(SEEN)) takeOver();
 
 if (command === "start") begin();
-else if (!names.length) stop(`${command} 後面要寫是哪一行，例如 "${GHERKIN}"`);
+else if (!names.length) stop(`${command} 後面要寫是哪一行，例如 "${BINDINGS}"`);
 else if (command === "done") finish(names[0], names.slice(1));
 else {
   const texts = await writtenText();
@@ -80,6 +86,14 @@ else {
 if (command === "start" || command === "done") {
   git("add", "--all", "--", TRUTH); // 新的檔案要先暫存，git diff 才看得到
   showNext();
+}
+
+// 在別台電腦做到一半的：存進 commit 的都做過了，只有併進去的 Gherkin，綁定還沒打勾就還沒用到
+function takeOver(): void {
+  seen("read-tree", "HEAD");
+  if (rows.find(({ name }) => name === BINDINGS)?.done !== false) return;
+  seen("rm", "-r", "--cached", "--quiet", "--ignore-unmatch", "--", FEATURES);
+  if (git("ls-tree", start, FEATURES)) seen("read-tree", `--prefix=${FEATURES}/`, `${start}:${FEATURES}`);
 }
 
 // ---------- 四個指令 ----------
@@ -106,10 +120,16 @@ function begin(): void {
     process.exit(0);
   }
 
+  const merged = merge(round);
+  if (merged.problems.length) stop(`驗收 Gherkin 併不進 ${FEATURES}/，要改的是需求：\n${merged.problems.map((one) => `- ${one}`).join("\n")}`);
+  apply(merged);
+  const lost = merged.report.filter((one) => one.includes("AI 加的例子"));
+  if (lost.length) reopen(BINDINGS, lost);
+
   const specs = changed.filter((file) => file.endsWith(".feature")).map((file) => ({ name: path.basename(file), old: textAt(since, file), now: textAt("HEAD", file) }));
-  const hasRules = rows.some(({ name }) => name === GHERKIN) || specs.some(({ now }) => /^\s*(Rule:|(- )?刪除：)/m.test(now));
+  const hasRules = rows.some(({ name }) => name === BINDINGS) || specs.some(({ now }) => /^\s*(Rule:|(- )?刪除：)/m.test(now));
   const isOnlyLook = specs.every(({ old, now }) => withoutLook(old) === withoutLook(now));
-  if (hasRules && specs.length) for (const name of isOnlyLook ? [GHERKIN] : DESIGN) reopen(name, specs.map((spec) => whatChanged(`驗收改了 ${spec.name}`, spec.old, spec.now)));
+  if (hasRules && specs.length && !isOnlyLook) for (const name of DESIGN) reopen(name, specs.map((spec) => whatChanged(`驗收改了 ${spec.name}`, spec.old, spec.now)));
   if (isDrawn) for (const page of names.filter((name) => name !== NO_PAGE)) reopen(`畫面：${page}`, ["雛形改了"]);
   reopen(LAST, []);
   start = git("rev-parse", "--short", "HEAD");
@@ -122,9 +142,10 @@ function finish(name: string, order: string[]): void {
   const row = rowOf(name);
   if (row.done) return;
 
-  const changed = seen("ls-files", "--modified", "--others", "--exclude-standard", "--", TRUTH).split("\n").filter(Boolean);
+  // 審過的規則在開工時就併進去了，綁定寫好才輪到用它們的那幾行
+  const isFeature = (file: string): boolean => file.startsWith(`${FEATURES}/`);
+  const changed = seen("ls-files", "--modified", "--others", "--exclude-standard", "--", TRUTH).split("\n").filter((file) => file && (name === BINDINGS || !isFeature(file)));
   const affected = new Set(changed.flatMap(affectedBy));
-  if (/^[\w-]+ 的測試$/.test(name)) affected.add(`審 ${name}`);
   affected.delete(name);
   const again = inOrder([...affected], order);
 
@@ -134,12 +155,22 @@ function finish(name: string, order: string[]): void {
   row.done = true;
 
   for (const one of again) {
-    const own = `${TRUTH}/features/${one}.feature`;
-    reopen(one, changed.includes(own) ? [whatChanged("Gherkin 改了", textAt("", own, SEEN_ENV), textNow(own))] : reasons);
+    const own = [".feature", ".ai.feature"].map((suffix) => `${FEATURES}/${one.split("/")[1]}${suffix}`).filter((file) => changed.includes(file));
+    reopen(one, own.length ? own.map((file) => whatChanged(`${path.basename(file)} 改了`, textAt("", file, SEEN_ENV), textNow(file))) : one.endsWith(RED) ? [] : reasons);
   }
-  if (/^[\w-]+(\/[\w-]+){2}$/.test(name)) reopen(REFACTOR + name, []); // 為什麼重做和怎麼整理無關，不寫
+  if (/^[\w-]+\/[\w-]+$/.test(name)) reopen(REFACTOR + name, []); // 為什麼重做和怎麼整理無關，不寫
   save();
-  if (changed.length) seen("add", "--all", "--", TRUTH);
+  if (changed.length) seen("add", "--all", "--", ...changed);
+  if (name.endsWith(RED)) fs.writeFileSync(redFile(name), seen("write-tree"));
+}
+
+// 那一端先紅過的例子，之後就會變綠，所以下次只看那之後才有的。記在 .git 裡
+function redFile(name: string): string {
+  return `${SEEN}-red-${name.slice(0, -RED.length)}`;
+}
+
+function redSince(name: string): string {
+  return fs.existsSync(redFile(name)) ? textNow(redFile(name)).trim() : start;
 }
 
 // 先做哪個 feature 要用想的，所以由 AI 排，沒排好就不打勾。每一端都照同樣的先後
@@ -160,6 +191,7 @@ function redo(reasons: string[]): void {
   if (rows.every(({ done }) => done) && !git("status", "--short", "--", FILE)) {
     start = git("rev-parse", "--short", "HEAD");
     seen("read-tree", "HEAD");
+    for (const end of ends()) fs.rmSync(redFile(end + RED), { force: true });
     tell = [];
     for (const row of rows) row.items = [];
   }
@@ -212,12 +244,19 @@ function add(row: Row, mark: Item["mark"], texts: string[]): void {
 
 // 長期規格的一個檔案改了，哪幾行會用到它
 function affectedBy(file: string): string[] {
-  const [kind, end, module, name] = file.slice(TRUTH.length + 1).split("/");
+  const [kind, name = ""] = file.slice(TRUTH.length + 1).split("/");
   if (kind === "data") return [...DESIGN.slice(1), CONNECT];
   if (kind === "contracts") return [...DESIGN.slice(2), CONNECT];
-  if (kind !== "features" || !module) return [];
-  const tests = [`${end} 的測試`, `審 ${end} 的測試`];
-  return name?.endsWith(".feature") ? [...tests, `${end}/${module}/${path.basename(name, ".feature")}`] : tests;
+  if (kind !== "features") return [];
+  const feature = name.match(/^([\w-]+)(\.ai)?\.feature$/)?.[1];
+  return [REVIEW, ...(feature ? ends().flatMap((end) => [end + RED, `${end}/${feature}`]) : [])];
+}
+
+// 有哪幾端，new-project 寫在 techstack.md
+function ends(): string[] {
+  const line = linesOf(`${TRUTH}/techstack.md`).find((one) => one.startsWith("| 系統有哪些端 |")) ?? "";
+  const found = [...line.matchAll(/`([\w-]+)`/g)].map(([, end]) => end);
+  return found.length ? found : stop(`${TRUTH}/techstack.md 沒有「系統有哪些端」那一行`);
 }
 
 // 照範本的順序；分好幾端的那幾行一端排完才排下一端，core 最前面。同一種的先加的在前面。
@@ -291,6 +330,7 @@ function showNext(): void {
   const { next } = kindOf(row.name);
   console.log(`下一行：${row.name}`);
   console.log(next.startsWith("「") ? `接著做 Phase ${next}` : `叫 ${next}，附上：${PLAN}/ 的「${row.name}」`);
+  if (row.name.endsWith(RED)) console.log(`要跑的：just accept-red ${row.name.slice(0, -RED.length)} ${redSince(row.name)}`);
   for (const { mark, text } of row.items) if (mark !== "x") console.log(`${mark ? "- [ ]" : "-"} ${text}`);
 }
 

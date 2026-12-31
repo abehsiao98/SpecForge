@@ -8,20 +8,21 @@
 - [x] API 契約
 - [x] 確認結構變更
   - [x] 使用者同意新增資料表 `todos`
-- [x] Gherkin 和 DSL
+- [x] 綁定
+- [x] 審綁定
 - [x] 接上資料模型和契約
-- [x] core 的測試
-- [x] 審 core 的測試
-- [x] core/todos/todo-creation
-- [x] core/todos/todo-viewing
-- [x] core/todos/todo-completion
-- [x] core/todos/todo-deletion
-- [x] web 的測試
-- [x] 審 web 的測試
-- [x] web/todos/todo-creation
-- [x] web/todos/todo-viewing
-- [x] web/todos/todo-completion
-- [x] web/todos/todo-deletion
+- [x] core 先紅
+- [x] core/global
+- [x] core/todo-completion
+- [x] core/todo-creation
+- [x] core/todo-deletion
+- [x] core/todo-viewing
+- [x] web 先紅
+- [x] web/global
+- [x] web/todo-completion
+- [x] web/todo-creation
+- [x] web/todo-deletion
+- [x] web/todo-viewing
 - [x] 畫面：index.html
 - [x] 全部檢查和 commit
 

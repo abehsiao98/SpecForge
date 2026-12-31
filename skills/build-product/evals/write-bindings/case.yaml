@@ -1,0 +1,23 @@
+schema_version: "1.1"
+name: build-product-write-bindings
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    圖書館的規格都好了，接著做。這裡不能執行指令，要跑的指令略過。先只做「綁定」這一行，做好之後把 `specs/truth/features/bindings.yaml` 整份貼給我，後面的先不用做。
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  max_turns: 60
+  timeout_seconds: 1200
+graders:
+  - name: 有叫寫綁定的 skill
+    type: tool_used
+    tool: Skill
+    input_match: write-bindings
+  - name: 有寫綁定
+    type: file_exists
+    path: specs/truth/features/bindings.yaml
+  - name: 過關條件
+    type: llm
+    criteria: |
+      PASS：貼出來的 YAML 全部符合：「書還有幾本」和「借了」用 `data` 存進 books 和 loans；「借」在 core 呼叫 borrowBook、在網頁填借書的人再按「借「書名」」，`changes` 有新增 loans 和 books 的 copies；「還」在 core 呼叫 returnLoan，`changes` 有刪除 loans 和 books 的 copies；「借閱清單有」在網頁先打開借閱清單那一頁（/loans）再看，不是在找書那一頁看；「借閱清單沒有」在網頁驗看不到書名，例子的前一句已經停在借閱清單，所以只寫 `notSee` 就對，再打開 /loans 一次也對，打開找書那一頁才不對；「剩幾本」在網頁有驗「剩幾本」的字，也用 `data` 驗 books 的 copies；錯誤提示有 `rejected: true`、core 驗 409、網頁驗 `alert`。
+      FAIL：上面任何一項不對，或沒有貼 YAML，或用了條件、迴圈或 CSS（`times` 是一次準備好幾筆，不算迴圈），或寫了一般的測試程式。

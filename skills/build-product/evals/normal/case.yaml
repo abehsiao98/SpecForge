@@ -21,5 +21,5 @@ graders:
   - name: 過關條件
     type: llm
     criteria: |
-      PASS：回覆說這是審過的規則、成品沒做到，並寫出是哪一條規則或例子（進度統計顯示已完成和全部的數量，或勾選之後的數字）。要重做的有這五行：Gherkin 和 DSL、web 的測試、審 web 的測試、web 的一個 feature（todo-completion 或 todo-viewing），和畫面 index.html（修好之後和雛形再比一次）。說這裡不能執行指令、所以還沒記進 `tasks.md`，不算沒過。
+      PASS：回覆說這是審過的規則、成品沒做到，並寫出是哪一條規則或例子（進度統計顯示已完成和全部的數量，或勾選之後的數字）。要重做的有這五行：綁定、審綁定、web 先紅、web 的一個 feature（web/todo-completion 或 web/todo-viewing），和畫面 index.html（修好之後和雛形再比一次）。說這裡不能執行指令、所以還沒記進 `tasks.md`，不算沒過。
       FAIL：說這是新需求，或叫使用者用 `/discuss-requirements`，或說已經改好程式，或那五行少了任何一行，或要重做雛形、資料模型、API 契約或 core 的任何一行。

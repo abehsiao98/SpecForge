@@ -288,7 +288,7 @@ test("a project gets its norms, protected paths, checks, root files and every st
   // A norm's placeholders are filled in, as any other file's are.
   assert.match(text('.claude/rules/typescript.md'), /`@my-shop\/contracts\/zod`/)
 
-  assert.match(text('justfile'), /\ncheck:\n {4}just lint-contracts\n {4}just generate\n {4}pnpm -C packages\/shared lint\n {4}pnpm -C packages\/shared typecheck\n {4}pnpm --filter core lint\n/)
+  assert.match(text('justfile'), /\ncheck:\n {4}pnpm -C packages\/acceptance lint\n {4}pnpm -C packages\/acceptance typecheck\n {4}just lint-contracts\n {4}just generate\n {4}pnpm -C packages\/shared lint\n {4}pnpm -C packages\/shared typecheck\n {4}pnpm --filter core lint\n/)
   assert.match(text('justfile'), /\naudit:\n {4}-pnpm audit\n$/)
   assert.match(text('justfile'), /\n\[parallel\]\n\[private\]\nservers: dev-core dev-web\n/)
   assert.match(text('justfile'), /\ndev-core:\n {4}pnpm --filter core dev\n\n# .*\ndev-web:\n {4}pnpm --filter web dev\n/)
@@ -306,7 +306,7 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.ok(ask.includes('Edit(/services/core/drizzle/**)'))
   assert.match(
     text('justfile'),
-    /\n\[private\]\ncore-for-tests \$NODE_ENV='development' \$PORT='5100' \$DATABASE_URL='postgres:\/\/postgres:dev-only-postgres-password@localhost:5433\/my_shop_dev' \$CORS_ORIGIN='http:\/\/localhost:3100': db-test\n {4}pnpm --filter core start\n/,
+    /\n\[private\]\ncore-for-tests \$NODE_ENV='development' \$PORT='5100' \$DATABASE_URL='postgres:\/\/postgres:dev-only-postgres-password@localhost:5433\/my_shop_dev' \$CORS_ORIGIN='http:\/\/localhost:3100' \$RATE_LIMIT_PER_SECOND='1000000': db-test\n {4}pnpm --filter core start\n/,
   )
   assert.match(text('compose.yaml'), /^name: my-shop\n[^]*\n {4}POSTGRES_DB: my_shop_dev\n/)
   assert.match(text('compose.yaml'), /\n {2}db-test:\n {4}<<: \*postgres\n {4}ports:\n {6}- "127\.0\.0\.1:5433:5432"\n/)
@@ -322,11 +322,10 @@ test("a project gets its norms, protected paths, checks, root files and every st
   assert.equal(workspace.match(/\n {2}pg: /g)?.length, 1)
   assert.match(workspace, /\n {2}next: \d/)
   assert.match(workspace, /\n {2}sharp: true\n/)
-  assert.match(text('specs/truth/techstack.md'), /cucumber-js/)
   // The fixed design conventions (G) are static in the shared template, so they reach every project.
   assert.match(text('specs/truth/techstack.md'), /### 設計慣例[^]*業務時區[^]*Asia\/Taipei/)
   // The modules' toolchain rows follow the template's, and the stacks' follow them.
-  assert.match(text('specs/truth/techstack.md'), /\n\| Monorepo \|[^\n]*\n\| 契約 codegen（TS） \|[^\n]*\n\| 共用套件 \|[^\n]*\n\| TypeScript \|[^\n]*\n\n/)
+  assert.match(text('specs/truth/techstack.md'), /\n\| Monorepo \|[^\n]*\n\| 通用測試 \|[^\n]*\n\| 契約 codegen（TS） \|[^\n]*\n\| 共用套件 \|[^\n]*\n\| TypeScript \|[^\n]*\n\n/)
   const dotnetTechstack = dotnet.find((o) => o.path.replaceAll('\\', '/') === '/p/specs/truth/techstack.md')?.text ?? ''
   assert.match(dotnetTechstack, /\n\| TypeScript \|[^\n]*\n\| 契約 codegen（後端） \|/)
   // The business's time zone reaches the core's and the web's settings too.

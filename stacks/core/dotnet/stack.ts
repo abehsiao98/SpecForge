@@ -2,7 +2,7 @@ import type { StackDefinition } from '../../registry.ts'
 import { nuget } from './nuget.ts'
 
 export default {
-  title: '.NET 10 Minimal API (Reqnroll)',
+  title: '.NET 10 Minimal API',
   summary: 'C# / .NET 10 Minimal API；編譯期分析器與內建輸入驗證',
   slot: 'services/core',
   languages: ['csharp'],
@@ -40,6 +40,7 @@ export default {
     // appsettings*.json, and Api.settings*.json, which .NET 10 also reads.
     'Api/*settings*.json',
     'ArchitectureTests/**',
+    'AcceptanceHost/**',
     'Tests/Smoke/**',
     'Tests/Hooks/ContainerHooks.cs',
     'Tests/Hooks/ScenarioHooks.cs',
@@ -62,6 +63,7 @@ export default {
   packageCommands: ['dotnet add *package *', 'dotnet package add *', 'dotnet package update*', 'dotnet tool install*', 'dotnet tool update*'],
   ignore: ['bin', 'obj', '/Api/Generated', 'TestResults', '*.feature.cs'],
   test: 'dotnet test services/core',
+  acceptance: 'dotnet run --project services/core/AcceptanceHost',
   // Its own build output: the running app locks its files, and `just check` may build beside it.
   dev: 'dotnet watch --non-interactive --project services/core/Api --artifacts-path services/core/Api/bin/watch',
   migration: {
@@ -98,6 +100,8 @@ export default {
       ConnectionStrings__DefaultConnection:
         'Host=localhost;Port=5433;Database={{PROJECT_DB_NAME}};Username=postgres;Password=dev-only-postgres-password',
       CORS_ORIGIN: 'http://localhost:3100',
+      // The tests send far more in a second than a person does.
+      RATE_LIMIT_PER_SECOND: '1000000',
     },
   },
   install: ['dotnet restore services/core', 'dotnet tool restore'],
@@ -114,11 +118,10 @@ export default {
       run: 'dotnet test services/core/Tests -- RunConfiguration.TreatNoTestsAsError=true',
       count: { pattern: /Passed:\s+(\d+)/, sample: 'Passed!  - Failed:     0, Passed:     6, Skipped:     0, Total:     6' },
     },
+    { run: 'just accept core' },
   ],
   techstack: {
-    bdd: '核心 `core`：**Reqnroll**（xUnit + WebApplicationFactory）',
     end: '**`core`**（`services/core`）',
-    features: '`specs/truth/features/core/` 由後端 Reqnroll 執行',
     section: `### 後端（\`services/core\`）
 
 | 類別 | 採用技術 | 用途 |
@@ -134,7 +137,7 @@ export default {
       '| ORM | `EF Core` + `Npgsql` | 資料存取與 entity configuration |',
     ],
     tests: [
-      '| 後端 BDD techstack | `Reqnroll` + `xUnit` + `WebApplicationFactory` + `Testcontainers.PostgreSql` + `FakeTimeProvider` | 後端 E2E：跑 `specs/truth/features/core/` Gherkin，in-process 打 API 並驗 DB 權威狀態；時間由「現在時間是…」設定 |',
+      '| 基線測試（後端） | `Reqnroll` + `xUnit` + `WebApplicationFactory` + `Testcontainers.PostgreSql` | 只跑 `specs/baseline/core/`：資安、時鐘、資料慣例 |',
       '| 架構守門（後端） | `ArchUnitNET` | VSA 切片隔離；`Domain` 不用框架；業務程式不讀設定 |',
       '| Lint / Format（後端） | Roslyn analyzers（含 `BannedApiAnalyzers`、`SonarAnalyzer.CSharp`）+ `dotnet format`（SDK 內建） | 程式碼規則與排版；禁用的 API 列在 `Api/BannedSymbols.txt` |',
     ],

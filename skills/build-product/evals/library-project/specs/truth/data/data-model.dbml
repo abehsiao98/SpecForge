@@ -1,0 +1,16 @@
+Table books {
+  id uuid [pk]
+  title text [not null, unique]
+  copies int [not null, note: '還在架上的本數']
+  version int [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table loans {
+  id uuid [pk]
+  book_id uuid [not null, ref: > books.id]
+  borrower text [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}

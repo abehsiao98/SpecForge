@@ -1,0 +1,74 @@
+openapi: 3.0.3
+info: { title: 社區圖書館 API, version: 0.1.0 }
+paths:
+  /books:
+    get:
+      operationId: listBooks
+      summary: 每一本書和還有幾本
+      responses:
+        '200': { description: 成功, content: { application/json: { schema: { $ref: '#/components/schemas/BookPage' } } } }
+  /loans:
+    get:
+      operationId: listLoans
+      summary: 一個人還沒還的書
+      parameters:
+        - { name: borrower, in: query, required: true, schema: { type: string } }
+      responses:
+        '200': { description: 成功, content: { application/json: { schema: { $ref: '#/components/schemas/LoanPage' } } } }
+    post:
+      operationId: borrowBook
+      summary: 借一本書
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LoanInput' } } } }
+      responses:
+        '201': { description: 借到了, content: { application/json: { schema: { $ref: '#/components/schemas/Loan' } } } }
+        '409': { description: 已經借完了, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
+  /loans/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: returnLoan
+      summary: 還一本書
+      responses:
+        '204': { description: 還好了 }
+components:
+  schemas:
+    Book:
+      type: object
+      required: [id, title, copies]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        copies: { type: integer }
+    BookPage:
+      type: object
+      required: [items, total]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Book' } }
+        total: { type: integer }
+    LoanInput:
+      type: object
+      required: [bookId, borrower]
+      properties:
+        bookId: { type: string, format: uuid }
+        borrower: { type: string }
+    Loan:
+      type: object
+      required: [id, title, borrower]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        borrower: { type: string }
+    LoanPage:
+      type: object
+      required: [items, total]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Loan' } }
+        total: { type: integer }
+    ProblemDetails:
+      type: object
+      required: [type, title, status, detail]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }

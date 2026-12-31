@@ -14,7 +14,7 @@ background: false
 2. [READ] `specs/plans/{{round}}/tasks.md`：這次要整理的那一行，和底下還沒打勾的每一件
 3. [IF] 有 `.claude/constitution/`：
    - [LOAD] `.claude/constitution/`：每一份專案規範
-4. [READ] `specs/truth/features/{{end}}/{{module}}/`：這個 feature 的每一條規則
+4. [READ] `specs/truth/features/{{feature}}.feature`：這個 feature 的每一條規則
 5. [RUN] `git diff --stat {{start_commit}}`
 6. [RUN] `git status --short --untracked-files=all`
 7. [FIND] 這個 feature 的程式：剛才列出的檔案裡，它用到的每一個

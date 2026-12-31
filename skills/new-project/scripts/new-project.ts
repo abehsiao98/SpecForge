@@ -218,8 +218,8 @@ const fillValues = (modules: readonly Module[], stacks: readonly Stack[]): Reado
   )
 
 const justRecipes = (stacks: readonly Stack[]): string => {
-  const perEnd = stacks.map((s) => `# Run BDD tests of the ${s.end} end\ntest-${s.end}:\n    ${s.test}`)
-  const all = `# Run BDD tests of all ends\ntest-all: ${stacks.map((s) => `test-${s.end}`).join(' ')}`
+  const perEnd = stacks.map((s) => `# Run the baseline tests (specs/baseline/) of the ${s.end} end\ntest-${s.end}:\n    ${s.test}`)
+  const all = `# Run the baseline tests of all ends\ntest-all: ${stacks.map((s) => `test-${s.end}`).join(' ')}`
   return [...perEnd, all].join('\n\n')
 }
 
@@ -252,9 +252,7 @@ const renderTechstack = (template: string, names: Names, modules: readonly Modul
   const values: Record<string, string> = {
     PROJECT_TITLE: names.title,
     BUSINESS_TIME_ZONE,
-    BDD_ANSWER: pieces.map((p) => p.bdd).join('；'),
     ENDS_ANSWER: pieces.map((p) => p.end).join(' + '),
-    FEATURE_OWNERSHIP: `${pieces.map((p) => p.features).join('，')}。`,
     END_SECTIONS: pieces.map((p) => p.section).join('\n\n'),
   }
   const rows: Record<string, readonly string[]> = {
@@ -483,6 +481,7 @@ const assemble = (
     ...projectValues(names),
     ...fillValues(modules, stacks),
     TEST_RECIPES: justRecipes(stacks),
+    ACCEPTANCE_ENV: stacks.map((s) => `export ACCEPTANCE_${s.end.toUpperCase()} := '${s.acceptance}'`).join('\n'),
     DEV_SERVERS: stacks.map((s) => `dev-${s.end}`).join(' '),
     DEV_RECIPES: devRecipes(stacks),
     MIGRATION_COMMAND: stacks.flatMap((s) => s.migration?.add ?? []).join('\n'),

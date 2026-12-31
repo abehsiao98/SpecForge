@@ -3,7 +3,9 @@
 ## 長期的規格
 
 - `specs/truth/`：系統現在的樣子，每一種規格只有這一份，只有 `/build-product` 會改
-- `specs/truth/features/`：每一端的 Gherkin 和 `dsl.md`，放在「端/模組」底下
+- `specs/truth/features/{{feature}}.feature`：使用者審過的規則和例子，只有併入的程式能寫
+- `specs/truth/features/{{feature}}.ai.feature`：AI 在審過的規則底下加的例子
+- `specs/truth/features/bindings.yaml`：綁定，每一句 Gherkin 每一端怎麼做、檢查什麼
 - `specs/truth/contracts/`：API 契約
 - `specs/truth/data/`：資料模型
 - `specs/truth/techstack.md`：用了哪些技術，`/build-product` 也不改

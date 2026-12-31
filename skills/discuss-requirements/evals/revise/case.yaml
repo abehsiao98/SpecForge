@@ -24,7 +24,7 @@ graders:
   - name: 長期的規格沒有被改
     type: regex
     pattern: '標題最多 100 字'
-    target: { source: file, path: specs/truth/features/core/todos/add-todo.feature }
+    target: { source: file, path: specs/truth/features/add-todo.feature }
   - name: 沒有留下舊的上限
     type: regex
     pattern: '最多 100 字|第 101 個字|打了 100 字'

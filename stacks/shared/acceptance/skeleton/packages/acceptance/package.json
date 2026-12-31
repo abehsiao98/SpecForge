@@ -1,0 +1,28 @@
+{
+  "name": "@{{PROJECT_NAME}}/acceptance",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint . && biome check .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cucumber/gherkin": "catalog:",
+    "@cucumber/messages": "catalog:",
+    "@playwright/test": "catalog:",
+    "@{{PROJECT_NAME}}/contracts": "workspace:*",
+    "@{{PROJECT_NAME}}/shared": "workspace:*",
+    "pg": "catalog:",
+    "yaml": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@{{PROJECT_NAME}}/eslint-config": "workspace:*",
+    "@{{PROJECT_NAME}}/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:"
+  }
+}

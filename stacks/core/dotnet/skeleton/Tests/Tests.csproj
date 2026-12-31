@@ -40,8 +40,6 @@
   </PropertyGroup>
   <!-- Only ReqnrollFeatureFiles items become tests: another item name still builds, with 0 tests. -->
   <ItemGroup>
-    <ReqnrollFeatureFiles Include="../../../specs/truth/features/core/**/*.feature"
-                          Link="Features/%(RecursiveDir)%(Filename)%(Extension)" />
     <ReqnrollFeatureFiles Include="../../../specs/baseline/core/**/*.feature"
                           Link="Baseline/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
