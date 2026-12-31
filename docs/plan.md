@@ -7,7 +7,7 @@
 
 ## 現在
 
-- 模板：core 的 .NET 和 Hono、web 的 Next.js 做好了，mobile 還沒做。實機驗證上次全部通過是 2026-12-28，之後改過 lint、架構測試、規範、.NET 的 entity 寫法和 web 的範例頁，還沒再跑。
+- 模板：core 的 .NET 和 Hono、web 的 Next.js 做好了，mobile 還沒做。實機驗證 2026-12-31 兩個 core 都全部通過。
 - `/discuss-requirements`、`/build-product`：第一輪試跑（2026-12-27）做到全綠。之後又改過 skill，測試在 2026-12-28 重跑，每一句都連過 3 次。第二輪試跑：「修成品」2026-12-29 走完了，成品修好、檢查全過；「改需求」等「突變測試」做完再試。
 - `refactor-product-code`（每個 feature 變綠後重構）2026-12-31 加進 `/build-product`。測試只看它找出什麼、打算怎麼改；真的改程式、跑測試和還原，還沒在產品專案裡跑過，第二輪試跑時看。
 - 測試的新做法 2026-12-29 定案，程式還沒開始改。只用一支 TypeScript 通用測試碼，還沒在真的模板上試過，見「確認測試程式的做法」。
@@ -45,12 +45,12 @@
 
 ## 驗證做好的標準
 
-lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `stacks/` 和 `scripts/bad-code/`。那台電腦的 Docker 開不起來（沒裝 WSL），也沒有 `just`，只驗過不用它們的：兩個 core 和 web 的 lint、型別檢查或編譯（.NET 用 SDK 10）、.NET 的架構測試，和故意寫錯的程式都擋得下。
+lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `stacks/` 和 `scripts/bad-code/`，當天兩個 core 的實機驗證都通過。
 
 還要做的，照順序：
 
 1. 修 `feedback.md`「驗證做好的標準時修」的每一個。F63 先做，其他照編號。只有 F57 要 Docker 才驗得完。
-2. 在有 Docker 的電腦跑 `node scripts/real-run.ts`。Hono 的請求驗證、路由載入和基線測試的步驟改寫過，web 的「呼叫得到後端」改用 TanStack Query，都還沒打過真的資料庫和後端。.NET 的 entity 改成 `private set`，建立和修改都經過自己的方法，只驗過產生得出 migration，還沒真的存取過資料庫；照條件更新和刪除多筆的 `UpdateWhereAsync`、`DeleteWhereAsync` 也是。.NET 的型別從 `public` 收成 `internal`，也還沒真的收過請求。有紅的就修，通過後刪掉這一項。
+2. 在有 Docker 的電腦再跑一次 `node scripts/real-run.ts`。有紅的就修，通過後刪掉這一項。.NET 照條件更新和刪除多筆的 `UpdateWhereAsync`、`DeleteWhereAsync` 要另外確認真的存取過資料庫。
 
 ## 確認測試程式的做法
 

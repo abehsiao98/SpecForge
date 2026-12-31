@@ -84,6 +84,12 @@
 - 位置：`skills/refactor-product-code/rules/problems.md`。
 - 修法：和 F60 一起列成要找的問題，再重跑這個 skill 的測試。
 
+### F73 重構有時漏掉該套的設計模式，或沒叫重構的 skill
+
+- 問題：2026-12-31 測試 `build-product-refactor-pattern` 跑 19 次，紅 3 次。有時看到同一種分類在三個地方各判斷一次，卻說「每種只有幾行」就不收在一起；有時 `/build-product` 沒叫 `refactor-product-code`，自己就把要整理的地方寫出來。
+- 位置：`skills/refactor-product-code/rules/`，和 `skills/build-product/SKILL.md`「做下一行」。
+- 修法：寫明同一種分類在好幾處各判斷一次時，不看每種有幾行，都要收在一處。和 F60、F72 一起修，再重跑重構的測試。
+
 ## 通用測試前修
 
 ### F39 畫面和雛形一樣、不用改，還是重跑全部的網頁測試
