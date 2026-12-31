@@ -6,32 +6,65 @@ public sealed class ProbeItemRow
 {
     public required Guid Id { get; init; }
 
-    public required string Name { get; set; }
+    public string Name { get; private set; } = "";
 
-    public string? Note { get; set; }
+    public string? Note { get; private set; }
 
-    public required ProbeStatus Status { get; set; }
+    public ProbeStatus Status { get; private set; }
 
-    public required int Quantity { get; set; }
+    public int Quantity { get; private set; }
 
-    public required long Points { get; set; }
+    public long Points { get; private set; }
 
-    public required double Ratio { get; set; }
+    public double Ratio { get; private set; }
 
-    public required DateOnly DueDate { get; set; }
+    public DateOnly DueDate { get; private set; }
 
-    public DateTimeOffset? RemindAt { get; set; }
+    public DateTimeOffset? RemindAt { get; private set; }
 
-    public required List<ProbeLineValue> Lines { get; set; }
+    public List<ProbeLineValue> Lines { get; private set; } = [];
 
     // Not in the contract: a response that sent the row as it is would leak it.
-    public required string InternalNote { get; set; }
+    public string InternalNote { get; private set; } = "";
 
-    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset CreatedAt { get; private set; }
 
-    public DateTimeOffset UpdatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; private set; }
 
-    public int Version { get; set; }
+    public int Version { get; private set; }
+
+    public static ProbeItemRow Create(ProbeItemInput input)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        return new()
+        {
+            Id = Guid.CreateVersion7(),
+            Name = input.Name,
+            Note = input.Note,
+            Status = input.Status,
+            Quantity = input.Quantity,
+            Points = input.Points,
+            Ratio = input.Ratio,
+            DueDate = input.DueDate,
+            RemindAt = input.RemindAt,
+            Lines = LinesOf(input.Lines),
+            InternalNote = "probe",
+        };
+    }
+
+    public void Change(ProbeItemChange change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        Name = change.Name;
+        Note = change.Note;
+        Status = change.Status;
+        Quantity = change.Quantity;
+        Points = change.Points;
+        Ratio = change.Ratio;
+        DueDate = change.DueDate;
+        RemindAt = change.RemindAt;
+        Lines = LinesOf(change.Lines);
+    }
 
     public ProbeItem ToContract() => new()
     {
@@ -49,4 +82,7 @@ public sealed class ProbeItemRow
         CreatedAt = CreatedAt,
         UpdatedAt = UpdatedAt,
     };
+
+    private static List<ProbeLineValue> LinesOf(IEnumerable<ProbeLine> lines) =>
+        [.. lines.Select(line => new ProbeLineValue { Name = line.Name })];
 }

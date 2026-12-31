@@ -1,6 +1,6 @@
 import { readFileSync } from 'fs' // ✗ lint/style/useNodejsImportProtocol
 import { eq } from 'drizzle-orm'
-import type { Database } from '../../../infrastructure/db/client.ts'
+import { createDatabase, type Database } from '../../../infrastructure/db/client.ts' // ✗ no-restricted-imports
 import { probeItems } from '../../../infrastructure/db/schema/index.ts'
 
 type Shape = { readonly name?: string; readonly tags: readonly string[] }
@@ -33,6 +33,23 @@ export const queryInLoop = async (db: Database, ids: readonly string[]): Promise
     await db.delete(probeItems).where(eq(probeItems.id, id)) // ✗ no-await-in-loop
   }
 }
+
+export const queryPerItem = async (db: Database, ids: readonly string[]) =>
+  Promise.all(ids.map((id) => db.select().from(probeItems).where(eq(probeItems.id, id)))) // ✗ no-restricted-syntax
+
+export const hiddenError = async (db: Database) => {
+  try {
+    return await db.select().from(probeItems)
+  } catch { // ✗ no-restricted-syntax
+    return []
+  }
+}
+
+export const refusal = (stock: number): void => {
+  if (stock < 1) throw new Error('庫存不足') // ✗ no-restricted-syntax
+}
+
+export const ownConnection = createDatabase
 
 export const forgotten = (db: Database, ids: readonly string[]): void => {
   ids.forEach(async (id) => { // ✗ @typescript-eslint/no-misused-promises

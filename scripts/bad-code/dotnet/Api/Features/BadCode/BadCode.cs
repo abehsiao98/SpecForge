@@ -48,6 +48,8 @@ public sealed class BadCode(AppDbContext db)
         await Task.Delay(1, ct);
     }
 
+    public async void Forgotten() => await db.SaveChangesAsync(); // ✗ S3168
+
     public List<string> Tags { get; } = []; // ✗ CA1002
 
     public void Prints() => Console.WriteLine("x"); // ✗ RS0030
@@ -98,6 +100,30 @@ public sealed class BadCode(AppDbContext db)
         {
             throw new ArgumentNullException(nameof(value));
         }
+    }
+
+    public string Kind(int size) => size > 9 ? "big" : size > 5 ? "middle" : "small"; // ✗ S3358
+
+    public int Deep(int[] sizes, bool counts)
+    {
+        ArgumentNullException.ThrowIfNull(sizes);
+        var total = 0;
+        if (counts)
+        {
+            foreach (var size in sizes)
+            {
+                if (size > 1)
+                {
+                    total += size;
+                    while (total > 9) // ✗ S134
+                    {
+                        total -= 9;
+                    }
+                }
+            }
+        }
+
+        return total;
     }
 
     public void Locks()

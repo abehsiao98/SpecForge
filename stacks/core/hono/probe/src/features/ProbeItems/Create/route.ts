@@ -1,5 +1,6 @@
 import { randomUUIDv7 } from 'node:crypto'
 import { zCreateProbeItemBody, zCreateProbeItemResponse } from '@{{PROJECT_NAME}}/contracts/zod'
+import { assertDefined } from '@{{PROJECT_NAME}}/shared/assert'
 import { Hono } from 'hono'
 import { probeItems } from '../../../infrastructure/db/schema/index.ts'
 import { respond } from '../../../infrastructure/http/respond.ts'
@@ -18,6 +19,6 @@ export const route: RouteFactory = ({ db }) =>
         internalNote: 'probe',
       })
       .returning()
-    if (row === undefined) throw new Error('The insert returned no row')
+    assertDefined(row, 'The insert returned no row')
     return respond(c, zCreateProbeItemResponse, row, 201)
   })

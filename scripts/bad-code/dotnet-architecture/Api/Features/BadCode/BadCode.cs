@@ -1,17 +1,14 @@
 namespace {{PROJECT_NAMESPACE}}.Features.BadCode;
 
 // Builds, and breaks one architecture test with each member.
-public sealed class Mistakes
+public static class Mistakes
 {
     // ✗ BusinessCodeTests.RefusalsShouldBeAppExceptions
-    public void Refuses() => throw new InvalidOperationException("x");
+    public static void Refuses() => throw new InvalidOperationException("x");
 
     // ✗ BusinessCodeTests.CodeShouldNotUseDynamic
-    public object Untyped(dynamic value) => value.Name;
-
-    // ✗ BusinessCodeTests.AsyncMethodsShouldReturnATask
-    public async void Forgotten() => await Task.Delay(1);
+    public static object Untyped(dynamic value) => value.Name;
 
     // ✗ BusinessCodeTests.NullShouldNotPassAsAValue
-    public string Missing() => null!;
+    public static string Missing() => null!;
 }

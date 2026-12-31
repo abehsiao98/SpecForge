@@ -16,7 +16,7 @@
 | 主鍵 | **UUID v7**——`Guid.CreateVersion7()` |
 | OpenAPI Codegen | **NSwag**——DTO-only（`generateClientClasses: false`）；`NSwag.MSBuild` 接進 `dotnet build`（compile 前增量重產） |
 | CORS | **ASP.NET Core 內建** |
-| Linter | **Roslyn Analyzers** |
+| Linter | **Roslyn Analyzers + SonarAnalyzer.CSharp** |
 | Architecture Guard | **ArchUnitNET** |
 | BDD Acceptance | **xUnit + Reqnroll + WebApplicationFactory**——`Reqnroll.Tools.MsBuild.Generation` 必須安裝 |
 | Formatter | **`dotnet format`**——SDK 內建，依 `.editorconfig` 排版；不另裝工具 |
@@ -98,11 +98,11 @@ services/core/
 │   └── Properties/launchSettings.json   # `dotnet run` 以 Development 啟動
 ├── Tests/                               # 測試（Tests.csproj，引用 Api）
 │   ├── Architecture/
-│   │   ├── BusinessCodeTests.cs         # 業務程式不丟會變成 500 的例外；不用 async void、dynamic、null!
+│   │   ├── BusinessCodeTests.cs         # 業務程式不丟會變成 500 的例外；不用 dynamic、null!；沒有公開的 set、基底類別、注入 IServiceProvider
 │   │   ├── EndpointContractTests.cs     # endpoint 的 body、成功回應與參數都是契約為它寫的
 │   │   ├── SealedTests.cs               # Api 裡不是 abstract 的 class 都要 sealed
 │   │   ├── SettingsTests.cs             # Features、Domain 不讀 IConfiguration
-│   │   ├── SliceIsolationTests.cs       # ArchUnitNET：Slice 隔離守門
+│   │   ├── SliceIsolationTests.cs       # Slice 隔離、Domain 不用框架、程式只放在上面的資料夾
 │   │   └── SuppressionTests.cs          # 程式碼不得關掉警告
 │   ├── Hooks/
 │   │   ├── ContainerHooks.cs            # [BeforeTestRun]：啟動 PostgreSQL container（映像讀 compose.yaml）
@@ -146,6 +146,12 @@ public sealed class CreateItemEndpoint : IEndpointModule
 
 `ItemInput`、`Item` 是 NSwag 從契約產生的型別（`Generated/`），route 寫契約的路徑；`CreateItemCommand`、`CreateItemResult` 是 Handler 的輸入與輸出。Endpoint 負責兩邊的轉換，回傳型別寫出來，回應只用契約型別。
 
+職責怎麼分：
+
+- **Endpoint** 只讀輸入、呼叫、回應。
+- **Handler** 讀寫資料庫、排順序。只讀寫一筆、沒有規則要判斷的，不用 Handler，直接寫在 endpoint。
+- **業務規則**（要判斷或計算的）寫成不碰資料庫的程式：關於一筆資料自己的，寫成 entity 的方法；其他的寫成純函式，只有這個 Slice 用就放 Slice 的資料夾，兩個以上用才放 `Domain/`。
+
 ---
 
 ### 重要架構注意事項（地雷）
@@ -177,6 +183,8 @@ public sealed class CreateItemEndpoint : IEndpointModule
 
 - 每個 Slice 資料夾只能引用 `Domain/`、`Infrastructure/` 與 `Generated/`，**嚴禁跨 Slice 直接引用**
 - `Domain/` 與 `Infrastructure/` 不依賴任何 Slice：不然兩個 Slice 會經過共用的程式連在一起
+- `Domain/` 不用 ASP.NET Core、EF Core 與 Npgsql：要用到的值由呼叫的人傳入
+- 正式程式只放 `Features/`、`Domain/`、`Infrastructure/`：放到別的資料夾，上面的規則就檢查不到
 - `Generated/` 中的 DTO 屬合約層（唯讀），不屬於任何 Slice
 - `ArchUnitNET`（`Tests/Architecture/SliceIsolationTests.cs`）隨 `dotnet test` 驗證這些規則
 
@@ -268,20 +276,33 @@ Handler 不 `catch` 資料庫的例外：交給全域處理器。
 - body 與 path／query 的值直接寫成 handler 的參數，名稱與型別和契約一致（`Guid id`、`ProductStatus? status`、`DateTimeOffset? updatedSince`；契約沒給預設值的選填參數要能是 null），不用 `[AsParameters]`（禁掉），也不收 `HttpContext`、`HttpRequest`（自己讀就繞過檢查；設標頭、cookie 收 `HttpResponse`）。路由照契約寫 `{id}`，不加 constraint（`{id:guid}` 讓格式錯的 id 回 404，契約要 400）：`ContractParameters` 照契約檢查值、補預設值，`EndpointContractTests` 檢查參數。列表加一個 `Paging paging` 參數（就是契約的 `limit`、`offset`），查詢用 `await paging.ReadAsync(rows.OrderBy…(…), ct)`：排序最後加 id，回這一頁與總筆數。
 - 時間從注入的 `TimeProvider` 拿（`time.GetUtcNow()`）；業務上的「今天」用 `time.GetBusinessToday()`（業務時區的日期，techstack.md）。讀系統時間與本機時區的 API 被 `BannedSymbols.txt` 禁掉；時間字串只用 `ContractTime.TryParse`（只收 `Z`）：`DateTime`、`DateTimeOffset` 的 `Parse`、`TryParse`、`ParseExact`，`DateTime.TryParseExact` 與 `Convert.ToDateTime` 都被禁（剩下的 `DateTimeOffset.TryParseExact` 是 `ContractTime` 自己用的）。驗收提到時間時，用「現在時間是 "2026-01-31 09:30"」（業務時區）設定；沒設的 scenario 停在 2000-01-01 00:00 UTC。
 - 不用 `FromSqlRaw`／`ExecuteSqlRaw`／`SqlQueryRaw`（G-7，`BannedSymbols.txt` 禁掉）；查詢走 LINQ，或 `FromSql`／`ExecuteSql`／`SqlQuery` 的插值字串（自動參數化）。
-- 資料表：entity 放 `Infrastructure/Data/Entities/`，名稱以 `Row` 結尾（`ItemRow`），和契約產生的型別（`Item`）分開：endpoint 兩個都會用到。設定類別放 `Configurations/`，`builder.ToTable("…")` 寫 DBML 的表名；欄位名由 snake_case 慣例從屬性名轉換，不另寫。slice 用 `db.Set<T>()`，不改 `AppDbContext`。每個 entity 都有 `DateTimeOffset CreatedAt`、`UpdatedAt`，契約有 PUT 的再加 `int Version`：存檔時由 `RowStamps` 填，slice 不寫，所以不加 `required`。列舉直接用 C# enum，存成文字。
+- 資料表：entity 放 `Infrastructure/Data/Entities/`，名稱以 `Row` 結尾（`ItemRow`），和契約產生的型別（`Item`）分開：endpoint 兩個都會用到。設定類別放 `Configurations/`，`builder.ToTable("…")` 寫 DBML 的表名；欄位名由 snake_case 慣例從屬性名轉換，不另寫。slice 用 `db.Set<T>()`，不改 `AppDbContext`。每個 entity 都有 `DateTimeOffset CreatedAt`、`UpdatedAt`，契約有 PUT 的再加 `int Version`：存檔時由 `RowStamps` 填，slice 不寫。`private set` 的屬性不能加 `required`：建立一律經過 `Create`，每個值都在那裡給。列舉直接用 C# enum，存成文字。
 
   ```csharp
   public sealed class ItemRow
   {
       public required Guid Id { get; init; }
-      public required string Name { get; set; }    // 生命週期內會合法變動
-      public required int Quantity { get; set; }
-      public DateTimeOffset CreatedAt { get; set; }
-      public DateTimeOffset UpdatedAt { get; set; }
-      public int Version { get; set; }             // 契約有 PUT 的表才有
+      public string Name { get; private set; } = "";   // 建好後會變：只由自己的方法改
+      public int Quantity { get; private set; }
+      public DateTimeOffset CreatedAt { get; private set; }
+      public DateTimeOffset UpdatedAt { get; private set; }
+      public int Version { get; private set; }         // 契約有 PUT 的表才有
+
+      public static ItemRow Create(ItemInput input)
+      {
+          ArgumentNullException.ThrowIfNull(input);
+          return new() { Id = Guid.CreateVersion7(), Name = input.Name, Quantity = input.Quantity };
+      }
+
+      public void Change(ItemChange change)
+      {
+          ArgumentNullException.ThrowIfNull(change);
+          Name = change.Name;
+          Quantity = change.Quantity;
+      }
   }
   ```
-- 更新（PUT）：`.AsTracking()` 讀出來（找不到回 404），改屬性，`db.ExpectVersion(entity, request.Version)`，`SaveChangesAsync`；版本已經不是最新時 `AppExceptionHandler` 回 409。回應用存檔後的 entity（`Version` 已經加一）。有 `Version` 的資料，每次修改都經過 `ExpectVersion`，`Version` 不自己設：app 自己的修改（例如付款後改狀態）帶讀到的 `entity.Version`；沒呼叫就存檔，`RowStamps` 丟錯。只改到子列（DBML 裡隨父層更新、沒有 `version` 的表，例如 `cart_items`）時，一樣對父層呼叫：父層的版本照樣檢查、加一。不用 `db.Update(new …)` 把請求整筆蓋上去：請求沒帶的欄位會被寫成預設值（`CreatedAt` 是預設值時 `RowStamps` 擋下）。
+- 更新（PUT）：`.AsTracking()` 讀出來（找不到回 404），叫 entity 自己的方法改（`row.Change(request)`），`db.ExpectVersion(entity, request.Version)`，`SaveChangesAsync`；版本已經不是最新時 `AppExceptionHandler` 回 409。回應用存檔後的 entity（`Version` 已經加一）。有 `Version` 的資料，每次修改都經過 `ExpectVersion`，`Version` 不自己設：app 自己的修改（例如付款後改狀態）帶讀到的 `entity.Version`；沒呼叫就存檔，`RowStamps` 丟錯。只改到子列（DBML 裡隨父層更新、沒有 `version` 的表，例如 `cart_items`）時，一樣對父層呼叫：父層的版本照樣檢查、加一。不用 `db.Update(new …)` 把請求整筆蓋上去：請求沒帶的欄位會被寫成預設值（`CreatedAt` 是預設值時 `RowStamps` 擋下）。
 - 一次更新多筆用 `ExecuteStampedUpdateAsync(time, set => set.SetProperty(…), ct)`（`RowWrites`），它會一併更新 `updated_at` 與 `version`；`ExecuteUpdate`／`ExecuteUpdateAsync` 被 `BannedSymbols.txt` 禁掉。
 - 外鍵預設不連帶刪除：刪除還被引用的資料回 409。DBML 的關聯寫明連帶刪除時，在設定類別寫 `OnDelete(DeleteBehavior.Cascade)`。
 - 唯一性不先查再新增，也不 `catch` 資料庫的例外：衝突由 `AppExceptionHandler` 回 409。要指出欄位時（例如「email 已被使用」），在 entity 的 configuration 寫明索引對應的請求欄位（契約的欄位名）：`builder.HasIndex(u => u.Email).IsUnique().ReportsConflictOn("email");`（`Infrastructure.ErrorHandling`）。

@@ -76,7 +76,9 @@ apps/web/
 
 - **`'use client'` 只放在需要互動的最小元件**：頁面和版面維持 Server Component，要傳給瀏覽器的 JavaScript 才少。
 - 換一筆資料就要重設的元件，給它不同的 `key`，不用 effect 清狀態。
-- 頁面和元件用 `useEffect` 由 lint 擋。真的要接 React 以外的東西（例如瀏覽器的 API），在 `hooks/` 寫一個 hook。
+- 頁面和元件用 `useEffect` 由 lint 擋。真的要接 React 以外的東西（例如瀏覽器的 API），在 `hooks/` 寫一個 hook；在裡面取資料一樣由 lint 擋。
+- 程式只放 `app/`、`components/`、`hooks/`、`lib/`、`store/`（lint 擋）。`components/ui/` 不引用功能元件，`hooks/` 不引用元件。
+- 元件只負責顯示與操作。要算的寫成 `lib/` 的純函式；業務規則由 core 判斷。
 
 ---
 

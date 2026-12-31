@@ -32,6 +32,11 @@ dotnet_diagnostic.SYSLIB1045.severity = warning
 # 字串字面值不做 localization
 dotnet_diagnostic.CA1303.severity = none
 
+# SonarAnalyzer 預設開的規則都擋，再加巢狀最多 3 層。只關掉用數字限制複雜度和參數個數的
+dotnet_diagnostic.S134.severity = warning
+dotnet_diagnostic.S3776.severity = none
+dotnet_diagnostic.S107.severity = none
+
 dotnet_style_readonly_field = true:warning
 
 # 命名規則裡寫的 severity 在 build 時不算數，要靠這行才會擋

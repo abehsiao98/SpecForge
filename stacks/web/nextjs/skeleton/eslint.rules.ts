@@ -1,6 +1,8 @@
-import sharedConfig, { defaultExportBan, mutableTypeBans, syntaxBans } from '@{{PROJECT_NAME}}/eslint-config'
+import * as shared from '@{{PROJECT_NAME}}/eslint-config'
 import boundaries from 'eslint-plugin-boundaries'
 import reactHooks from 'eslint-plugin-react-hooks'
+
+const { defaultExportBan, mutableTypeBans, syntaxBans } = shared
 
 const NO_FETCH = 'Call the backend through lib/api.ts, not fetch (security.md G-1).'
 const OWN_REQUEST = 'Call the backend through lib/api.ts (security.md G-1).'
@@ -54,6 +56,14 @@ const clockBans = [
   },
 ]
 
+const fetchInEffectBan = {
+  selector: 'CallExpression[callee.name=/^use(Layout|Insertion)?Effect$/] AwaitExpression',
+  message: 'Data comes from useQuery (lib/api.ts), not from an effect.',
+}
+
+const FOLDER_MESSAGE =
+  'Put it in app/, components/, hooks/, lib/ or store/: the rules are set by folder.'
+
 // Written by shadcn.
 const GENERATED_UI = ['components/ui/**', 'hooks/use-mobile.ts']
 
@@ -61,7 +71,7 @@ const EFFECT_MESSAGE =
   'Data comes from useQuery, a computed value is computed while rendering, and what a click does goes in its handler.'
 
 export default [
-  ...sharedConfig,
+  ...shared.default,
   // The fixtures of Playwright take a function called use, which is no hook.
   { ...reactHooks.configs.flat.recommended, ignores: ['e2e/**'] },
   {
@@ -113,16 +123,24 @@ export default [
     rules: { 'no-restricted-syntax': ['error', ...webBans] },
   },
   {
-    files: ['lib/**/*.ts'],
+    files: ['lib/**/*.{ts,tsx}'],
     rules: { 'no-restricted-syntax': ['error', ...webBans, defaultExportBan] },
   },
   {
-    files: ['app/**/*.tsx'],
+    files: ['app/**/*.{ts,tsx}'],
     rules: { 'no-restricted-syntax': ['error', ...webBans, ...clockBans] },
   },
   {
-    files: ['components/**/*.tsx', 'hooks/**/*.ts', 'store/**/*.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...webBans, ...clockBans, defaultExportBan] },
+    files: ['{components,hooks,store}/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...webBans,
+        ...clockBans,
+        fetchInEffectBan,
+        defaultExportBan,
+      ],
+    },
   },
   {
     files: ['app/**/route.ts', 'app/**/route.tsx'],
@@ -134,8 +152,8 @@ export default [
     },
   },
   {
-    files: ['app/**/*.tsx', 'components/**/*.tsx'],
-    ignores: GENERATED_UI,
+    files: ['**/*.{ts,tsx}'],
+    ignores: [...GENERATED_UI, 'hooks/**', 'e2e/**'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -162,11 +180,27 @@ export default [
     },
   },
   {
+    files: ['**/*.{ts,tsx}'],
+    ignores: [
+      '{app,components,hooks,lib,store,e2e}/**',
+      '{next,playwright}.config.ts',
+      'eslint.rules.ts',
+      'instrumentation.ts',
+      'next-env.d.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': ['error', { selector: 'Program', message: FOLDER_MESSAGE }],
+    },
+  },
+  {
     plugins: { boundaries },
     settings: {
       'boundaries/elements': [
         { type: 'app', pattern: 'app', partialMatch: false },
+        // Order matters: the first match claims the file.
+        { type: 'ui', pattern: 'components/ui', partialMatch: false },
         { type: 'components', pattern: 'components', partialMatch: false },
+        { type: 'hooks', pattern: 'hooks', partialMatch: false },
         { type: 'lib', pattern: 'lib', partialMatch: false },
         { type: 'store', pattern: 'store', partialMatch: false },
       ],
@@ -188,7 +222,9 @@ export default [
               from: { element: { type: 'app' } },
               allow: {
                 to: [
+                  { element: { type: 'ui' } },
                   { element: { type: 'components' } },
+                  { element: { type: 'hooks' } },
                   { element: { type: 'lib' } },
                   { element: { type: 'store' } },
                 ],
@@ -196,6 +232,21 @@ export default [
             },
             {
               from: { element: { type: 'components' } },
+              allow: {
+                to: [
+                  { element: { type: 'ui' } },
+                  { element: { type: 'hooks' } },
+                  { element: { type: 'lib' } },
+                  { element: { type: 'store' } },
+                ],
+              },
+            },
+            {
+              from: { element: { type: 'ui' } },
+              allow: { to: [{ element: { type: 'hooks' } }, { element: { type: 'lib' } }] },
+            },
+            {
+              from: { element: { type: 'hooks' } },
               allow: { to: [{ element: { type: 'lib' } }, { element: { type: 'store' } }] },
             },
             {

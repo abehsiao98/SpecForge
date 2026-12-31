@@ -1,5 +1,7 @@
-import sharedConfig, { defaultExportBan, mutableTypeBans, syntaxBans } from '@{{PROJECT_NAME}}/eslint-config'
+import * as shared from '@{{PROJECT_NAME}}/eslint-config'
 import boundaries from 'eslint-plugin-boundaries'
+
+const { defaultExportBan, mutableTypeBans, syntaxBans } = shared
 
 // A later block replaces a rule's option list, so each list below repeats the earlier bans.
 const productBans = [...syntaxBans, ...mutableTypeBans, defaultExportBan]
@@ -122,8 +124,52 @@ const zodImportBan = {
     "Take schemas from the contract package's /zod export: a schema written here is not the contract.",
 }
 
+const refusalBans = [
+  {
+    selector: 'ThrowStatement > NewExpression[callee.name="Error"]',
+    message:
+      'The user would get a 500: return err(conflict(...)). For a value that must be there, use assertDefined().',
+  },
+  {
+    selector: 'CatchClause',
+    message:
+      "It hides the error from onError, which logs it: let it through, or map a third party's with tryCatchAsync().",
+  },
+]
+
+const queryPerItemBan = {
+  selector:
+    'CallExpression[callee.object.name="Promise"] > CallExpression.arguments[callee.property.name="map"]',
+  message: 'One query for the many (inArray, values([...])), not one per item.',
+}
+
+const ownConnectionBans = [
+  {
+    regex: '^(pg|drizzle-orm/node-postgres)(/|$)',
+    message: 'Take db from deps: the app makes the one connection pool.',
+  },
+  {
+    regex: '/(app|config|server)\\.ts$',
+    message: 'A slice takes what it needs from deps.',
+  },
+  {
+    regex: '/db/client\\.ts$',
+    importNames: ['createDatabase'],
+    message: 'Take db from deps: the app makes the one connection pool.',
+  },
+]
+
+const frameworkBan = {
+  regex: '^(?!\\.{1,2}/|@{{PROJECT_NAME}}/|node:crypto$)',
+  message:
+    'A business rule outlives the web framework and the database: take what it needs as values.',
+}
+
+const FOLDER_MESSAGE =
+  'Put it in src/features/, src/domain/ or src/infrastructure/: the rules are set by folder.'
+
 export default [
-  ...sharedConfig,
+  ...shared.default,
   {
     ignores: ['drizzle/**'],
   },
@@ -162,8 +208,10 @@ export default [
         rawSqlExecuteBan,
         ...transactionBans,
         ...clockSyntaxBans,
+        ...refusalBans,
       ],
       'no-restricted-properties': ['error', sqlRawBan, envBan, ...clockPropertyBans],
+      'no-restricted-imports': ['error', { patterns: [frameworkBan] }],
     },
   },
   {
@@ -179,12 +227,32 @@ export default [
         putBodyBan,
         sliceHookBan,
         ...clockSyntaxBans,
+        ...refusalBans,
+        queryPerItemBan,
       ],
       'no-restricted-properties': ['error', sqlRawBan, envBan, ...clockPropertyBans],
       'no-restricted-imports': [
         'error',
-        { paths: [...envImportBans, pgEnumBan], patterns: [zodImportBan] },
+        {
+          paths: [...envImportBans, pgEnumBan],
+          patterns: [zodImportBan, ...ownConnectionBans],
+        },
       ],
+    },
+  },
+  {
+    files: ['**/*.ts'],
+    ignores: [
+      'src/features/**',
+      'src/domain/**',
+      'src/infrastructure/**',
+      'src/{app,config,server}.ts',
+      'tests/**',
+      'drizzle.config.ts',
+      'eslint.rules.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': ['error', { selector: 'Program', message: FOLDER_MESSAGE }],
     },
   },
   {

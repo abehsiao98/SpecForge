@@ -16,15 +16,7 @@ public sealed class UpdateProbeItemEndpoint : IEndpointModule
     {
         var row = await db.Set<ProbeItemRow>().AsTracking().FirstOrDefaultAsync(row => row.Id == id, ct)
             ?? throw new NotFoundException("找不到這個探測項目。");
-        row.Name = request.Name;
-        row.Note = request.Note;
-        row.Status = request.Status;
-        row.Quantity = request.Quantity;
-        row.Points = request.Points;
-        row.Ratio = request.Ratio;
-        row.DueDate = request.DueDate;
-        row.RemindAt = request.RemindAt;
-        row.Lines = [.. request.Lines.Select(line => new ProbeLineValue { Name = line.Name })];
+        row.Change(request);
         db.ExpectVersion(row, request.Version);
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(row.ToContract());

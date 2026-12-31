@@ -12,20 +12,7 @@ public sealed class CreateProbeItemEndpoint : IEndpointModule
 
     private static async Task<Created<ProbeItem>> Handle(ProbeItemInput request, AppDbContext db, CancellationToken ct)
     {
-        var row = new ProbeItemRow
-        {
-            Id = Guid.CreateVersion7(),
-            Name = request.Name,
-            Note = request.Note,
-            Status = request.Status,
-            Quantity = request.Quantity,
-            Points = request.Points,
-            Ratio = request.Ratio,
-            DueDate = request.DueDate,
-            RemindAt = request.RemindAt,
-            Lines = [.. request.Lines.Select(line => new ProbeLineValue { Name = line.Name })],
-            InternalNote = "probe",
-        };
+        var row = ProbeItemRow.Create(request);
         db.Add(row);
         await db.SaveChangesAsync(ct);
         return TypedResults.Created($"/probe-items/{row.Id}", row.ToContract());

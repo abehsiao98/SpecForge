@@ -34,13 +34,34 @@ public sealed partial class BusinessCodeTests
             .Because("the compiler checks nothing on a dynamic value")
             .Check(Architecture);
 
+    // Its own methods change a value, so each change passes the rules they check.
     [Fact]
-    public void AsyncMethodsShouldReturnATask() =>
-        Assert.Empty(typeof(Program).Assembly.GetTypes()
-            .SelectMany(type => type.GetMethods(
-                BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
-            .Where(method => method.ReturnType == typeof(void) && method.IsDefined(typeof(AsyncStateMachineAttribute)))
-            .Select(method => $"{method.DeclaringType}.{method.Name}"));
+    public void SettersShouldBePrivate() =>
+        Assert.Empty(BusinessTypes("Features", "Domain", "Infrastructure.Data.Entities")
+            .SelectMany(type => type.GetProperties(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            .Where(property => property.GetSetMethod() is { } setter
+                && !setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit)))
+            .Select(property => $"{property.DeclaringType}.{property.Name}"));
+
+    // An exception is a class to extend by design.
+    [Fact]
+    public void CodeShouldNotBeSharedByInheritance() =>
+        Assert.Empty(BusinessTypes("Features", "Domain", "Infrastructure.Data.Entities")
+            .Where(type => type is { IsClass: true, IsAbstract: true, IsSealed: false } && !type.IsAssignableTo(typeof(Exception)))
+            .Select(type => type.FullName));
+
+    // A constructor that takes the provider hides what the class needs.
+    [Fact]
+    public void DependenciesShouldBeNamedInTheConstructor() =>
+        Assert.Empty(BusinessTypes("Features", "Domain")
+            .Where(type => type.GetConstructors().Any(constructor =>
+                constructor.GetParameters().Any(parameter => parameter.ParameterType == typeof(IServiceProvider))))
+            .Select(type => type.FullName));
+
+    private static IEnumerable<System.Type> BusinessTypes(params string[] folders) =>
+        typeof(Program).Assembly.GetTypes().Where(type => folders.Any(folder =>
+            type.Namespace == $"{{PROJECT_NAMESPACE}}.{folder}"
+            || type.Namespace?.StartsWith($"{{PROJECT_NAMESPACE}}.{folder}.", StringComparison.Ordinal) == true));
 
     // An entity's navigation property is the one place EF Core fills in after the constructor.
     [Fact]

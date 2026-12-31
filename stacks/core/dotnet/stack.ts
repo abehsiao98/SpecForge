@@ -134,8 +134,8 @@ export default {
     ],
     tests: [
       '| 後端 BDD techstack | `Reqnroll` + `xUnit` + `WebApplicationFactory` + `Testcontainers.PostgreSql` + `FakeTimeProvider` | 後端 E2E：跑 `specs/truth/features/core/` Gherkin，in-process 打 API 並驗 DB 權威狀態；時間由「現在時間是…」設定 |',
-      '| 架構守門（後端） | `ArchUnitNET` | VSA 切片隔離；業務程式不讀設定 |',
-      '| Lint / Format（後端） | Roslyn analyzers（含 `BannedApiAnalyzers`）+ `dotnet format`（SDK 內建） | 程式碼規則與排版；禁用的 API 列在 `Api/BannedSymbols.txt` |',
+      '| 架構守門（後端） | `ArchUnitNET` | VSA 切片隔離；`Domain` 不用框架；業務程式不讀設定 |',
+      '| Lint / Format（後端） | Roslyn analyzers（含 `BannedApiAnalyzers`、`SonarAnalyzer.CSharp`）+ `dotnet format`（SDK 內建） | 程式碼規則與排版；禁用的 API 列在 `Api/BannedSymbols.txt` |',
     ],
     toolchain: [
       '| 契約 codegen（後端） | `NSwag` | 由 `specs/truth/contracts/openapi.yaml` 生成 .NET DTO |',

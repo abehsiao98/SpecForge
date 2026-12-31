@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using ArchUnitNET.Loader;
 using ArchUnitNET.xUnit;
 using Xunit;
@@ -29,6 +30,31 @@ public sealed class SliceIsolationTests
             .Should().NotDependOnAny(Types().That().ResideInNamespaceOrBelow("{{PROJECT_NAMESPACE}}.Infrastructure"))
             .Because("Domain layer must not reference infrastructure concerns")
             .Check(Architecture);
+    }
+
+    [Fact]
+    public void DomainShouldNotKnowTheFrameworks()
+    {
+        Types().That().ResideInNamespaceOrBelow("{{PROJECT_NAMESPACE}}.Domain")
+            .Should().NotDependOnAny(Types(true).That().HaveFullNameMatching(@"^(Microsoft\.(AspNetCore|EntityFrameworkCore|Extensions)|Npgsql)\."))
+            .Because("a business rule outlives the web framework and the database: take what it needs as values")
+            .Check(Architecture);
+    }
+
+    // The rules above, and Features' own, look by namespace: code anywhere else would pass them all.
+    [Fact]
+    public void CodeShouldLiveInTheTemplatesFolders()
+    {
+        const string Root = "{{PROJECT_NAMESPACE}}";
+        string[] folders = [$"{Root}.Features", $"{Root}.Domain", $"{Root}.Infrastructure", $"{Root}.Generated"];
+        Assert.Empty(typeof(Program).Assembly.GetTypes()
+            .Where(type => type != typeof(Program)
+                && !type.IsNested
+                && !type.Name.StartsWith('<')
+                && !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false)
+                && (type.Namespace is null || type.Namespace == Root || type.Namespace.StartsWith($"{Root}.", StringComparison.Ordinal))
+                && !folders.Any(folder => type.Namespace == folder || type.Namespace?.StartsWith($"{folder}.", StringComparison.Ordinal) == true))
+            .Select(type => type.FullName));
     }
 
     [Fact]

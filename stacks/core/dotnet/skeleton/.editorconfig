@@ -29,6 +29,12 @@ dotnet_diagnostic.CA1812.severity = none
 [Api/Infrastructure/Data/Entities/**.cs]
 dotnet_diagnostic.CA1002.severity = none
 dotnet_diagnostic.CA2227.severity = none
+# 沒人用的 private set：由 EF Core 填，它看不到
+dotnet_diagnostic.S1144.severity = none
+
+# SystemClock 只給 Program.cs 用，和它一樣沒有 namespace
+[Api/Program.cs]
+dotnet_diagnostic.S3903.severity = none
 
 # just migration 產生的 EF Core migration：和其他產生的程式一樣，分析器不檢查
 [Api/Infrastructure/Data/Migrations/**.cs]
