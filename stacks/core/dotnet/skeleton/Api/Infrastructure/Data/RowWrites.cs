@@ -4,12 +4,11 @@ using Microsoft.EntityFrameworkCore.Query;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Data;
 
-public static class RowWrites
+internal static class RowWrites
 {
     public static void ExpectVersion<TEntity>(this DbContext db, TEntity entity, int version)
         where TEntity : class
     {
-        ArgumentNullException.ThrowIfNull(db);
         var entry = db.Entry(entity);
         if (entry.State == EntityState.Detached)
         {
@@ -37,8 +36,6 @@ public static class RowWrites
         CancellationToken cancellationToken)
         where TEntity : class
     {
-        ArgumentNullException.ThrowIfNull(time);
-        ArgumentNullException.ThrowIfNull(setters);
         var now = time.GetUtcNow();
         var versioned = typeof(TEntity).GetProperty(RowStamps.Version) is not null;
         return rows.Where(condition).ExecuteUpdateAsync(

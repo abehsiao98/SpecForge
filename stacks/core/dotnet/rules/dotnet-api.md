@@ -125,7 +125,7 @@ services/core/
 每個 Slice 的 endpoint 實作 `IEndpointModule` 介面：`AddServices` 註冊這個 slice 的 Handler 與依賴，`MapEndpoints` 掛 route；`Program.cs` 透過 `AddEndpointModules()` 與 `MapEndpointModules()` 掃描 assembly 自動發現所有實作——**新增 feature 時只需加檔案，不需修改 Program.cs**（它是受保護的資安骨架）。每個 endpoint class 只負責一個 action（一個 HTTP method + 一個 route）。
 
 ```csharp
-public sealed class CreateItemEndpoint : IEndpointModule
+internal sealed class CreateItemEndpoint : IEndpointModule
 {
     public void AddServices(IServiceCollection services) =>
         services.AddScoped<CreateItemHandler>();
@@ -136,14 +136,13 @@ public sealed class CreateItemEndpoint : IEndpointModule
     private static async Task<Created<Item>> Handle(
         ItemInput request, CreateItemHandler handler, CancellationToken ct)
     {
-        CreateItemResult result = await handler.HandleAsync(new CreateItemCommand(request.Name, request.Quantity), ct);
-        var item = new Item { Id = result.Id, Name = result.Name, Quantity = result.Quantity };
+        var item = await handler.HandleAsync(request, ct);
         return TypedResults.Created($"/items/{item.Id}", item);
     }
 }
 ```
 
-`ItemInput`、`Item` 是 NSwag 從契約產生的型別（`Generated/`），route 寫契約的路徑；`CreateItemCommand`、`CreateItemResult` 是 Handler 的輸入與輸出。Endpoint 負責兩邊的轉換，回傳型別寫出來，回應只用契約型別。
+`ItemInput`、`Item` 是 NSwag 從契約產生的型別（`Generated/`），route 寫契約的路徑；Handler 直接收、直接回契約型別，不另寫一組欄位相同的 Command 和 Result。回傳型別寫出來，回應只用契約型別。
 
 職責怎麼分：
 
@@ -183,10 +182,10 @@ public sealed class CreateItemEndpoint : IEndpointModule
 ### 例外階層
 
 ```csharp
-public abstract class AppException(string message) : Exception(message);
-public sealed class NotFoundException(string message) : AppException(message);
-public sealed class ConflictException(string message) : AppException(message);
-public sealed class AppValidationException(IReadOnlyDictionary<string, string[]> errors)
+internal abstract class AppException(string message) : Exception(message);
+internal sealed class NotFoundException(string message) : AppException(message);
+internal sealed class ConflictException(string message) : AppException(message);
+internal sealed class AppValidationException(IReadOnlyDictionary<string, string[]> errors)
     : AppException("One or more validation errors occurred.")
 {
     public IReadOnlyDictionary<string, string[]> Errors { get; } = errors;
@@ -261,7 +260,7 @@ public sealed class AppValidationException(IReadOnlyDictionary<string, string[]>
 - 資料表：entity 放 `Infrastructure/Data/Entities/`，名稱以 `Row` 結尾（`ItemRow`），和契約產生的型別（`Item`）分開：endpoint 兩個都會用到。設定類別放 `Configurations/`，`builder.ToTable("…")` 寫 DBML 的表名；欄位名由 snake_case 慣例從屬性名轉換，不另寫。slice 用 `db.Set<T>()`，不改 `AppDbContext`。每個 entity 都有 `DateTimeOffset CreatedAt`、`UpdatedAt`，契約有 PUT 的再加 `int Version`：存檔時由 `RowStamps` 填，slice 不寫。建立一律經過 `Create`，每個值都在那裡給。列舉直接用 C# enum，存成文字。
 
   ```csharp
-  public sealed class ItemRow
+  internal sealed class ItemRow
   {
       public required Guid Id { get; init; }
       public string Name { get; private set; } = "";
@@ -270,15 +269,11 @@ public sealed class AppValidationException(IReadOnlyDictionary<string, string[]>
       public DateTimeOffset UpdatedAt { get; private set; }
       public int Version { get; private set; }         // 契約有 PUT 的表才有
 
-      public static ItemRow Create(ItemInput input)
-      {
-          ArgumentNullException.ThrowIfNull(input);
-          return new() { Id = Guid.CreateVersion7(), Name = input.Name, Quantity = input.Quantity };
-      }
+      public static ItemRow Create(ItemInput input) =>
+          new() { Id = Guid.CreateVersion7(), Name = input.Name, Quantity = input.Quantity };
 
       public void Change(ItemChange change)
       {
-          ArgumentNullException.ThrowIfNull(change);
           Name = change.Name;
           Quantity = change.Quantity;
       }

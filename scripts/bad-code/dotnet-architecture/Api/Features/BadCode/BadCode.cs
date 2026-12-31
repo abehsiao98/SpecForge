@@ -1,7 +1,7 @@
 namespace {{PROJECT_NAMESPACE}}.Features.BadCode;
 
 // Builds, and breaks one architecture test with each member.
-public static class Mistakes
+internal static class Mistakes
 {
     // ✗ BusinessCodeTests.RefusalsShouldBeAppExceptions
     public static void Refuses() => throw new InvalidOperationException("x");

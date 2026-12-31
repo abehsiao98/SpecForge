@@ -83,6 +83,15 @@ const webBans = [
     message: 'It runs whatever script the text holds: render the text with JSX.',
   },
   {
+    selector:
+      'JSXExpressionContainer > LogicalExpression[operator="&&"] > MemberExpression.left[property.name="length"]',
+    message: 'An empty list shows a 0 on the page: compare it, items.length > 0 && ...',
+  },
+  {
+    selector: 'JSXAttribute[name.name="style"] Property > Literal.value',
+    message: 'Use a class: style is for a value computed while rendering.',
+  },
+  {
     selector: 'JSXAttribute[name.name="srcDoc"]',
     message: 'It runs whatever script the text holds: render the text with JSX.',
   },

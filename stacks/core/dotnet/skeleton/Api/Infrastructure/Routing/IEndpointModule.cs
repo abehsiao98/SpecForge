@@ -1,6 +1,6 @@
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Routing;
 
-public interface IEndpointModule
+internal interface IEndpointModule
 {
     void AddServices(IServiceCollection services)
     {

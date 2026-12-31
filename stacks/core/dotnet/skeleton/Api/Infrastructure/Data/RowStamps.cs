@@ -4,13 +4,13 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Data;
 
-public sealed class RowStamps(TimeProvider time) : SaveChangesInterceptor
+internal sealed class RowStamps(TimeProvider time) : SaveChangesInterceptor
 {
-    public const string CreatedAt = "CreatedAt";
-
     public const string UpdatedAt = "UpdatedAt";
 
     public const string Version = "Version";
+
+    private const string CreatedAt = "CreatedAt";
 
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
     {
@@ -31,7 +31,6 @@ public sealed class RowStamps(TimeProvider time) : SaveChangesInterceptor
 
     private void Stamp(DbContextEventData eventData)
     {
-        ArgumentNullException.ThrowIfNull(eventData);
         var now = time.GetUtcNow();
         foreach (var entry in eventData.Context?.ChangeTracker.Entries() ?? [])
         {

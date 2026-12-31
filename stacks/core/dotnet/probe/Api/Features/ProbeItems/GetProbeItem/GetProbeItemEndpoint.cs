@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace {{PROJECT_NAMESPACE}}.Features.ProbeItems.GetProbeItem;
 
-public sealed class GetProbeItemEndpoint : IEndpointModule
+internal sealed class GetProbeItemEndpoint : IEndpointModule
 {
     public void MapEndpoints(IEndpointRouteBuilder app) => app.MapGet("/probe-items/{id}", Handle);
 

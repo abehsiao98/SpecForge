@@ -6,7 +6,7 @@ namespace {{PROJECT_NAMESPACE}}.Infrastructure.Http;
 
 // A time is UTC ending in Z, as the contract says: without a zone it would be read in the server's zone,
 // and Npgsql refuses an offset only when saving (500).
-public static class ContractTime
+internal static class ContractTime
 {
     private const string Read = "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF'Z'";
 
@@ -19,16 +19,13 @@ public static class ContractTime
     public static string Format(DateTimeOffset time) => time.ToUniversalTime().ToString(Written, CultureInfo.InvariantCulture);
 }
 
-public sealed class ContractTimeConverter : JsonConverter<DateTimeOffset>
+internal sealed class ContractTimeConverter : JsonConverter<DateTimeOffset>
 {
     public override DateTimeOffset Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
         reader.TokenType == JsonTokenType.String && ContractTime.TryParse(reader.GetString(), out var time)
             ? time
             : throw new JsonException();
 
-    public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
+    public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>
         writer.WriteStringValue(ContractTime.Format(value));
-    }
 }

@@ -1,3 +1,4 @@
+import { defineConfig } from 'eslint/config'
 import tseslint from 'typescript-eslint'
 
 // Where an error stops: caught, nobody sees it fail.
@@ -20,6 +21,11 @@ export const syntaxBans = [
   {
     selector: 'CallExpression[callee.property.name="then"]',
     message: 'Use async and await.',
+  },
+  {
+    selector:
+      'ExpressionStatement > AwaitExpression > CallExpression[callee.object.name="Promise"][callee.property.name="allSettled"]',
+    message: 'Nobody sees what failed: use Promise.all(), or read the results.',
   },
   {
     selector: 'MemberExpression[object.name="Math"][property.name="random"]',
@@ -87,7 +93,7 @@ export const defaultExportBan = {
   message: 'Use a named export.',
 }
 
-export default tseslint.config(
+export default defineConfig(
   {
     // The rules are set on .ts and .tsx: any other kind of file would pass unchecked.
     files: ['**/*.{js,cjs,mjs,jsx,mts,cts}'],

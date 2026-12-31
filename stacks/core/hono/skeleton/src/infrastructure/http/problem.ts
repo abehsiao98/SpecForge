@@ -7,7 +7,7 @@ import { traceIdOf } from './trace.ts'
 
 type ProblemMeta = { readonly type: string; readonly title: string }
 
-export const PROBLEM_META: Readonly<Record<number, ProblemMeta>> = {
+const PROBLEM_META: Readonly<Record<number, ProblemMeta>> = {
   400: { type: 'https://tools.ietf.org/html/rfc9110#section-15.5.1', title: 'Bad Request' },
   401: { type: 'https://tools.ietf.org/html/rfc9110#section-15.5.2', title: 'Unauthorized' },
   403: { type: 'https://tools.ietf.org/html/rfc9110#section-15.5.4', title: 'Forbidden' },
@@ -77,7 +77,7 @@ const MODIFIED = '資料已被其他人修改，請重新整理後再試。'
 const detailFor = (status: number): string =>
   DETAILS[status] ?? (status < 500 ? OTHER_CLIENT_ERROR : SERVER_ERROR)
 
-export type ProblemExtras = {
+type ProblemExtras = {
   readonly title?: string
   readonly detail?: string
   readonly errors?: Readonly<Record<string, readonly string[]>>

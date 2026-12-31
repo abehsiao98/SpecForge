@@ -191,3 +191,19 @@ export const updatesAll = async (db: Database, other: typeof probeItems) =>
 export const executes = async (db: Database, id: string) => db.select().from(probeItems).where(eq(probeItems.id, id)).execute() // ✓
 export const logsEmail = (email: string): void => log('info', { email }) // ✗ no-restricted-syntax
 export const logsHeader = (authorization: string): void => log('info', { authorization }) // ✗ no-restricted-syntax
+export class Prices { // ✗ no-restricted-syntax
+  rounded(price: number): number {
+    return Math.ceil(price)
+  }
+}
+export const dropsFailures = async (jobs: readonly Promise<void>[]): Promise<void> => {
+  await Promise.allSettled(jobs) // ✗ no-restricted-syntax
+}
+export const readsFailures = async (jobs: readonly Promise<void>[]) => {
+  const results = await Promise.allSettled(jobs) // ✓
+  return results.filter((result) => result.status === 'rejected').length
+}
+export const shadows = (total: number, sizes: readonly number[]) =>
+  sizes.map((total) => total + 1).length + total // ✗ lint/suspicious/noShadow
+export const spreads = (sizes: readonly string[]) =>
+  sizes.reduce<Readonly<Record<string, number>>>((all, size) => ({ ...all, [size]: 1 }), {}) // ✗ lint/performance/noAccumulatingSpread

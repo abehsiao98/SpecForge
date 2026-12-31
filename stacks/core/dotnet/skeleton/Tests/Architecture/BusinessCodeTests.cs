@@ -57,27 +57,40 @@ public sealed partial class BusinessCodeTests
                 && !setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit)))
             .Select(property => $"{property.DeclaringType}.{property.Name}"));
 
-    // An interface, or a base class of the framework, asks for its members to be public.
+    // A lambda or an async method runs in a class nested in its own.
     [Fact]
     public void MethodsOnlyTheirOwnClassCallsShouldBePrivate()
     {
         var calledFromOutside = Architecture.Types
             .SelectMany(type => type.Members)
             .SelectMany(member => member.GetMethodCallDependencies()
-                .Where(call => member.DeclaringType.FullName != call.TargetMember.DeclaringType.FullName)
+                .Where(call => OutermostOf(member) != OutermostOf(call.TargetMember))
                 .Select(call => call.TargetMember.FullName))
             .ToHashSet(StringComparer.Ordinal);
-        var business = BusinessTypes("Features", "Domain", "Infrastructure.Data.Entities")
-            .Where(type => type is { IsClass: true } && type.GetInterfaces().Length == 0 && type.BaseType == typeof(object))
-            .Select(type => type.FullName)
+        var chosen = BusinessTypes("Features", "Domain", "Infrastructure.Data.Entities")
+            .Where(type => type is { IsInterface: false, IsNested: false })
+            .SelectMany(MethodsOfItsOwn)
             .ToHashSet(StringComparer.Ordinal);
-        Assert.Empty(Architecture.Classes
-            .Where(type => business.Contains(type.FullName))
+        Assert.Empty(Architecture.Types
             .SelectMany(type => type.Members.OfType<MethodMember>())
-            .Where(method => method.Visibility == Visibility.Public
-                && method.MethodForm == MethodForm.Normal
+            .Where(method => method.Visibility != Visibility.Private
+                && chosen.Contains($"{method.DeclaringType.FullName}.{method.Name.Split('(')[0]}")
                 && !calledFromOutside.Contains(method.FullName))
             .Select(method => method.FullName));
+    }
+
+    private static string OutermostOf(IMember member) => member.DeclaringType.FullName.Split('+', '/')[0];
+
+    // Not those an interface or a base class asks for, nor those the compiler writes for a record.
+    private static IEnumerable<string> MethodsOfItsOwn(System.Type type)
+    {
+        var asked = type.GetInterfaces().SelectMany(contract => type.GetInterfaceMap(contract).TargetMethods).ToHashSet();
+        return type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Where(method => !method.IsSpecialName
+                && method.GetBaseDefinition() == method
+                && !asked.Contains(method)
+                && !method.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
+            .Select(method => $"{type.FullName}.{method.Name}");
     }
 
     // An exception is a class to extend by design.

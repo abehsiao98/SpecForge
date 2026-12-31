@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Settings;
 
-public sealed class AppSettings : IValidatableObject
+internal sealed class AppSettings : IValidatableObject
 {
     // A project constant, not a setting: the web's is the same one.
     public const string BusinessTimeZone = "{{BUSINESS_TIME_ZONE}}";

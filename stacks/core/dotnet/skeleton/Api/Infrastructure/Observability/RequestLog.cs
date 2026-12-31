@@ -3,11 +3,10 @@ using System.Diagnostics;
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Observability;
 
 // One JSON line per request, never with the query string, the body or credentials (security.md §6).
-public sealed partial class RequestLog(RequestDelegate next, ILogger<RequestLog> logger)
+internal sealed partial class RequestLog(RequestDelegate next, ILogger<RequestLog> logger)
 {
     public async Task InvokeAsync(HttpContext context)
     {
-        ArgumentNullException.ThrowIfNull(context);
         context.TraceIdentifier = (Activity.Current?.TraceId ?? ActivityTraceId.CreateRandom()).ToHexString();
         context.Response.OnStarting(() =>
         {

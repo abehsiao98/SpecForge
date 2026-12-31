@@ -13,9 +13,13 @@ dotnet_diagnostic.CA2007.severity = none
 
 # Api 開了全部的分析器（Api.csproj 的 AnalysisLevel），只關掉給函式庫用的，和這裡不合用的
 [Api/**.cs]
-# 型別要 internal；例外要有每一種建構子
-dotnet_diagnostic.CA1515.severity = none
+# 例外要 public、要有每一種建構子
+dotnet_diagnostic.S3871.severity = none
 dotnet_diagnostic.CA1032.severity = none
+# 這幾條預設只看 public 的型別，這裡的型別都是 internal：公開的欄位、List 和陣列
+dotnet_code_quality.CA1051.api_surface = all
+dotnet_code_quality.CA1002.api_surface = all
+dotnet_code_quality.CA1819.api_surface = all
 # 網址要用 Uri：契約和資料表都是字串
 dotnet_diagnostic.CA1054.severity = none
 dotnet_diagnostic.CA1055.severity = none
@@ -25,10 +29,9 @@ dotnet_diagnostic.CA1308.severity = none
 # 沒人建立的 internal 類別：由依賴注入建立的它看不到
 dotnet_diagnostic.CA1812.severity = none
 
-# EF Core 要填 entity 的集合：這裡可以公開 List 和它的 setter
+# EF Core 要填 entity 的集合：這裡可以公開 List
 [Api/Infrastructure/Data/Entities/**.cs]
 dotnet_diagnostic.CA1002.severity = none
-dotnet_diagnostic.CA2227.severity = none
 # 沒人用的 private set：由 EF Core 填，它看不到
 dotnet_diagnostic.S1144.severity = none
 

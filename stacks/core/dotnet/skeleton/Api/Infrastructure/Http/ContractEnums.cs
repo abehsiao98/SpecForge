@@ -8,7 +8,7 @@ using System.Text.Json.Serialization;
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Http;
 
 // An enum travels as the contract's string (NSwag's [EnumMember]), matched exactly: no C# names, other casing or numbers.
-public static class ContractEnums
+internal static class ContractEnums
 {
     private static readonly ConcurrentDictionary<Type, Dictionary<string, Enum>> Values = new();
 
@@ -18,11 +18,8 @@ public static class ContractEnums
         return text is not null && ValuesOf(type).TryGetValue(text, out value);
     }
 
-    public static string TextOf(Enum value)
-    {
-        ArgumentNullException.ThrowIfNull(value);
-        return ValuesOf(value.GetType()).First(pair => pair.Value.Equals(value)).Key;
-    }
+    public static string TextOf(Enum value) =>
+        ValuesOf(value.GetType()).First(pair => pair.Value.Equals(value)).Key;
 
     private static Dictionary<string, Enum> ValuesOf(Type type) => Values.GetOrAdd(type, static type =>
         type.GetFields(BindingFlags.Public | BindingFlags.Static).ToDictionary(
@@ -31,7 +28,7 @@ public static class ContractEnums
             StringComparer.Ordinal));
 }
 
-public sealed class ContractEnumConverterFactory : JsonConverterFactory
+internal sealed class ContractEnumConverterFactory : JsonConverterFactory
 {
     public override bool CanConvert(Type typeToConvert) => typeToConvert is { IsEnum: true };
 
@@ -39,7 +36,7 @@ public sealed class ContractEnumConverterFactory : JsonConverterFactory
         (JsonConverter)Activator.CreateInstance(typeof(ContractEnumConverter<>).MakeGenericType(typeToConvert))!;
 }
 
-public sealed class ContractEnumConverter<TEnum> : JsonConverter<TEnum>
+file sealed class ContractEnumConverter<TEnum> : JsonConverter<TEnum>
     where TEnum : struct, Enum
 {
     public override TEnum Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
@@ -47,9 +44,6 @@ public sealed class ContractEnumConverter<TEnum> : JsonConverter<TEnum>
             ? (TEnum)value
             : throw new JsonException();
 
-    public override void Write(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options)
-    {
-        ArgumentNullException.ThrowIfNull(writer);
+    public override void Write(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options) =>
         writer.WriteStringValue(ContractEnums.TextOf(value));
-    }
 }

@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace {{PROJECT_NAMESPACE}}.Features.BadCode;
 
-public sealed class BadCodeWaits(AppDbContext db)
+internal sealed class BadCodeWaits(AppDbContext db)
 {
     // ✗ BusinessCodeTests.StaticStateShouldNotChange
     private static readonly Dictionary<string, int> Seen = [];

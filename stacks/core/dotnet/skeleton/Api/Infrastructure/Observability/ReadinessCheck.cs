@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Observability;
 
 // Reused for a second, so a probe that keeps calling reaches the database at most once a second.
-public sealed partial class ReadinessCheck(IServiceScopeFactory scopes, TimeProvider time, ILogger<ReadinessCheck> logger)
+internal sealed partial class ReadinessCheck(IServiceScopeFactory scopes, TimeProvider time, ILogger<ReadinessCheck> logger)
 {
     private static readonly TimeSpan Reuse = TimeSpan.FromSeconds(1);
     private readonly Lock _gate = new();

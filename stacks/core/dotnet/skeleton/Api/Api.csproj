@@ -39,6 +39,10 @@
     <AdditionalFiles Include="BannedSymbols.txt" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tests" />
+  </ItemGroup>
+
   <!-- $(NSwagExe_Net100) must match "runtime": "Net100" in nswag.json. -->
   <ItemGroup>
     <ContractFile Include="../../../specs/truth/contracts/**" />

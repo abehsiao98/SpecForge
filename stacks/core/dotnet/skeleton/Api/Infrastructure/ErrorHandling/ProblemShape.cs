@@ -2,11 +2,10 @@ using System.Text.Json;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.ErrorHandling;
 
-public static class ProblemShape
+internal static class ProblemShape
 {
     public static void Apply(ProblemDetailsContext context)
     {
-        ArgumentNullException.ThrowIfNull(context);
         var problem = context.ProblemDetails;
         problem.Type ??= problem.Status switch
         {

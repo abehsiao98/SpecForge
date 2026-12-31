@@ -6,7 +6,7 @@ using {{PROJECT_NAMESPACE}}.Infrastructure.Data.Entities;
 
 namespace {{PROJECT_NAMESPACE}}.Features.BadCode;
 
-public sealed class BadCode(AppDbContext db)
+internal sealed class BadCode(AppDbContext db)
 {
     private readonly object _gate = new object(); // ✗ IDE0330
 
@@ -67,6 +67,10 @@ public sealed class BadCode(AppDbContext db)
 
     public List<string> Tags { get; } = []; // ✗ CA1002
 
+    public string[] Names { get; } = []; // ✗ CA1819
+
+    public int Count; // ✗ CA1051
+
     public void Prints() => Console.WriteLine("x"); // ✗ RS0030
 
     public Guid RandomKey() => Guid.NewGuid(); // ✗ RS0030
@@ -77,13 +81,11 @@ public sealed class BadCode(AppDbContext db)
 
     public string Tail(string value)
     {
-        ArgumentNullException.ThrowIfNull(value);
         return value.Substring(1); // ✗ IDE0057
     }
 
     public string Last(string[] list)
     {
-        ArgumentNullException.ThrowIfNull(list);
         return list[list.Length - 1]; // ✗ IDE0056
     }
 
@@ -121,7 +123,6 @@ public sealed class BadCode(AppDbContext db)
 
     public int Deep(int[] sizes, bool counts)
     {
-        ArgumentNullException.ThrowIfNull(sizes);
         var total = 0;
         if (counts)
         {
@@ -158,4 +159,9 @@ public sealed class BadCode(AppDbContext db)
             db.ChangeTracker.Clear();
         }
     }
+}
+
+public static class Outside // ✗ CA1515
+{
+    public static int One => 1;
 }

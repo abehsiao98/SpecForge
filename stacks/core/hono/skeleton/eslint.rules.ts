@@ -4,7 +4,11 @@ import boundaries from 'eslint-plugin-boundaries'
 const { CATCH, defaultExportBan, mutableTypeBans, stepBans, syntaxBans } = shared
 
 // A later block replaces a rule's option list, so each list below repeats the earlier bans.
-const productBans = [...syntaxBans, ...mutableTypeBans, defaultExportBan]
+const classBan = {
+  selector: ':matches(ClassDeclaration, ClassExpression):not([superClass.name="Error"])',
+  message: 'Write functions that take what they need: what a file does not export stays private.',
+}
+const productBans = [...syntaxBans, ...mutableTypeBans, defaultExportBan, classBan]
 
 const rawSqlExecuteBan = {
   selector:

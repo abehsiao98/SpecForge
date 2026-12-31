@@ -1,6 +1,6 @@
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.ErrorHandling;
 
-public static class ProblemTexts
+internal static class ProblemTexts
 {
     public const string Conflict = "資料和現有的資料衝突，請確認後再試。";
 

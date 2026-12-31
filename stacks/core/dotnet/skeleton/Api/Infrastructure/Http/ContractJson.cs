@@ -6,7 +6,7 @@ using System.Text.Json.Serialization.Metadata;
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Http;
 
 // Request and response bodies as the contract writes them; every field error is reported under its path.
-public static class ContractJson
+internal static class ContractJson
 {
     private static readonly string? ContractNamespace = typeof(Generated.Health).Namespace;
 
@@ -18,7 +18,6 @@ public static class ContractJson
 
     public static void Configure(JsonSerializerOptions options)
     {
-        ArgumentNullException.ThrowIfNull(options);
         options.Converters.Add(new ContractEnumConverterFactory());
         options.Converters.Add(new ContractTimeConverter());
         options.TypeInfoResolver = (options.TypeInfoResolver ?? new DefaultJsonTypeInfoResolver()).WithAddedModifier(Modify);
@@ -108,7 +107,7 @@ public static class ContractJson
 }
 
 // STJ adds the path of the object the fields are missing from.
-public sealed class MissingFieldsException(IReadOnlyList<string> fields) : JsonException
+internal sealed class MissingFieldsException(IReadOnlyList<string> fields) : JsonException
 {
     public IReadOnlyList<string> Fields { get; } = fields;
 }

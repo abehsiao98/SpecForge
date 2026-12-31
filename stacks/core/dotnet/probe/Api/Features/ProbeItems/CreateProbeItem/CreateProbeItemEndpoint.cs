@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace {{PROJECT_NAMESPACE}}.Features.ProbeItems.CreateProbeItem;
 
-public sealed class CreateProbeItemEndpoint : IEndpointModule
+internal sealed class CreateProbeItemEndpoint : IEndpointModule
 {
     public void MapEndpoints(IEndpointRouteBuilder app) => app.MapPost("/probe-items", Handle);
 

@@ -11,7 +11,7 @@ using Npgsql;
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.ErrorHandling;
 
 // An unexpected exception becomes a logged 500 that leaks nothing (security.md §6).
-public sealed partial class AppExceptionHandler(
+internal sealed partial class AppExceptionHandler(
     IProblemDetailsService problemDetailsService,
     ILogger<AppExceptionHandler> logger) : IExceptionHandler
 {
@@ -20,9 +20,6 @@ public sealed partial class AppExceptionHandler(
         Exception exception,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(httpContext);
-        ArgumentNullException.ThrowIfNull(exception);
-
         var problemDetails = exception switch
         {
             NotFoundException => Problem(StatusCodes.Status404NotFound, exception.Message),

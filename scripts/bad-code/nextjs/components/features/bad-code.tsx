@@ -116,3 +116,15 @@ export const useSendsAway = (next: string, id: string) => {
     home: () => router.replace('/'), // ✓
   }
 }
+export const Zero = ({ items }: Props) => <div>{items.length && <p>x</p>}</div> // ✗ no-restricted-syntax
+const Some = ({ items }: Props) => <div>{items.length > 0 && <p>x</p>}</div> // ✓
+export const Right = ({ items }: Props) => (
+  <>
+    <Some items={items} query="" />
+    <Wide width={items.length} />
+  </>
+)
+export const Red = () => <p style={{ color: 'red' }}>x</p> // ✗ no-restricted-syntax
+const Wide = ({ width }: { readonly width: number }) => <p style={{ width }}>x</p> // ✓
+export const useShadows = (total: number, items: readonly Item[]) =>
+  items.map((total) => total.price).length + total // ✗ lint/suspicious/noShadow

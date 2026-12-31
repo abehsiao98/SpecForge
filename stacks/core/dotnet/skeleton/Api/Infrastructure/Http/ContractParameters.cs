@@ -15,13 +15,12 @@ namespace {{PROJECT_NAMESPACE}}.Infrastructure.Http;
 // a time without a zone in the server's zone, a uuid in five spellings, several values joined by commas.
 // Checked here against the contract first (type, format, bounds, length, pattern, enum values), with the
 // parameter's name as the field; a value left out gets the contract's default.
-public sealed partial class ContractParameters(RequestDelegate next)
+internal sealed partial class ContractParameters(RequestDelegate next)
 {
     private static readonly ConcurrentDictionary<(RouteEndpoint Endpoint, string Method), Parameter[]> Found = new();
 
     public async Task InvokeAsync(HttpContext context)
     {
-        ArgumentNullException.ThrowIfNull(context);
         if (context.GetEndpoint() is RouteEndpoint endpoint)
         {
             var parameters = Found.GetOrAdd((endpoint, context.Request.Method), Find);

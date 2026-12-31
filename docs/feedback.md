@@ -75,30 +75,6 @@
 - 位置：TypeScript 的 lint 設定、`knip.json` 和 `refactor-product-code` 的規定。
 - 修法：能用設定擋的就擋，不能的由 `refactor-product-code` 找。
 
-### F68 .NET 的型別該 `internal` 卻都寫成 `public`
-
-- 問題：看得到的範圍比需要的大，分析器還因此要求每個方法都寫 `ArgumentNullException.ThrowIfNull`，模板裡有 25 行，AI 也得跟著寫。
-- 位置：`stacks/core/dotnet/` 的 `skeleton/Api/`、`probe/` 和規範的範例；`skeleton/.editorconfig` 關掉了 `CA1515`。
-- 修法：全部改成 `internal`，只有契約產生的型別維持 `public`；打開 `CA1515`。
-
-### F69 .NET 只有自己用的 `public` 方法，寫在 endpoint 和 `record` 裡不會紅
-
-- 問題：架構測試跳過每一個有實作介面的類別，而 endpoint 都實作 `IEndpointModule`，`record` 都實作 `IEquatable`。
-- 位置：`BusinessCodeTests.cs` 的 `MethodsOnlyTheirOwnClassCallsShouldBePrivate`。
-- 修法：只放行介面和基底類別要求的那幾個方法，不跳過整個類別。
-
-### F70 TypeScript 還有現成的規則能擋的寫法
-
-- 問題：Hono 功能裡的 class 該 private 的沒有寫也不會紅；`Promise.allSettled` 吞掉錯誤；裡外同名的變數；`reduce` 裡一直展開物件（Biome 只警告，檢查還是過）；`{list.length && …}` 在畫面印出 0；寫死在 `style` 裡的顏色和間距。
-- 位置：`stacks/core/hono/skeleton/eslint.rules.ts`、`stacks/web/nextjs/skeleton/` 和共用的 `biome.json`。
-- 修法：打開內建的規則，沒有的用 `no-restricted-syntax` 擋。不加套件。
-
-### F71 模板裡過時和多餘的寫法
-
-- 問題：`tseslint.config()` 已經標成 deprecated。.NET 規範的範例要 AI 替每個 Handler 另寫一組 Command 和 Result，只是把契約的欄位再抄一次。
-- 位置：`stacks/shared/languages/typescript/skeleton/packages/eslint-config/index.ts`、`stacks/core/dotnet/rules/dotnet-api.md`「Endpoint Auto-Discovery」。
-- 修法：改用 ESLint 的 `defineConfig()`；範例的 Handler 直接收契約的型別。
-
 ### F72 會動但寫得爛、工具很難判斷準的寫法
 
 - 問題：檢查全過，`refactor-product-code` 的規定也沒寫到：

@@ -2,7 +2,7 @@ using {{PROJECT_NAMESPACE}}.Generated;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Data.Entities;
 
-public sealed class ProbeItemRow
+internal sealed class ProbeItemRow
 {
     public required Guid Id { get; init; }
 
@@ -35,7 +35,6 @@ public sealed class ProbeItemRow
 
     public static ProbeItemRow Create(ProbeItemInput input)
     {
-        ArgumentNullException.ThrowIfNull(input);
         return new()
         {
             Id = Guid.CreateVersion7(),
@@ -54,7 +53,6 @@ public sealed class ProbeItemRow
 
     public void Change(ProbeItemChange change)
     {
-        ArgumentNullException.ThrowIfNull(change);
         Name = change.Name;
         Note = change.Note;
         Status = change.Status;

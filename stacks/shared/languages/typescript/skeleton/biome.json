@@ -45,7 +45,8 @@
           }
         }
       },
-      "suspicious": { "noImportCycles": "error", "noVar": "error" },
+      "performance": { "noAccumulatingSpread": "error" },
+      "suspicious": { "noImportCycles": "error", "noShadow": "error", "noVar": "error" },
       "correctness": { "noUnusedVariables": "error" }
     }
   }

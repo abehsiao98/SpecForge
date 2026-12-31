@@ -24,7 +24,7 @@ const fieldKey = (path: Issue['path']): string =>
     return key === '' ? String(part) : `${key}.${String(part)}`
   }, '')
 
-export const toFieldErrors = (issues: readonly Issue[]): Record<string, string[]> => {
+const toFieldErrors = (issues: readonly Issue[]): Record<string, string[]> => {
   const errors: Record<string, string[]> = {}
   for (const issue of issues) {
     const key = fieldKey(issue.path)

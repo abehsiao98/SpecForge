@@ -1,6 +1,6 @@
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Routing;
 
-public static class EndpointModuleExtensions
+internal static class EndpointModuleExtensions
 {
     public static IServiceCollection AddEndpointModules(this IServiceCollection services)
     {
@@ -24,7 +24,7 @@ public static class EndpointModuleExtensions
 
     private static IEnumerable<IEndpointModule> Modules()
     {
-        var moduleTypes = typeof(Program).Assembly.GetExportedTypes()
+        var moduleTypes = typeof(Program).Assembly.GetTypes()
             .Where(t => typeof(IEndpointModule).IsAssignableFrom(t)
                      && t is { IsAbstract: false, IsInterface: false })
             .OrderBy(t => t.FullName);

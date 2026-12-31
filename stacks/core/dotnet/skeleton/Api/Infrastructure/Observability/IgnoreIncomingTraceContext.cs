@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Observability;
 
-public sealed class IgnoreIncomingTraceContext : DistributedContextPropagator
+internal sealed class IgnoreIncomingTraceContext : DistributedContextPropagator
 {
     public override IReadOnlyCollection<string> Fields { get; } = [];
 

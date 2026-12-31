@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace {{PROJECT_NAMESPACE}}.Features.ProbeItems.UpdateProbeItem;
 
-public sealed class UpdateProbeItemEndpoint : IEndpointModule
+internal sealed class UpdateProbeItemEndpoint : IEndpointModule
 {
     public void MapEndpoints(IEndpointRouteBuilder app) => app.MapPut("/probe-items/{id}", Handle);
 

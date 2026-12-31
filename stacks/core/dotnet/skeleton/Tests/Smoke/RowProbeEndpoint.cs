@@ -66,4 +66,4 @@ public sealed class RowProbeEndpoint : IStartupFilter
     };
 }
 
-public sealed record RowProbeChange(string Name, int Version);
+file sealed record RowProbeChange(string Name, int Version);

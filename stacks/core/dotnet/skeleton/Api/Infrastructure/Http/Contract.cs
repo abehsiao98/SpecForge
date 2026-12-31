@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Routing.Patterns;
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Http;
 
 // The contract as Api.csproj bundles it into one file and embeds it when it builds.
-public static class Contract
+internal static class Contract
 {
     private static readonly Lazy<JsonElement> Root = new(Load);
 
@@ -64,8 +64,6 @@ public static class Contract
 
     private static (JsonElement Path, JsonElement Operation)? Find(string method, RoutePattern pattern)
     {
-        ArgumentNullException.ThrowIfNull(method);
-        ArgumentNullException.ThrowIfNull(pattern);
         if (!Root.Value.GetProperty("paths").TryGetProperty(PathOf(pattern), out var found))
         {
             return null;
@@ -100,4 +98,4 @@ public static class Contract
 }
 
 // The schema is followed to its node; a $ref inside it is not.
-public sealed record ContractParameter(string Name, bool InPath, bool Required, JsonElement Schema);
+internal sealed record ContractParameter(string Name, bool InPath, bool Required, JsonElement Schema);
