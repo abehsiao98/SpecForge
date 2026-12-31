@@ -46,9 +46,15 @@
 
 ### F44 模板的範例頁教人用 `useEffect` 抓資料，也沒有 React 的 lint
 
-- 問題：模板裡唯一會呼叫 API 的頁面，用 `useEffect` 加 `setState` 抓資料，AI 很可能照著學。ESLint 沒有 React 的規則；規範只在表格列出 Zustand 和 TanStack Query，沒寫哪種狀態放哪裡。2026-12-31 讀模板時發現的；使用者也覺得 AI 寫的 React 狀態很粗糙。
-- 位置：`stacks/web/nextjs/skeleton/app/backend-status/page.tsx`、`stacks/web/nextjs/skeleton/eslint.rules.ts`、`stacks/web/nextjs/rules/nextjs-web.md`。
+- 問題：模板裡唯一會呼叫 API 的頁面，用 `useEffect` 加 `setState` 抓資料，AI 很可能照著學。ESLint 沒有 React 的規則。Biome 有，但 `package.json` 的版本寫 `catalog:`，它認不出專案用了 React 和 Next.js，那一組規則一直沒啟用（2026-12-31 實測：在 `biome.json` 的 `linter.domains` 寫明 `react`、`next` 就會啟用）。規範只在表格列出 Zustand 和 TanStack Query，沒寫哪種狀態放哪裡。2026-12-31 讀模板時發現的；使用者也覺得 AI 寫的 React 狀態很粗糙。
+- 位置：`stacks/web/nextjs/skeleton/app/backend-status/page.tsx`、`stacks/web/nextjs/skeleton/eslint.rules.ts`、`stacks/web/nextjs/skeleton/biome.json`、`stacks/web/nextjs/rules/nextjs-web.md`。
 - 修法：照 `plan.md`「把標準做好」的 React 那一項。
+
+### F45 共用的程式可以反過來引用功能，沒有東西擋
+
+- 問題：架構檢查只擋功能互相引用，和 `domain` 引用 `infrastructure`。`domain`、`infrastructure` 引用某個功能時不會紅，等於繞路讓兩個功能連在一起。2026-12-31 在 Hono 實測沒擋到；.NET 的架構測試也沒有這條規則，是讀程式看出來的。
+- 位置：`stacks/core/hono/skeleton/eslint.rules.ts` 的 `boundaries/dependencies`、`stacks/core/dotnet/skeleton/Tests/Architecture/SliceIsolationTests.cs`。
+- 修法：兩個 core 都加上 `domain`、`infrastructure` 不能引用功能。骨架掃描並掛上功能的那一處不算，它不直接引用。
 
 ## 通用測試前修
 
