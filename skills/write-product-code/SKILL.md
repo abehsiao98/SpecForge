@@ -73,10 +73,14 @@ background: false
    - [RUN] `{{feature_test_command}}`
 5. [RUN] `{{screenshot_command}}`
 6. [FIND] 和雛形不一樣的地方：雛形的照片和測試拍的每一張比
-7. [EDIT] `{{screen_code}}`：不一樣的每一處
-8. [RUN] `{{end_check_commands}}`
-9. [RUN] `{{feature_test_command}}`
-10. [CHECK] 畫面：對照雛形、每一條規定、檢查和測試列出的每一個問題
-11. [DELETE] `skill-temp/write-product-code/`
-12. [SHOW] 回報：照規定寫
-13. [END]
+7. [IF] 沒有不一樣的地方，那一行底下也沒有別的要改的：
+   - [DELETE] `skill-temp/write-product-code/`
+   - [SHOW] 回報：照規定寫
+   - [END]
+8. [EDIT] `{{screen_code}}`：不一樣的每一處，和那一行底下要改的每一件
+9. [RUN] `{{end_check_commands}}`
+10. [RUN] `{{feature_test_command}}`
+11. [CHECK] 畫面：對照雛形、每一條規定、檢查和測試列出的每一個問題
+12. [DELETE] `skill-temp/write-product-code/`
+13. [SHOW] 回報：照規定寫
+14. [END]
