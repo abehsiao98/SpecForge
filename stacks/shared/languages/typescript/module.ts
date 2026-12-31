@@ -12,6 +12,7 @@ eslint-plugin-boundaries: 7.4.5
 # eslint-plugin-boundaries 靠它解析 TS import；少了它，分層檢查會靜默通過。
 eslint-import-resolver-typescript: 4.4.6
 "@biomejs/biome": 2.6.11
+knip: 6.59.0
 "@types/node": 26.6.12`,
     ALLOW_BUILDS: '"@biomejs/biome": false',
   },
@@ -27,6 +28,8 @@ eslint-import-resolver-typescript: 4.4.6
     '**/.biome.json',
     '**/.biome.jsonc',
     '**/tsconfig*.json',
+    '**/knip.*',
+    '**/.knip.*',
   ],
   // ESLint's suppress flags write eslint-suppressions.json, or the file --suppressions-location names.
   protectedCommands: ['*--suppress-all*', '*--suppress-rule*', '*--suppressions-location*'],

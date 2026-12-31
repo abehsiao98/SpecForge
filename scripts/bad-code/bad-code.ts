@@ -71,6 +71,20 @@ const biome = async (slot: string, paths: readonly string[]): Promise<readonly F
     return `${paths.find((path) => full.endsWith(path)) ?? full}:${line} ${rule}`
   })
 
+type KnipIssue = { readonly name: string; readonly line?: number }
+type KnipFile = Readonly<Record<'files' | 'exports' | 'types', readonly KnipIssue[]>> & { readonly file: string }
+
+// What nothing outside the file uses. A file nobody uses has no line of its own: its first.
+const knip = async (slot: string): Promise<readonly Finding[]> => {
+  const printed = await output('pnpm exec knip --no-config-hints --reporter json', slot)
+  const start = printed.indexOf('{"issues"')
+  if (start === -1) throw new Error(`knip 沒有跑起來：\n${printed.slice(0, 2000)}`)
+  const { issues } = JSON.parse(printed.slice(start, printed.lastIndexOf('}') + 1)) as { readonly issues: readonly KnipFile[] }
+  return issues.flatMap(({ file, files, exports, types }) =>
+    [...files, ...exports, ...types].map(({ line }) => `${file.replaceAll('\\', '/')}:${line ?? 1} knip`),
+  )
+}
+
 const build = async (slot: string): Promise<readonly Finding[]> =>
   [...(await output('dotnet build Api', slot)).matchAll(/([\w.\\/:~ -]+\.cs)\((\d+),\d+\): error (\w+):/g)].map(
     ([, path = '', line, rule]) => `${relative(slot, path.trim()).replaceAll('\\', '/')}:${line} ${rule}`,
@@ -103,7 +117,7 @@ const typescript = async (folder: string, slot: string): Promise<readonly string
   const samples = samplesOf(folder, '')
   const paths = samples.map((s) => s.path)
   return within(slot, samples, async () => {
-    const found = await Promise.all([eslint(slot, paths.join(' ')), biome(slot, paths)])
+    const found = await Promise.all([eslint(slot, paths.join(' ')), biome(slot, paths), knip(slot)])
     return missed(expected(samples), found.flat())
   })
 }

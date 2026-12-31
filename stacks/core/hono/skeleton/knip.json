@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/knip/schema.json",
+  "include": ["files", "exports", "types", "duplicates"],
+  "entry": [
+    "src/server.ts",
+    "src/features/*/*/route.ts",
+    "src/domain/errors.ts",
+    "src/infrastructure/**/*.ts",
+    "tests/**/*.ts"
+  ],
+  "project": ["src/**/*.ts"]
+}

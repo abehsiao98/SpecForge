@@ -1,6 +1,8 @@
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
+using ArchUnitNET.Domain;
+using ArchUnitNET.Domain.Extensions;
 using ArchUnitNET.Loader;
 using ArchUnitNET.xUnit;
 using Xunit;
@@ -43,6 +45,29 @@ public sealed partial class BusinessCodeTests
                 && !setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit)))
             .Select(property => $"{property.DeclaringType}.{property.Name}"));
 
+    // An interface, or a base class of the framework, asks for its members to be public.
+    [Fact]
+    public void MethodsOnlyTheirOwnClassCallsShouldBePrivate()
+    {
+        var calledFromOutside = Architecture.Types
+            .SelectMany(type => type.Members)
+            .SelectMany(member => member.GetMethodCallDependencies()
+                .Where(call => member.DeclaringType.FullName != call.TargetMember.DeclaringType.FullName)
+                .Select(call => call.TargetMember.FullName))
+            .ToHashSet(StringComparer.Ordinal);
+        var business = BusinessTypes("Features", "Domain", "Infrastructure.Data.Entities")
+            .Where(type => type is { IsClass: true } && type.GetInterfaces().Length == 0 && type.BaseType == typeof(object))
+            .Select(type => type.FullName)
+            .ToHashSet(StringComparer.Ordinal);
+        Assert.Empty(Architecture.Classes
+            .Where(type => business.Contains(type.FullName))
+            .SelectMany(type => type.Members.OfType<MethodMember>())
+            .Where(method => method.Visibility == Visibility.Public
+                && method.MethodForm == MethodForm.Normal
+                && !calledFromOutside.Contains(method.FullName))
+            .Select(method => method.FullName));
+    }
+
     // An exception is a class to extend by design.
     [Fact]
     public void CodeShouldNotBeSharedByInheritance() =>
@@ -57,6 +82,17 @@ public sealed partial class BusinessCodeTests
             .Where(type => type.GetConstructors().Any(constructor =>
                 constructor.GetParameters().Any(parameter => parameter.ParameterType == typeof(IServiceProvider))))
             .Select(type => type.FullName));
+
+    // CA2016 only sees a token that is not passed on, not a method that never asks for one.
+    [Fact]
+    public void AsyncMethodsShouldTakeACancellationToken() =>
+        Assert.Empty(BusinessTypes("Features", "Domain")
+            .Where(type => !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
+            .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+            .Where(method => !method.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false)
+                && (method.ReturnType.IsAssignableTo(typeof(Task)) || method.ReturnType.Name.StartsWith("ValueTask", StringComparison.Ordinal))
+                && !method.GetParameters().Any(parameter => parameter.ParameterType == typeof(CancellationToken)))
+            .Select(method => $"{method.DeclaringType}.{method.Name}"));
 
     private static IEnumerable<System.Type> BusinessTypes(params string[] folders) =>
         typeof(Program).Assembly.GetTypes().Where(type => folders.Any(folder =>

@@ -76,8 +76,7 @@ apps/web/
 
 - **`'use client'` 只放在需要互動的最小元件**：頁面和版面維持 Server Component，要傳給瀏覽器的 JavaScript 才少。
 - 換一筆資料就要重設的元件，給它不同的 `key`，不用 effect 清狀態。
-- 頁面和元件用 `useEffect` 由 lint 擋。真的要接 React 以外的東西（例如瀏覽器的 API），在 `hooks/` 寫一個 hook；在裡面取資料一樣由 lint 擋。
-- 程式只放 `app/`、`components/`、`hooks/`、`lib/`、`store/`（lint 擋）。`components/ui/` 不引用功能元件，`hooks/` 不引用元件。
+- 真的要接 React 以外的東西（例如瀏覽器的 API），在 `hooks/` 寫一個 hook。
 - 元件只負責顯示與操作。要算的寫成 `lib/` 的純函式；業務規則由 core 判斷。
 
 ---
@@ -123,9 +122,8 @@ pnpm --filter web exec bddgen && pnpm --filter web exec playwright test --grep "
 
 ### `/build-product` 產出時必須遵守
 
-- **禁止**原生 `fetch()`；呼叫後端只用 `lib/api.ts` 匯出的函式，Server、Client Component 都一樣（security.md G-1）
+- 呼叫後端只用 `lib/api.ts` 匯出的函式，Server、Client Component 都一樣（security.md G-1）
 - 後端位址只在 `lib/api.ts` 設定（取自 `lib/config.ts`）：呼叫時不另帶 `baseUrl`，也不拼接 user input；送往其他主機的呼叫會被 `lib/api.ts` 拒絕（security.md G-3）
 - 只寫 TypeScript：`next.config.ts` 的 `pageExtensions` 只認 `.tsx`／`.ts`，lint 與型別檢查也只讀它們
 - 時間依業務時區（`lib/config.ts` 的 `BUSINESS_TIME_ZONE`，techstack.md）顯示與解讀，不用瀏覽器或伺服器的時區。跟時間有關的業務規則（到期、營業時段等）由 core 判斷：web 的測試調不到 core 的時鐘
-- 不寫 Route Handler 和 Server Actions（lint 擋）：瀏覽器和 web 伺服器都直接呼叫 core
 - `page.tsx`、`layout.tsx` 這類 Next.js 規定要 default export 的檔案用 `export default`；其他檔案用 named export
