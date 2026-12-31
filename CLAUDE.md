@@ -49,8 +49,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `new-pro
 - 一輪：用 `/discuss-requirements` 談一次需求，再用 `/build-product` 做完。檔案在產品專案的 `specs/plans/NNN-<slug>/`。
 - 紅和綠：測試或檢查沒通過和通過。假綠：產品做錯了，測試卻還是通過。
 - 綁定：寫明一句 Gherkin 怎麼做、檢查什麼：要先有哪些資料、契約的哪個操作、雛形上的哪個東西、存下來的資料該是什麼。寫在 `bindings.yaml`。
-- IR：程式把 Gherkin 和綁定轉成的 JSON，寫著每個例子要照做的動作。每次測試前重新產生，人和 AI 都不改。
-- 通用測試碼：只照 IR 執行的測試程式，和功能無關，每個 stack 一份。
+- 通用測試碼：照 Gherkin 和綁定，從外面測每一端的 TypeScript 程式。和功能無關，每一端、每個 stack 都用同一支。
 - 突變測試：故意改壞程式的一小處，看測試會不會紅。沒紅就可能是假綠。
 - 規格結構變更：動手前要先給使用者確認的資料表和 API 改變（`docs/decisions.md`「規格結構變更」）。
 
