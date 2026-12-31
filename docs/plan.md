@@ -18,7 +18,7 @@
 
 | 順序 | 做什麼 | 誰做 | 做完的標準 |
 | --- | --- | --- | --- |
-| 1 | 加重構的 skill | AI，設計先給使用者確認 | 靜態檢查通過；`refactor-product-code` 和 `build-product` 的測試每一句連過 3 次 |
+| 1 | 加重構的 skill | AI | 靜態檢查通過；`refactor-product-code` 和 `build-product` 的測試每一句連過 3 次 |
 | 2 | 驗證做好的標準 | AI，在有 Docker 和 `just` 的電腦 | 兩個 core 的實機驗證都通過 |
 | 3 | 決定測試程式的做法 | AI，決定完直接改文件，不用再問使用者 | 那一節「還要試的」都試過；選好的寫進 `decisions.md`，「通用測試」和「突變測試」跟著改到一致 |
 | 4 | 修 F36、F37、F39 | AI | 「修成品」的情況重放一次：不問畫面要改成怎樣，雛形改完馬上存成 commit，畫面不用改時不重跑測試；相關的測試每一句連過 3 次 |
@@ -45,10 +45,9 @@
 
 lint 擋不到、要判斷的寫法，由新的 skill `refactor-product-code` 在每個 feature 變綠後整理：職責混在一起、重複的程式、業務規則放錯地方、沒有意義的名稱和數字。要做成的樣子在 `decisions.md`「驗證關卡」。
 
-1. 照 `write-skill/` 寫設計，給使用者確認。
-2. 加 `skills/refactor-product-code/`。`skills/build-product/templates/tasks.md` 每個 feature 後面加一行重構，`scripts/tasks.ts` 跟著改。
-3. `write-product-code` 拿掉自己對照 SOLID 整理的那一步。
-4. 跑 `build-product` 的測試，加一句：feature 變綠後有叫重構。
+1. 加 `skills/refactor-product-code/`，設計 2026-12-31 使用者同意了：先找問題，再選最簡單的改法，什麼時候才套設計模式寫成一份對照的規定。`skills/build-product/templates/tasks.md` 每個 feature 後面加一行重構，`scripts/tasks.ts` 跟著改。
+2. `write-product-code` 拿掉自己對照 SOLID 整理的那一步。
+3. 跑 `build-product` 的測試，加一句：feature 變綠後有叫重構。`refactor-product-code` 自己的測試要有：該套模式的、不該套的。
 
 ## 驗證做好的標準
 
