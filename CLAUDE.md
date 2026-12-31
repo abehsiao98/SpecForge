@@ -5,14 +5,14 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `new-pro
 ## 開工
 
 1. `git pull`：使用者常換電腦，也會在雲端工作。
-2. 讀 `docs/plan.md` 的「現在」和「順序」。使用者沒說要做什麼，就接著做「順序」的第 1 項。
+2. 讀 `docs/intent.md`，再讀 `docs/plan.md` 的「現在」和「順序」。使用者沒說要做什麼，就接著做「順序」的第 1 項。
 3. 只讀那一項指到的檔案和章節，不用把文件全部讀完。
 
 ## 有變更或新需求時
 
 一律先改文件，再改程式：
 
-1. **找衝突**：把新的要求和 `docs/decisions.md` 的定案、`docs/plan.md` 的每一項待辦和「待決定」、`docs/feedback.md` 的問題比對。
+1. **找衝突**：把新的要求和 `docs/intent.md`、`docs/decisions.md` 的定案、`docs/plan.md` 的每一項待辦和「待決定」、`docs/feedback.md` 的問題比對。
 2. **有衝突就先問**：用選擇題寫明和哪一條衝突，每個選項得到什麼、放棄什麼，由使用者取捨。使用者選好之前，文件和程式都不動。
 3. **改文件**：受影響的每一份一次改到一致，再搜尋舊的說法，確定沒有留在別的地方。
 4. **排順序**：程式要改的寫進 `docs/plan.md` 的「順序」，因為這次變更而不用做的待辦直接刪掉。不確定哪一項先做就問使用者。
@@ -25,11 +25,11 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `new-pro
 | `docs/plan.md` | 現在做到哪、接下來的順序、還沒決定的事 | 每次開工；有變更時讀整份 |
 | `docs/decisions.md` | 使用者同意過的做法 | 有變更時，和改 skill、`stacks/` 或做設計之前，讀相關的那幾節 |
 | `docs/feedback.md` | 發現了還沒修的問題（F 加編號） | 要修那一個時；有變更時找相關的 |
-| `docs/intent.md` | 使用者的原文與核准的目標 | 做新的設計，或覺得方向不對時 |
+| `docs/intent.md` | 使用者要的是什麼：目標、流程、分工和不做的事 | 每次開工 |
 | `docs/adding-a-stack.md` | 怎麼新增一個 stack | 做那件事時 |
 
 說法不一樣時：
-- 怎麼做，以 `docs/decisions.md` 為準。`docs/intent.md` 是使用者當時說的話，同一件事看日期最新的。
+- 要做成什麼樣子，以 `docs/intent.md` 為準；怎麼做，以 `docs/decisions.md` 為準。兩份互相矛盾就問使用者。
 - skill 或程式和 `docs/decisions.md` 不一樣，`docs/plan.md` 又沒列，就問使用者哪個才對。
 
 寫文件的規則：
@@ -37,7 +37,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `new-pro
 - 只寫重點。讀程式或 skill 就看得出來的不寫；原因只在不寫就會被改回去時留一句。
 - 一件事只寫在一個地方，別處用名稱指過去，不用順序的編號。
 - 定案變了直接改寫，不留舊說法。過期的直接刪；做完的待辦和修好的問題，和程式在同一個 commit 刪掉。git 留著歷史。
-- `docs/intent.md` 只收使用者的原文與核准過的目標，AI 不改寫。
+- `docs/intent.md` 只寫使用者確認過的意圖：使用者改變想法、也確認過新的寫法才改，不收對話原文。
 - 不另開文件：討論的結論寫進 `docs/decisions.md` 或 `docs/plan.md`。
 
 ## 用詞
