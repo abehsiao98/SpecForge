@@ -127,12 +127,12 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
 
 ## skill
 
-- 一共 10 個，一個只負責一件事，要改那件事只動那一個：
+- 一共 11 個，一個只負責一件事，要改那件事只動那一個：
   - `new-project`、`discuss-requirements`、`build-product`：使用者直接用的，在主對話執行，只有它們跟使用者說話。
   - `discuss-requirements` 叫的：`write-acceptance-rules`、`draw-prototype`。
-  - `build-product` 叫的：`design-database`、`design-api`、`write-bindings`、`review-bindings`、`write-product-code`。
-- 被叫的 7 個各在自己的新對話執行，看不到主對話，只靠檔案交接。發現沒說清楚的，標在檔案裡或寫進回報，由 `discuss-requirements`、`build-product` 去問使用者。
-- 被叫的 7 個不出現在選單，description 也寫明只給別的 skill 叫：Claude 直接叫到它們，就會跳過使用者的審查。`new-project` 只能由使用者打指令；`discuss-requirements`、`build-product` 可以由 Claude 自己啟用。
+  - `build-product` 叫的：`design-database`、`design-api`、`write-bindings`、`review-bindings`、`write-product-code`、`refactor-product-code`。
+- 被叫的 8 個各在自己的新對話執行，看不到主對話，只靠檔案交接。發現沒說清楚的，標在檔案裡或寫進回報，由 `discuss-requirements`、`build-product` 去問使用者。
+- 被叫的 8 個不出現在選單，description 也寫明只給別的 skill 叫：Claude 直接叫到它們，就會跳過使用者的審查。`new-project` 只能由使用者打指令；`discuss-requirements`、`build-product` 可以由 Claude 自己啟用。
 - 寫法一律照 `write-skill/`：主檔只寫步驟，規定做到那一步才載入。
 - 憲法是每個 skill 都要守的規定，只改 `write-skill/rules/shared/constitution.md`，再原樣複製到 `shared-rules/` 和 `upgrade-stacks`。它和產品專案的 `.claude/constitution/` 是兩回事，那裡放的是專案規範。
 - `SKILL.md` 開頭的「摘要不算讀過檔案，從第一個 Phase 重新開始」不能拿掉：對話壓縮後，AI 會把摘要提到的檔案當成讀過了。
@@ -150,8 +150,8 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
    - AI 加的例子，有沒有超出審過的規則。超出的拿掉，覺得該有的就問使用者。
 3. 測試先紅，而且是因為產品還沒做到才紅，才能寫程式。由程式判斷，準備資料失敗和環境沒起來都不算。每一端開始前看一次就好；每個 feature 動手前不再跑，因為那時什麼題目都會紅，抓不到假綠。
 4. 程式要做出規則本身，不是讓例子剛好通過：不寫死、不放寬測試、不假造自己的程式或資料庫。
-5. 變綠之後，對照 stack 規範和 SOLID 整理程式。
-6. `core` 的每個 feature 整理完做突變測試：只改壞這一輪寫的程式，一次一小處。有時間上限，沒跑完的寫進完成報告。web 先不做，要不要做還沒決定（`plan.md`「待決定」）。改壞了卻沒有測試變紅的，由 AI 判斷是哪一種：
+5. 每個 feature 變綠之後就重構：由另一個 Claude（`refactor-product-code`）對照 stack 規範和 SOLID 整理，寫程式的那個看不出自己的盲點。只改寫法，不改做的事，也不改測試；改完測試和 lint 都要維持全綠。
+6. `core` 的每個 feature 重構完做突變測試：只改壞這一輪寫的程式，一次一小處。有時間上限，沒跑完的寫進完成報告。web 先不做，要不要做還沒決定（`plan.md`「待決定」）。改壞了卻沒有測試變紅的，由 AI 判斷是哪一種：
    - 驗收 Gherkin、契約、雛形、stack 規範和專案規範都沒要的程式：刪掉。
    - 只有規範要的（例如請求取消時就停止查詢），和改了結果也一樣的：留著，不用補例子。
    - 真的漏洞：補例子或綁定。
@@ -169,11 +169,17 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
 - 同一個問題改 3 次還沒好，就停下來告訴使用者，那個功能不算做完。審過的規則沒有真的驗到也一樣，不能只寫進完成報告。
 - 只有突變測試找到的漏洞，補 3 次還有就寫進完成報告、接著往下做：審過的例子都過了，剩下的多半是使用者判斷不了的技術細節。
 - 受保護的檔案（資安、lint、架構測試、基線、通用測試碼、轉 IR 的程式、亂數測試的設定等），AI 要改先說明原因、由使用者同意；加套件、升套件的指令也一樣。程式碼不能用註解關掉 lint。
-- 不採用：自訂 ESLint 規則（設定內建的規則不算）、每一步都跑的多層 eval、獨立的程式碼品質審查。
+- 不採用：自訂 ESLint 規則（設定內建的規則不算）、每一步都跑的多層 eval。
 
 ## 架構與技術
 
 - 單一服務，VSA（Vertical Slice Architecture）。
+- 設計照 SOLID 和最小知道原則，模板的程式也一樣。有標準答案的由 lint 和架構測試擋，要判斷的由 `refactor-product-code` 整理：
+  - 接 HTTP 的那一層只讀輸入、呼叫、回應。要判斷或計算的業務規則寫成不碰資料庫和框架的程式：只有一個功能用的放在那個功能，好幾個功能用的才放 `domain`。
+  - 能不公開的就不公開。資料的內容只能由它自己的方法改，外面不能直接設。
+  - `domain` 不引用網頁框架、ORM 和資料庫套件。功能用到的資料庫、時鐘和設定由外面傳入，不自己建。
+  - 不用繼承共用程式。只有一種實作時不抽介面，ORM 外面也不另包一層 repository：多一層要維護，換不到東西。
+  - 正式程式只能放在模板定好的資料夾。放到別的地方，分層和禁令就檢查不到。
 - 一個產品專案就是一個 git repo。放在別的 repo 的子資料夾時，`new-project` 不建，`/build-product` 停下來請使用者搬出去：改了什麼是用 git 比的，放在裡面會比錯，最後的 commit 也會存到那個 repo 的其他檔案。
 - 每個產品專案一定有 `core`：全部的業務邏輯、資料庫和契約。前端 `web`、`mobile` 可以複選，至少一個。
 - 技術：core 用 .NET（Minimal API）或 Hono（Node），web 用 Next.js，mobile 用 Expo／React Native。
