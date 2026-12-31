@@ -7,9 +7,23 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "complexity": { "useLiteralKeys": "off" },
+      "complexity": {
+        "noForEach": "error",
+        "noUselessTernary": "error",
+        "useDateNow": "error",
+        "useFlatMap": "error",
+        "useLiteralKeys": "off"
+      },
       "style": {
+        "noUselessElse": "error",
+        "useAtIndex": "error",
+        "useCollapsedElseIf": "error",
         "useConst": "error",
+        "useExponentiationOperator": "error",
+        "useNodejsImportProtocol": "error",
+        "useNumberNamespace": "error",
+        "useTemplate": "error",
+        "useTrimStartEnd": "error",
         "useFilenamingConvention": {
           "level": "error",
           "options": { "filenameCases": ["kebab-case"] }

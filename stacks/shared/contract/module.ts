@@ -6,7 +6,8 @@ export default {
   fills: {
     CATALOG: `"@redocly/cli": 2.94.0
 zod: 4.6.7
-"@hey-api/openapi-ts": 0.99.0`,
+"@hey-api/openapi-ts": 0.99.0
+"@tanstack/react-query": 5.108.7`,
   },
   // The checks read the contract's generated code: regenerate it before they run.
   verify: [{ run: 'just lint-contracts' }, { run: 'just generate' }],

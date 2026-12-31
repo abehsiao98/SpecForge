@@ -9,6 +9,7 @@ export default defineConfig({
     '@hey-api/typescript',
     '@hey-api/sdk',
     { name: '@hey-api/client-fetch', includeInEntry: true },
+    '@tanstack/react-query',
     {
       name: 'zod',
       requests: true,

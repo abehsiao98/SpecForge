@@ -2,7 +2,6 @@ using System.Net;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Data;
 using {{PROJECT_NAMESPACE}}.Tests.Fixtures;
 using {{PROJECT_NAMESPACE}}.Tests.Hooks;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Reqnroll;

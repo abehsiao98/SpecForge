@@ -3,6 +3,7 @@ import { Given, Then, When } from '@cucumber/cucumber'
 import { eq, sql } from 'drizzle-orm'
 import { type AnyPgColumn, pgSchema, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { reportConflictsOn } from '../../src/infrastructure/db/conflicts.ts'
+import { problemOf } from '../support/problem.ts'
 import type { AppWorld } from '../support/world.ts'
 
 // security.md G-8: never edit this file or specs/baseline/ to make a test pass.
@@ -78,23 +79,18 @@ When('I remove a probe row that another probe row refers to', async function (th
   this.response = await this.app.request(`/conflict-probe/${PARENT}`, { method: 'DELETE' })
 })
 
-const problemOf = async (world: AppWorld): Promise<Record<string, unknown>> => {
-  assert.ok(world.response, 'No response captured')
-  return (await world.response.clone().json()) as Record<string, unknown>
-}
-
 Then('the problem should list the field {string}', async function (this: AppWorld, field: string) {
-  const errors = (await problemOf(this))['errors'] as Record<string, unknown> | undefined
-  const messages = errors?.[field]
-  assert.ok(Array.isArray(messages) && messages.length > 0, `errors.${field} has a message`)
+  const messages = (await problemOf(this.response)).errors?.[field] ?? []
+  assert.ok(messages.length > 0, `errors.${field} has a message`)
 })
 
 Then('the problem should list no field', async function (this: AppWorld) {
-  assert.equal((await problemOf(this))['errors'], undefined)
+  assert.equal((await problemOf(this.response)).errors, undefined)
 })
 
 Then('the response should name no table, index or value', async function (this: AppWorld) {
-  const body = JSON.stringify(await problemOf(this))
+  assert.ok(this.response, 'No response captured')
+  const body = await this.response.clone().text()
   for (const secret of ['probe', REPEATED, MISSING_PARENT, PARENT]) {
     assert.ok(!body.includes(secret), `The response names "${secret}": ${body}`)
   }

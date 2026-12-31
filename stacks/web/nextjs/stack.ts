@@ -13,12 +13,12 @@ react-dom: 19.3.1
 "@types/react": 19.3.4
 "@types/react-dom": 19.3.0
 zustand: 5.1.0
+eslint-plugin-react-hooks: 7.1.1
 "@playwright/test": 1.66.0
 playwright-bdd: 9.2.1
 # 以下是 /build-product 依功能才裝的套件（含 shadcn 加元件時裝的基礎依賴），版本和其餘一樣寫死在這裡。
 tailwindcss: 4.3.5
 "@tailwindcss/postcss": 4.3.5
-"@tanstack/react-query": 5.108.7
 shadcn: 4.24.1
 radix-ui: 1.9.0
 class-variance-authority: 0.7.1

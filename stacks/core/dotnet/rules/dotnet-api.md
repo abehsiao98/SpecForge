@@ -32,11 +32,11 @@
 
 C# 共通的寫法見 csharp.md；以下是這個 stack 另外的規定。
 
-**build 與架構測試已擋**（違反時 `just check` 會紅，照訊息改；所有警告都當錯誤，包括 nullable 警告與 `.editorconfig` 的規則）：Api 裡沒寫 `sealed` 的 class 與 record（擴展點與 marker 基底標 `abstract`，extension method 放 `static class`）；`Api/BannedSymbols.txt` 禁用的 API（讀系統時間與本機時區的 `DateTime.Now`／`UtcNow`／`Today`、`DateTimeOffset.UtcNow`、`TimeProvider.System`、`TimeZoneInfo.Local`、`ToLocalTime()`、沒給 offset 就把 `DateTime` 轉成 `DateTimeOffset` 等，讀環境變數的 `Environment.GetEnvironmentVariable`，EF Core 的 raw SQL（`FromSqlRaw`、`ExecuteSqlRaw`、`SqlQueryRaw`）與直接呼叫 `ExecuteUpdate`，以及 `NotImplementedException`）；Features 與 Domain 依賴 `IConfiguration`（設定只由 `Program.cs` 讀，業務程式拿 `IOptions<AppSettings>`）。警告也不能在程式裡關：`#pragma warning disable`、`#nullable disable`、`[SuppressMessage]`、`[GeneratedCode]` 都會被架構測試擋（`Tests/Architecture/SuppressionTests.cs`）；規則真的要調整，改 `.editorconfig`（受保護，要使用者同意）。
+寫法、禁用的 API 和相依的方向由 build 與架構測試管，紅了照訊息改。警告不能在程式裡關；規則真的要調整，改 `.editorconfig`（受保護，要使用者同意）。
 
 - ASP.NET Core 不需要 `ConfigureAwait(false)`。
 - `null!` 只用在 EF Core navigation property 的初始化，且必須加理由註解。
-- `Api/Generated/Contracts.g.cs`（NSwag 產出）不受 csharp.md 限制，禁止手改。
+- `Api/Generated/Contracts.g.cs`（NSwag 產出）禁止手改。
 
 ---
 
@@ -98,6 +98,7 @@ services/core/
 │   └── Properties/launchSettings.json   # `dotnet run` 以 Development 啟動
 ├── Tests/                               # 測試（Tests.csproj，引用 Api）
 │   ├── Architecture/
+│   │   ├── BusinessCodeTests.cs         # 業務程式不丟會變成 500 的例外；不用 async void、dynamic、null!
 │   │   ├── EndpointContractTests.cs     # endpoint 的 body、成功回應與參數都是契約為它寫的
 │   │   ├── SealedTests.cs               # Api 裡不是 abstract 的 class 都要 sealed
 │   │   ├── SettingsTests.cs             # Features、Domain 不讀 IConfiguration
@@ -175,8 +176,9 @@ public sealed class CreateItemEndpoint : IEndpointModule
 ### Slice 隔離規則
 
 - 每個 Slice 資料夾只能引用 `Domain/`、`Infrastructure/` 與 `Generated/`，**嚴禁跨 Slice 直接引用**
+- `Domain/` 與 `Infrastructure/` 不依賴任何 Slice：不然兩個 Slice 會經過共用的程式連在一起
 - `Generated/` 中的 DTO 屬合約層（唯讀），不屬於任何 Slice
-- `ArchUnitNET`（`Tests/Architecture/SliceIsolationTests.cs`）隨 `dotnet test` 驗證這條規則
+- `ArchUnitNET`（`Tests/Architecture/SliceIsolationTests.cs`）隨 `dotnet test` 驗證這些規則
 
 ---
 

@@ -43,7 +43,7 @@
    - `clock.feature`：業務程式只從注入的時鐘拿時間。跑測試的環境用和業務時區不同的時區，換不了的就擋掉讀本機時區的 API。
    - `data-conventions.feature`：查套完 migration 的測試資料庫。測試自己建的 schema 名稱用 `_probe` 結尾，它不查。
    - `row-stamps.feature`：用測試在 `row_probe` schema 建的表。表名、欄位名和 ORM 的設定都用 app 自己的，app 的自動填值被拿掉時這裡才會紅。
-3. **有自己的 lint、型別檢查和架構測試**：程式碼不能用註解關掉規則（ESLint 的 `noInlineConfig`、.NET 的 `SuppressionTests`）。語言的規則用共用層那一份：TypeScript 的 `biome.json` 寫 `"extends": "//"`；C# 的警告當錯誤，slot 的 `.editorconfig` 不寫 `root = true`。
+3. **有自己的 lint、型別檢查和架構測試**：程式碼不能用註解關掉規則（ESLint 的 `noInlineConfig`、.NET 的 `SuppressionTests`）。語言的規則用共用層那一份：TypeScript 的 `biome.json` 寫 `"extends": "//"`；C# 的警告當錯誤，slot 的 `.editorconfig` 不寫 `root = true`。在 `scripts/bad-code/<id>/` 放故意寫錯的程式，每一處用 `✗ 規則名稱` 標出該被哪一條擋；加一條規則就加一處，再讓 `scripts/bad-code/bad-code.ts` 的 `badCodeMissed` 跑這個 stack 的檢查（現在只認得已有的 stack），實機驗證才會確認每一處都擋下。
 4. **版本只在一份清單，都寫精確的版號**
    - npm：`package.json` 一律寫 `"catalog:"`，版本寫在 `stack.ts` 的 `fills.CATALOG`。兩端都要的搬進共用層。要跑 build script 的套件寫在 `fills.ALLOW_BUILDS`。
    - 其他生態系：stack 自己提供 `packages`，例如 .NET 的 `nuget.ts`。

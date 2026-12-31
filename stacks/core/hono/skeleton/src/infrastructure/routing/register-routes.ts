@@ -9,6 +9,15 @@ const ROUTE_FILE = /^[^/]+\/[^/]+\/route\.ts$/
 const hasRouteFactory = (mod: unknown): mod is { readonly route: RouteFactory } =>
   typeof mod === 'object' && mod !== null && 'route' in mod && typeof mod.route === 'function'
 
+const loadRoute = async (featuresDir: string, file: string): Promise<RouteFactory> => {
+  // A file URL, not a path: a Windows path is not a valid ESM specifier.
+  const mod: unknown = await import(pathToFileURL(join(featuresDir, file)).href)
+  if (!hasRouteFactory(mod)) {
+    throw new Error(`${file}: expected \`export const route: RouteFactory\``)
+  }
+  return mod.route
+}
+
 export const registerFeatureRoutes = async (
   app: Hono,
   deps: AppDeps,
@@ -18,12 +27,6 @@ export const registerFeatureRoutes = async (
     .map((file) => file.replaceAll('\\', '/'))
     .filter((file) => ROUTE_FILE.test(file))
     .toSorted()
-  for (const file of files) {
-    // A file URL, not a path: a Windows path is not a valid ESM specifier.
-    const mod: unknown = await import(pathToFileURL(join(featuresDir, file)).href)
-    if (!hasRouteFactory(mod)) {
-      throw new Error(`${file}: expected \`export const route: RouteFactory\``)
-    }
-    app.route('/', mod.route(deps))
-  }
+  const routes = await Promise.all(files.map((file) => loadRoute(featuresDir, file)))
+  for (const route of routes) app.route('/', route(deps))
 }

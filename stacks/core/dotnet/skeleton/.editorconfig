@@ -11,9 +11,24 @@ insert_final_newline = true
 [*.cs]
 dotnet_diagnostic.CA2007.severity = none
 
-# 只管正式程式：測試的參數由 xUnit 與 Reqnroll 傳入，不會是 null
+# Api 開了全部的分析器（Api.csproj 的 AnalysisLevel），只關掉給函式庫用的，和這裡不合用的
 [Api/**.cs]
-dotnet_diagnostic.CA1062.severity = warning
+# 型別要 internal；例外要有每一種建構子
+dotnet_diagnostic.CA1515.severity = none
+dotnet_diagnostic.CA1032.severity = none
+# 網址要用 Uri：契約和資料表都是字串
+dotnet_diagnostic.CA1054.severity = none
+dotnet_diagnostic.CA1055.severity = none
+dotnet_diagnostic.CA1056.severity = none
+# 正規化要轉大寫：email 習慣存小寫
+dotnet_diagnostic.CA1308.severity = none
+# 沒人建立的 internal 類別：由依賴注入建立的它看不到
+dotnet_diagnostic.CA1812.severity = none
+
+# EF Core 要填 entity 的集合：這裡可以公開 List 和它的 setter
+[Api/Infrastructure/Data/Entities/**.cs]
+dotnet_diagnostic.CA1002.severity = none
+dotnet_diagnostic.CA2227.severity = none
 
 # just migration 產生的 EF Core migration：和其他產生的程式一樣，分析器不檢查
 [Api/Infrastructure/Data/Migrations/**.cs]

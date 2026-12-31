@@ -30,4 +30,15 @@ public sealed class SliceIsolationTests
             .Because("Domain layer must not reference infrastructure concerns")
             .Check(Architecture);
     }
+
+    [Fact]
+    public void SharedCodeShouldNotDependOnFeatures()
+    {
+        Types().That().ResideInNamespaceOrBelow("{{PROJECT_NAMESPACE}}.Domain")
+            .Or().ResideInNamespaceOrBelow("{{PROJECT_NAMESPACE}}.Infrastructure")
+            .Should().NotDependOnAny(Types().That().ResideInNamespaceOrBelow("{{PROJECT_NAMESPACE}}.Features"))
+            .Because("two slices would meet through the shared code")
+            .WithoutRequiringPositiveResults()
+            .Check(Architecture);
+    }
 }

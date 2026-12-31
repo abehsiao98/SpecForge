@@ -55,7 +55,7 @@ const KEYS_WITHOUT_INDEX = sql`
 
 const assertNone = async (world: AppWorld, query: SQL, problem: string): Promise<void> => {
   assert.ok(world.db, 'No database: the Before hook did not run')
-  const { rows } = await world.db.execute<{ found: string }>(query)
+  const { rows } = await world.db.execute<{ readonly found: string }>(query)
   assert.deepEqual(
     rows.map((row) => row.found),
     [],

@@ -39,7 +39,6 @@ const envSchema = z.object({
   REQUEST_TIMEOUT_SECONDS: timeoutSeconds.default(30),
 })
 
-// A bad environment is an invariant violation, one of the three places typescript.md lets code throw.
 export const loadConfig = (env: Readonly<Record<string, string | undefined>>): AppConfig => {
   const parsed = envSchema.safeParse(env)
   if (!parsed.success) {

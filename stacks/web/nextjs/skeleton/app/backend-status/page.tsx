@@ -1,20 +1,14 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { getHealth } from '../../lib/api'
+import { useQuery } from '@tanstack/react-query'
+import { getHealthOptions } from '../../lib/api'
 
 const BackendStatusPage = () => {
-  const [status, setStatus] = useState('…')
-  useEffect(() => {
-    getHealth().then(
-      ({ data }) => setStatus(data?.status ?? 'error'),
-      () => setStatus('unreachable'),
-    )
-  }, [])
+  const { data, isError } = useQuery(getHealthOptions())
   return (
     <main>
       <h1>Backend</h1>
-      <output>{status}</output>
+      <output>{isError ? 'unreachable' : (data?.status ?? '…')}</output>
     </main>
   )
 }

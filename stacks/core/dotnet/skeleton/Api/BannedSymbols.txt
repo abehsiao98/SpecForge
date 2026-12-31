@@ -1,4 +1,35 @@
 T:System.NotImplementedException;Write the code it stands for
+P:System.Threading.Tasks.Task`1.Result;Use await: this blocks the thread
+P:System.Threading.Tasks.ValueTask`1.Result;Use await: this blocks the thread
+M:System.Threading.Tasks.Task.Wait;Use await: this blocks the thread
+M:System.Threading.Tasks.Task.Wait(System.Int32);Use await: this blocks the thread
+M:System.Threading.Tasks.Task.Wait(System.TimeSpan);Use await: this blocks the thread
+M:System.Threading.Tasks.Task.Wait(System.Threading.CancellationToken);Use await: this blocks the thread
+M:System.Threading.Tasks.Task.Wait(System.Int32,System.Threading.CancellationToken);Use await: this blocks the thread
+M:System.Threading.Tasks.Task.Wait(System.TimeSpan,System.Threading.CancellationToken);Use await: this blocks the thread
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[]);Use await: this blocks the thread
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[]);Use await: this blocks the thread
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Int32);Use await: this blocks the thread
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[],System.Int32);Use await: this blocks the thread
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.TimeSpan);Use await: this blocks the thread
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[],System.TimeSpan);Use await: this blocks the thread
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Threading.CancellationToken);Use await: this blocks the thread
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[],System.Threading.CancellationToken);Use await: this blocks the thread
+M:System.Threading.Tasks.Task.WaitAll(System.Threading.Tasks.Task[],System.Int32,System.Threading.CancellationToken);Use await: this blocks the thread
+M:System.Threading.Tasks.Task.WaitAny(System.Threading.Tasks.Task[],System.Int32,System.Threading.CancellationToken);Use await: this blocks the thread
+M:System.Threading.Tasks.Task.WaitAll(System.ReadOnlySpan{System.Threading.Tasks.Task});Use await: this blocks the thread
+M:System.Runtime.CompilerServices.TaskAwaiter.GetResult;Use await: this blocks the thread
+M:System.Runtime.CompilerServices.TaskAwaiter`1.GetResult;Use await: this blocks the thread
+M:System.Runtime.CompilerServices.ValueTaskAwaiter.GetResult;Use await: this blocks the thread
+M:System.Runtime.CompilerServices.ValueTaskAwaiter`1.GetResult;Use await: this blocks the thread
+M:System.Runtime.CompilerServices.ConfiguredTaskAwaitable.ConfiguredTaskAwaiter.GetResult;Use await: this blocks the thread
+M:System.Runtime.CompilerServices.ConfiguredTaskAwaitable`1.ConfiguredTaskAwaiter.GetResult;Use await: this blocks the thread
+M:System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable.ConfiguredValueTaskAwaiter.GetResult;Use await: this blocks the thread
+M:System.Runtime.CompilerServices.ConfiguredValueTaskAwaitable`1.ConfiguredValueTaskAwaiter.GetResult;Use await: this blocks the thread
+M:Microsoft.EntityFrameworkCore.DbContext.SaveChanges;Use SaveChangesAsync
+M:Microsoft.EntityFrameworkCore.DbContext.SaveChanges(System.Boolean);Use SaveChangesAsync
+M:System.Guid.NewGuid;Use Guid.CreateVersion7(): keys are UUID v7
+T:System.Console;Use ILogger
 P:System.DateTime.Now;Use the injected TimeProvider
 P:System.DateTime.UtcNow;Use the injected TimeProvider
 P:System.DateTime.Today;Use the injected TimeProvider's GetBusinessToday()

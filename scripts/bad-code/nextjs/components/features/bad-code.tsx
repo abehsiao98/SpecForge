@@ -1,0 +1,81 @@
+'use client'
+
+import { useQuery } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react' // ✗ no-restricted-imports
+import { getHealth } from '../../lib/api'
+
+type Item = { readonly id: string; readonly price: number }
+type Props = { readonly items: readonly Item[]; readonly query: string }
+
+export const FetchInEffect = () => {
+  const [status, setStatus] = useState('')
+  useEffect(() => {
+    void getHealth().then(({ data }) => setStatus(data?.status ?? '')) // ✗ no-restricted-syntax
+  }, [])
+  return <p>{status}</p>
+}
+
+export const DerivedInEffect = ({ items }: Props) => {
+  const [total, setTotal] = useState(0)
+  useEffect(() => {
+    setTotal(items.length) // ✗ react-hooks/set-state-in-effect
+  }, [items])
+  return <p>{total}</p>
+}
+
+export const MissingDependency = ({ query }: Props) => {
+  useEffect(() => {
+    document.title = query
+  }, []) // ✗ react-hooks/exhaustive-deps
+  return null
+}
+
+export const ConditionalHook = ({ query }: Props) => {
+  if (query === '') return null
+  const [open] = useState(false) // ✗ react-hooks/rules-of-hooks
+  return <p>{String(open)}</p>
+}
+
+export const HandWrittenKey = () => {
+  const { data } = useQuery({
+    queryKey: ['health'], // ✗ no-restricted-syntax
+    queryFn: () => getHealth(),
+  })
+  return <p>{data?.data?.status}</p>
+}
+
+export const ConstKey = () => {
+  const { data } = useQuery({
+    queryKey: ['health'] as const, // ✗ no-restricted-syntax
+    queryFn: () => getHealth(),
+  })
+  return <p>{data?.data?.status}</p>
+}
+
+export const IndexKey = ({ items }: Props) => (
+  <ul>
+    {items.map((item, index) => (
+      <li key={index}>{item.price}</li> // ✗ lint/suspicious/noArrayIndexKey
+    ))}
+  </ul>
+)
+
+export const Nested = ({ items }: Props) => {
+  const Row = ({ item }: { readonly item: Item }) => <li>{item.price}</li> // ✗ lint/correctness/noComponentHookFactories
+  const count = useMemo(() => items.length, [items])
+  return (
+    <ul>
+      {items.map((item) => (
+        <Row key={item.id} item={item} />
+      ))}
+      {count}
+    </ul>
+  )
+}
+
+export const Html = ({ query }: Props) => (
+  <div dangerouslySetInnerHTML={{ __html: query }} /> // ✗ lint/security/noDangerouslySetInnerHtml
+)
+export const Impure = () => <p>{Math.random()}</p> // ✗ react-hooks/purity
+export const Picture = () => <img src="/a.png" alt="a" /> // ✗ lint/performance/noImgElement
+export const Clickable = () => <div onClick={() => undefined}>x</div> // ✗ lint/a11y/noStaticElementInteractions

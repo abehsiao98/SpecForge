@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { type DataTable, Then, When } from '@cucumber/cucumber'
+import { problemOf } from '../support/problem.ts'
 import type { AppWorld } from '../support/world.ts'
 
 // security.md G-8: never edit this file or specs/baseline/ to make a test pass.
@@ -49,25 +50,19 @@ Then(
     assert.ok(this.response, 'No response captured')
     const mediaType = this.response.headers.get('Content-Type')?.split(';')[0]?.trim()
     assert.equal(mediaType, 'application/problem+json')
-    const body = (await this.response.clone().json()) as Record<string, unknown>
+    const body = await problemOf(this.response)
     assert.deepEqual(
-      { type: body['type'], title: body['title'], status: body['status'] },
+      { type: body.type, title: body.title, status: body.status },
       { type, title, status: this.response.status },
     )
-    assert.ok(typeof body['detail'] === 'string' && body['detail'] !== '', 'A detail for the user')
-    assert.match(String(body['traceId']), TRACE_ID)
-    assert.equal(
-      body['traceId'],
-      this.response.headers.get('X-Request-Id'),
-      'traceId = X-Request-Id',
-    )
+    assert.notEqual(body.detail, '', 'A detail for the user')
+    assert.match(body.traceId, TRACE_ID)
+    assert.equal(body.traceId, this.response.headers.get('X-Request-Id'), 'traceId = X-Request-Id')
   },
 )
 
 Then('the problem detail should be {string}', async function (this: AppWorld, detail: string) {
-  assert.ok(this.response, 'No response captured')
-  const body = (await this.response.clone().json()) as Record<string, unknown>
-  assert.equal(body['detail'], detail)
+  assert.equal((await problemOf(this.response)).detail, detail)
 })
 
 Then('the response header {string} should be a trace id', function (this: AppWorld, name: string) {

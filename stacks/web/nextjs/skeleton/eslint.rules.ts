@@ -1,5 +1,6 @@
-import sharedConfig from '@{{PROJECT_NAME}}/eslint-config'
+import sharedConfig, { defaultExportBan, mutableTypeBans, syntaxBans } from '@{{PROJECT_NAME}}/eslint-config'
 import boundaries from 'eslint-plugin-boundaries'
+import reactHooks from 'eslint-plugin-react-hooks'
 
 const NO_FETCH = 'Call the backend through lib/api.ts, not fetch (security.md G-1).'
 const OWN_REQUEST = 'Call the backend through lib/api.ts (security.md G-1).'
@@ -19,8 +20,50 @@ const envBan = {
   message: 'Read settings from lib/config.ts, the one file that reads and checks them.',
 }
 
+const generatedUiBans = [
+  ...syntaxBans,
+  {
+    selector: 'ExpressionStatement[directive="use server"]',
+    message: 'No Server Actions: call the core through lib/api.ts.',
+  },
+  {
+    selector:
+      'Property[key.name="queryKey"] > ArrayExpression, Property[key.name="queryKey"] > TSAsExpression > ArrayExpression',
+    message: "Use the contract's generated xxxOptions() or xxxQueryKey() (lib/api.ts).",
+  },
+]
+
+const webBans = [
+  ...generatedUiBans,
+  ...mutableTypeBans,
+  {
+    // React.useEffect would also get past the ban on importing it.
+    selector:
+      'ImportDeclaration[source.value="react"] > :matches(ImportDefaultSpecifier, ImportNamespaceSpecifier)',
+    message: 'Import what you use by name; JSX does not need React.',
+  },
+]
+
+const CLOCK_MESSAGE =
+  'Take the time from a function in lib/ that uses BUSINESS_TIME_ZONE; a rule about time belongs in the core.'
+const clockBans = [
+  { selector: 'NewExpression[callee.name="Date"][arguments.length=0]', message: CLOCK_MESSAGE },
+  {
+    selector: 'CallExpression[callee.object.name="Date"][callee.property.name="now"]',
+    message: CLOCK_MESSAGE,
+  },
+]
+
+// Written by shadcn.
+const GENERATED_UI = ['components/ui/**', 'hooks/use-mobile.ts']
+
+const EFFECT_MESSAGE =
+  'Data comes from useQuery, a computed value is computed while rendering, and what a click does goes in its handler.'
+
 export default [
   ...sharedConfig,
+  // The fixtures of Playwright take a function called use, which is no hook.
+  { ...reactHooks.configs.flat.recommended, ignores: ['e2e/**'] },
   {
     ignores: ['.next/**', '.features-gen/**'],
   },
@@ -54,6 +97,11 @@ export default [
               allowTypeImports: true,
               message: 'Import it from lib/api.ts, which sets the address (security.md G-1).',
             },
+            {
+              name: '@{{PROJECT_NAME}}/contracts/react-query',
+              allowTypeImports: true,
+              message: 'Import it from lib/api.ts, which sets the address (security.md G-1).',
+            },
             ...NODE_HTTP.map((name) => ({ name, allowTypeImports: true, message: OWN_REQUEST })),
           ],
         },
@@ -61,18 +109,56 @@ export default [
     },
   },
   {
-    // shadcn writes these and may rewrite them: they keep its function declarations and interfaces.
-    files: ['components/ui/**', 'hooks/**'],
+    files: ['**/*.ts', '**/*.tsx'],
+    rules: { 'no-restricted-syntax': ['error', ...webBans] },
+  },
+  {
+    files: ['lib/**/*.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...webBans, defaultExportBan] },
+  },
+  {
+    files: ['app/**/*.tsx'],
+    rules: { 'no-restricted-syntax': ['error', ...webBans, ...clockBans] },
+  },
+  {
+    files: ['components/**/*.tsx', 'hooks/**/*.ts', 'store/**/*.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...webBans, ...clockBans, defaultExportBan] },
+  },
+  {
+    files: ['app/**/route.ts', 'app/**/route.tsx'],
     rules: {
-      'func-style': 'off',
-      '@typescript-eslint/consistent-type-definitions': 'off',
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'Program', message: 'No route handlers: the browser calls the core itself.' },
+      ],
     },
   },
   {
-    files: ['e2e/**/*.ts'],
+    files: ['app/**/*.tsx', 'components/**/*.tsx'],
+    ignores: GENERATED_UI,
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'react',
+              importNames: ['useEffect', 'useLayoutEffect', 'useInsertionEffect'],
+              message: EFFECT_MESSAGE,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Only the way it declares functions, types and imports is let through: anything else that is red
+    // gets fixed in the file.
+    files: GENERATED_UI,
     rules: {
       'func-style': 'off',
-      '@typescript-eslint/no-non-null-assertion': 'off',
+      'no-restricted-syntax': ['error', ...generatedUiBans],
+      '@typescript-eslint/consistent-type-definitions': 'off',
     },
   },
   {

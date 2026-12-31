@@ -55,6 +55,8 @@
 | Monorepo | `pnpm` workspace + `just` | 套件管理與任務入口（`just check` 跑全部檢查）；npm 套件的版本在 `pnpm-workspace.yaml` 的 catalog |
 {{TOOLCHAIN_ROWS}}
 
+npm 套件的版本只寫在 `pnpm-workspace.yaml` 的 `catalog`，`package.json` 一律寫 `"catalog:"`（workspace 套件寫 `"workspace:*"`）。加套件用 `pnpm --filter <套件> add <名稱>`，會跳確認，執行前說明加哪個、為什麼；catalog 沒有的，或要換版本，先問使用者。
+
 ## 範圍外
 
 ### 非目標（不做）

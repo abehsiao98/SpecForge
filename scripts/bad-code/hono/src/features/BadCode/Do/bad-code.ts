@@ -1,0 +1,99 @@
+import { readFileSync } from 'fs' // ✗ lint/style/useNodejsImportProtocol
+import { eq } from 'drizzle-orm'
+import type { Database } from '../../../infrastructure/db/client.ts'
+import { probeItems } from '../../../infrastructure/db/schema/index.ts'
+
+type Shape = { readonly name?: string; readonly tags: readonly string[] }
+
+export const emptyCatch = (): void => {
+  try {
+    readFileSync('x')
+  } catch {} // ✗ no-empty
+}
+
+export const lostCause = (): string => {
+  try {
+    return readFileSync('x', 'utf8')
+  } catch {
+    throw 'broken' // ✗ @typescript-eslint/only-throw-error
+  }
+}
+
+export const lostError = (): string => {
+  try {
+    return readFileSync('x', 'utf8')
+  } catch (error) {
+    console.log(error) // ✗ no-console
+    throw new Error('failed') // ✗ preserve-caught-error
+  }
+}
+
+export const queryInLoop = async (db: Database, ids: readonly string[]): Promise<void> => {
+  for (const id of ids) {
+    await db.delete(probeItems).where(eq(probeItems.id, id)) // ✗ no-await-in-loop
+  }
+}
+
+export const forgotten = (db: Database, ids: readonly string[]): void => {
+  ids.forEach(async (id) => { // ✗ @typescript-eslint/no-misused-promises
+    await db.delete(probeItems).where(eq(probeItems.id, id))
+  })
+}
+
+export const unchecked = (raw: string): string => {
+  const data = JSON.parse(raw) // ✗ @typescript-eslint/no-unsafe-assignment
+  return data.name // ✗ @typescript-eslint/no-unsafe-return
+}
+
+export const cast = (value: unknown): Shape => value as Shape // ✗ @typescript-eslint/no-unsafe-type-assertion
+
+export const mutates = (item: { name: string }): void => {
+  item.name = 'changed' // ✗ no-param-reassign
+}
+
+export const deep = (a: number, b: number): number => {
+  if (a > 0) {
+    if (b > 0) {
+      if (a > b) {
+        if (b > 1) { // ✗ max-depth
+          return 1
+        }
+      }
+    }
+  }
+  return a > b ? (a > 1 ? 1 : 2) : 3 // ✗ no-nested-ternary
+}
+
+export const indexOf = (list: readonly string[]) => list.indexOf('x') !== -1 // ✗ @typescript-eslint/prefer-includes
+export const last = (list: readonly string[]) => list[list.length - 1] // ✗ lint/style/useAtIndex
+export const chained = (shape: Shape | undefined) => shape && shape.name // ✗ @typescript-eslint/prefer-optional-chain
+export const fallback = (shape: Shape) => shape.name || 'none' // ✗ @typescript-eslint/prefer-nullish-coalescing
+export const clone = (shape: Shape): unknown => JSON.parse(JSON.stringify(shape)) // ✗ no-restricted-syntax
+export const sorted = (list: string[]) => list.sort() // ✗ no-restricted-syntax
+export const assigned = (shape: Shape) => Object.assign({}, shape) // ✗ prefer-object-spread
+export const joined = (name: string) => 'hello ' + name // ✗ lint/style/useTemplate
+export const deprecated = (text: string) => text.substr(1, 2) // ✗ @typescript-eslint/no-deprecated
+export const owns = (value: object) => Object.prototype.hasOwnProperty.call(value, 'x') // ✗ prefer-object-has-own
+export const found = (list: readonly string[]) => list.filter((x) => x === 'a')[0] // ✗ @typescript-eslint/prefer-find
+export const flattened = (list: readonly string[]) => list.map((x) => [x, x]).flat() // ✗ lint/complexity/useFlatMap
+export const starts = (text: string) => text.charAt(0) === 'a' // ✗ @typescript-eslint/prefer-string-starts-ends-with
+export const power = (x: number) => Math.pow(x, 2) // ✗ lint/style/useExponentiationOperator
+export const waited = (value: Promise<number>) => value.then((n) => n + 1) // ✗ no-restricted-syntax
+export const parsed = (text: string) => parseInt(text, 10) // ✗ lint/style/useNumberNamespace
+
+export const counted = (list: readonly string[]): number => {
+  let total = 0
+  for (let i = 0; i < list.length; i++) total += list[i]?.length ?? 0 // ✗ @typescript-eslint/prefer-for-of
+  list.forEach((x) => { // ✗ lint/complexity/noForEach
+    total += x.length
+  })
+  return total
+}
+
+export const guessable = () => Math.random() // ✗ no-restricted-syntax
+export type Writable = { name: string } // ✗ no-restricted-syntax
+export type WritableList = { readonly tags: string[] } // ✗ no-restricted-syntax
+class Base {}
+export class Child extends Base {} // ✗ no-restricted-syntax
+
+export { counted as default } // ✗ no-restricted-syntax

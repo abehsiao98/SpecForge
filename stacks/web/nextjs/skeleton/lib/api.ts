@@ -10,3 +10,4 @@ client.interceptors.request.use((request) => {
 })
 
 export * from '@{{PROJECT_NAME}}/contracts'
+export * from '@{{PROJECT_NAME}}/contracts/react-query'

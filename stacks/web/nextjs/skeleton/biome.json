@@ -1,6 +1,10 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "extends": "//",
+  "linter": {
+    "domains": { "react": "recommended", "next": "recommended" },
+    "rules": { "performance": { "noImgElement": "error" } }
+  },
   "css": { "parser": { "tailwindDirectives": true } },
   "files": {
     "includes": [

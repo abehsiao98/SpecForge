@@ -1,11 +1,5 @@
 import { and, eq, getTableColumns, sql } from 'drizzle-orm'
-import {
-  integer,
-  type PgColumn,
-  type PgTable,
-  type PgUpdateSetSource,
-  timestamp,
-} from 'drizzle-orm/pg-core'
+import { integer, type PgColumn, type PgTable, timestamp } from 'drizzle-orm/pg-core'
 import { type Clock, systemClock } from '../time/clock.ts'
 import type { Executor } from './client.ts'
 
@@ -63,7 +57,7 @@ export const updateVersioned = async <T extends Versioned>(
   table: T,
   id: string,
   version: number,
-  values: PgUpdateSetSource<T>,
+  values: Partial<T['$inferInsert']>,
 ): Promise<T['$inferSelect'] | undefined> => {
   const rows: Versioned = table
   const [name, key] = keyOf(rows)
@@ -78,7 +72,7 @@ export const updateVersioned = async <T extends Versioned>(
     })
     .where(and(eq(key, id), eq(rows.version, version)))
     .returning()
-  if (row !== undefined) return row as T['$inferSelect']
+  if (row !== undefined) return row
   const [found] = await db.select({ key }).from(rows).where(eq(key, id))
   if (found === undefined) return undefined
   throw new VersionConflict(`The row moved past version ${version}`)

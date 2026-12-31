@@ -1,14 +1,13 @@
 import { sValidator } from '@hono/standard-validator'
-import type { ValidationTargets } from 'hono'
+import type { Context, ValidationTargets } from 'hono'
 import { z } from 'zod'
 import { problemResponse } from './problem.ts'
 
 z.config(z.locales.zhTW())
 
-type Schema = Parameters<typeof sValidator>[1]
 type Issue = {
   readonly message: string
-  readonly path?: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }> | undefined
+  readonly path?: readonly (PropertyKey | { readonly key: PropertyKey })[] | undefined
 }
 
 const VALIDATION_TITLE = 'One or more validation errors occurred.'
@@ -58,19 +57,15 @@ const fromText = (schema: z.core.$ZodType | undefined, text: unknown): unknown =
   return text
 }
 
-const readingText = <S extends Schema>(schema: S): S => {
-  if (!(schema instanceof z.ZodObject)) return schema
-  const { shape } = schema
+const readingText = <S extends z.ZodType>(schema: S) => {
+  const shape: z.core.$ZodShape = schema instanceof z.ZodObject ? schema.shape : {}
   const read = (value: unknown): unknown =>
     typeof value === 'object' && value !== null
       ? Object.fromEntries(
-          Object.entries(value).map(([key, text]) => [
-            key,
-            fromText(Reflect.get(shape, key), text),
-          ]),
+          Object.entries(value).map(([key, text]) => [key, fromText(shape[key], text)]),
         )
       : value
-  return z.preprocess(read, schema) as unknown as S
+  return z.preprocess(read, schema)
 }
 
 type Replacement<T> = {
@@ -79,37 +74,42 @@ type Replacement<T> = {
 
 // A PUT replaces the whole resource: an optional field it leaves out is cleared (null),
 // where Drizzle's set() would skip it (undefined) and keep the old value.
-export const replacement = <S extends z.ZodObject>(schema: S) =>
-  schema.transform(
-    (body) =>
-      Object.fromEntries(
-        Object.keys(schema.shape).map((key) => [key, Reflect.get(body, key) ?? null]),
-      ) as Replacement<z.output<S>>,
-  )
+export const replacement = <S extends z.ZodObject>(schema: S) => {
+  const keys = Object.keys(schema.shape)
+  const isComplete = (body: object): body is Replacement<z.output<S>> =>
+    keys.every((key) => Reflect.get(body, key) !== undefined)
+  return schema.transform((body) => {
+    const complete = Object.fromEntries(keys.map((key) => [key, Reflect.get(body, key) ?? null]))
+    if (!isComplete(complete)) throw new Error('A replacement leaves out a field')
+    return complete
+  })
+}
 
-export const validate = <Target extends keyof ValidationTargets, S extends Schema>(
+const refusal = (
+  c: Context,
+  target: keyof ValidationTargets,
+  issues: readonly Issue[] | undefined,
+): Response | undefined => {
+  if (target === 'json' && !isJson(c.req.header('Content-Type'))) return problemResponse(c, 415)
+  if (issues === undefined) return undefined
+  return problemResponse(c, 400, { title: VALIDATION_TITLE, errors: toFieldErrors(issues) })
+}
+
+export const validate = <Target extends keyof ValidationTargets, S extends z.ZodType>(
   target: Target,
   given: S,
 ) => {
   const schema = target === 'query' || target === 'param' ? readingText(given) : given
-  const validator = sValidator(target, schema, async (result, c) => {
-    if (target === 'json' && !isJson(c.req.header('Content-Type'))) {
-      return problemResponse(c, 415)
-    }
-    if (!result.success) {
-      return problemResponse(c, 400, {
-        title: VALIDATION_TITLE,
-        errors: toFieldErrors(result.error),
-      })
-    }
-    return undefined
-  })
+  const validator = sValidator(target, schema, (result, c) =>
+    Promise.resolve(refusal(c, target, result.success ? undefined : result.error)),
+  )
   if (target !== 'json') return validator
   const jsonValidator: typeof validator = async (c, next) => {
     if ((await c.req.text()) !== '') return validator(c, next)
     const result = await schema['~standard'].validate(undefined)
     if (result.issues !== undefined) return problemResponse(c, 400)
-    c.req.addValidatedData('json', result.value as object)
+    const { value } = result
+    if (typeof value === 'object' && value !== null) c.req.addValidatedData('json', value)
     await next()
     return c.res
   }

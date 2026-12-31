@@ -65,6 +65,12 @@ public sealed partial class SuppressionTests
         Assert.Empty(inside.Concat(above).ToList());
     }
 
+    // Relative to the solution, for the other tests that read the source.
+    internal static IEnumerable<string> Sources() => Sources(SolutionRoot());
+
+    internal static IEnumerable<(string Line, string Place)> LinesOf(string path) =>
+        File.ReadLines(Path.Combine(SolutionRoot(), path)).Select((line, index) => (line, $"{path}:{index + 1}"));
+
     private static bool IsOutput(string path) => path.Split('/').Any(part => part is "bin" or "obj");
 
     private static IEnumerable<string> Sources(string root) =>

@@ -1,11 +1,8 @@
-import sharedConfig from '@{{PROJECT_NAME}}/eslint-config'
+import sharedConfig, { defaultExportBan, mutableTypeBans, syntaxBans } from '@{{PROJECT_NAME}}/eslint-config'
 import boundaries from 'eslint-plugin-boundaries'
 
 // A later block replaces a rule's option list, so each list below repeats the earlier bans.
-const enumBan = {
-  selector: 'TSEnumDeclaration',
-  message: 'Use const object + union type instead of enum.',
-}
+const productBans = [...syntaxBans, ...mutableTypeBans, defaultExportBan]
 
 const rawSqlExecuteBan = {
   selector:
@@ -133,7 +130,7 @@ export default [
   {
     files: ['src/**/*.ts'],
     rules: {
-      'no-restricted-syntax': ['error', enumBan, rawSqlExecuteBan, ...transactionBans],
+      'no-restricted-syntax': ['error', ...productBans, rawSqlExecuteBan, ...transactionBans],
       'no-restricted-properties': ['error', sqlRawBan, envBan],
       'no-restricted-imports': ['error', { paths: [...envImportBans, pgEnumBan] }],
     },
@@ -143,7 +140,7 @@ export default [
     rules: {
       'no-restricted-syntax': [
         'error',
-        enumBan,
+        ...productBans,
         rawSqlExecuteBan,
         ...transactionBans,
         ...rowColumnBans,
@@ -161,7 +158,7 @@ export default [
     rules: {
       'no-restricted-syntax': [
         'error',
-        enumBan,
+        ...productBans,
         rawSqlExecuteBan,
         ...transactionBans,
         ...clockSyntaxBans,
@@ -174,7 +171,7 @@ export default [
     rules: {
       'no-restricted-syntax': [
         'error',
-        enumBan,
+        ...productBans,
         rawSqlExecuteBan,
         ...transactionBans,
         ...rawInputBans,
@@ -189,6 +186,26 @@ export default [
         { paths: [...envImportBans, pgEnumBan], patterns: [zodImportBan] },
       ],
     },
+  },
+  {
+    // One query for the many: a query per item is slower with every row.
+    files: ['src/**/*.ts'],
+    rules: { 'no-await-in-loop': 'error' },
+  },
+  {
+    // A chained Hono call is typed as Hono's own base class, which the rule takes for another class.
+    files: ['src/features/*/*/route.ts'],
+    rules: { '@typescript-eslint/no-unsafe-class-instance-assignment': 'off' },
+  },
+  {
+    // The columns of a table that is a type parameter look like {} to the rule.
+    files: ['src/infrastructure/db/rows.ts'],
+    rules: { '@typescript-eslint/no-generated-empty-object-type': 'off' },
+  },
+  {
+    // The log itself.
+    files: ['src/infrastructure/http/trace.ts'],
+    rules: { 'no-console': 'off' },
   },
   {
     // cucumber hands the World to step functions as `this`, which arrow functions cannot receive.
@@ -233,7 +250,11 @@ export default [
             },
             {
               from: { element: { type: 'domain' } },
-              disallow: { to: { element: { type: 'infrastructure' } } },
+              disallow: { to: { element: { type: ['infrastructure', 'feature'] } } },
+            },
+            {
+              from: { element: { type: 'infrastructure' } },
+              disallow: { to: { element: { type: 'feature' } } },
             },
             {
               from: { element: { type: ['feature', 'domain', 'infrastructure', 'entry'] } },

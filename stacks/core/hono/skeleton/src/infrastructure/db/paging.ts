@@ -18,7 +18,7 @@ export const readPage = async <T extends PgTable>(
   table: T,
   { limit, offset }: Paging,
   { where, orderBy }: Rows,
-): Promise<{ items: T['$inferSelect'][]; total: number }> => {
+): Promise<{ readonly items: readonly T['$inferSelect'][]; readonly total: number }> => {
   const rows: PgTable = table
   const [, key] = keyOf(rows)
   const [items, totals] = await Promise.all([
@@ -31,5 +31,5 @@ export const readPage = async <T extends PgTable>(
       .offset(offset),
     db.select({ total: count() }).from(rows).where(where),
   ])
-  return { items: items as T['$inferSelect'][], total: totals[0]?.total ?? 0 }
+  return { items, total: totals[0]?.total ?? 0 }
 }

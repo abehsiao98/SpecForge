@@ -37,25 +37,30 @@ Given('a probe table with times and a version', async function (this: AppWorld) 
     updated_at timestamp with time zone not null,
     version integer not null)`)
   app.post('/row-probe/rename-all', async (c) => {
-    const { name } = await c.req.json<{ name: string }>()
+    const { name } = await c.req.json<{ readonly name: string }>()
     await db.update(probe).set({ name })
     return c.body(null, 204)
   })
   app.post('/row-probe', async (c) => {
-    const { id, name } = await c.req.json<{ id: string; name: string }>()
+    const { id, name } = await c.req.json<{ readonly id: string; readonly name: string }>()
     await db.insert(probe).values({ probeId: id, name })
     return c.body(null, 204)
   })
   app.put('/row-probe/:id', async (c) => {
-    const body = await c.req.json<{ name: string; version: number }>()
+    const body = await c.req.json<{ readonly name: string; readonly version: number }>()
     const row = await updateVersioned(db, probe, c.req.param('id'), body.version, body)
     return row === undefined ? c.notFound() : c.body(null, 204)
   })
 })
 
-const send = async (world: AppWorld, method: string, path: string, body: object): Promise<void> => {
+const send = async (
+  world: AppWorld,
+  method: string,
+  path: string,
+  body: object,
+): Promise<Response> => {
   assert.ok(world.app, 'No app: the Before hook did not run')
-  world.response = await world.app.request(path, {
+  return await world.app.request(path, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -74,18 +79,22 @@ const inBusinessTime = (local: string): string =>
 
 When('I add a probe row named {string}', async function (this: AppWorld, name: string) {
   const id = (await rowsOf(this)).length === 0 ? PROBE_ROW : crypto.randomUUID()
-  await send(this, 'POST', '/row-probe', { id, name })
+  this.response = await send(this, 'POST', '/row-probe', { id, name })
 })
 
 When(
   'I rename the probe row to {string}, bringing version {int}',
   async function (this: AppWorld, name: string, version: number) {
-    await send(this, 'PUT', `/row-probe/${PROBE_ROW}`, { ...BROUGHT_BACK, name, version })
+    this.response = await send(this, 'PUT', `/row-probe/${PROBE_ROW}`, {
+      ...BROUGHT_BACK,
+      name,
+      version,
+    })
   },
 )
 
 When('I rename every probe row to {string} at once', async function (this: AppWorld, name: string) {
-  await send(this, 'POST', '/row-probe/rename-all', { name })
+  this.response = await send(this, 'POST', '/row-probe/rename-all', { name })
 })
 
 Then(

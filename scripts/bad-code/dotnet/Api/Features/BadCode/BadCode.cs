@@ -1,0 +1,110 @@
+using System.Text; // ✗ IDE0005
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using {{PROJECT_NAMESPACE}}.Infrastructure.Data;
+
+namespace {{PROJECT_NAMESPACE}}.Features.BadCode;
+
+public sealed class BadCode(AppDbContext db)
+{
+    private readonly object _gate = new object(); // ✗ IDE0330
+
+    public async Task SwallowAsync(CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch // ✗ CA1031
+        {
+        }
+    }
+
+    public int BlocksOnResult() => db.SaveChangesAsync().Result; // ✗ RS0030
+
+    public void BlocksOnWait() => db.SaveChangesAsync().Wait(); // ✗ RS0030
+
+    public int BlocksOnAwaiter() => db.SaveChangesAsync().GetAwaiter().GetResult(); // ✗ RS0030
+
+    public void BlocksForAWhile() => db.SaveChangesAsync().Wait(1000); // ✗ RS0030
+
+    public void BlocksOnAll() => Task.WaitAll(db.SaveChangesAsync()); // ✗ RS0030
+
+    public int BlocksOnConfigured() => db.SaveChangesAsync().ConfigureAwait(false).GetAwaiter().GetResult(); // ✗ RS0030
+
+    public int BlocksOnSave() => db.SaveChanges(true); // ✗ RS0030
+
+    public async Task SyncInAsync(CancellationToken ct)
+    {
+        await Task.Delay(1, ct);
+        db.SaveChanges(); // ✗ CA1849
+    }
+
+    public async Task ForgetsTokenAsync(CancellationToken ct) => await db.SaveChangesAsync(); // ✗ CA2016
+
+    public async Task NotAwaitedAsync(CancellationToken ct)
+    {
+        db.SaveChangesAsync(ct); // ✗ CS4014
+        await Task.Delay(1, ct);
+    }
+
+    public List<string> Tags { get; } = []; // ✗ CA1002
+
+    public void Prints() => Console.WriteLine("x"); // ✗ RS0030
+
+    public Guid RandomKey() => Guid.NewGuid(); // ✗ RS0030
+
+    public int WeakRandom() => new Random().Next(); // ✗ CA5394
+
+    public void TooGeneral() => throw new Exception("x"); // ✗ CA2201
+
+    public string Tail(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return value.Substring(1); // ✗ IDE0057
+    }
+
+    public string Last(string[] list)
+    {
+        ArgumentNullException.ThrowIfNull(list);
+        return list[list.Length - 1]; // ✗ IDE0056
+    }
+
+    public string Pick(string? value) => value != null ? value : "none"; // ✗ IDE0029
+
+    public int? Size(string? value) => value == null ? null : value.Length; // ✗ IDE0031
+
+    public string? First(List<string> list) => list.Where(x => x == "a").FirstOrDefault(); // ✗ IDE0120
+
+    public bool Matches(string value) => Regex.IsMatch(value, "^a+$"); // ✗ SYSLIB1045
+
+    public int Parse(string value)
+    {
+        int result; // ✗ IDE0018
+        return int.TryParse(value, out result) ? result : 0;
+    }
+
+    public string Read(string path)
+    {
+        using (var reader = new StreamReader(path)) // ✗ IDE0063
+        {
+            return reader.ReadToEnd();
+        }
+    }
+
+    public void Guard(string? value)
+    {
+        if (value == null) // ✗ CA1510
+        {
+            throw new ArgumentNullException(nameof(value));
+        }
+    }
+
+    public void Locks()
+    {
+        lock (_gate)
+        {
+            db.ChangeTracker.Clear();
+        }
+    }
+}

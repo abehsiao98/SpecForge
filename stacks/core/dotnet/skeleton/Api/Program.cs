@@ -186,6 +186,6 @@ app.MapGet("/health/ready", async Task<Results<Ok<Health>, ProblemHttpResult>> (
 
 app.MapEndpointModules();
 
-app.Run();
+await app.RunAsync();
 
 file sealed class SystemClock : TimeProvider;

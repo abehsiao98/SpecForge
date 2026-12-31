@@ -4,9 +4,9 @@
     "module": "ESNext",
     "moduleResolution": "Bundler",
     "lib": ["DOM", "DOM.Iterable", "ES2024"],
-    "exactOptionalPropertyTypes": false,
-    "noUncheckedIndexedAccess": false,
-    "noPropertyAccessFromIndexSignature": false,
+    // Generated code does not pass the strict flags, but its types must be written with them: with
+    // exactOptionalPropertyTypes off, useQuery would refuse the generated options.
+    "noCheck": true,
     "declaration": true,
     "outDir": "dist",
     "rootDir": "generated",

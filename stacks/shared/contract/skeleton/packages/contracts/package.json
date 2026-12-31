@@ -10,6 +10,10 @@
     "./zod": {
       "types": "./dist/zod.gen.d.ts",
       "default": "./dist/zod.gen.js"
+    },
+    "./react-query": {
+      "types": "./dist/@tanstack/react-query.gen.d.ts",
+      "default": "./dist/@tanstack/react-query.gen.js"
     }
   },
   "scripts": {
@@ -18,9 +22,16 @@
   "dependencies": {
     "zod": "catalog:"
   },
+  "peerDependencies": {
+    "@tanstack/react-query": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "@tanstack/react-query": { "optional": true }
+  },
   "devDependencies": {
     "@hey-api/openapi-ts": "catalog:",
     "@redocly/cli": "catalog:",
+    "@tanstack/react-query": "catalog:",
     "@{{PROJECT_NAME}}/tsconfig": "workspace:*",
     "typescript": "catalog:"
   }

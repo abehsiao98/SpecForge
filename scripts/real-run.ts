@@ -2,9 +2,10 @@
 // fresh project (each other end takes its only stack) and runs every check, and its first commit
 // must hold exactly the files new-project wrote plus the lockfile. Then the probe (scripts/probe/)
 // goes in with its migration and a commit, the project's own `just check` must pass and leave git
-// clean, and the core that `just core-for-tests` starts must answer each of the probe's cases as
-// the contract says. Docker is cleared after each project, and only each core's newest project is
-// kept. The templates are sound when this is all green.
+// clean, the code written wrong on purpose (scripts/bad-code/) must be caught, and the core that
+// `just core-for-tests` starts must answer each of the probe's cases as the contract says. Docker is
+// cleared after each project, and only each core's newest project is kept. The templates are sound
+// when this is all green.
 //
 //   node scripts/real-run.ts [--core <id>]
 
@@ -15,6 +16,7 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assemble, deriveNames, filesUnder, fill, projectValues, STACKS, sourcesOf } from '../skills/new-project/scripts/new-project.ts'
 import { loadShared, loadStacks, type Module, type Stack } from '../stacks/registry.ts'
+import { badCodeMissed } from './bad-code/bad-code.ts'
 import { addProbe, limitOf, runProbe } from './probe/probe.ts'
 
 const NEW_PROJECT = fileURLToPath(new URL('../skills/new-project/scripts/new-project.ts', import.meta.url))
@@ -164,6 +166,9 @@ const checks = async (shared: readonly Module[], all: readonly Stack[], core: St
   const check = run('just check 2>&1', dir, log)
   if (!check.ok) return failure('just check 失敗', check.stdout)
   console.log('  ✔ just check：通過')
+  const missed = await badCodeMissed(dir, core.id)
+  if (missed.length > 0) return failure('故意寫錯的程式沒有全部擋下', missed.join('\n'))
+  console.log('  ✔ 故意寫錯的程式每一處都擋下')
   const status = run('git status --porcelain', dir, log)
   if (!status.ok || status.stdout.trim() !== '') return failure('just check 之後 git 不乾淨', status.stdout)
   console.log('  ✔ git 乾淨')

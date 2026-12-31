@@ -14,7 +14,21 @@ csharp_new_line_before_open_brace = all
 csharp_indent_case_contents = true
 csharp_indent_switch_labels = true
 
+# 每一條寫法規則都擋（IDE 開頭的），舊寫法有新寫法可以取代時 build 就會紅。只關掉兩條：
+# IDE0058 要求每個沒用到的回傳值都寫 _ =，IDE0046 要求把 if 都改成 ?:
+dotnet_analyzer_diagnostic.category-Style.severity = warning
+dotnet_diagnostic.IDE0058.severity = none
+dotnet_diagnostic.IDE0046.severity = none
+
 dotnet_diagnostic.CA1852.severity = warning
+# 在 async 方法裡呼叫會卡住執行緒的同步版本
+dotnet_diagnostic.CA1849.severity = warning
+# 丟 Exception 這類太籠統的例外
+dotnet_diagnostic.CA2201.severity = warning
+# 用 Random 產生的值猜得到，不能當密碼或 token
+dotnet_diagnostic.CA5394.severity = warning
+# Regex 用 [GeneratedRegex]
+dotnet_diagnostic.SYSLIB1045.severity = warning
 # 字串字面值不做 localization
 dotnet_diagnostic.CA1303.severity = none
 

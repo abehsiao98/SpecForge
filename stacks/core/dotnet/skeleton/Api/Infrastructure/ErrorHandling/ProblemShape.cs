@@ -1,5 +1,4 @@
 using System.Text.Json;
-using Microsoft.AspNetCore.Mvc;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.ErrorHandling;
 

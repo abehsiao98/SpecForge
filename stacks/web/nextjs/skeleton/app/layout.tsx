@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { Providers } from './providers'
 
 export const metadata: Metadata = {
   title: '{{PROJECT_TITLE}}',
@@ -8,7 +9,9 @@ export const metadata: Metadata = {
 const RootLayout = ({ children }: { readonly children: React.ReactNode }) => {
   return (
     <html lang="zh-TW">
-      <body>{children}</body>
+      <body>
+        <Providers>{children}</Providers>
+      </body>
     </html>
   )
 }
