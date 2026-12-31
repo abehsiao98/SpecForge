@@ -52,7 +52,7 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
 1. [LOAD] `rules/tasks.md`
 2. [CHOOSE] 腳本印出來接著要做什麼：
    - 驗收 Gherkin 或雛形改了：[GOTO]「準備」
-   - 叫一個 skill：[CALL] `{{next_skill}}`：附上腳本印出來的那一句
+   - 叫一個 skill：[CALL] `{{next_skill}}`：附上腳本印出來的那一句，使用者說先不要動手的也照叫，把這句話一起附上
    - 問沒寫到的事：[GOTO]「問沒寫到的事」
    - 確認結構變更：[GOTO]「確認結構變更」
    - 全部檢查和 commit，或每一行都打勾了：[GOTO]「全部檢查和 commit」

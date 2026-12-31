@@ -9,12 +9,6 @@
 
 2026-12-31 由沒看過設計討論的 AI 寫樣本實際跑過找到的。.NET 的架構測試那次沒跑，標「推論」的是讀程式看出來的。
 
-### F60 兩個 core 都可以多次寫入而沒有包交易
-
-- 問題：中途失敗會留下一半的資料。工具很難判斷準。
-- 位置：`skills/refactor-product-code/rules/problems.md`。
-- 修法：列成要找的問題。
-
 ### F64 故意寫錯的樣本沒涵蓋全部的規則
 
 - 問題：哪一條規則失效了，不會有人知道。.NET 缺功能互相引用、Domain 引用 Infrastructure、sealed、讀設定、關警告、endpoint 對契約；Hono 有 16 種。另外只比對規則的名稱，Hono 幾十條禁令共用 `no-restricted-syntax`，分不出是不是對的那條擋下。
@@ -38,21 +32,6 @@
 - 問題：Hono 沒看 `Result` 就往下走；`/** @public */` 讓 Knip 略過沒人用的 export；web 把查詢結果複製進 `useState`。
 - 位置：TypeScript 的 lint 設定、`knip.json` 和 `refactor-product-code` 的規定。
 - 修法：能用設定擋的就擋，不能的由 `refactor-product-code` 找。
-
-### F72 會動但寫得爛、工具很難判斷準的寫法
-
-- 問題：檢查全過，`refactor-product-code` 的規定也沒寫到：
-  - 先讀出數量再寫回，兩個人同時送出就會算錯。
-  - 查詢藏在另一個函式裡，再一筆一筆呼叫。
-  - 網頁把 props 複製進 `useState`；分頁和篩選不放網址；載入或存檔失敗時畫面沒有提示。
-- 位置：`skills/refactor-product-code/rules/problems.md`。
-- 修法：和 F60 一起列成要找的問題，再重跑這個 skill 的測試。
-
-### F73 重構有時漏掉該套的設計模式，或沒叫重構的 skill
-
-- 問題：2026-12-31 測試 `build-product-refactor-pattern` 跑 19 次，紅 3 次。有時看到同一種分類在三個地方各判斷一次，卻說「每種只有幾行」就不收在一起；有時 `/build-product` 沒叫 `refactor-product-code`，自己就把要整理的地方寫出來。
-- 位置：`skills/refactor-product-code/rules/`，和 `skills/build-product/SKILL.md`「做下一行」。
-- 修法：寫明同一種分類在好幾處各判斷一次時，不看每種有幾行，都要收在一處。和 F60、F72 一起修，再重跑重構的測試。
 
 ## 通用測試前修
 
