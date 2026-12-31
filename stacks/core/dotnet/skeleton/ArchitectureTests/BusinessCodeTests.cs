@@ -20,8 +20,23 @@ public sealed partial class BusinessCodeTests
             .LoadAssemblies(typeof(Program).Assembly)
             .Build();
 
-    [GeneratedRegex(@"\b(null|default)!")]
+    [GeneratedRegex(@"\$?""([^""\\]|\\.)*""|//.*$")]
+    private static partial Regex TextOrComment();
+
+    [GeneratedRegex(@"\{[^{}]*\}")]
+    private static partial Regex ValueInText();
+
+    [GeneratedRegex(@"[\w)\]>]!(?!=)")]
     private static partial Regex NullForgiven();
+
+    [GeneratedRegex(@"= (null|default)!;")]
+    private static partial Regex NavigationStart();
+
+    [GeneratedRegex(@"(?<query>[^;{}]*)\b(To(List|Array|Dictionary|HashSet)Async|AsEnumerable|AsAsyncEnumerable)\([^()]*\)\)*\s*\.(Where|First|Last|Single|Skip|Take|Count|Any|All|Order|Sum|Min|Max|Average|Find|Exists|GroupBy|Distinct)")]
+    private static partial Regex ReadWhole();
+
+    [GeneratedRegex(@"\.(Where|Take)\(")]
+    private static partial Regex Narrowed();
 
     [GeneratedRegex(@"\bcatch\s*\(\s*[\w.]*\b((Db|Npgsql|Postgres)\w*)?Exception\b")]
     private static partial Regex DatabaseErrorCaught();
@@ -37,8 +52,7 @@ public sealed partial class BusinessCodeTests
 
     [Fact]
     public void RefusalsShouldBeAppExceptions() =>
-        Types().That().ResideInNamespaceOrBelow("{{PROJECT_NAMESPACE}}.Features")
-            .Or().ResideInNamespaceOrBelow("{{PROJECT_NAMESPACE}}.Domain")
+        Types().That().HaveFullNameMatching(BusinessCode.FullName)
             .Should().NotDependOnAny(Types(true).That().HaveFullNameMatching(@"^System\.(InvalidOperation|Argument|ArgumentOutOfRange)Exception$"))
             .Because("the user would get a 500: throw ConflictException, NotFoundException or AppValidationException")
             .Check(Architecture);
@@ -53,7 +67,7 @@ public sealed partial class BusinessCodeTests
     // Its own methods change a value, so each change passes the rules they check.
     [Fact]
     public void SettersShouldBePrivate() =>
-        Assert.Empty(BusinessTypes("Features", "Domain", "Infrastructure.Data.Entities")
+        Assert.Empty(BusinessCode.Types()
             .SelectMany(type => type.GetProperties(BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Where(property => property.GetSetMethod() is { } setter
                 && !setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit)))
@@ -69,7 +83,7 @@ public sealed partial class BusinessCodeTests
                 .Where(call => OutermostOf(member) != OutermostOf(call.TargetMember))
                 .Select(call => call.TargetMember.FullName))
             .ToHashSet(StringComparer.Ordinal);
-        var chosen = BusinessTypes("Features", "Domain", "Infrastructure.Data.Entities")
+        var chosen = BusinessCode.Types()
             .Where(type => type is { IsInterface: false, IsNested: false })
             .SelectMany(MethodsOfItsOwn)
             .ToHashSet(StringComparer.Ordinal);
@@ -98,7 +112,7 @@ public sealed partial class BusinessCodeTests
     // An exception is a class to extend by design.
     [Fact]
     public void CodeShouldNotBeSharedByInheritance() =>
-        Assert.Empty(BusinessTypes("Features", "Domain", "Infrastructure.Data.Entities")
+        Assert.Empty(BusinessCode.Types()
             .Where(type => type is { IsClass: true, IsAbstract: true, IsSealed: false } && !type.IsAssignableTo(typeof(Exception)))
             .Select(type => type.FullName));
 
@@ -110,7 +124,7 @@ public sealed partial class BusinessCodeTests
             .SelectMany(assembly => assembly.GetTypes())
             .Where(type => !type.IsInterface)
             .ToArray();
-        Assert.Empty(BusinessTypes("Features", "Domain", "Infrastructure")
+        Assert.Empty(typeof(Program).Assembly.GetTypes()
             .Where(type => type.IsInterface && type != typeof(IEndpointModule)
                 && classes.Count(candidate => candidate.GetInterfaces().Any(contract => Definition(contract) == type)) < 2)
             .Select(type => type.FullName));
@@ -121,7 +135,7 @@ public sealed partial class BusinessCodeTests
     // A constructor that takes the provider hides what the class needs.
     [Fact]
     public void DependenciesShouldBeNamedInTheConstructor() =>
-        Assert.Empty(BusinessTypes("Features", "Domain")
+        Assert.Empty(BusinessCode.Types()
             .Where(type => type.GetConstructors().Any(constructor =>
                 constructor.GetParameters().Any(parameter => parameter.ParameterType == typeof(IServiceProvider))))
             .Select(type => type.FullName));
@@ -129,7 +143,7 @@ public sealed partial class BusinessCodeTests
     // CA2016 only sees a token that is not passed on, not a method that never asks for one.
     [Fact]
     public void AsyncMethodsShouldTakeACancellationToken() =>
-        Assert.Empty(BusinessTypes("Features", "Domain")
+        Assert.Empty(BusinessCode.Types()
             .Where(type => !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
             .SelectMany(type => type.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly))
             .Where(method => !method.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false)
@@ -140,7 +154,7 @@ public sealed partial class BusinessCodeTests
     // Every request shares it, and a restart loses it. A table of constants is a FrozenDictionary or a switch.
     [Fact]
     public void StaticStateShouldNotChange() =>
-        Assert.Empty(BusinessTypes("Features", "Domain")
+        Assert.Empty(BusinessCode.Types()
             .Where(type => !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
             .SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly))
             .Where(field => !field.IsLiteral && (!field.IsInitOnly || IsChangeable(field.FieldType)))
@@ -167,24 +181,31 @@ public sealed partial class BusinessCodeTests
     public void AsyncWorkShouldBeAwaited() => Assert.Empty(BusinessLines(WorkNotAwaited()));
 
     private static IEnumerable<string> BusinessLines(Regex pattern) =>
-        SuppressionTests.Sources()
-            .Where(path => path.StartsWith("Api/Features/", StringComparison.Ordinal) || path.StartsWith("Api/Domain/", StringComparison.Ordinal))
+        BusinessCode.Sources()
             .SelectMany(SuppressionTests.LinesOf)
             .Where(entry => pattern.IsMatch(entry.Line))
             .Select(entry => entry.Place);
 
-    private static IEnumerable<System.Type> BusinessTypes(params string[] folders) =>
-        typeof(Program).Assembly.GetTypes().Where(type => folders.Any(folder =>
-            type.Namespace == $"{{PROJECT_NAMESPACE}}.{folder}"
-            || type.Namespace?.StartsWith($"{{PROJECT_NAMESPACE}}.{folder}.", StringComparison.Ordinal) == true));
-
-    // An entity's navigation property is the one place EF Core fills in after the constructor.
+    // A row that is not there answers 500, not 404. An entity's navigation property is the one place EF Core
+    // fills in after the constructor; the template's own files read what the framework promises.
     [Fact]
     public void NullShouldNotPassAsAValue() =>
-        Assert.Empty(SuppressionTests.Sources()
-            .Where(path => path.StartsWith("Api/", StringComparison.Ordinal)
-                && !path.StartsWith("Api/Infrastructure/Data/Entities/", StringComparison.Ordinal))
+        Assert.Empty(BusinessCode.Sources()
             .SelectMany(path => SuppressionTests.LinesOf(path)
-                .Where(entry => NullForgiven().IsMatch(entry.Line))
+                .Where(entry => NullForgiven().IsMatch(CodeOf(entry.Line))
+                    && !(path.StartsWith("Api/Infrastructure/Data/Entities/", StringComparison.Ordinal) && NavigationStart().IsMatch(entry.Line)))
                 .Select(entry => entry.Place)));
+
+    // Without its texts and its comment; an interpolated text keeps its values.
+    private static string CodeOf(string line) =>
+        TextOrComment().Replace(line, text => text.Value[0] == '$' ? string.Concat(ValueInText().Matches(text.Value)) : "");
+
+    // The database filters, sorts, counts and pages with an index; here every row travels first.
+    [Fact]
+    public void QueriesShouldNotReadTheWholeTable() =>
+        Assert.Empty(BusinessCode.Sources()
+            .Select(path => (path, text: string.Join('\n', SuppressionTests.LinesOf(path).Select(entry => entry.Line))))
+            .SelectMany(file => ReadWhole().Matches(file.text)
+                .Where(read => !Narrowed().IsMatch(read.Groups["query"].Value))
+                .Select(read => $"{file.path}:{file.text[..(read.Index + read.Groups["query"].Length)].Count(letter => letter == '\n') + 1}")));
 }

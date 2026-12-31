@@ -94,10 +94,11 @@ services/core/
 │   ├── appsettings.Development.json     # 開發用連線字串只在這裡
 │   └── Properties/launchSettings.json   # `dotnet run` 以 Development 啟動
 ├── ArchitectureTests/                   # 架構測試（ArchitectureTests.csproj，引用 Api 和 Tests），不用 Docker
-│   ├── BusinessCodeTests.cs             # 業務程式不丟會變成 500 的例外；不用 dynamic、null!；該 private 的沒有公開
+│   ├── BusinessCode.cs                  # 哪些是業務程式：Features、Domain，和 Infrastructure 裡不是模板的檔案
+│   ├── BusinessCodeTests.cs             # 業務程式不丟會變成 500 的例外；不用 dynamic、`!`；不讀整張表再篩；該 private 的沒有公開
 │   ├── EndpointContractTests.cs         # endpoint 的 body、成功回應與參數都是契約為它寫的
 │   ├── SealedTests.cs                   # Api 裡不是 abstract 的 class 都要 sealed
-│   ├── SettingsTests.cs                 # Features、Domain 不讀 IConfiguration
+│   ├── SettingsTests.cs                 # 業務程式不讀 IConfiguration
 │   ├── SliceIsolationTests.cs           # Slice 隔離、Domain 不用框架、程式只放在上面的資料夾
 │   ├── SuppressionTests.cs              # 程式碼不得關掉警告
 │   └── ArchitectureTests.csproj

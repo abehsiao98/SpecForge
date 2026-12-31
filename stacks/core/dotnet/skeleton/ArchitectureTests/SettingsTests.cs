@@ -15,8 +15,7 @@ public sealed class SettingsTests
 
     [Fact]
     public void BusinessCodeShouldNotReadTheConfiguration() =>
-        Types().That().ResideInNamespaceOrBelow("{{PROJECT_NAMESPACE}}.Features")
-            .Or().ResideInNamespaceOrBelow("{{PROJECT_NAMESPACE}}.Domain")
+        Types().That().HaveFullNameMatching(BusinessCode.FullName)
             .Should().NotDependOnAny(Types(true).That().ResideInNamespaceOrBelow("Microsoft.Extensions.Configuration"))
             .Because("settings reach business code as IOptions<AppSettings>, checked when the app starts")
             .Check(Architecture);

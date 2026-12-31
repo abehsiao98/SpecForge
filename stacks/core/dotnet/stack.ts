@@ -104,13 +104,14 @@ export default {
   // The NuGet packages, the ones they bring in included.
   audit: ['dotnet package list --project services/core --vulnerable --include-transitive'],
   // Counted apart, so the architecture tests cannot stand in for zero scenarios. They need no Docker.
+  // Without the setting, dotnet test passes with zero tests.
   verify: [
     {
-      run: 'dotnet test services/core/ArchitectureTests',
+      run: 'dotnet test services/core/ArchitectureTests -- RunConfiguration.TreatNoTestsAsError=true',
       count: { pattern: /Passed:\s+(\d+)/, sample: 'Passed!  - Failed:     0, Passed:     3, Skipped:     0, Total:     3' },
     },
     {
-      run: 'dotnet test services/core/Tests',
+      run: 'dotnet test services/core/Tests -- RunConfiguration.TreatNoTestsAsError=true',
       count: { pattern: /Passed:\s+(\d+)/, sample: 'Passed!  - Failed:     0, Passed:     6, Skipped:     0, Total:     6' },
     },
   ],

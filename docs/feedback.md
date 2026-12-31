@@ -9,35 +9,11 @@
 
 2026-12-31 由沒看過設計討論的 AI 寫樣本實際跑過找到的。.NET 的架構測試那次沒跑，標「推論」的是讀程式看出來的。
 
-### F58 .NET 放在 `Infrastructure/` 的業務程式沒檢查
-
-- 問題：吞資料庫的錯、公開的 setter、靜態的 `Dictionary`、沒等的 `SaveChangesAsync`，build 都過；架構測試多半只看 Features、Domain 和 Entities（推論）。
-- 位置：`stacks/core/dotnet/skeleton/ArchitectureTests/BusinessCodeTests.cs`。
-- 修法：`Infrastructure/` 只准有模板的檔案、資料表和它的設定，其他的一律紅。
-
-### F59 .NET 的 `row!.Name` 沒擋
-
-- 問題：架構測試只認 `null!` 和 `default!`。找不到資料時回 500，不是 404。
-- 位置：`BusinessCodeTests.cs` 的 `NullForgiven`。
-- 修法：擴大到每一種 `!`。
-
 ### F60 兩個 core 都可以多次寫入而沒有包交易
 
 - 問題：中途失敗會留下一半的資料。工具很難判斷準。
 - 位置：`skills/refactor-product-code/rules/problems.md`。
 - 修法：列成要找的問題。
-
-### F61 .NET 讀出整張表才用程式篩選、分頁
-
-- 問題：比較查詢次數的檢查也抓不到，因為次數不變。
-- 位置：`BusinessCodeTests.cs`。
-- 修法：架構測試比對同一行的寫法，隔幾行才篩選的由 `refactor-product-code` 找。
-
-### F62 `just check` 跑到 0 個 .NET 測試也算過
-
-- 問題：`dotnet test --filter` 對不到測試時結束碼是 0。「0 個算失敗」只有 `new-project` 建專案時檢查。
-- 位置：`skills/new-project/scripts/new-project.ts` 的 `CHECK_COMMANDS`。
-- 修法：讓 `just check` 也檢查。
 
 ### F64 故意寫錯的樣本沒涵蓋全部的規則
 
