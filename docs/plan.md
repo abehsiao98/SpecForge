@@ -49,7 +49,7 @@ lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `
 
 還要做的，照順序：
 
-1. 修 `feedback.md`「驗證做好的標準時修」的每一個。F63 先做，其他照編號。只有 F57 要 Docker 才驗得完。
+1. 修 `feedback.md`「驗證做好的標準時修」的每一個。先做 F68 到 F71（使用者決定），再做 F63，其他照編號。只有 F57 要 Docker 才驗得完。
 2. 在有 Docker 的電腦跑 `node scripts/real-run.ts`。Hono 的請求驗證、路由載入和基線測試的步驟改寫過，web 的「呼叫得到後端」改用 TanStack Query，都還沒打過真的資料庫和後端。.NET 的 entity 改成 `private set`，建立和修改都經過自己的方法，只驗過產生得出 migration，還沒真的存取過資料庫；照條件更新和刪除多筆的 `UpdateWhereAsync`、`DeleteWhereAsync` 也是。有紅的就修，通過後刪掉這一項。
 
 ## 確認測試程式的做法
