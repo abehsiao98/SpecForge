@@ -7,7 +7,7 @@
 
 ## 驗證做好的標準時修
 
-2026-12-31 由沒看過設計討論的 AI 寫樣本實際跑過找到的。.NET 的架構測試要 Docker，那次沒跑，標「推論」的是讀程式看出來的。
+2026-12-31 由沒看過設計討論的 AI 寫樣本實際跑過找到的。.NET 的架構測試那次沒跑，標「推論」的是讀程式看出來的。
 
 ### F57 Hono 的交易裡回傳 `err()`，寫到一半的資料會存下來
 
@@ -18,7 +18,7 @@
 ### F58 .NET 放在 `Infrastructure/` 的業務程式沒檢查
 
 - 問題：吞資料庫的錯、公開的 setter、靜態的 `Dictionary`、沒等的 `SaveChangesAsync`，build 都過；架構測試多半只看 Features、Domain 和 Entities（推論）。
-- 位置：`stacks/core/dotnet/skeleton/Tests/Architecture/BusinessCodeTests.cs`。
+- 位置：`stacks/core/dotnet/skeleton/ArchitectureTests/BusinessCodeTests.cs`。
 - 修法：`Infrastructure/` 只准有模板的檔案、資料表和它的設定，其他的一律紅。
 
 ### F59 .NET 的 `row!.Name` 沒擋
@@ -44,12 +44,6 @@
 - 問題：`dotnet test --filter` 對不到測試時結束碼是 0。「0 個算失敗」只有 `new-project` 建專案時檢查。
 - 位置：`skills/new-project/scripts/new-project.ts` 的 `CHECK_COMMANDS`。
 - 修法：讓 `just check` 也檢查。
-
-### F63 .NET 的架構測試要有 Docker 才能跑
-
-- 問題：和 BDD 測試同一個專案，一啟動就先開資料庫的容器，Docker 沒開就全紅。
-- 位置：`stacks/core/dotnet/skeleton/Tests/Hooks/ContainerHooks.cs`。
-- 修法：拆成自己的測試專案。先做這個，F58、F59、F61 才能在沒有 Docker 的電腦驗。
 
 ### F64 故意寫錯的樣本沒涵蓋全部的規則
 

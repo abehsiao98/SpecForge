@@ -93,14 +93,15 @@ services/core/
 │   ├── appsettings.json
 │   ├── appsettings.Development.json     # 開發用連線字串只在這裡
 │   └── Properties/launchSettings.json   # `dotnet run` 以 Development 啟動
-├── Tests/                               # 測試（Tests.csproj，引用 Api）
-│   ├── Architecture/
-│   │   ├── BusinessCodeTests.cs         # 業務程式不丟會變成 500 的例外；不用 dynamic、null!；該 private 的沒有公開
-│   │   ├── EndpointContractTests.cs     # endpoint 的 body、成功回應與參數都是契約為它寫的
-│   │   ├── SealedTests.cs               # Api 裡不是 abstract 的 class 都要 sealed
-│   │   ├── SettingsTests.cs             # Features、Domain 不讀 IConfiguration
-│   │   ├── SliceIsolationTests.cs       # Slice 隔離、Domain 不用框架、程式只放在上面的資料夾
-│   │   └── SuppressionTests.cs          # 程式碼不得關掉警告
+├── ArchitectureTests/                   # 架構測試（ArchitectureTests.csproj，引用 Api 和 Tests），不用 Docker
+│   ├── BusinessCodeTests.cs             # 業務程式不丟會變成 500 的例外；不用 dynamic、null!；該 private 的沒有公開
+│   ├── EndpointContractTests.cs         # endpoint 的 body、成功回應與參數都是契約為它寫的
+│   ├── SealedTests.cs                   # Api 裡不是 abstract 的 class 都要 sealed
+│   ├── SettingsTests.cs                 # Features、Domain 不讀 IConfiguration
+│   ├── SliceIsolationTests.cs           # Slice 隔離、Domain 不用框架、程式只放在上面的資料夾
+│   ├── SuppressionTests.cs              # 程式碼不得關掉警告
+│   └── ArchitectureTests.csproj
+├── Tests/                               # BDD 測試（Tests.csproj，引用 Api），要 Docker
 │   ├── Hooks/
 │   │   ├── ContainerHooks.cs            # [BeforeTestRun]：啟動 PostgreSQL container（映像讀 compose.yaml）
 │   │   └── ScenarioHooks.cs             # [BeforeScenario]：清空所有資料表（migration 歷史表除外）
@@ -113,7 +114,7 @@ services/core/
 │   ├── Features/                        # 虛擬路徑：csproj 從 specs/truth/features/core/ Link 進來，磁碟上沒有檔案
 │   ├── Baseline/                        # 虛擬路徑：基線 specs/baseline/core/
 │   └── Tests.csproj
-├── Core.slnx                            # `dotnet test services/core` 跑的就是它列的兩個專案
+├── Core.slnx                            # `dotnet test services/core` 跑的就是它列的測試專案
 ├── Directory.Packages.props             # 所有 NuGet 版本
 └── .editorconfig                        # 這個 stack 的分析器設定（C# 共通的在專案根目錄那份）
 ```
@@ -242,7 +243,7 @@ internal sealed class AppValidationException(IReadOnlyDictionary<string, string[
 - 安全標頭、CSP、HSTS（Development 以外）、回應預設 `no-store`：`Program.cs`。
 - 錯誤一律回 ProblemDetails（security.md §6），例外對照見「錯誤處理」；其他例外回 500、寫進 log：`Program.cs`、`Infrastructure/ErrorHandling/`。
 - 輸入照契約讀（body 的列舉、時間、必填與陣列裡的 null；path／query 的型別、範圍、長度、pattern 與預設值），不合的回 400，`errors` 的 key 是契約的欄位路徑（`lines[1].name`）：`Infrastructure/Http/`。
-- 回應只送契約型別，選填沒值不送；endpoint 都在契約裡，body、成功回應與參數都是契約為這個 operation 寫的：`Infrastructure/Http/ContractJson.cs`、`Tests/Architecture/EndpointContractTests.cs`。
+- 回應只送契約型別，選填沒值不送；endpoint 都在契約裡，body、成功回應與參數都是契約為這個 operation 寫的：`Infrastructure/Http/ContractJson.cs`、`ArchitectureTests/EndpointContractTests.cs`。
 - 唯一鍵、外鍵與並行衝突回 409：`Infrastructure/ErrorHandling/`。
 - 追蹤編號、`X-Request-Id`、每個請求一行 log：`Infrastructure/Observability/`。
 - `/health`、`/health/ready`：`Program.cs`、`Infrastructure/Observability/ReadinessCheck.cs`。

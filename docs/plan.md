@@ -49,8 +49,8 @@ lint（含 Knip）、寫法和架構的限制 2026-12-31 改好了，改的是 `
 
 還要做的，照順序：
 
-1. 修 `feedback.md`「驗證做好的標準時修」的每一個。F63 先做，其他照編號。只有 F57 要 Docker 才驗得完。
-2. 在有 Docker 的電腦再跑一次 `node scripts/real-run.ts`。有紅的就修，通過後刪掉這一項。.NET 照條件更新和刪除多筆的 `UpdateWhereAsync`、`DeleteWhereAsync` 要另外確認真的存取過資料庫。
+1. 修 `feedback.md`「驗證做好的標準時修」的每一個，照編號。只有 F57 要 Docker 才驗得完。
+2. 在有 Docker 的電腦再跑一次 `node scripts/real-run.ts`。有紅的就修，通過後刪掉這一項。.NET 照條件更新多筆的 `UpdateWhereAsync` 基線測試打過真的資料庫，刪除多筆的 `DeleteWhereAsync` 還沒有，要補驗。
 
 ## 確認測試程式的做法
 

@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace {{PROJECT_NAMESPACE}}.Tests.Architecture;
+namespace {{PROJECT_NAMESPACE}}.ArchitectureTests;
 
 // Warnings are switched off only in the protected .editorconfig and project files: the project root's
 // .editorconfig holds the C# rules, this solution's the rest.
@@ -78,7 +78,7 @@ public sealed partial class SuppressionTests
             .Select(path => Path.GetRelativePath(root, path).Replace('\\', '/'))
             .Where(path => !IsOutput(path)
                 && !path.StartsWith("Api/Generated/", StringComparison.Ordinal)
-                && path != "Tests/Architecture/SuppressionTests.cs");
+                && path != "ArchitectureTests/SuppressionTests.cs");
 
     private static IEnumerable<string> FoldersAbove(string root)
     {

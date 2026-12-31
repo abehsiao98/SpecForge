@@ -39,8 +39,8 @@ export default {
     '**/Infrastructure/Data/Migrations/**',
     // appsettings*.json, and Api.settings*.json, which .NET 10 also reads.
     'Api/*settings*.json',
+    'ArchitectureTests/**',
     'Tests/Smoke/**',
-    'Tests/Architecture/**',
     'Tests/Hooks/ContainerHooks.cs',
     'Tests/Hooks/ScenarioHooks.cs',
     'Tests/Fixtures/AppFactory.cs',
@@ -103,14 +103,14 @@ export default {
   install: ['dotnet restore services/core', 'dotnet tool restore'],
   // The NuGet packages, the ones they bring in included.
   audit: ['dotnet package list --project services/core --vulnerable --include-transitive'],
-  // Counted apart, so the architecture tests cannot stand in for zero scenarios.
+  // Counted apart, so the architecture tests cannot stand in for zero scenarios. They need no Docker.
   verify: [
     {
-      run: 'dotnet test services/core --filter "FullyQualifiedName~.Tests.Architecture."',
+      run: 'dotnet test services/core/ArchitectureTests',
       count: { pattern: /Passed:\s+(\d+)/, sample: 'Passed!  - Failed:     0, Passed:     3, Skipped:     0, Total:     3' },
     },
     {
-      run: 'dotnet test services/core --filter "FullyQualifiedName!~.Tests.Architecture."',
+      run: 'dotnet test services/core/Tests',
       count: { pattern: /Passed:\s+(\d+)/, sample: 'Passed!  - Failed:     0, Passed:     6, Skipped:     0, Total:     6' },
     },
   ],

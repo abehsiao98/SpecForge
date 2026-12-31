@@ -40,6 +40,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="ArchitectureTests" />
     <InternalsVisibleTo Include="Tests" />
   </ItemGroup>
 

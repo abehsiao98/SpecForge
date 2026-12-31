@@ -5,7 +5,7 @@ using Xunit;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 using static ArchUnitNET.Fluent.Slices.SliceRuleDefinition;
 
-namespace {{PROJECT_NAMESPACE}}.Tests.Architecture;
+namespace {{PROJECT_NAMESPACE}}.ArchitectureTests;
 
 public sealed class SliceIsolationTests
 {

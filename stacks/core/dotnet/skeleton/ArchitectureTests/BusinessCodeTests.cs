@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Routing;
+using {{PROJECT_NAMESPACE}}.Tests.Fixtures;
 using ArchUnitNET.Domain;
 using ArchUnitNET.Domain.Extensions;
 using ArchUnitNET.Loader;
@@ -9,7 +10,7 @@ using ArchUnitNET.xUnit;
 using Xunit;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
-namespace {{PROJECT_NAMESPACE}}.Tests.Architecture;
+namespace {{PROJECT_NAMESPACE}}.ArchitectureTests;
 
 // What no analyzer of the SDK checks.
 public sealed partial class BusinessCodeTests
@@ -105,7 +106,7 @@ public sealed partial class BusinessCodeTests
     [Fact]
     public void InterfacesShouldHaveMoreThanOneClass()
     {
-        var classes = new[] { typeof(Program).Assembly, typeof(BusinessCodeTests).Assembly }
+        var classes = new[] { typeof(Program).Assembly, typeof(AppFactory).Assembly }
             .SelectMany(assembly => assembly.GetTypes())
             .Where(type => !type.IsInterface)
             .ToArray();

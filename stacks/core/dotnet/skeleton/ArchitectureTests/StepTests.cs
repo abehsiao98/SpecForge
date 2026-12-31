@@ -1,7 +1,7 @@
 using System.Text.RegularExpressions;
 using Xunit;
 
-namespace {{PROJECT_NAMESPACE}}.Tests.Architecture;
+namespace {{PROJECT_NAMESPACE}}.ArchitectureTests;
 
 // A step that checks nothing is green whatever the product does.
 public sealed partial class StepTests
@@ -34,6 +34,5 @@ public sealed partial class StepTests
                 .Select(step => $"{path}: {step.Value.Split('\n')[0].Trim()}")));
 
     private static IEnumerable<string> StepFiles() =>
-        SuppressionTests.Sources().Where(path => path.StartsWith("Tests/", StringComparison.Ordinal)
-            && !path.StartsWith("Tests/Architecture/", StringComparison.Ordinal));
+        SuppressionTests.Sources().Where(path => path.StartsWith("Tests/", StringComparison.Ordinal));
 }

@@ -3,7 +3,7 @@ using ArchUnitNET.xUnit;
 using Xunit;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
 
-namespace {{PROJECT_NAMESPACE}}.Tests.Architecture;
+namespace {{PROJECT_NAMESPACE}}.ArchitectureTests;
 
 // IConfiguration is Program.cs's to read, which BannedSymbols.txt cannot say.
 public sealed class SettingsTests

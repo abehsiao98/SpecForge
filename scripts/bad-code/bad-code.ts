@@ -108,7 +108,7 @@ const build = async (slot: string): Promise<readonly Finding[]> =>
 
 // The tests that failed, as Class.Test.
 const architecture = async (slot: string): Promise<readonly string[]> => {
-  const printed = await output('dotnet test Core.slnx --filter "FullyQualifiedName~Tests.Architecture"', slot)
+  const printed = await output('dotnet test ArchitectureTests', slot)
   if (!/(Passed|Failed)! /.test(printed)) throw new Error(`架構測試沒有跑起來：\n${printed.slice(-2000)}`)
   return [...printed.matchAll(/Failed \S*\.(\w+Tests\.\w+) \[/g)].map(([, name = '']) => name)
 }

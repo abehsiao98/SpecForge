@@ -13,7 +13,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Xunit;
 
-namespace {{PROJECT_NAMESPACE}}.Tests.Architecture;
+namespace {{PROJECT_NAMESPACE}}.ArchitectureTests;
 
 // The compiler holds a TypedResults return to the endpoint's declared type; this holds that type to the
 // contract's operation, and the route and query values the handler takes to the operation's parameters.
