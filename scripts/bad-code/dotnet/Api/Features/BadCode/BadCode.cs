@@ -2,6 +2,7 @@ using System.Text; // ✗ IDE0005
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Data;
+using {{PROJECT_NAMESPACE}}.Infrastructure.Data.Entities;
 
 namespace {{PROJECT_NAMESPACE}}.Features.BadCode;
 
@@ -49,6 +50,10 @@ public sealed class BadCode(AppDbContext db)
     }
 
     public async void Forgotten() => await db.SaveChangesAsync(); // ✗ S3168
+
+    public Task<int> ClearsAsync(CancellationToken ct) => db.Set<ProbeItemRow>().ExecuteDeleteAsync(ct); // ✗ RS0030
+
+    public Task RunsOnAsync(CancellationToken ct) => Task.Run(() => db.SaveChangesAsync(ct), ct); // ✗ RS0030
 
     public List<string> Tags { get; } = []; // ✗ CA1002
 

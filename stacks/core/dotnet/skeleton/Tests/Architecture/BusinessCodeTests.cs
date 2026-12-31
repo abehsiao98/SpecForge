@@ -21,6 +21,12 @@ public sealed partial class BusinessCodeTests
     [GeneratedRegex(@"\b(null|default)!")]
     private static partial Regex NullForgiven();
 
+    [GeneratedRegex(@"\bcatch\s*\(\s*[\w.]*\b(Db|Npgsql|Postgres)\w*Exception\b")]
+    private static partial Regex DatabaseErrorCaught();
+
+    [GeneratedRegex(@"(^|[\s>])_ = (?!await\b)[^;]*Async\(")]
+    private static partial Regex WorkNotAwaited();
+
     [Fact]
     public void RefusalsShouldBeAppExceptions() =>
         Types().That().ResideInNamespaceOrBelow("{{PROJECT_NAMESPACE}}.Features")
@@ -93,6 +99,34 @@ public sealed partial class BusinessCodeTests
                 && (method.ReturnType.IsAssignableTo(typeof(Task)) || method.ReturnType.Name.StartsWith("ValueTask", StringComparison.Ordinal))
                 && !method.GetParameters().Any(parameter => parameter.ParameterType == typeof(CancellationToken)))
             .Select(method => $"{method.DeclaringType}.{method.Name}"));
+
+    // Every request shares it, and a restart loses it. A table of constants is a FrozenDictionary or a switch.
+    [Fact]
+    public void StaticStateShouldNotChange() =>
+        Assert.Empty(BusinessTypes("Features", "Domain")
+            .Where(type => !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
+            .SelectMany(type => type.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            .Where(field => !field.IsLiteral && (!field.IsInitOnly || IsChangeable(field.FieldType)))
+            .Select(field => $"{field.DeclaringType}.{field.Name}"));
+
+    private static bool IsChangeable(System.Type type) =>
+        type.Namespace is "System.Collections.Generic" or "System.Collections.Concurrent"
+        && !type.Name.StartsWith("IReadOnly", StringComparison.Ordinal);
+
+    // The exception handler answers it with 409 or 500, and logs it.
+    [Fact]
+    public void DatabaseErrorsShouldReachTheHandler() => Assert.Empty(BusinessLines(DatabaseErrorCaught()));
+
+    // A discard silences the compiler's CS4014, and the work's failure with it.
+    [Fact]
+    public void AsyncWorkShouldBeAwaited() => Assert.Empty(BusinessLines(WorkNotAwaited()));
+
+    private static IEnumerable<string> BusinessLines(Regex pattern) =>
+        SuppressionTests.Sources()
+            .Where(path => path.StartsWith("Api/Features/", StringComparison.Ordinal) || path.StartsWith("Api/Domain/", StringComparison.Ordinal))
+            .SelectMany(SuppressionTests.LinesOf)
+            .Where(entry => pattern.IsMatch(entry.Line))
+            .Select(entry => entry.Place);
 
     private static IEnumerable<System.Type> BusinessTypes(params string[] folders) =>
         typeof(Program).Assembly.GetTypes().Where(type => folders.Any(folder =>

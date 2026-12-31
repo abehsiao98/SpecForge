@@ -25,7 +25,8 @@ public sealed class RowProbeEndpoint : IStartupFilter
                 var change = await request.ReadFromJsonAsync<RowProbeChange>()
                     ?? throw new InvalidOperationException("No new name in the request");
                 var time = context.RequestServices.GetRequiredService<TimeProvider>();
-                await db.Set<RowProbeRow>().ExecuteStampedUpdateAsync(
+                await db.Set<RowProbeRow>().UpdateWhereAsync(
+                    row => true,
                     time,
                     set => set.SetProperty(row => row.Name, change.Name),
                     context.RequestAborted);

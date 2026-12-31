@@ -144,11 +144,15 @@ export const badCodeMissed = async (dir: string, core: string): Promise<readonly
   // The tools print the long form of a Windows path such as C:\PROGRA~1.
   const root = realpathSync.native(dir)
   const slot = join(root, CORE)
-  const found = await Promise.all([
+  // Each end takes its samples back out before an error of either is thrown.
+  const ends = await Promise.allSettled([
     typescript('nextjs', join(root, WEB)),
     core === 'dotnet' ? dotnet(slot) : typescript(core, slot),
   ])
-  return found.flat()
+  return ends.flatMap((end) => {
+    if (end.status === 'rejected') throw end.reason
+    return end.value
+  })
 }
 
 if (import.meta.main) {

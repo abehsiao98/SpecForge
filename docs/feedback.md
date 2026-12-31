@@ -5,41 +5,6 @@
 - 修完就刪掉那一個。編號不重用，所以會跳號。
 - 決定不修的移到最後一節，寫一句說明，之後不再提。
 
-## 驗證做好的標準時修
-
-### F47 AI 常犯的危險寫法，lint 和架構測試沒擋
-
-- 問題：2026-12-31 在暫存的專案實測，下面的寫法全部檢查都過。
-  - 兩個 core：刪除沒寫條件，整張表清空；吞掉資料庫的錯誤（Hono 用 `.catch()`）；不等結果就往下做；用全域變數存資料。
-  - Hono：整張表更新沒寫條件；先 `map` 出查詢再一起等，還是一筆一筆查；用伺服器的時區算時間；丟 `HTTPException`、`RangeError` 拒絕使用者；主鍵用 `randomUUID()`，不是 v7；執行系統指令；`domain` 引用 `config.ts`、`app.ts`。
-  - web：設定 `innerHTML`；用 `localStorage`；用瀏覽器的時區顯示時間；`alert`。
-- 位置：`stacks/core/hono/skeleton/eslint.rules.ts`、`stacks/web/nextjs/skeleton/eslint.rules.ts`、`stacks/core/dotnet/skeleton/` 的 `Api/BannedSymbols.txt` 和 `Tests/Architecture/`。
-- 修法：用工具內建的規則擋，不自己寫 ESLint 規則。
-
-### F48 資料庫連不上時，log 沒寫原因
-
-- 問題：兩個 core 的 `/health/ready` 都回 503，但 log 什麼都沒有。Hono 閒置的連線斷掉時，錯誤也直接丟掉。
-- 位置：`stacks/core/hono/skeleton/src/infrastructure/` 的 `http/health.ts` 和 `db/client.ts`；`stacks/core/dotnet/skeleton/Api/Infrastructure/Observability/ReadinessCheck.cs`。
-- 修法：記一行 log，不帶連線字串。
-
-### F49 `ContractParameters.cs` 的 `Check` 一次做好幾件事
-
-- 問題：60 多行裡同時檢查、補預設值、轉列舉和改寫請求，從名稱看不出它會改請求。
-- 位置：`stacks/core/dotnet/skeleton/Api/Infrastructure/Http/ContractParameters.cs`。
-- 修法：檢查和改寫請求拆開，做的事不變。
-
-### F50 Hono 的時鐘和衝突欄位放在全域變數
-
-- 問題：`createApp` 用 `setRowClock` 換掉整個程序共用的時鐘，同時有兩個 app 時會互相影響。這違反 `decisions.md`「架構與技術」的「時鐘由外面傳入」。唯一鍵對應的欄位也是載入檔案時寫進共用的 `Map`。
-- 位置：`stacks/core/hono/skeleton/src/infrastructure/db/` 的 `rows.ts` 和 `conflicts.ts`。
-- 修法：先查 Drizzle 能不能把時鐘跟著 `db` 傳進去。做不到就移到「決定不修」，寫明原因。
-
-### F51 故意寫錯的程式檢查到一半出錯，樣本留在專案裡
-
-- 問題：一端出錯時整支程式馬上結束，另一端的樣本沒刪，再跑一次就說檔案已經存在。
-- 位置：`scripts/bad-code/bad-code.ts` 的 `badCodeMissed`。
-- 修法：等每一端都收拾完，才回報錯誤。
-
 ## 通用測試前修
 
 ### F36 修成品時，問使用者畫面要改成怎樣
@@ -188,3 +153,4 @@
 - Hono 一個 statement 只讀一次時鐘，.NET 的 `CreatedAt`、沒追蹤與版本的檢查，都只用一次性的探測驗過。基線是兩個 core 共用的，這些是各自的防呆。
 - 拿掉 `DataConventions.Apply` 裡不連帶刪除的那一行，測試還是綠的。它只影響之後產生的 migration，模板在那一行留了原因。
 - migration 報告只認得 EF Core 和 drizzle-kit 現在的寫法，升級後可能悄悄少列。它是第二道提醒，第一道是動手前給使用者確認。
+- Hono 的資料列時鐘（`rows.ts` 的 `setRowClock`）整個程序共用一個：Drizzle 自動填值的函式不收參數，時鐘傳不進去。正式執行時只有一個 app。唯一鍵對應的欄位（`conflicts.ts`）也是共用的，載入後就不變。

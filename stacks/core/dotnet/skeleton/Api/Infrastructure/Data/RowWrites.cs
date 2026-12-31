@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 
@@ -20,8 +21,17 @@ public static class RowWrites
         stamp.CurrentValue = version + 1;
     }
 
-    public static Task<int> ExecuteStampedUpdateAsync<TEntity>(
+    // The condition is asked for, so that no call deletes or changes a whole table by leaving it out.
+    public static Task<int> DeleteWhereAsync<TEntity>(
         this IQueryable<TEntity> rows,
+        Expression<Func<TEntity, bool>> condition,
+        CancellationToken cancellationToken)
+        where TEntity : class =>
+        rows.Where(condition).ExecuteDeleteAsync(cancellationToken);
+
+    public static Task<int> UpdateWhereAsync<TEntity>(
+        this IQueryable<TEntity> rows,
+        Expression<Func<TEntity, bool>> condition,
         TimeProvider time,
         Action<UpdateSettersBuilder<TEntity>> setters,
         CancellationToken cancellationToken)
@@ -31,7 +41,7 @@ public static class RowWrites
         ArgumentNullException.ThrowIfNull(setters);
         var now = time.GetUtcNow();
         var versioned = typeof(TEntity).GetProperty(RowStamps.Version) is not null;
-        return rows.ExecuteUpdateAsync(
+        return rows.Where(condition).ExecuteUpdateAsync(
             set =>
             {
                 setters(set);

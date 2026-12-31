@@ -24,7 +24,9 @@ public sealed partial class ContractParameters(RequestDelegate next)
         ArgumentNullException.ThrowIfNull(context);
         if (context.GetEndpoint() is RouteEndpoint endpoint)
         {
-            Check(context, Found.GetOrAdd((endpoint, context.Request.Method), Find));
+            var parameters = Found.GetOrAdd((endpoint, context.Request.Method), Find);
+            Check(context, parameters);
+            Rewrite(context, parameters);
         }
 
         await next(context);
@@ -125,60 +127,64 @@ public sealed partial class ContractParameters(RequestDelegate next)
 
     private static void Check(HttpContext context, Parameter[] parameters)
     {
-        Dictionary<string, string[]>? errors = null;
-        Dictionary<string, StringValues>? query = null;
+        var errors = new Dictionary<string, string[]>(StringComparer.Ordinal);
         foreach (var parameter in parameters)
         {
-            var values = parameter.InPath
-                ? new StringValues(context.Request.RouteValues[parameter.Name]?.ToString())
-                : context.Request.Query[parameter.Name];
-            var given = values.Count > 0;
-            if (!given && parameter.Default is { } fallback)
+            if (ErrorOf(parameter, ValuesFor(context, parameter)) is { } error)
             {
-                values = fallback;
-            }
-
-            if (values.Count == 0)
-            {
-                if (parameter.Required)
-                {
-                    (errors ??= new(StringComparer.Ordinal))[parameter.Name] = [ProblemTexts.Missing];
-                }
-
-                continue;
-            }
-
-            if (values.Count < parameter.Fewest
-                || values.Count > parameter.Most
-                || !values.All(text => text is not null && parameter.Accepts(text)))
-            {
-                (errors ??= new(StringComparer.Ordinal))[parameter.Name] = [ProblemTexts.Invalid];
-                continue;
-            }
-
-            // Minimal API then reads the enum's C# name, and a default from the query.
-            if (parameter.EnumType is { } type)
-            {
-                values = new StringValues([.. values.Select(text => ContractEnums.TryParse(type, text, out var value) ? value.ToString() : text)]);
-            }
-            else if (given)
-            {
-                continue;
-            }
-
-            if (parameter.InPath)
-            {
-                context.Request.RouteValues[parameter.Name] = values.ToString();
-            }
-            else
-            {
-                (query ??= context.Request.Query.ToDictionary(StringComparer.OrdinalIgnoreCase))[parameter.Name] = values;
+                errors[parameter.Name] = [error];
             }
         }
 
-        if (errors is not null)
+        if (errors.Count > 0)
         {
             throw new AppValidationException(errors);
+        }
+    }
+
+    // What the request gives, or else the contract's default; empty without either.
+    private static StringValues ValuesFor(HttpContext context, Parameter parameter) =>
+        GivenIn(context, parameter) is { Count: > 0 } given ? given : parameter.Default ?? default;
+
+    private static StringValues GivenIn(HttpContext context, Parameter parameter) =>
+        parameter.InPath
+            ? new StringValues(context.Request.RouteValues[parameter.Name]?.ToString())
+            : context.Request.Query[parameter.Name];
+
+    private static string? ErrorOf(Parameter parameter, StringValues values)
+    {
+        if (values.Count == 0)
+        {
+            return parameter.Required ? ProblemTexts.Missing : null;
+        }
+
+        var accepted = values.Count >= parameter.Fewest
+            && values.Count <= parameter.Most
+            && values.All(text => text is not null && parameter.Accepts(text));
+        return accepted ? null : ProblemTexts.Invalid;
+    }
+
+    // Writes into the request what minimal API then reads: an enum's C# name, and the contract's defaults.
+    private static void Rewrite(HttpContext context, Parameter[] parameters)
+    {
+        Dictionary<string, StringValues>? query = null;
+        foreach (var parameter in parameters)
+        {
+            var values = ValuesFor(context, parameter);
+            if (values.Count == 0 || (parameter.EnumType is null && GivenIn(context, parameter).Count > 0))
+            {
+                continue;
+            }
+
+            var read = parameter.EnumType is { } type ? NamesOf(type, values) : values;
+            if (parameter.InPath)
+            {
+                context.Request.RouteValues[parameter.Name] = read.ToString();
+            }
+            else
+            {
+                (query ??= context.Request.Query.ToDictionary(StringComparer.OrdinalIgnoreCase))[parameter.Name] = read;
+            }
         }
 
         if (query is not null)
@@ -186,6 +192,9 @@ public sealed partial class ContractParameters(RequestDelegate next)
             context.Request.Query = new QueryCollection(query);
         }
     }
+
+    private static StringValues NamesOf(Type type, StringValues values) =>
+        new([.. values.Select(text => ContractEnums.TryParse(type, text, out var value) ? value.ToString() : text)]);
 
     private static string? StringOf(JsonElement schema, string keyword) =>
         schema.TryGetProperty(keyword, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;

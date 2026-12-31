@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Observability;
 
 // Reused for a second, so a probe that keeps calling reaches the database at most once a second.
-public sealed class ReadinessCheck(IServiceScopeFactory scopes, TimeProvider time)
+public sealed partial class ReadinessCheck(IServiceScopeFactory scopes, TimeProvider time, ILogger<ReadinessCheck> logger)
 {
     private static readonly TimeSpan Reuse = TimeSpan.FromSeconds(1);
     private readonly Lock _gate = new();
@@ -35,9 +35,13 @@ public sealed class ReadinessCheck(IServiceScopeFactory scopes, TimeProvider tim
             await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.ExecuteSqlAsync($"SELECT 1");
             return true;
         }
-        catch (DbException)
+        catch (DbException exception)
         {
+            LogNoAnswer(logger, exception);
             return false;
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The database does not answer")]
+    private static partial void LogNoAnswer(ILogger logger, Exception exception);
 }

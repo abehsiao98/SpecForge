@@ -1,5 +1,8 @@
 import { readFileSync } from 'fs' // ✗ lint/style/useNodejsImportProtocol
+import { execSync } from 'node:child_process' // ✗ no-restricted-imports
+import { randomUUID } from 'node:crypto' // ✗ no-restricted-imports
 import { eq } from 'drizzle-orm'
+import { HTTPException } from 'hono/http-exception'
 import { createDatabase, type Database } from '../../../infrastructure/db/client.ts' // ✗ no-restricted-imports
 import { probeItems } from '../../../infrastructure/db/schema/index.ts'
 
@@ -114,3 +117,30 @@ class Base {}
 export class Child extends Base {} // ✗ no-restricted-syntax
 
 export { counted as default } // ✗ no-restricted-syntax
+
+export const clears = async (db: Database): Promise<void> => {
+  await db.delete(probeItems) // ✗ no-restricted-syntax
+}
+export const archives = async (db: Database) =>
+  db.update(probeItems).set({ status: 'archived' }).returning() // ✗ no-restricted-syntax
+export const queriesFirst = async (db: Database, ids: readonly string[]) => {
+  const queries = ids.map((id) => db.select().from(probeItems).where(eq(probeItems.id, id))) // ✗ no-restricted-syntax
+  return Promise.all(queries)
+}
+export const hidesError = async (db: Database) => db.select().from(probeItems).catch(() => []) // ✗ no-restricted-syntax
+export const notAwaited = (db: Database, id: string): void => {
+  void db.delete(probeItems).where(eq(probeItems.id, id)).execute() // ✗ @typescript-eslint/no-floating-promises
+}
+export const refusedByHono = (): void => {
+  throw new HTTPException(409, { message: '庫存不足' }) // ✗ no-restricted-syntax
+}
+const cache = new Map<string, number>() // ✗ no-restricted-syntax
+let calls = 0 // ✗ no-restricted-syntax
+export const remembers = (key: string): void => {
+  calls += 1
+  cache.set(key, calls)
+}
+export const serverHour = (time: Date) => time.getHours() // ✗ no-restricted-syntax
+export const oldKey = () => randomUUID()
+export const globalKey = () => crypto.randomUUID() // ✗ no-restricted-properties
+export const command = (name: string) => execSync(`convert ${name}`)

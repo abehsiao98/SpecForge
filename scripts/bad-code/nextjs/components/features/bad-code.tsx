@@ -79,3 +79,11 @@ export const Html = ({ query }: Props) => (
 export const Impure = () => <p>{Math.random()}</p> // ✗ react-hooks/purity
 export const Picture = () => <img src="/a.png" alt="a" /> // ✗ lint/performance/noImgElement
 export const Clickable = () => <div onClick={() => undefined}>x</div> // ✗ lint/a11y/noStaticElementInteractions
+export const setsHtml = (box: HTMLElement, html: string): void => {
+  box.innerHTML = html // ✗ no-restricted-syntax
+}
+export const keepsToken = (token: string) => localStorage.setItem('token', token) // ✗ no-restricted-globals
+export const keepsOnWindow = (token: string) => window.localStorage.setItem('token', token) // ✗ no-restricted-properties
+export const asks = () => confirm('x') // ✗ no-restricted-globals
+export const browserTime = (at: string) => new Date(at).toLocaleString() // ✗ no-restricted-syntax
+export const browserDate = (at: Date) => at.toLocaleDateString('zh-TW') // ✗ no-restricted-syntax

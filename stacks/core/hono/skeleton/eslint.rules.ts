@@ -86,6 +86,12 @@ const clockPropertyBans = [
 const clockSyntaxBans = [
   { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: CLOCK_MESSAGE },
   { selector: "CallExpression[callee.name='Date']", message: CLOCK_MESSAGE },
+  {
+    selector:
+      'CallExpression[callee.property.name=/^((get|set)(FullYear|Month|Date|Day|Hours|Minutes)|getTimezoneOffset|to(Locale)?(Date|Time)String)$/]',
+    message:
+      "It uses the server's time zone, not the business's: use clock.today(), or Temporal with BUSINESS_TIME_ZONE.",
+  },
 ]
 const SCHEMA_CLOCK_MESSAGE =
   'A table reads no clock: ...timestamps fills the row times (db/rows.ts), and a slice gives any other time from deps.clock.'
@@ -126,21 +132,68 @@ const zodImportBan = {
 
 const refusalBans = [
   {
-    selector: 'ThrowStatement > NewExpression[callee.name="Error"]',
+    selector: 'ThrowStatement > NewExpression',
     message:
-      'The user would get a 500: return err(conflict(...)). For a value that must be there, use assertDefined().',
+      'The user would not see why: return err(conflict(...)). For a value that must be there, use assertDefined().',
   },
   {
-    selector: 'CatchClause',
+    selector: ':matches(CatchClause, CallExpression[callee.property.name="catch"])',
     message:
       "It hides the error from onError, which logs it: let it through, or map a third party's with tryCatchAsync().",
   },
 ]
 
-const queryPerItemBan = {
-  selector:
-    'CallExpression[callee.object.name="Promise"] > CallExpression.arguments[callee.property.name="map"]',
-  message: 'One query for the many (inArray, values([...])), not one per item.',
+const QUERY_PER_ITEM = 'One query for the many (inArray, values([...])), not one per item.'
+const queryPerItemBans = [
+  {
+    selector:
+      'CallExpression[callee.object.name="Promise"] > CallExpression.arguments[callee.property.name="map"]',
+    message: QUERY_PER_ITEM,
+  },
+  {
+    // The queries made first and awaited together later.
+    selector:
+      'CallExpression[callee.property.name="map"] > :function CallExpression[callee.object.name=/^(db|tx)$/]',
+    message: QUERY_PER_ITEM,
+  },
+]
+
+const WHOLE_TABLE =
+  'Without .where() it changes every row. When that is what the rule says, write .where(sql`true`).'
+const wholeTableBans = [
+  {
+    selector:
+      'CallExpression[callee.property.name="delete"][callee.object.name=/^(db|tx)$/]:not(MemberExpression[property.name="where"] > CallExpression)',
+    message: WHOLE_TABLE,
+  },
+  {
+    selector:
+      'CallExpression[callee.property.name="set"][callee.object.callee.property.name="update"]:not(MemberExpression[property.name="where"] > CallExpression)',
+    message: WHOLE_TABLE,
+  },
+]
+
+const MODULE_STATE =
+  'Every request shares it, and a restart loses it: keep it in the database, or make it inside the function.'
+const moduleStateBans = [
+  {
+    selector: ':matches(Program, ExportNamedDeclaration) > VariableDeclaration[kind="let"]',
+    message: MODULE_STATE,
+  },
+  {
+    selector:
+      ':matches(Program, ExportNamedDeclaration) > VariableDeclaration > VariableDeclarator > :matches(NewExpression[callee.name=/^(Weak)?(Map|Set)$/][arguments.length=0], ObjectExpression[properties.length=0], ArrayExpression[elements.length=0])',
+    message: MODULE_STATE,
+  },
+]
+
+const UUID_MESSAGE = 'Keys are UUID v7: use randomUUIDv7() from node:crypto.'
+const uuidImportBan = { name: 'node:crypto', importNames: ['randomUUID'], message: UUID_MESSAGE }
+const uuidPropertyBan = { object: 'crypto', property: 'randomUUID', message: UUID_MESSAGE }
+
+const shellBan = {
+  name: 'node:child_process',
+  message: 'No system commands in product code: a value from a request could run as one.',
 }
 
 const ownConnectionBans = [
@@ -209,9 +262,16 @@ export default [
         ...transactionBans,
         ...clockSyntaxBans,
         ...refusalBans,
+        ...moduleStateBans,
       ],
-      'no-restricted-properties': ['error', sqlRawBan, envBan, ...clockPropertyBans],
-      'no-restricted-imports': ['error', { patterns: [frameworkBan] }],
+      'no-restricted-properties': [
+        'error',
+        sqlRawBan,
+        envBan,
+        ...clockPropertyBans,
+        uuidPropertyBan,
+      ],
+      'no-restricted-imports': ['error', { paths: [uuidImportBan], patterns: [frameworkBan] }],
     },
   },
   {
@@ -228,13 +288,21 @@ export default [
         sliceHookBan,
         ...clockSyntaxBans,
         ...refusalBans,
-        queryPerItemBan,
+        ...queryPerItemBans,
+        ...wholeTableBans,
+        ...moduleStateBans,
       ],
-      'no-restricted-properties': ['error', sqlRawBan, envBan, ...clockPropertyBans],
+      'no-restricted-properties': [
+        'error',
+        sqlRawBan,
+        envBan,
+        ...clockPropertyBans,
+        uuidPropertyBan,
+      ],
       'no-restricted-imports': [
         'error',
         {
-          paths: [...envImportBans, pgEnumBan],
+          paths: [...envImportBans, pgEnumBan, uuidImportBan, shellBan],
           patterns: [zodImportBan, ...ownConnectionBans],
         },
       ],
@@ -259,6 +327,11 @@ export default [
     // One query for the many: a query per item is slower with every row.
     files: ['src/**/*.ts'],
     rules: { 'no-await-in-loop': 'error' },
+  },
+  {
+    // Not even with void: a write nobody waits for fails after the answer said it worked.
+    files: ['src/{features,domain}/**/*.ts'],
+    rules: { '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }] },
   },
   {
     // A chained Hono call is typed as Hono's own base class, which the rule takes for another class.
@@ -318,7 +391,7 @@ export default [
             },
             {
               from: { element: { type: 'domain' } },
-              disallow: { to: { element: { type: ['infrastructure', 'feature'] } } },
+              disallow: { to: { element: { type: ['infrastructure', 'feature', 'entry'] } } },
             },
             {
               from: { element: { type: 'infrastructure' } },

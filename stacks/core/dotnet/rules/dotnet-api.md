@@ -61,7 +61,7 @@ services/core/
 │   │   │   ├── AppDbContext.cs          # 預設 NoTracking；設定類別自動登記；沒有 DbSet（slice 用 db.Set<T>()）
 │   │   │   ├── DataConventions.cs       # 和 EF Core 預設不同的慣例：不連帶刪除、列舉存文字、Version 是並行檢查欄位
 │   │   │   ├── RowStamps.cs             # 存檔時從 TimeProvider 填 CreatedAt／UpdatedAt、Version 加一
-│   │   │   ├── RowWrites.cs             # ExpectVersion（更新帶版本）、ExecuteStampedUpdateAsync（一次更新多筆）
+│   │   │   ├── RowWrites.cs             # ExpectVersion（更新帶版本）、UpdateWhereAsync、DeleteWhereAsync（照條件一次更新、刪除多筆）
 │   │   │   ├── Paging.cs                # 列表的 limit／offset（契約的共用參數，ContractParameters 已檢查、補預設值）；ReadAsync 排序最後加 id，回 items 與 total
 │   │   │   ├── Configurations/          # IEntityTypeConfiguration<T>（由 /build-product 新增，自動登記）
 │   │   │   ├── Entities/
@@ -209,8 +209,6 @@ public sealed class AppValidationException(IReadOnlyDictionary<string, string[]>
 | 資料庫的唯一鍵、外鍵衝突；`DbUpdateConcurrencyException` | 409（固定文字；唯一鍵要指出欄位見「`/build-product` 產出時必須遵守」） |
 | 其他 | 500（固定文字；例外進 log） |
 
-Handler 不 `catch` 資料庫的例外：交給全域處理器。
-
 ### 輸入驗證
 
 | 層級 | 機制 |
@@ -227,7 +225,7 @@ Handler 不 `catch` 資料庫的例外：交給全域處理器。
 - **在資料庫篩選與分頁**：`ToListAsync`／`AsEnumerable` 之後不再 `Where`／`Skip`／`Take`。
 - **篩選條件不在欄位上包函式**（`x.Name.ToLower() == …`、`x.CreatedAt.Date == …`），以免索引失效：改成直接比較欄位的值或範圍。
 - **多筆一次讀寫**：一個查詢讀完（`Where(x => ids.Contains(x.Id))`）、一次 `SaveChangesAsync` 寫完，不在迴圈裡逐筆查。
-- **數量的增減用條件式更新一次完成**（例如庫存夠才扣）：`Where` 帶上條件後 `ExecuteStampedUpdateAsync`，看更新的筆數，不讀出來再寫回。
+- **數量的增減用條件式更新一次完成**（例如庫存夠才扣）：條件寫進 `UpdateWhereAsync`，看更新的筆數，不讀出來再寫回。
 - **交易只包資料庫的變更**：一次 `SaveChangesAsync` 本身就是一個交易，跨多次寫入才用 `db.Database.BeginTransactionAsync`；呼叫外部服務、寄通知、耗時的計算放在交易外面。
 - **Include 顯式**：兩個以上集合 Include 加 `.AsSplitQuery()`。
 - **單筆用 `FirstOrDefaultAsync(x => x.Id == id, ct)`**，不用 `FindAsync`：預設 NoTracking 下它讀到的資料也不追蹤，改了不會存。
@@ -287,9 +285,9 @@ Handler 不 `catch` 資料庫的例外：交給全域處理器。
   }
   ```
 - 更新（PUT）：`.AsTracking()` 讀出來（找不到回 404），叫 entity 自己的方法改（`row.Change(request)`），`db.ExpectVersion(entity, request.Version)`，`SaveChangesAsync`；版本已經不是最新時 `AppExceptionHandler` 回 409。回應用存檔後的 entity（`Version` 已經加一）。有 `Version` 的資料，每次修改都經過 `ExpectVersion`，`Version` 不自己設：app 自己的修改（例如付款後改狀態）帶讀到的 `entity.Version`；沒呼叫就存檔，`RowStamps` 丟錯。只改到子列（DBML 裡隨父層更新、沒有 `version` 的表，例如 `cart_items`）時，一樣對父層呼叫：父層的版本照樣檢查、加一。不用 `db.Update(new …)` 把請求整筆蓋上去：請求沒帶的欄位會被寫成預設值（`CreatedAt` 是預設值時 `RowStamps` 擋下）。
-- 一次更新多筆用 `ExecuteStampedUpdateAsync(time, set => set.SetProperty(…), ct)`（`RowWrites`），它會一併更新 `updated_at` 與 `version`。
+- 一次更新多筆用 `UpdateWhereAsync(row => …, time, set => set.SetProperty(…), ct)`（`RowWrites`），它會一併更新 `updated_at` 與 `version`；不讀出來就刪除用 `DeleteWhereAsync(row => …, ct)`。
 - 外鍵預設不連帶刪除：刪除還被引用的資料回 409。DBML 的關聯寫明連帶刪除時，在設定類別寫 `OnDelete(DeleteBehavior.Cascade)`。
-- 唯一性不先查再新增，也不 `catch` 資料庫的例外：衝突由 `AppExceptionHandler` 回 409。要指出欄位時（例如「email 已被使用」），在 entity 的 configuration 寫明索引對應的請求欄位（契約的欄位名）：`builder.HasIndex(u => u.Email).IsUnique().ReportsConflictOn("email");`（`Infrastructure.ErrorHandling`）。
+- 唯一性不先查再新增：衝突由 `AppExceptionHandler` 回 409。要指出欄位時（例如「email 已被使用」），在 entity 的 configuration 寫明索引對應的請求欄位（契約的欄位名）：`builder.HasIndex(u => u.Email).IsUnique().ReportsConflictOn("email");`（`Infrastructure.ErrorHandling`）。
 - 新增時引用的資料不存在，外鍵衝突一樣回 409；驗收要求回 404 時，先查它存不存在再新增。
 - 若設定 `Set-Cookie`（handler 收 `HttpResponse response` 與 `IHostEnvironment env`），必須符合 security.md §2 Cookie 規範：
 

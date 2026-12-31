@@ -2,7 +2,9 @@ import type { Health } from '@{{PROJECT_NAME}}/contracts'
 import { sql } from 'drizzle-orm'
 import type { Hono } from 'hono'
 import type { Database } from '../db/client.ts'
+import { queryLogFields } from '../db/conflicts.ts'
 import { problemResponse } from './problem.ts'
+import { log } from './trace.ts'
 
 // Not rate limited: a 429 would read as down and take the instance out of service.
 export const HEALTH_PATHS: ReadonlySet<string> = new Set(['/health', '/health/ready'])
@@ -15,7 +17,8 @@ export const registerHealthRoutes = (app: Hono, db: Database): void => {
     try {
       await db.execute(sql`select 1`)
       return true
-    } catch {
+    } catch (error) {
+      log('error', { message: 'The database does not answer', ...queryLogFields(error) })
       return false
     }
   }

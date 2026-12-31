@@ -16,6 +16,20 @@ const fetchPropertyBans = [
   { object: 'navigator', property: 'sendBeacon', message: OWN_REQUEST },
 ]
 
+const STORAGE =
+  'Any script on the page can read it: never a token. For a UI choice, use the persist of a Zustand store.'
+const DIALOG = 'It stops the whole page: show it in the page.'
+const pageBans = [
+  { name: 'localStorage', message: STORAGE },
+  { name: 'sessionStorage', message: STORAGE },
+  { name: 'alert', message: DIALOG },
+  { name: 'confirm', message: DIALOG },
+  { name: 'prompt', message: DIALOG },
+]
+const pagePropertyBans = ['window', 'globalThis'].flatMap((object) =>
+  pageBans.map(({ name, message }) => ({ object, property: name, message })),
+)
+
 const envBan = {
   object: 'process',
   property: 'env',
@@ -44,6 +58,11 @@ const webBans = [
       'ImportDeclaration[source.value="react"] > :matches(ImportDefaultSpecifier, ImportNamespaceSpecifier)',
     message: 'Import what you use by name; JSX does not need React.',
   },
+  {
+    selector:
+      ':matches(AssignmentExpression > MemberExpression.left[property.name=/^(innerHTML|outerHTML)$/], CallExpression[callee.property.name="insertAdjacentHTML"])',
+    message: 'It runs whatever script the text holds: render the text with JSX.',
+  },
 ]
 
 const CLOCK_MESSAGE =
@@ -52,6 +71,12 @@ const clockBans = [
   { selector: 'NewExpression[callee.name="Date"][arguments.length=0]', message: CLOCK_MESSAGE },
   {
     selector: 'CallExpression[callee.object.name="Date"][callee.property.name="now"]',
+    message: CLOCK_MESSAGE,
+  },
+  {
+    // A number has toLocaleString() too: only a date written in the call is told apart.
+    selector:
+      ':matches(CallExpression[callee.property.name=/^(get(FullYear|Month|Date|Day|Hours|Minutes)|to(Locale)?(Date|Time)String)$/], CallExpression[callee.property.name="toLocaleString"][callee.object.callee.name="Date"], NewExpression[callee.object.name="Intl"][callee.property.name="DateTimeFormat"])',
     message: CLOCK_MESSAGE,
   },
 ]
@@ -85,8 +110,9 @@ export default [
         { name: 'fetch', message: NO_FETCH },
         { name: 'XMLHttpRequest', message: OWN_REQUEST },
         { name: 'EventSource', message: OWN_REQUEST },
+        ...pageBans,
       ],
-      'no-restricted-properties': ['error', ...fetchPropertyBans, envBan],
+      'no-restricted-properties': ['error', ...fetchPropertyBans, ...pagePropertyBans, envBan],
     },
   },
   {
