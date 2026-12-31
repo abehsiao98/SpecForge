@@ -1,7 +1,9 @@
 'use client'
 
+import { getHealth as direct } from '@{{PROJECT_NAME}}/contracts' // ✗ @typescript-eslint/no-restricted-imports
 import { useQuery } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
+import { request } from 'node:http' // ✗ @typescript-eslint/no-restricted-imports
 import { Client } from 'pg' // ✗ @typescript-eslint/no-restricted-imports
 import { useEffect, useMemo, useState } from 'react' // ✗ no-restricted-imports
 import { getHealth } from '../../lib/api'
@@ -128,3 +130,11 @@ export const Red = () => <p style={{ color: 'red' }}>x</p> // ✗ no-restricted-
 const Wide = ({ width }: { readonly width: number }) => <p style={{ width }}>x</p> // ✓
 export const useShadows = (total: number, items: readonly Item[]) =>
   items.map((total) => total.price).length + total // ✗ lint/suspicious/noShadow
+export const skipsTheClient = () => direct()
+export const ownRequest = (url: string) => request(url)
+export const calls = () => fetch('/x') // ✗ no-restricted-globals
+export const callsOldWay = () => new XMLHttpRequest() // ✗ no-restricted-globals
+export const callsOnWindow = () => window.fetch('/x') // ✗ no-restricted-properties
+export const beacons = () => navigator.sendBeacon('/x') // ✗ no-restricted-properties
+export const asksOnWindow = () => window.confirm('x') // ✗ no-restricted-properties
+export const readsSetting = () => process.env['NEXT_PUBLIC_X'] // ✗ no-restricted-properties

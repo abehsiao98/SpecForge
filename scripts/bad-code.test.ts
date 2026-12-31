@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { loadShared, loadStacks } from '../stacks/registry.ts'
 import { filesUnder, STACKS } from '../skills/new-project/scripts/new-project.ts'
-import { expected, wronglyStopped } from './bad-code/bad-code.ts'
+import { expected, untried, wronglyStopped } from './bad-code/bad-code.ts'
 
 test('expected lists each marked line with its rule', () => {
   assert.deepEqual(expected([{ path: 'a.ts', text: 'const a = 1\nlet b // ✗ prefer-const\n' }]), ['a.ts:2 prefer-const'])
@@ -13,6 +13,11 @@ test('expected lists each marked line with its rule', () => {
 test('wronglyStopped lists what was stopped on a line marked right', () => {
   const samples = [{ path: 'a.ts', text: 'const a = 1 // ✓\nlet b // ✗ prefer-const\n' }]
   assert.deepEqual(wronglyStopped(samples, ['a.ts:1 no-var', 'a.ts:2 prefer-const']), ['a.ts:1 no-var（不該擋）'])
+})
+
+test('untried lists the bans no sample set off, telling apart bans of one rule', () => {
+  const bans = [{ rule: 'no-restricted-syntax', message: 'A.' }, { rule: 'no-restricted-syntax', message: 'B.' }]
+  assert.deepEqual(untried(bans, [{ ruleId: 'no-restricted-syntax', message: 'A.' }]), ['沒有樣本：no-restricted-syntax「B.」'])
 })
 
 test('every stack has code written wrong on purpose', async () => {

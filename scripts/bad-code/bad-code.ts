@@ -4,10 +4,13 @@
 // its rule after ✗. A line marked ✓ is right, and no TypeScript check may stop it.
 // dotnet-architecture/ builds, and its comments name the tests that must fail, and no other may: when
 // the run itself breaks, every test fails and proves nothing.
+// Nor may a rule go without a sample: every message our ESLint bans and BannedSymbols.txt carry must have been
+// reported, and every architecture test must have failed. ESLint's are counted over all the folders of a run:
+// the bans every end shares have their samples in shared/.
 //
 //   node scripts/bad-code/bad-code.ts <product project> <core id>
 
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
 
@@ -22,14 +25,14 @@ type Sample = { readonly path: string; readonly text: string }
 // "file:line rule", as the marks and the tools' output are compared.
 type Finding = string
 
-const samplesOf = (folder: string, namespace: string): readonly Sample[] => {
+const samplesOf = (folder: string, names: Readonly<Record<string, string>>): readonly Sample[] => {
   const root = join(import.meta.dirname, folder)
   return readdirSync(root, { recursive: true, withFileTypes: true })
     .filter((entry) => entry.isFile())
     .map((entry) => join(entry.parentPath, entry.name))
     .map((path) => ({
       path: relative(root, path).replaceAll('\\', '/'),
-      text: readFileSync(path, 'utf8').replaceAll('{{PROJECT_NAMESPACE}}', namespace),
+      text: Object.entries(names).reduce((text, [name, value]) => text.replaceAll(`{{${name}}}`, value), readFileSync(path, 'utf8')),
     }))
 }
 
@@ -57,16 +60,52 @@ const output = (command: string, cwd: string): Promise<string> =>
     child.on('close', () => resolve(Buffer.concat(chunks).toString('utf8')))
   })
 
-type EslintFile = { readonly filePath: string; readonly messages: readonly { readonly line: number; readonly ruleId: string | null }[] }
+type EslintMessage = { readonly line: number; readonly ruleId: string | null; readonly message: string }
+type EslintFile = { readonly filePath: string; readonly messages: readonly EslintMessage[] }
+type Ban = { readonly rule: string; readonly message: string }
 
-const eslint = async (slot: string, paths: string): Promise<readonly Finding[]> => {
-  const printed = await output(`pnpm exec eslint ${paths} -f json`, slot)
+// Every message a ban of ours carries, in the rules as ESLint works them out for each file.
+const BANS = `
+import { createRequire } from 'node:module'
+const { ESLint } = createRequire(process.cwd() + '/package.json')('eslint')
+const eslint = new ESLint()
+const bans = new Map()
+const collect = (rule, option) => {
+  if (option === null || typeof option !== 'object') return
+  if (typeof option.message === 'string') bans.set(rule + option.message, { rule, message: option.message })
+  for (const inner of Object.values(option)) collect(rule, inner)
+}
+for (const path of process.argv.slice(1)) {
+  const { rules } = await eslint.calculateConfigForFile(path)
+  for (const [rule, options] of Object.entries(rules)) if (/no-restricted-/.test(rule)) collect(rule, options)
+}
+console.log(JSON.stringify([...bans.values()]))`
+
+const bansOf = async (slot: string, paths: readonly string[]): Promise<readonly Ban[]> =>
+  new Promise((resolve, reject) => {
+    execFile(process.execPath, ['--input-type=module', '-e', BANS, ...paths], { cwd: slot, maxBuffer: 16 * 1024 * 1024 }, (error, stdout) => {
+      if (error === null) resolve(JSON.parse(stdout) as readonly Ban[])
+      else reject(error)
+    })
+  })
+
+// The bans no sample sets off.
+export const untried = (bans: readonly Ban[], messages: readonly Pick<EslintMessage, 'ruleId' | 'message'>[]): readonly string[] =>
+  bans
+    .filter((ban) => !messages.some(({ ruleId, message }) => ruleId === ban.rule && message.includes(ban.message)))
+    .map(({ rule, message }) => `沒有樣本：${rule}「${message}」`)
+
+type Linted = { readonly found: readonly Finding[]; readonly bans: readonly Ban[]; readonly messages: readonly EslintMessage[] }
+
+const eslint = async (slot: string, paths: readonly string[]): Promise<Linted> => {
+  const [printed, bans] = await Promise.all([output(`pnpm exec eslint ${paths.join(' ')} -f json`, slot), bansOf(slot, paths)])
   const start = printed.indexOf('[{')
   if (start === -1) throw new Error(`ESLint 沒有跑起來：\n${printed.slice(0, 2000)}`)
   const files = JSON.parse(printed.slice(start, printed.lastIndexOf(']') + 1)) as readonly EslintFile[]
-  return files.flatMap((file) =>
+  const found = files.flatMap((file) =>
     file.messages.map((m) => `${relative(slot, file.filePath).replaceAll('\\', '/')}:${m.line} ${m.ruleId ?? 'parse error'}`),
   )
+  return { found, bans, messages: files.flatMap((file) => file.messages) }
 }
 
 // Only errors: biome check passes with warnings and notices.
@@ -101,16 +140,22 @@ const contractRoutes = async (slot: string, samples: readonly Sample[]): Promise
     ? expected(samples).filter((finding) => finding.endsWith(' contract-routes'))
     : []
 
-const build = async (slot: string): Promise<readonly Finding[]> =>
-  [...(await output('dotnet build Api', slot)).matchAll(/([\w.\\/:~ -]+\.cs)\((\d+),\d+\): error (\w+):/g)].map(
+const build = async (slot: string): Promise<{ readonly found: readonly Finding[]; readonly untried: readonly string[] }> => {
+  const printed = await output('dotnet build Api', slot)
+  const found = [...printed.matchAll(/([\w.\\/:~ -]+\.cs)\((\d+),\d+\): error (\w+):/g)].map(
     ([, path = '', line, rule]) => `${relative(slot, path.trim()).replaceAll('\\', '/')}:${line} ${rule}`,
   )
+  const messages = readFileSync(join(slot, 'Api/BannedSymbols.txt'), 'utf8').split('\n').flatMap((line) => line.trim().split(';').slice(1, 2))
+  return { found, untried: [...new Set(messages)].filter((message) => !printed.includes(`: ${message} `)).map((message) => `沒有樣本：RS0030「${message}」`) }
+}
 
-// The tests that failed, as Class.Test.
-const architecture = async (slot: string): Promise<readonly string[]> => {
-  const printed = await output('dotnet test ArchitectureTests', slot)
-  if (!/(Passed|Failed)! /.test(printed)) throw new Error(`架構測試沒有跑起來：\n${printed.slice(-2000)}`)
-  return [...printed.matchAll(/Failed \S*\.(\w+Tests\.\w+) \[/g)].map(([, name = '']) => name)
+// The tests that failed and those that passed, as Class.Test.
+const architecture = async (slot: string): Promise<{ readonly failed: readonly string[]; readonly passed: readonly string[] }> => {
+  const printed = await output('dotnet test ArchitectureTests --logger "console;verbosity=normal"', slot)
+  if (!/Total tests: [1-9]/.test(printed)) throw new Error(`架構測試沒有跑起來：\n${printed.slice(-2000)}`)
+  const named = (result: string): readonly string[] =>
+    [...printed.matchAll(new RegExp(`${result} \\S*\\.(\\w+Tests\\.\\w+) \\[`, 'g'))].map(([, name = '']) => name)
+  return { failed: named('Failed'), passed: named('Passed') }
 }
 
 const within = async <T>(slot: string, samples: readonly Sample[], step: () => Promise<T>): Promise<T> => {
@@ -130,28 +175,36 @@ const within = async <T>(slot: string, samples: readonly Sample[], step: () => P
 const missed = (wanted: readonly string[], found: readonly string[]): readonly string[] => wanted.filter((one) => !found.includes(one))
 
 // Knip and the routes are checks of an end: packages/shared has neither.
-const typescript = async (folder: string, slot: string, end = true): Promise<readonly string[]> => {
-  const samples = samplesOf(folder, '')
+const typescript = async (folder: string, slot: string, project: string, end = true): Promise<Linted> => {
+  const samples = samplesOf(folder, { PROJECT_NAME: project })
   const paths = samples.map((s) => s.path)
   return within(slot, samples, async () => {
-    const found = await Promise.all([eslint(slot, paths.join(' ')), biome(slot, paths), ...(end ? [knip(slot), contractRoutes(slot, samples)] : [])])
-    return [...missed(expected(samples), found.flat()), ...wronglyStopped(samples, found.flat())]
+    const [linted, ...others] = await Promise.all([
+      eslint(slot, paths),
+      biome(slot, paths),
+      ...(end ? [knip(slot), contractRoutes(slot, samples)] : []),
+    ])
+    const found = [...linted.found, ...others.flat()]
+    return { ...linted, found: [...missed(expected(samples), found), ...wronglyStopped(samples, found)] }
   })
 }
 
 const dotnet = async (slot: string): Promise<readonly string[]> => {
   const namespace = /<RootNamespace>(.+?)<\/RootNamespace>/.exec(readFileSync(join(slot, 'Api/Api.csproj'), 'utf8'))?.[1]
   if (namespace === undefined) throw new Error('Api.csproj 沒有 RootNamespace')
-  const style = samplesOf('dotnet', namespace)
-  const tests = samplesOf('dotnet-architecture', namespace)
+  const style = samplesOf('dotnet', { PROJECT_NAMESPACE: namespace })
+  const tests = samplesOf('dotnet-architecture', { PROJECT_NAMESPACE: namespace })
   const names = tests.flatMap(({ text }) => [...text.matchAll(new RegExp(MARK, 'g'))].map(([, name = '']) => name))
   return [
-    ...(await within(slot, style, async () => missed(expected(style), await build(slot)))),
+    ...(await within(slot, style, async () => {
+      const { found, untried: none } = await build(slot)
+      return [...missed(expected(style), found), ...none]
+    })),
     ...(await within(slot, tests, async () => {
-      const failed = await architecture(slot)
+      const { failed, passed } = await architecture(slot)
       const unmarked = missed(failed, names)
       if (unmarked.length > 0) throw new Error(`沒標的架構測試也紅了，結果不算數：${unmarked.join('、')}`)
-      return missed(names, failed)
+      return [...missed(names, failed), ...missed(passed, names).map((name) => `沒有樣本：${name}`)]
     })),
   ]
 }
@@ -161,16 +214,23 @@ export const badCodeMissed = async (dir: string, core: string): Promise<readonly
   // The tools print the long form of a Windows path such as C:\PROGRA~1.
   const root = realpathSync.native(dir)
   const slot = join(root, CORE)
+  const project = /"name": "@(.+?)\/shared"/.exec(readFileSync(join(root, SHARED, 'package.json'), 'utf8'))?.[1]
+  if (project === undefined) throw new Error('packages/shared/package.json 沒有專案名稱')
   // Each end takes its samples back out before an error of either is thrown.
   const ends = await Promise.allSettled([
-    typescript('nextjs', join(root, WEB)),
-    typescript('shared', join(root, SHARED), false),
-    core === 'dotnet' ? dotnet(slot) : typescript(core, slot),
+    typescript('nextjs', join(root, WEB), project),
+    typescript('shared', join(root, SHARED), project, false),
+    core === 'dotnet' ? dotnet(slot) : typescript(core, slot, project),
   ])
-  return ends.flatMap((end) => {
+  const results = ends.map((end) => {
     if (end.status === 'rejected') throw end.reason
     return end.value
   })
+  const linted = results.filter((result) => 'bans' in result)
+  return [
+    ...results.flatMap((result) => ('bans' in result ? result.found : result)),
+    ...new Set(untried(linted.flatMap(({ bans }) => bans), linted.flatMap(({ messages }) => messages))),
+  ]
 }
 
 if (import.meta.main) {

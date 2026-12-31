@@ -148,6 +148,40 @@ internal sealed class BadCode(AppDbContext db)
 
     public static DateOnly OffsetToday(DateTimeOffset time) => DateOnly.FromDateTime(time.DateTime); // ✗ RS0030
 
+    public static void Unwritten() => throw new NotImplementedException(); // ✗ RS0030
+
+    public static DateTimeOffset ServerClock() => DateTimeOffset.UtcNow; // ✗ RS0030
+
+    public static DateTime ServerToday() => DateTime.Today; // ✗ RS0030
+
+    public static DateTimeOffset ServerTime(TimeProvider clock) => clock.GetLocalNow(); // ✗ RS0030
+
+    public static TimeZoneInfo ServerZone() => TimeZoneInfo.Local; // ✗ RS0030
+
+    public static DateTime Universal(DateTime time) => time.ToUniversalTime(); // ✗ RS0030
+
+    public static DateTime Converted(DateTime time, TimeZoneInfo zone) => TimeZoneInfo.ConvertTime(time, zone); // ✗ RS0030
+
+    public static DateTimeOffset NoOffset(DateTime time) => new DateTimeOffset(time); // ✗ RS0030
+
+    public static bool ReadsTime(string text, out DateTimeOffset time) => DateTimeOffset.TryParse(text, out time); // ✗ RS0030
+
+    public object RawRows(string text) => db.Set<ProbeItemRow>().FromSqlRaw(text); // ✗ RS0030
+
+    public object RawQuery(string text) => db.Database.SqlQueryRaw<int>(text); // ✗ RS0030
+
+    public int RawSql(string text) => db.Database.ExecuteSqlRaw(text); // ✗ RS0030
+
+    public Task<int> RawSqlAsync(string text, CancellationToken ct) => db.Database.ExecuteSqlRawAsync(text, ct); // ✗ RS0030
+
+    public Task<int> UpdatesAsync(CancellationToken ct) => db.Set<ProbeItemRow>().ExecuteUpdateAsync(set => set.SetProperty(row => row.Name, "x"), ct); // ✗ RS0030
+
+    public static string? ReadsSetting() => Environment.GetEnvironmentVariable("X"); // ✗ RS0030
+
+    public static IResult Undeclared() => Results.NoContent(); // ✗ RS0030
+
+    public static void Bundled([AsParameters] string size) => _ = size; // ✗ RS0030
+
     public static object OwnConnection(string settings) => new Npgsql.NpgsqlConnection(settings); // ✗ RS0030
 
     public object BorrowedConnection() => db.Database.GetDbConnection(); // ✗ RS0030

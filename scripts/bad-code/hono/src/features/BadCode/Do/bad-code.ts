@@ -1,14 +1,19 @@
 import { readFileSync } from 'fs' // ✗ lint/style/useNodejsImportProtocol
 import { execSync } from 'node:child_process' // ✗ no-restricted-imports
 import { createHash, randomUUID } from 'node:crypto' // ✗ no-restricted-imports
+import { env } from 'node:process' // ✗ no-restricted-imports
+import { pgEnum } from 'drizzle-orm/pg-core' // ✗ no-restricted-imports
+import { z } from 'zod' // ✗ no-restricted-imports
+import { loadConfig } from '../../../config.ts' // ✗ no-restricted-imports
 import { eq, sql } from 'drizzle-orm'
-import type { Context } from 'hono'
+import { Hono, type Context } from 'hono'
 import { setCookie } from 'hono/cookie'
 import { HTTPException } from 'hono/http-exception'
 import { createDatabase, type Database } from '../../../infrastructure/db/client.ts' // ✗ no-restricted-imports
 import { probeItems } from '../../../infrastructure/db/schema/index.ts'
 import { inTransaction } from '../../../infrastructure/db/transaction.ts'
 import { log } from '../../../infrastructure/http/trace.ts'
+import { validate } from '../../../infrastructure/http/validate.ts'
 
 type Shape = { readonly name?: string; readonly tags: readonly string[] }
 
@@ -225,3 +230,14 @@ export const shadows = (total: number, sizes: readonly number[]) =>
   sizes.map((total) => total + 1).length + total // ✗ lint/suspicious/noShadow
 export const spreads = (sizes: readonly string[]) =>
   sizes.reduce<Readonly<Record<string, number>>>((all, size) => ({ ...all, [size]: 1 }), {}) // ✗ lint/performance/noAccumulatingSpread
+export const ownSettings = () => loadConfig(env)
+export const readsSetting = () => process.env['X'] // ✗ no-restricted-properties
+export const status = pgEnum('status', ['on', 'off'])
+export const handsOver = async (db: Database, work: Parameters<typeof inTransaction>[1]) => inTransaction(db, work) // ✗ no-restricted-syntax
+export const begins = async (db: Database) => db.execute(sql`BEGIN`) // ✗ no-restricted-syntax
+export const rawSql = (text: string) => sql.raw(text) // ✗ no-restricted-properties
+export const now = () => new Date() // ✗ no-restricted-syntax
+export const today = () => Date.now() // ✗ no-restricted-properties
+export const answersRaw = (c: Context) => c.json({ id: 1 }) // ✗ no-restricted-syntax
+export const keepsOldFields = new Hono().put('/x', validate('json', z.object({ name: z.string() })), (c) => c.notFound()) // ✗ no-restricted-syntax
+export const reachesAll = new Hono().use(async (_c, next) => next()) // ✗ no-restricted-syntax
