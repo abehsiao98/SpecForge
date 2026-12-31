@@ -27,6 +27,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `new-pro
 | `docs/feedback.md` | 發現了還沒修的問題（F 加編號） | 要修那一個時；有變更時找相關的 |
 | `docs/intent.md` | 使用者要的是什麼：目標、流程、分工和不做的事 | 每次開工 |
 | `docs/adding-a-stack.md` | 怎麼新增一個 stack | 做那件事時 |
+| `README.md` | 給第一次看的人：環境、設計、流程、每個 skill 和產物，「🚧」是還沒做好的 | 改到那些，或做好標「🚧」的時，一起改 |
 
 說法不一樣時：
 - 要做成什麼樣子，以 `docs/intent.md` 為準；怎麼做，以 `docs/decisions.md` 為準。兩份互相矛盾就問使用者。
