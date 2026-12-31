@@ -155,6 +155,27 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     assert.doesNotMatch(p.read(), /^ {2}/m, 'the first time, every line is done as a whole')
   })
 
+  test('each feature is refactored before the next one is written', async () => {
+    const p = await project()
+    await p.tasks('start')
+    for (const line of DESIGN.slice(0, 3)) await p.tasks('done', [line])
+    for (const name of ['todo-creation', 'shared-list']) p.write(feature('core', name))
+    await p.tasks('done', ['Gherkin 和 DSL', 'todos/todo-creation', 'todos/shared-list'])
+    for (const line of ['core 的測試', '審 core 的測試']) await p.tasks('done', [line])
+
+    const [first, second] = ['core/todos/todo-creation', 'core/todos/shared-list']
+    assert.match(await p.tasks('done', [first]), /下一行：重構 core\/todos\/todo-creation\n叫 specforge:refactor-product-code，/)
+    assert.match(await p.tasks('done', [`重構 ${first}`]), /下一行：core\/todos\/shared-list\n/)
+    await p.tasks('done', [second])
+    assert.deepEqual(p.rows().slice(-5), [`x ${first}`, `x 重構 ${first}`, `x ${second}`, `重構 ${second}`, LAST])
+
+    await p.tasks('done', [`重構 ${second}`])
+    await p.tasks('redo', [first], '少了一種情況')
+    await p.tasks('done', [first])
+    assert.equal(p.next(), `重構 ${first}`, 'changed again, so refactored again')
+    assert.deepEqual(p.under(`重構 ${first}`), [], 'why it was changed is not something to refactor')
+  })
+
   test('a product that is wrong goes back through the tests, and again when their review sends the example back', async () => {
     const p = await finished()
     const seen: (string | undefined)[] = []
@@ -187,12 +208,14 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     step()
     await p.tasks('done', ['web/todos/todo-creation'])
     step()
+    await p.tasks('done', ['重構 web/todos/todo-creation'])
+    step()
     assert.deepEqual(p.under('畫面：清單'), ['[ ] 整行都要做', '[ ] 修好之後，整個畫面和雛形再比一次'])
     await p.tasks('done', ['畫面：清單'])
     step()
     assert.match(await p.tasks('done', [LAST]), /每一行都打勾了/)
 
-    assert.deepEqual(seen, ['Gherkin 和 DSL', 'web 的測試', '審 web 的測試', 'Gherkin 和 DSL', 'web 的測試', '審 web 的測試', 'web/todos/todo-creation', '畫面：清單', LAST])
+    assert.deepEqual(seen, ['Gherkin 和 DSL', 'web 的測試', '審 web 的測試', 'Gherkin 和 DSL', 'web 的測試', '審 web 的測試', 'web/todos/todo-creation', '重構 web/todos/todo-creation', '畫面：清單', LAST])
     assert.ok(p.rows().includes('x core 的測試'), 'core was never touched')
   })
 
@@ -509,7 +532,7 @@ describe('tasks.ts', { concurrency: 8 }, () => {
   test('every line of the template leads to a skill or a Phase that is there', async () => {
     const skill = readFileSync(join(BUILD, 'SKILL.md'), 'utf8')
     const lines = readFileSync(join(BUILD, 'templates', 'tasks.md'), 'utf8').split('\n').filter((line) => line.startsWith('- [ ] '))
-    assert.equal(lines.length, 12)
+    assert.equal(lines.length, 13)
     for (const line of lines) {
       const [, called, phase] = / → (?:specforge:([\w-]+)|「(.+)」)$/.exec(line) ?? []
       if (called) assert.ok(existsSync(join(BUILD, '..', called, 'SKILL.md')), line)

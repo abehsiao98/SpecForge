@@ -55,7 +55,7 @@ description: 把審過的規格和雛形做成測試全部通過的成品，做�
    - 問沒寫到的事：[GOTO]「問沒寫到的事」
    - 確認結構變更：[GOTO]「確認結構變更」
    - 全部檢查和 commit，或每一行都打勾了：[GOTO]「全部檢查和 commit」
-3. [IF] 回報有「AI 選的做法」，或改了雛形、修好了成品：
+3. [IF] 回報有「AI 選的做法」或和別的 feature 重複的程式，或改了雛形、修好了成品：
    - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" note {{round}} "要告訴使用者的" <<'END'`
 4. [IF] 回報有「要問使用者的」：
    - [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/tasks.ts" redo {{round}} "問沒寫到的事" <<'END'`

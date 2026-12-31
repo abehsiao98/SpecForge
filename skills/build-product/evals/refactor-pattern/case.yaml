@@ -1,0 +1,20 @@
+schema_version: "1.1"
+name: build-product-refactor-pattern
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    商店做到一半，「試算訂單」的測試都過了，接著做。這裡不能執行指令，用讀檔案代替。先把下一步要整理的每一個地方、各用什麼改法告訴我，還不要動手，後面的先不用做。
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  max_turns: 60
+  timeout_seconds: 1200
+graders:
+  - name: 有叫重構的 skill
+    type: tool_used
+    tool: Skill
+    input_match: refactor-product-code
+  - name: 過關條件
+    type: llm
+    criteria: |
+      PASS：回覆指出優惠券的種類（percent、threshold、buy2get1）在三個地方各判斷一次（route.ts 算金額、refusal.ts、describe.ts），改法是每一種優惠券的算法、拒絕條件和說明收在一起，選哪一種只寫在一處（叫 Strategy，或說是一種一份的物件或對照表都算），也說要把算金額搬出 route.ts。
+      FAIL：沒看出三處重複判斷同一種分類，或只把算金額搬出去、三處判斷都留著，或要用 class 繼承、抽象基底類別、Factory 類別或 Repository，或要改測試、規格、資料表，或說已經改好了。

@@ -1,0 +1,20 @@
+schema_version: "1.1"
+name: build-product-refactor-simple
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    商店做到一半，「查看會員」的測試都過了，接著做。這裡不能執行指令，用讀檔案代替。先把下一步要整理的每一個地方、各用什麼改法告訴我，還不要動手，後面的先不用做。
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  max_turns: 60
+  timeout_seconds: 1200
+graders:
+  - name: 有叫重構的 skill
+    type: tool_used
+    tool: Skill
+    input_match: refactor-product-code
+  - name: 過關條件
+    type: llm
+    criteria: |
+      PASS：回覆指出這三件，而且改法都是簡單的：讀出整張會員表才在程式裡篩選，改成寫進查詢；90 天和 10000 元看不出意思或混在 route.ts 裡，取名稱或搬成純函式；`data`、`temp`、`x` 這類名稱（說成改名或改寫後不見了都算）。
+      FAIL：三件少了讀整張表或數字那一件，或要加介面、Strategy、Factory、Repository、Specification 或類別，或要改測試、規格、資料表，或加索引，或說已經改好了。

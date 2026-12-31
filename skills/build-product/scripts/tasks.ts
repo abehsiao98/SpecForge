@@ -30,6 +30,7 @@ const GHERKIN = "Gherkin 和 DSL";
 const DESIGN = ["資料模型", "API 契約", "確認結構變更", GHERKIN];
 const CONNECT = "接上資料模型和契約";
 const LAST = "全部檢查和 commit";
+const REFACTOR = "重構 "; // 後面接 feature 的那一行
 const WHOLE = "整行都要做";
 const TELL = "要告訴使用者的";
 const NO_PAGE = "沒有";
@@ -134,6 +135,7 @@ function finish(name: string, order: string[]): void {
     const own = `${TRUTH}/features/${one}.feature`;
     reopen(one, changed.includes(own) ? [whatChanged("Gherkin 改了", textAt("", own, SEEN_ENV), textNow(own))] : reasons);
   }
+  if (/^[\w-]+(\/[\w-]+){2}$/.test(name)) reopen(REFACTOR + name, []); // 為什麼重做和怎麼整理無關，不寫
   save();
   if (changed.length) seen("add", "--all", "--", TRUTH);
 }
@@ -187,7 +189,8 @@ function reopen(name: string, reasons: string[]): void {
   if (!row || row.done) reopened.add(name);
   if (!row) {
     row = { name, done: false, items: [] };
-    const after = rows.findIndex((one) => orderOf(one.name) > key);
+    const feature = name.startsWith(REFACTOR) ? rows.findIndex((one) => one.name === name.slice(REFACTOR.length)) : -1;
+    const after = feature < 0 ? rows.findIndex((one) => orderOf(one.name) > key) : feature + 1;
     rows.splice(after < 0 ? rows.length : after, 0, row);
   }
   if (!isFresh(row)) add(row, " ", reasons);
@@ -215,8 +218,10 @@ function affectedBy(file: string): string[] {
   return name?.endsWith(".feature") ? [...tests, `${end}/${module}/${path.basename(name, ".feature")}`] : tests;
 }
 
-// 照範本的順序；分好幾端的那幾行一端排完才排下一端，core 最前面。同一種的先加的在前面
-function orderOf(name: string): string {
+// 照範本的順序；分好幾端的那幾行一端排完才排下一端，core 最前面。同一種的先加的在前面。
+// 重構的和它的 feature 算同一種：做完一個 feature 就重構，才做下一個
+function orderOf(line: string): string {
+  const name = line.startsWith(REFACTOR) ? line.slice(REFACTOR.length) : line;
   const { form, pattern } = kindOf(name);
   const place = (index: number): string => String(index).padStart(2, "0");
   const index = kinds.findIndex((kind) => kind.form === form);

@@ -14,6 +14,7 @@
 - [ ] {{end}} 的測試 → specforge:write-test-code
 - [ ] 審 {{end}} 的測試 → specforge:review-bindings
 - [ ] {{end}}/{{module}}/{{feature}} → specforge:write-product-code
+- [ ] 重構 {{end}}/{{module}}/{{feature}} → specforge:refactor-product-code
 - [ ] 畫面：{{page}} → specforge:write-product-code
 - [ ] 全部檢查和 commit → 「全部檢查和 commit」
 

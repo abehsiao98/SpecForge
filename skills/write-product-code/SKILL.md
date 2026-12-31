@@ -57,7 +57,7 @@ background: false
 10. [EDIT] `{{product_code}}`：讓紅的變綠，刪掉的規則連程式一起刪
 11. [RUN] `{{feature_test_command}}`
 12. [CHECK] 產品的程式：對照還紅的每一題
-13. [CHECK] 產品的程式：對照 `.claude/rules/`、SOLID 和每一條規定，整理好
+13. [CHECK] 產品的程式：對照 `.claude/rules/` 和每一條規定
 14. [RUN] `{{end_check_commands}}`
 15. [RUN] `{{feature_test_command}}`
 16. [CHECK] 產品的程式：對照檢查和測試列出的每一個問題
