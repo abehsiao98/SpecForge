@@ -9,12 +9,6 @@
 
 2026-12-31 由沒看過設計討論的 AI 寫樣本實際跑過找到的。.NET 的架構測試那次沒跑，標「推論」的是讀程式看出來的。
 
-### F57 Hono 的交易裡回傳 `err()`，寫到一半的資料會存下來
-
-- 問題：Drizzle 只有丟例外才 rollback，正常 return 就 commit。但 lint 不准 `throw new`，所以先寫訂單、再發現庫存不足時，使用者看到失敗，訂單卻存在。最嚴重的一個：是規則把 AI 推向錯的寫法。
-- 位置：`stacks/core/hono/skeleton/eslint.rules.ts` 的 `refusalBans`，和 `src/infrastructure/db/`。
-- 修法：模板提供一個交易函式，回傳 `err` 時自動 rollback，lint 禁止直接呼叫 `db.transaction`。要用真的 PostgreSQL 驗。
-
 ### F58 .NET 放在 `Infrastructure/` 的業務程式沒檢查
 
 - 問題：吞資料庫的錯、公開的 setter、靜態的 `Dictionary`、沒等的 `SaveChangesAsync`，build 都過；架構測試多半只看 Features、Domain 和 Entities（推論）。

@@ -18,30 +18,33 @@ const rawSqlExecuteBan = {
 
 const transactionBans = [
   {
-    selector: 'CallExpression[callee.property.name="transaction"] > Identifier.arguments',
+    selector: 'CallExpression[callee.property.name="transaction"]',
     message:
-      'Write the callback in the call, db.transaction(async (tx) => ...), so lint sees it uses tx.',
+      'Returning err() would keep what it wrote: use inTransaction(db, async (tx) => ...) (db/transaction.ts), which undoes it.',
+  },
+  {
+    selector: 'CallExpression[callee.name="inTransaction"]:not([arguments.1.type=/Function/])',
+    message:
+      'Write the callback in the call, inTransaction(db, async (tx) => ...), so lint sees it uses tx.',
   },
   {
     selector:
-      'CallExpression[callee.property.name="transaction"] > :function Identifier[name="db"]:not(Property > Identifier.key)',
+      'CallExpression[callee.name="inTransaction"] > :function Identifier[name="db"]:not(Property > Identifier.key)',
     message: 'Use tx inside the transaction: db runs outside it.',
   },
   {
-    selector:
-      'CallExpression[callee.property.name="transaction"] > :function > .params:not([name="tx"])',
+    selector: 'CallExpression[callee.name="inTransaction"] > :function > .params:not([name="tx"])',
     message: 'Call it tx: lint knows it by that name.',
   },
   {
-    selector:
-      'CallExpression[callee.property.name="transaction"] CallExpression[callee.name="fetch"]',
+    selector: 'CallExpression[callee.name="inTransaction"] CallExpression[callee.name="fetch"]',
     message:
       'The rows stay locked until the other service answers, and a rollback does not undo the call: make it outside the transaction.',
   },
   {
     selector:
       'TaggedTemplateExpression[tag.name="sql"] TemplateElement[value.raw=/\\b(begin|commit|rollback|savepoint|start transaction)\\b/i]',
-    message: 'Use db.transaction(async (tx) => ...), not a transaction in SQL.',
+    message: 'Use inTransaction(db, async (tx) => ...), not a transaction in SQL.',
   },
 ]
 
@@ -315,7 +318,7 @@ const FOLDER_MESSAGE =
 
 // The template's own files, which stack.ts protects. Any other is the product's, held to the rules of a slice.
 const TEMPLATE_INFRASTRUCTURE = [
-  'src/infrastructure/db/{client,conflicts,migrate,paging,rows}.ts',
+  'src/infrastructure/db/{client,conflicts,migrate,paging,rows,transaction}.ts',
   'src/infrastructure/{http,routing,time}/**',
 ]
 const PRODUCT_CODE = {
@@ -350,6 +353,11 @@ export default [
       ],
       'no-restricted-properties': ['error', sqlRawBan, envBan, ...schemaClockBans.properties],
     },
+  },
+  {
+    // The one place that calls Drizzle's own transaction().
+    files: ['src/infrastructure/db/transaction.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...productBans, rawSqlExecuteBan] },
   },
   {
     files: ['src/server.ts'],

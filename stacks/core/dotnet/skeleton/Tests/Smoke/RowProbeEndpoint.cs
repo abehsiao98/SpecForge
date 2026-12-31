@@ -1,3 +1,4 @@
+using {{PROJECT_NAMESPACE}}.Domain.Exceptions;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Data;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -12,6 +13,10 @@ public sealed class RowProbeEndpoint : IStartupFilter
     public const string Path = "/row-probe";
 
     public const string RenameAll = Path + "/rename-all";
+
+    public const string InTransaction = Path + "/in-transaction";
+
+    public const string Refused = InTransaction + "/refused";
 
     public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
     {
@@ -30,6 +35,20 @@ public sealed class RowProbeEndpoint : IStartupFilter
                     time,
                     set => set.SetProperty(row => row.Name, change.Name),
                     context.RequestAborted);
+            }
+            else if (HttpMethods.IsPost(request.Method) && (request.Path == InTransaction || request.Path == Refused))
+            {
+                var row = await request.ReadFromJsonAsync<RowProbeRow>()
+                    ?? throw new InvalidOperationException("No probe row in the request");
+                await using var transaction = await db.Database.BeginTransactionAsync(context.RequestAborted);
+                db.Add(row);
+                await db.SaveChangesAsync(context.RequestAborted);
+                if (request.Path == Refused)
+                {
+                    throw new ConflictException("庫存不足");
+                }
+
+                await transaction.CommitAsync(context.RequestAborted);
             }
             else if (HttpMethods.IsPost(request.Method) && request.Path == Path)
             {

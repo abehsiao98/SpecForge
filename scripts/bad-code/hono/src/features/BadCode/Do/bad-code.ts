@@ -7,6 +7,7 @@ import { setCookie } from 'hono/cookie'
 import { HTTPException } from 'hono/http-exception'
 import { createDatabase, type Database } from '../../../infrastructure/db/client.ts' // ✗ no-restricted-imports
 import { probeItems } from '../../../infrastructure/db/schema/index.ts'
+import { inTransaction } from '../../../infrastructure/db/transaction.ts'
 import { log } from '../../../infrastructure/http/trace.ts'
 
 type Shape = { readonly name?: string; readonly tags: readonly string[] }
@@ -150,13 +151,30 @@ export const command = (name: string) => execSync(`convert ${name}`)
 export const renamed = async ({ db: database }: { readonly db: Database }) => // ✗ no-restricted-syntax
   database.select().from(probeItems)
 export const renamedTx = async (db: Database, id: string) =>
-  db.transaction(async (trx) => { // ✗ no-restricted-syntax
+  inTransaction(db, async (trx) => { // ✗ no-restricted-syntax
     await trx.delete(probeItems).where(eq(probeItems.id, id))
+    return { ok: true, value: id } as const
   })
 export const paysInside = async (db: Database, id: string) =>
-  db.transaction(async (tx) => {
+  inTransaction(db, async (tx) => {
     await fetch('https://pay.example') // ✗ no-restricted-syntax
     await tx.delete(probeItems).where(eq(probeItems.id, id))
+    return { ok: true, value: id } as const
+  })
+export const keepsHalf = async (db: Database, id: string) =>
+  db.transaction(async (tx) => { // ✗ no-restricted-syntax
+    await tx.delete(probeItems).where(eq(probeItems.id, id))
+    return { ok: false, error: '庫存不足' } as const
+  })
+export const leavesTheTransaction = async (db: Database, id: string) =>
+  inTransaction(db, async (tx) => {
+    await db.delete(probeItems).where(eq(probeItems.id, id)) // ✗ no-restricted-syntax
+    return { ok: true, value: await tx.select().from(probeItems) } as const
+  })
+export const undoesAll = async (db: Database, id: string, stock: number) =>
+  inTransaction(db, async (tx) => { // ✓
+    await tx.delete(probeItems).where(eq(probeItems.id, id)) // ✓
+    return stock < 1 ? ({ ok: false, error: '庫存不足' } as const) : ({ ok: true, value: id } as const)
   })
 export const runsText = async (db: Database, text: string) => db.execute(text) // ✗ no-restricted-syntax
 const counter = { count: 0 }

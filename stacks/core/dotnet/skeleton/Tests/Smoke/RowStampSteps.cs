@@ -63,6 +63,17 @@ public sealed class RowStampSteps(AppFactory factory, ResponseContext context)
     [When(@"I rename every probe row to ""([^""]*)"" at once")]
     public Task RenameEveryProbeRow(string name) => SendAsync(HttpMethod.Post, RowProbeEndpoint.RenameAll, new { name });
 
+    [When(@"I add a probe row named ""([^""]*)"" in a transaction")]
+    public Task AddInATransaction(string name) =>
+        SendAsync(HttpMethod.Post, RowProbeEndpoint.InTransaction, new { id = ProbeRow, name });
+
+    [When(@"I add a probe row named ""([^""]*)"" in a transaction that is then refused")]
+    public Task AddInARefusedTransaction(string name) =>
+        SendAsync(HttpMethod.Post, RowProbeEndpoint.Refused, new { id = ProbeRow, name });
+
+    [Then(@"no probe row should be stored")]
+    public async Task ThenNoProbeRow() => Assert.Empty(await RowsAsync());
+
     [Then(@"the probe row should be named ""([^""]*)"", added at ""([^""]*)"", changed at ""([^""]*)"", at version (\d+)")]
     public async Task ThenTheProbeRowShouldBe(string name, string added, string changed, int version)
     {

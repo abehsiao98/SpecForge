@@ -39,10 +39,11 @@
    - 傳的資料形狀從 `specs/truth/contracts/openapi.yaml` 產生，不手寫。契約改了會跑 `just generate`：自己產生程式的 stack 要接在這裡，或像 .NET 在建置時重產。讀不了拆檔契約的產生器，改讀 `redocly bundle` 打包的單一檔。
    - 請求照契約檢查型別、範圍、長度和格式。path、query 沒送的照契約給預設值；不合的回 400，`errors` 的 key 是契約的欄位路徑，例如 `lines[0]`。
    - 列舉只收契約的字串，時間只收 `Z` 結尾。回應只送契約列出的欄位，選填沒值就不送。錯誤一律是契約的 `ProblemDetails`。
-2. **通過資安基線**：feature 只有 `stacks/shared/baseline/` 那一份，stack 自己寫步驟，不另外放 feature。條文在 `stacks/shared/security/rules/security.md`。core 有三份要注意：
+2. **通過資安基線**：feature 只有 `stacks/shared/baseline/` 那一份，stack 自己寫步驟，不另外放 feature。條文在 `stacks/shared/security/rules/security.md`。core 有四份要注意：
    - `clock.feature`：業務程式只從注入的時鐘拿時間。跑測試的環境用和業務時區不同的時區，換不了的就擋掉讀本機時區的 API。
    - `data-conventions.feature`：查套完 migration 的測試資料庫。測試自己建的 schema 名稱用 `_probe` 結尾，它不查。
    - `row-stamps.feature`：用測試在 `row_probe` schema 建的表。表名、欄位名和 ORM 的設定都用 app 自己的，app 的自動填值被拿掉時這裡才會紅。
+   - `refusals.feature`：交易做到一半被拒絕，寫過的都要還原。ORM 的交易在正常回傳時會直接 commit 的，模板要自己包一層。
 3. **有自己的 lint、型別檢查和架構測試**：程式碼不能用註解關掉規則（ESLint 的 `noInlineConfig`、.NET 的 `SuppressionTests`）。語言的規則用共用層那一份：TypeScript 的 `biome.json` 寫 `"extends": "//"`；C# 的警告當錯誤，slot 的 `.editorconfig` 不寫 `root = true`。在 `scripts/bad-code/<id>/` 放故意寫錯的程式，每一處用 `✗ 規則名稱` 標出該被哪一條擋；加一條規則就加一處，再讓 `scripts/bad-code/bad-code.ts` 的 `badCodeMissed` 跑這個 stack 的檢查（現在只認得已有的 stack），實機驗證才會確認每一處都擋下。
 4. **版本只在一份清單，都寫精確的版號**
    - npm：`package.json` 一律寫 `"catalog:"`，版本寫在 `stack.ts` 的 `fills.CATALOG`。兩端都要的搬進共用層。要跑 build script 的套件寫在 `fills.ALLOW_BUILDS`。
