@@ -22,6 +22,8 @@ paths:
     $ref: ./groups/probe.yaml#/listProbeItems
   /probe-items/{id}:
     $ref: ./groups/probe.yaml#/getProbeItem
+  /probe-items/total:
+    $ref: ./groups/probe.yaml#/totalProbeItems
   /health:
     get: {}
 components:

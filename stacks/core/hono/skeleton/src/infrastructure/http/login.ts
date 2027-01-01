@@ -1,24 +1,12 @@
-import api from '@{{PROJECT_NAME}}/contracts/api.json' with { type: 'json' }
 import type { Context, MiddlewareHandler } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import { jwt } from 'hono/jwt'
 import { matchedRoutes } from 'hono/route'
 import { JWT_PARTY } from '../../config.ts'
+import { PUBLIC_ROUTES } from './operation.ts'
 
 const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null
-
-const isPublic = (operation: unknown): boolean =>
-  isObject(operation) && Array.isArray(operation['security']) && operation['security'].length === 0
-
-// The operations the contract opens to everyone (security: []), as Hono writes their routes.
-const PUBLIC: ReadonlySet<string> = new Set(
-  Object.entries<Readonly<Record<string, unknown>>>(api.paths).flatMap(([path, operations]) =>
-    Object.entries(operations)
-      .filter(([, operation]) => isPublic(operation))
-      .map(([method]) => `${method.toUpperCase()} ${path.replaceAll(/\{(\w+)\}/g, ':$1')}`),
-  ),
-)
 
 const claimsOf = (c: Context): Readonly<Record<string, unknown>> => {
   const claims: unknown = c.get('jwtPayload')
@@ -39,7 +27,7 @@ export const requireLogin = (key: string | undefined): MiddlewareHandler => {
   return async (c, next) => {
     // The first after this one: what a slice mounts for every method needs a token too.
     const route = matchedRoutes(c)[c.req.routeIndex + 1]
-    if (route === undefined || PUBLIC.has(`${route.method} ${route.path}`)) {
+    if (route === undefined || PUBLIC_ROUTES.has(`${route.method} ${route.path}`)) {
       await next()
       return
     }

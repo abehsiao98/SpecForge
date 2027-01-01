@@ -20,6 +20,7 @@ zod: 4.6.7
     '.redocly.lint-ignore.yaml',
     // How the contract becomes the TypeScript types and Zod schemas every end reads.
     'packages/contracts/openapi-ts.config.ts',
+    'packages/contracts/operations.ts',
   ],
   // Redocly's --generate-ignore-file writes .redocly.lint-ignore.yaml.
   protectedCommands: ['*--generate-ignore-file*'],

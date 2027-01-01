@@ -41,7 +41,6 @@ drizzle-kit: 0.31.11
     'tests/support/hooks.ts',
     'tests/support/database.ts',
     'tests/support/clock.steps.ts',
-    'tests/support/contract-routes.ts',
     'cucumber.json',
     'eslint.rules.ts',
   ],

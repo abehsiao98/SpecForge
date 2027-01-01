@@ -1,4 +1,4 @@
-import type { ProbeLine } from '@{{PROJECT_NAME}}/contracts'
+import type { ProbeDetails, ProbeLine } from '@{{PROJECT_NAME}}/contracts'
 import {
   bigint,
   date,
@@ -26,6 +26,7 @@ export const probeItems = pgTable(
     dueDate: date().notNull(),
     remindAt: timestamp({ withTimezone: true }),
     nextStatus: text({ enum: ['active', 'archived'] }),
+    details: jsonb().$type<ProbeDetails>(),
     lines: jsonb().$type<ProbeLine[]>().notNull(),
     // Not in the contract: a response that sent the row as it is would leak it.
     internalNote: text().notNull(),

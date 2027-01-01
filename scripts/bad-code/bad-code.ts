@@ -145,14 +145,9 @@ const knip = async (slot: string): Promise<readonly Finding[]> => {
   )
 }
 
-// A core's own check of its routes against the contract. It names routes, not lines: red, it has caught the marked ones.
-const CONTRACT_ROUTES = 'tests/support/contract-routes.ts'
-const contractRoutes = async (slot: string, samples: readonly Sample[]): Promise<readonly Finding[]> => {
-  if (!existsSync(join(slot, CONTRACT_ROUTES))) return []
-  const printed = await output(`node ${CONTRACT_ROUTES}`, slot)
-  return ['GET /bad-code/', 'ALL /bad-code/'].every((route) => printed.includes(route))
-    ? expected(samples).filter((finding) => finding.endsWith(' contract-routes'))
-    : []
+const types = async (slot: string): Promise<readonly Finding[]> => {
+  const printed = await output('pnpm exec tsc --noEmit --pretty false', slot)
+  return [...printed.matchAll(/^(\S+)\((\d+),\d+\): error (TS\d+)/gm)].map(([, file = '', line, rule]) => `${file.replaceAll('\\', '/')}:${line} ${rule}`)
 }
 
 const build = async (slot: string): Promise<{ readonly found: readonly Finding[]; readonly untried: readonly string[] }> => {
@@ -189,7 +184,7 @@ const within = async <T>(slot: string, samples: readonly Sample[], step: () => P
 
 const missed = (wanted: readonly string[], found: readonly string[]): readonly string[] => wanted.filter((one) => !found.includes(one))
 
-// Knip and the routes are checks of an end: packages/shared has neither.
+// Knip and the types are checks of an end: the samples of packages/shared have neither.
 const typescript = async (folder: string, slot: string, project: string, end = true): Promise<Linted> => {
   const samples = samplesOf(folder, { PROJECT_NAME: project })
   const paths = samples.map((s) => s.path)
@@ -197,7 +192,7 @@ const typescript = async (folder: string, slot: string, project: string, end = t
     const [linted, ...others] = await Promise.all([
       eslint(slot, paths),
       biome(slot, paths),
-      ...(end ? [knip(slot), contractRoutes(slot, samples)] : []),
+      ...(end ? [knip(slot), types(slot)] : []),
     ])
     const found = [...linted.found, ...others.flat()]
     return { ...linted, found: [...missed(expected(samples), found), ...wronglyStopped(samples, found)] }

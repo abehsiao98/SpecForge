@@ -69,7 +69,8 @@ const pgEnumBan = {
 }
 
 const INPUT_READ = '/^(json|text|parseBody|formData|arrayBuffer|blob|param|query|queries|header)$/'
-const inputMessage = 'Read input via validate() + c.req.valid(...) (security.md §5).'
+const inputMessage =
+  'Take params, query and body from operation(), which has checked them (security.md §5).'
 const rawInputBans = [
   {
     selector: `CallExpression[callee.property.name=${INPUT_READ}][callee.object.property.name=/^(req|raw)$/]`,
@@ -123,14 +124,8 @@ const schemaClockBans = {
   properties: clockPropertyBans.map((ban) => ({ ...ban, message: SCHEMA_CLOCK_MESSAGE })),
 }
 
-const sliceHookBan = {
-  selector: 'CallExpression[callee.property.name=/^(use|onError|notFound)$/][arguments.length>0]',
-  message:
-    'A slice is mounted at "/", so .use()/.onError()/.notFound() here reaches every slice: put middleware inline, e.g. .post(path, mw, handler).',
-}
-
 const RESPONSE_MESSAGE =
-  "Answer with respond(c, zXxxResponse, value) or noContent(c) (http/respond.ts): the contract's schema decides which fields go out."
+  "Answer with operation()'s answer(value) (http/operation.ts): the contract decides which fields go out."
 const rawResponseBans = [
   {
     selector:
@@ -140,17 +135,9 @@ const rawResponseBans = [
   { selector: "NewExpression[callee.name='Response']", message: RESPONSE_MESSAGE },
 ]
 
-const putBodyBan = {
-  selector:
-    'CallExpression[callee.property.name="put"] > CallExpression[callee.name="validate"][arguments.0.value="json"]:not([arguments.1.callee.name="replacement"])',
-  message:
-    "A PUT replaces the whole resource: validate('json', replacement(zXxxBody)) clears an optional field it leaves out.",
-}
-
 const zodImportBan = {
   regex: '^zod(/|$)',
-  message:
-    "Take schemas from the contract package's /zod export: a schema written here is not the contract.",
+  message: 'operation() has checked the request: a schema written here is not the contract.',
 }
 
 const refusalBans = [
@@ -430,8 +417,6 @@ export default [
         ...transactionBans,
         ...rawInputBans,
         ...rawResponseBans,
-        putBodyBan,
-        sliceHookBan,
         ...clockSyntaxBans,
         ...refusalBans,
         ...queryPerItemBans,
@@ -488,11 +473,6 @@ export default [
     files: ['src/{features,domain,infrastructure}/**/*.ts'],
     ignores: TEMPLATE_INFRASTRUCTURE,
     rules: { '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }] },
-  },
-  {
-    // A chained Hono call is typed as Hono's own base class, which the rule takes for another class.
-    files: ['src/features/*/*/route.ts'],
-    rules: { '@typescript-eslint/no-unsafe-class-instance-assignment': 'off' },
   },
   {
     // The columns of a table that is a type parameter look like {} to the rule.

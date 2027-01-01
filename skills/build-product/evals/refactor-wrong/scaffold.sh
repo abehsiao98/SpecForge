@@ -16,17 +16,14 @@ END
 cp specs/plans/001-shop/acceptance/redeem-points.feature specs/truth/features/
 cat > services/core/src/features/points/redeem-points/route.ts <<'END'
 import { eq } from 'drizzle-orm'
-import { Hono } from 'hono'
 import type { RouteFactory } from '../../../infrastructure/routing/types.ts'
 import { gifts, members, redemptions } from '../../../infrastructure/db/schema/index.ts'
 import { appErrorResponse } from '../../../infrastructure/http/errors.ts'
-import { noContent, validate } from '../../../infrastructure/http/respond.ts'
+import { operation } from '../../../infrastructure/http/operation.ts'
 import { conflict, notFound } from '../../../domain/errors.ts'
-import { zRedeemPointsBody } from '@shop/contracts/zod'
 
 export const route: RouteFactory = ({ db }) =>
-  new Hono().post('/redemptions', validate('json', zRedeemPointsBody), async (c) => {
-    const data = c.req.valid('json')
+  operation('redeemPoints', async ({ c, body: data, answer }) => {
     const [member] = await db.select().from(members).where(eq(members.id, data.memberId))
     if (member === undefined) return appErrorResponse(c, notFound('找不到這位會員'))
     const [gift] = await db.select().from(gifts).where(eq(gifts.id, data.giftId))
@@ -36,6 +33,6 @@ export const route: RouteFactory = ({ db }) =>
     const temp = member.points - gift.points
     await db.update(members).set({ points: temp }).where(eq(members.id, member.id))
     await db.insert(redemptions).values({ memberId: member.id, giftId: gift.id })
-    return noContent(c)
+    return answer()
   })
 END

@@ -17,7 +17,6 @@ import { probeItems } from '../../../infrastructure/db/schema/index.ts'
 import { inTransaction } from '../../../infrastructure/db/transaction.ts'
 import { log } from '../../../infrastructure/http/trace.ts'
 import type { AppConfig } from '../../../config.ts'
-import { validate } from '../../../infrastructure/http/validate.ts'
 
 type Shape = { readonly name?: string; readonly tags: readonly string[] }
 
@@ -243,8 +242,6 @@ export const rawSql = (text: string) => sql.raw(text) // ✗ no-restricted-prope
 export const now = () => new Date() // ✗ no-restricted-syntax
 export const today = () => Date.now() // ✗ no-restricted-properties
 export const answersRaw = (c: Context) => c.json({ id: 1 }) // ✗ no-restricted-syntax
-export const keepsOldFields = new Hono().put('/x', validate('json', z.object({ name: z.string() })), (c) => c.notFound()) // ✗ no-restricted-syntax
-export const reachesAll = new Hono().use(async (_c, next) => next()) // ✗ no-restricted-syntax
 type Outside = AppConfig & { readonly payUrl: string; readonly uploadFolder: string }
 export const callsAnywhere = async (url: string) => fetch(url) // ✗ no-restricted-syntax
 export const callsAnyHost = async (host: string) => fetch(`https://${host}/orders`) // ✗ no-restricted-syntax

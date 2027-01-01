@@ -2,6 +2,7 @@ import { readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Hono } from 'hono'
+import { routeOf } from '../http/operation.ts'
 import type { AppDeps, RouteFactory } from './types.ts'
 
 const ROUTE_FILE = /^[^/]+\/[^/]+\/route\.ts$/
@@ -28,5 +29,20 @@ export const registerFeatureRoutes = async (
     .filter((file) => ROUTE_FILE.test(file))
     .toSorted()
   const routes = await Promise.all(files.map((file) => loadRoute(featuresDir, file)))
-  for (const route of routes) app.route('/', route(deps))
+  const served = new Map<string, string>()
+  const operations = routes.map((route, index) => {
+    const { id, serve } = route(deps)
+    const file = files[index] ?? ''
+    const other = served.get(id)
+    if (other !== undefined) throw new Error(`${file} and ${other} both serve ${id}`)
+    served.set(id, file)
+    return { ...routeOf(id), serve }
+  })
+  // Hono takes the first that matches: /items/summary goes before /items/:id.
+  const order = ({ path }: { readonly path: string }): string => path.replaceAll(':', '\u{ffff}')
+  for (const { method, path, serve } of operations.toSorted((a, b) =>
+    order(a) < order(b) ? -1 : 1,
+  )) {
+    app.on(method, path, serve)
+  }
 }

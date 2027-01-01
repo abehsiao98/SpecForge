@@ -35,7 +35,15 @@
 - **分頁**：回多筆的 GET 都分頁，預設 offset：引用契約的共用參數 `Limit`、`Offset`（`components/parameters.yaml`；每頁的預設與上限只改那裡），回 `items`＋`total`（`items` 的 `maxItems` 等於 `Limit` 的上限），排序最後一律加 id；core 有現成的寫法，契約 lint 檢查。cursor 格式（傳 `limit`＋`cursor`，回 `items`＋`nextCursor`）留給第一個需要的功能（例如無限捲動），到時再加程式與契約規則。
 - **字串長度**：代碼／短名稱 64、單行文字 255、多行文字 2000、陣列 100；uuid、日期時間等固定格式字串免填。文字欄位一律 `minLength: 1`，單行文字（上限 255 以內）另寫 `pattern: '^[^\r\n]*\S[^\r\n]*$'`（不收純空白、換行）。單行文字由 core 去掉前後空白，再檢查、再存；多行文字和 `format: password` 照原樣。文字的 `format` 只用 `uuid`、`date`、`date-time`、`password`，email 這類寫成 `pattern`。字數一個表情符號算 1 個，只用 `maxLength` 限制，不寫在 `pattern` 裡。`pattern` 一律 `^` 開頭、`$` 結尾，數字寫 `[0-9]` 不寫 `\d`，也不寫 `.`、`\w`、`\b`、`\p`：不然兩種 core 讀法不同，契約 lint 會擋。
 - **不合時的提示**：寫在那個欄位的 `x-messages`，和限制放在一起，例如 `x-messages: { required: 請輸入標題, minLength: 請輸入標題, maxLength: 標題最多 100 字 }`。可以寫的有 `required`（沒送）、`type`（型別、格式或列舉值不對），和欄位有的限制（`minLength`、`maxLength`、`pattern`、`minimum`、`maximum`、`minItems`、`maxItems`）。core 放進 `errors` 的那個欄位，前端產生的 Zod 也用同一句；沒寫的用內建的文字。欄位是 `$ref` 時，寫在它指到的那個 schema。
-- **body**：用 OpenAPI 自然語意——該必填的列進 `required`、選填的可以不送、該可空的寫 `nullable`，請求與回應一致。可空的引用寫 `nullable: true` 加 `allOf: [$ref]`，不寫 `type`。JSON body 一律引用 `components/schemas` 裡有名字的 schema。請求裡不用 `oneOf`、`anyOf`。請求裡的物件都列出欄位（不用 map 或沒寫欄位的物件，鍵值改成物件陣列）；陣列只放物件、列舉值，或 uuid／日期／日期時間字串，不放 null（其他值包進物件）。參數一律用 `schema` 寫（不用 `content`），不寫 `style`、`explode`：陣列寫成重複的名字（`tags=a&tags=b`）。這些契約 lint 都檢查。更新一律 PUT 送整筆（不做部分更新）；新增與更新成功都回整筆（含新的 `version`）。
+- **契約的寫法**：契約 lint 只准兩種 core 都做得到的寫法，其他都擋，訊息會寫怎麼改。
+  - 欄位：每個 schema 都寫 `type`（`string`、`integer`、`number`、`boolean`、`array`、`object`），限制只用上面提到的，加上 `exclusiveMinimum`、`exclusiveMaximum`、`minItems`。`enum` 只放文字；有 `enum`，或 `format` 是 `uuid`、`date`、`date-time` 的，不寫長度和 `pattern`。不用 `multipleOf`、`uniqueItems`、`readOnly`、`writeOnly`。
+  - 物件：列出全部欄位，寫 `additionalProperties: false`；不合併（`allOf`）、不二選一（`oneOf`、`anyOf`）、不用 map（鍵值改成物件陣列）。
+  - 必填和可空：該必填的列進 `required`，選填的可以不送，該可空的寫 `nullable: true`，請求與回應一致。可空的引用和列舉寫 `nullable: true` 加 `allOf: [$ref]`，不寫 `type`。
+  - 陣列：不放 null；請求裡的只放物件、列舉值，或 uuid／日期／日期時間字串，其他值包進物件。
+  - 參數：只放 path 和 query，用 `schema` 寫（不用 `content`），不寫 `style`、`explode`：陣列寫成重複的名字（`tags=a&tags=b`）。預設值 `default` 只有參數能寫，而且要合它自己的限制。
+  - 操作：只用 GET、POST、PUT、DELETE，有 `operationId`（例如 `createItem`），只有一種成功的狀態碼。路徑的每一段是固定的名字或一個參數（`/items/{itemId}`）。GET 和 DELETE 沒有 body，其他的 body 都寫 `required: true`。body 和回應都是 JSON，一律引用 `components/schemas` 裡有名字的 schema；上傳、下載檔案當成缺的技術，先停下來問。
+  - 限制只管送進來的資料：改嚴之前存的舊資料照樣讀得到。
+  - 更新一律 PUT 送整筆（不做部分更新）；新增與更新成功都回整筆（含新的 `version`）。
 - **登入**：契約預設每個 API 都要登入，core 照契約擋，沒帶或不合的 token 回 401。還沒有登入，所以 API 一律寫 `security: []`（公開）；需求要登入、角色或權限時，當成缺的技術，先停下來問。
 - **拒絕的狀態碼**：業務拒絕只用 400（欄位錯誤）、404、409（和目前狀態衝突，含唯一鍵衝突、版本對不上、刪到被引用）；不用 422。給使用者看的錯誤文字寫在 ProblemDetails 的 `detail`，用介面語言。沒有登入回 401，文字固定在 core；沒有權限回 403，文字由產品碼寫；405／413／415／429／逾時／5xx 由基礎設施回。
 - **業務時區**：`{{BUSINESS_TIME_ZONE}}`（專案常數，不開環境變數）。畫面上的時間依它顯示、輸入也依它解讀；「今天」由 core 依注入的時鐘＋業務時區算，AI 不自己算。

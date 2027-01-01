@@ -15,6 +15,8 @@ type Location = {
   readonly source: { readonly absoluteRef: string }
   readonly pointer: string
   readonly child: (path: readonly string[]) => Location
+  // Where the node's own name is written, not what it holds.
+  readonly key: () => Location
 }
 
 type Context = {
@@ -121,49 +123,168 @@ export const pagingProblems = (pathItem: Node, from: string, resolve: Resolve, s
 const isItem = (item: unknown): boolean =>
   isNode(item) && (item.type === 'object' || Array.isArray(item.enum) || (item.type === 'string' && ITEM_FORMATS.includes(item.format)))
 
-// What a request may hold: objects that list their fields, and arrays of objects, enum values, or
-// uuid, date or date-time text, never of null. Each core checks these in full, but not every core
-// checks each item of other arrays, or the values of a map. Responses are the server's own output.
-export const requestProblems = (schema: Found, resolve: Resolve): readonly string[] => {
+// What an array in a request holds: objects, enum values, or uuid, date or date-time text. Each core checks
+// these in full, but not every core checks each item of other arrays. Responses are the server's own output.
+export const requestProblems = (schema: Found, resolve: Resolve, whole = 'The request body'): readonly string[] => {
   const problems: string[] = []
   const seen = new Set<unknown>()
   const walk = (at: Found, path: string): void => {
-    const found = resolve(at.node, at.from)
-    const node = found.node
+    const { node, from } = resolve(at.node, at.from)
     if (!isNode(node) || seen.has(node)) return
     seen.add(node)
-    const name = path === '' ? 'The request body' : path
-    const isObject = node.type === 'object' || isNode(node.additionalProperties) || node.additionalProperties === true
-    const isComposed = ['allOf', 'oneOf', 'anyOf'].some((key) => Array.isArray(node[key]))
-    if (isObject && !isNode(node.properties) && !isComposed) {
+    if (node.type === 'array' && !isItem(resolve(node.items, from).node)) {
       problems.push(
-        `${name}: an object in a request lists its fields, since not every core checks the values of a map or of a free-form object; put the entries in an array of objects.`,
+        `${path === '' ? whole : path}: an array in a request holds objects, enum values, or uuid, date or date-time text, since not every core checks the length, pattern or bounds of each item; put the value in an object.`,
       )
     }
-    if (Array.isArray(node.oneOf) || Array.isArray(node.anyOf)) {
-      problems.push(`${name}: a request has no oneOf or anyOf, since the cores choose among them differently; write one object with optional fields, or an operation for each.`)
-    }
-    if (node.type === 'array') {
-      const item = resolve(node.items, found.from).node
-      if (!isItem(item)) {
-        problems.push(
-          `${name}: an array in a request holds objects, enum values, or uuid, date or date-time text, since not every core checks the length, pattern or bounds of each item; put the value in an object.`,
-        )
-      }
-      if (isNode(item) && item.nullable === true) problems.push(`${name}: an array in a request holds no null.`)
-    }
     for (const [key, property] of Object.entries(isNode(node.properties) ? node.properties : {})) {
-      walk({ node: property, from: found.from }, path === '' ? key : `${path}.${key}`)
+      walk({ node: property, from }, path === '' ? key : `${path}.${key}`)
     }
-    if (isNode(node.additionalProperties)) walk({ node: node.additionalProperties, from: found.from }, `${path}.*`)
-    if (node.items !== undefined) walk({ node: node.items, from: found.from }, `${path}[]`)
-    for (const key of ['allOf', 'oneOf', 'anyOf']) {
-      const parts = node[key]
-      for (const part of Array.isArray(parts) ? parts : []) walk({ node: part, from: found.from }, path)
-    }
+    if (node.items !== undefined) walk({ node: node.items, from }, `${path}[]`)
+    for (const part of Array.isArray(node.allOf) ? node.allOf : []) walk({ node: part, from }, path)
   }
   walk(schema, '')
   return problems
+}
+
+// What both cores check and answer alike. Anything else OpenAPI has is checked by one of them, or by neither.
+const ABOUT = ['description', 'example', 'nullable', 'x-messages']
+const KEYWORDS: Readonly<Record<string, readonly string[]>> = {
+  string: ['format', 'minLength', 'maxLength', 'pattern'],
+  integer: ['format', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'default'],
+  number: ['format', 'minimum', 'maximum', 'exclusiveMinimum', 'exclusiveMaximum', 'default'],
+  boolean: ['default'],
+  array: ['items', 'minItems', 'maxItems'],
+  object: ['properties', 'required', 'additionalProperties'],
+}
+// One core holds an enum, or text of a format, to a length or a pattern too; the other does not.
+const TEXTS: Readonly<Record<string, readonly string[]>> = { enum: ['enum', 'default'], format: ['format'] }
+const textOf = ({ enum: values, format }: Node): string => (values !== undefined ? 'enum' : format !== undefined && format !== 'password' ? 'format' : 'string')
+const FORMATS: Readonly<Record<string, readonly unknown[]>> = {
+  string: ['uuid', 'date', 'date-time', 'password'],
+  integer: ['int32', 'int64'],
+  number: ['double'],
+}
+const INSTEAD: Readonly<Record<string, string>> = {
+  allOf: 'write all the fields in one object; allOf is only for a $ref that may be null',
+  oneOf: 'write one object with optional fields, or an operation for each',
+  anyOf: 'write one object with optional fields, or an operation for each',
+  readOnly: 'write one schema for the request and another for the response',
+  writeOnly: 'write one schema for the request and another for the response',
+}
+
+// A problem, and the path of the keyword to report it at.
+type Problem = { readonly at: readonly string[]; readonly message: string }
+
+// A value a default fills in, also through a $ref that may be null, or in a list.
+const hasDefault = (node: unknown, follow: (node: unknown) => unknown): boolean => {
+  const schema = follow(node)
+  if (!isNode(schema)) return false
+  const [part] = Array.isArray(schema.allOf) ? schema.allOf : []
+  return [schema, follow(part), follow(schema.items)].some((found) => isNode(found) && found.default !== undefined)
+}
+
+const isTaken = (value: unknown, { type, enum: values, minimum, maximum, exclusiveMinimum, exclusiveMaximum }: Node): boolean => {
+  if (Array.isArray(values)) return values.includes(value)
+  if (type === 'boolean') return typeof value === 'boolean'
+  return (
+    typeof value === 'number' &&
+    (type !== 'integer' || Number.isInteger(value)) &&
+    (typeof minimum !== 'number' || (exclusiveMinimum === true ? value > minimum : value >= minimum)) &&
+    (typeof maximum !== 'number' || (exclusiveMaximum === true ? value < maximum : value <= maximum))
+  )
+}
+
+// follow: the schema a node is, or the one its $ref leads to.
+export const schemaProblems = (schema: Node, follow: (node: unknown) => unknown): readonly Problem[] => {
+  const { type } = schema
+  const composed = ['allOf', 'oneOf', 'anyOf'].filter((key) => schema[key] !== undefined)
+  if (type === undefined && composed.length > 0) {
+    const { allOf } = schema
+    const isNullableRef = composed.join() === 'allOf' && schema.nullable === true && Array.isArray(allOf) && allOf.length === 1 && isRef(allOf[0])
+    return [
+      ...(isNullableRef ? [] : composed.map((key) => ({ at: [key], message: `No ${key}: ${INSTEAD[key]}.` }))),
+      ...Object.keys(schema)
+        .filter((key) => !['nullable', 'description', ...composed].includes(key))
+        .map((key) => ({ at: [key], message: `A $ref that may be null has no ${key} beside it: write it on the schema it refers to.` })),
+    ]
+  }
+  const keywords = typeof type === 'string' ? (type === 'string' ? TEXTS[textOf(schema)] : undefined) ?? KEYWORDS[type] : undefined
+  if (typeof type !== 'string' || keywords === undefined) {
+    return [{ at: [], message: `A schema has a type: ${Object.keys(KEYWORDS).join(', ')}. A $ref that may be null is nullable: true and allOf with that one $ref.` }]
+  }
+  const formats = FORMATS[type]
+  const item = follow(schema.items)
+  const properties = isNode(schema.properties) ? schema.properties : undefined
+  return [
+    ...Object.keys(schema)
+      .filter((key) => !['type', ...ABOUT, ...keywords].includes(key))
+      .map((key) => ({ at: [key], message: `The cores do not both hold a value of type ${type} to ${key}: ${INSTEAD[key] ?? `write only ${keywords.join(', ')}`}.` })),
+    ...(schema.format === undefined || formats === undefined || formats.includes(schema.format)
+      ? []
+      : [{ at: ['format'], message: `A value of type ${type} has format ${formats.join(', ')}. Write any other form of text, such as an email, as a pattern.` }]),
+    ...(type === 'object' && (properties === undefined || schema.additionalProperties !== false)
+      ? [{ at: schema.additionalProperties === undefined ? [] : ['additionalProperties'], message: 'An object lists all its fields, with additionalProperties: false. Write a map as an array of objects.' }]
+      : []),
+    ...Object.entries(properties ?? {}).flatMap(([name, property]) => {
+      return hasDefault(property, follow)
+        ? [{ at: ['properties', name], message: 'Only a parameter has a default: in a body one core fills it in, and the other does not.' }]
+        : []
+    }),
+    ...(schema.default === undefined || isTaken(schema.default, schema) ? [] : [{ at: ['default'], message: 'The default is not a value the schema takes.' }]),
+    // One core takes null for it, and the other only what the enum lists.
+    ...(schema.enum !== undefined && schema.nullable === true
+      ? [{ at: ['nullable'], message: 'An enum that may be null is a $ref to it: nullable: true and allOf with that one $ref.' }]
+      : []),
+    ...(isNode(item) && item.nullable === true ? [{ at: ['items'], message: 'An array holds no null.' }] : []),
+  ]
+}
+
+const MEDIA = ['application/json', 'application/problem+json']
+
+// The cores read a path by its parts. {id}:cancel and {order-id} they read each in its own way.
+export const pathProblems = (path: string): readonly string[] =>
+  path.split('/').slice(1).every((part) => /^(\{[A-Za-z]\w*\}|[A-Za-z0-9._~-]+)$/.test(part))
+    ? []
+    : ['Each part of a path is a fixed name such as orders, or one parameter such as {orderId}.']
+
+// An operation's request and answers as both cores read and write them: path and query parameters, a JSON
+// body, and one success. Each core finds the operation, and .NET its tests, by these.
+export const operationProblems = (operation: Node, from: string, resolve: Resolve, method = 'post', shared: readonly unknown[] = []): readonly string[] => {
+  const at: Found = { node: operation, from }
+  const contentOf = (found: Found): readonly string[] => {
+    const content = childOf(found, ['content'], resolve).node
+    return isNode(content) ? Object.keys(content) : []
+  }
+  const responses = isNode(operation.responses) ? operation.responses : {}
+  const requestBody = childOf(at, ['requestBody'], resolve)
+  const body = contentOf(requestBody)
+  const sent = childOf(requestBody, ['content', 'application/json', 'schema'], resolve).node
+  const answers = Object.keys(responses).flatMap((status) => contentOf(childOf(at, ['responses', status], resolve)))
+  return [
+    ...(typeof operation.operationId === 'string' && /^[a-z][A-Za-z0-9]*$/.test(operation.operationId)
+      ? []
+      : ['An operation has an operationId such as createItem: the cores name its schemas and its code by that.']),
+    ...(Object.keys(responses).filter((status) => status.startsWith('2')).length === 1 ? [] : ['An operation has one success: a single 2xx response.']),
+    ...(requestBody.node === undefined || (isNode(requestBody.node) && requestBody.node.required === true) ? [] : ['A request body is required: true: the cores refuse a request without it.']),
+    ...(requestBody.node !== undefined && ['get', 'delete'].includes(method) ? ['A GET or a DELETE has no body: put the values in the path or the query.'] : []),
+    ...(isNode(sent) && sent.nullable === true ? ['A request body is never null.'] : []),
+    ...(body.every((media) => media === 'application/json') ? [] : ['A request body is application/json: the cores have nothing yet that reads another kind, such as a file.']),
+    ...(answers.every((media) => MEDIA.includes(media)) ? [] : ['A response is application/json, or application/problem+json for a refusal: the cores have nothing yet that sends another kind, such as a file.']),
+    ...[...shared, ...(Array.isArray(operation.parameters) ? operation.parameters : [])].flatMap((entry) => {
+      const parameter = resolve(entry, from)
+      if (!isNode(parameter.node)) return []
+      const name = String(parameter.node.name)
+      const schema = childOf(parameter, ['schema'], resolve)
+      return [
+        ...(['path', 'query'].includes(String(parameter.node.in)) ? [] : [`${name}: a parameter is in the path or the query. The cores themselves read the login's header.`]),
+        ...(isNode(schema.node) && (schema.node.type === 'object' || schema.node.nullable === true || Array.isArray(schema.node.allOf))
+          ? [`${name}: a parameter is a text, number, boolean or enum, or an array of them, and never null.`]
+          : []),
+        ...requestProblems(schema, resolve, name),
+      ]
+    }),
+  ]
 }
 
 // One letter for each part of a pattern: F is free text (\S, a class with it, or a class of all but a few),
@@ -257,6 +378,42 @@ const requestBodies = () => ({
   },
 })
 
+const schemas = () => ({
+  Schema: {
+    enter: (schema: Node, ctx: Context): void => {
+      const { absoluteRef } = ctx.location.source
+      // The one map: which field is wrong is known only when it happens. Both cores write it themselves.
+      if (ctx.location.pointer.endsWith('/ProblemDetails/properties/errors')) return
+      for (const { at, message } of schemaProblems(schema, (node) => resolverOf(ctx)(node, absoluteRef).node)) {
+        ctx.report({ message, location: ctx.location.child(at).key() })
+      }
+    },
+  },
+})
+
+const operations = () => ({
+  Paths: {
+    enter: (paths: Node, ctx: Context): void => {
+      for (const path of Object.keys(paths)) {
+        for (const message of pathProblems(path)) ctx.report({ message, location: ctx.location.child([path]).key() })
+      }
+    },
+  },
+  PathItem: {
+    enter: (pathItem: Node, ctx: Context): void => {
+      const { absoluteRef } = ctx.location.source
+      const shared = Array.isArray(pathItem.parameters) ? pathItem.parameters : []
+      for (const method of ['get', 'post', 'put', 'delete']) {
+        const operation = resolverOf(ctx)(pathItem[method], absoluteRef)
+        if (!isNode(operation.node)) continue
+        for (const message of operationProblems(operation.node, operation.from, resolverOf(ctx), method, shared)) {
+          ctx.report({ message, location: ctx.location.child([method, 'operationId']) })
+        }
+      }
+    },
+  },
+})
+
 const schemaRule = (problemsOf: (schema: Node) => readonly string[], key: string) => () => ({
   Schema: {
     enter: (schema: Node, ctx: Context): void => {
@@ -283,4 +440,4 @@ const login = () => ({
   },
 })
 
-export default () => ({ id: 'contract', rules: { oas3: { paging, 'request-bodies': requestBodies, patterns, messages, login } } })
+export default () => ({ id: 'contract', rules: { oas3: { paging, 'request-bodies': requestBodies, schemas, operations, patterns, messages, login } } })

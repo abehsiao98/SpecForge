@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { loginProblems, messageProblems, pagingProblems, patternProblems, requestProblems, type Resolve } from '../stacks/shared/contract/skeleton/tools/contract-rules.ts'
+import { loginProblems, messageProblems, operationProblems, pagingProblems, pathProblems, patternProblems, requestProblems, type Resolve, schemaProblems } from '../stacks/shared/contract/skeleton/tools/contract-rules.ts'
 
 const SHARED = 'components/parameters.yaml'
 const GROUP = 'groups/items.yaml'
@@ -117,7 +117,7 @@ test('an array in a request holds objects, enum values, or uuid, date or date-ti
   assert.deepEqual(requestProblems({ node: body, from: SCHEMAS }, resolverOf(files)), [])
 })
 
-test('an array in a request holds no other text, no numbers and no null, however deep', () => {
+test('an array in a request holds no other text and no numbers, however deep', () => {
   const text = { type: 'string', minLength: 1, maxLength: 64 }
   const body = {
     type: 'object',
@@ -127,43 +127,106 @@ test('an array in a request holds no other text, no numbers and no null, however
         type: 'array',
         items: { type: 'object', properties: { counts: { type: 'array', items: { type: 'integer' } } } },
       },
-      notes: { type: 'array', items: { type: 'object', nullable: true, properties: { text } } },
     },
   }
   const problems = requestProblems({ node: body, from: SCHEMAS }, resolverOf({}))
-  assert.deepEqual(fieldsOf(problems), ['tags', 'lines[].counts', 'notes'])
-  assert.equal(problems[2], 'notes: an array in a request holds no null.')
+  assert.deepEqual(fieldsOf(problems), ['tags', 'lines[].counts'])
 })
 
-test('a request has no oneOf or anyOf, however deep', () => {
-  const text = { type: 'string', minLength: 1, maxLength: 64 }
-  const body = { type: 'object', properties: { kind: { oneOf: [text] }, lines: { type: 'array', items: { anyOf: [text] } } } }
-  const problems = requestProblems({ node: body, from: SCHEMAS }, resolverOf({}))
-  assert.deepEqual(problems.filter((problem) => problem.includes('oneOf')).map((problem) => problem.split(':')[0]), ['kind', 'lines[]'])
-})
+// The keywords named, each where it is reported.
+const schemaOf = (schema: Record<string, unknown>, files = {}): readonly string[] =>
+  schemaProblems(schema, (node) => resolverOf(files)(node, SCHEMAS).node).map(({ at }) => at.join('.'))
 
-test('an object in a request lists its fields: no map and no free-form object, however deep', () => {
-  const text = { type: 'string', minLength: 1, maxLength: 64 }
-  const body = {
-    type: 'object',
-    properties: {
-      labels: { type: 'object', additionalProperties: text },
-      extra: { type: 'object' },
-      loose: { additionalProperties: true },
-      lines: { type: 'array', items: { type: 'object', additionalProperties: { type: 'array', items: text } } },
-    },
+test('a schema is what both cores check alike', () => {
+  const text = { type: 'string', minLength: 1, maxLength: 64, pattern: '^[a-z]+$' }
+  for (const schema of [
+    text,
+    { ...text, description: 'a', example: 'b', nullable: true, 'x-messages': { required: 'c' } },
+    { type: 'string', enum: ['a', 'b'], default: 'a' },
+    ...['uuid', 'date', 'date-time'].map((format) => ({ type: 'string', format })),
+    { ...text, format: 'password' },
+    { type: 'integer', minimum: 1, maximum: 9, default: 9 },
+    { type: 'boolean', default: false },
+    { type: 'integer', format: 'int64', minimum: 0, maximum: 9 },
+    { type: 'number', format: 'double', minimum: 0, exclusiveMinimum: true, maximum: 9 },
+    { type: 'boolean', nullable: true },
+    { type: 'array', minItems: 1, maxItems: 9, items: text },
+    { type: 'object', additionalProperties: false, required: ['a'], properties: { a: text } },
+    { nullable: true, description: 'a', allOf: [{ $ref: '#/Status' }] },
+  ]) {
+    assert.deepEqual(schemaOf(schema), [], JSON.stringify(schema))
   }
-  const problems = requestProblems({ node: body, from: SCHEMAS }, resolverOf({}))
-  assert.deepEqual(fieldsOf(problems), ['labels', 'extra', 'loose', 'lines[]', 'lines[].*'])
-  const map = { node: { type: 'object', additionalProperties: text }, from: SCHEMAS }
-  assert.deepEqual(fieldsOf(requestProblems(map, resolverOf({}))), ['The request body'])
 })
 
-test('an object made of parts that list their fields passes', () => {
-  const text = { type: 'string', minLength: 1, maxLength: 64 }
-  const files = { [`${SCHEMAS}#/Named`]: { type: 'object', properties: { name: text } } }
-  const body = { type: 'object', allOf: [{ $ref: '#/Named' }, { type: 'object', properties: { note: text } }] }
-  assert.deepEqual(requestProblems({ node: body, from: SCHEMAS }, resolverOf(files)), [])
+test('a schema one core reads in its own way, or neither checks, is named', () => {
+  const ref = { $ref: '#/Status' }
+  for (const [schema, ...at] of [
+    [{ enum: ['a'] }, ''],
+    [{ nullable: true }, ''],
+    [{ type: 'null' }, ''],
+    [{ type: ['string', 'integer'] }, ''],
+    [{ type: 'integer', enum: [1, 2] }, 'enum'],
+    [{ type: 'string', enum: ['a'], nullable: true }, 'nullable'],
+    [{ type: 'integer', multipleOf: 5 }, 'multipleOf'],
+    [{ type: 'array', uniqueItems: true, items: ref }, 'uniqueItems'],
+    [{ type: 'string', readOnly: true }, 'readOnly'],
+    [{ type: 'string', format: 'email' }, 'format'],
+    [{ type: 'string', format: 'uuid', maxLength: 9 }, 'maxLength'],
+    [{ type: 'string', enum: ['a'], pattern: '^a$' }, 'pattern'],
+    [{ type: 'string', enum: ['a'], default: 'b' }, 'default'],
+    [{ type: 'integer', minimum: 1, maximum: 9, default: 0 }, 'default'],
+    [{ type: 'number', minimum: 0, exclusiveMinimum: true, default: 0 }, 'default'],
+    [{ type: 'boolean', default: 'true' }, 'default'],
+    [{ type: 'number', format: 'float' }, 'format'],
+    [{ oneOf: [ref, ref] }, 'oneOf'],
+    [{ type: 'object', properties: {}, additionalProperties: false, anyOf: [ref] }, 'anyOf'],
+    [{ nullable: true, allOf: [ref, ref] }, 'allOf'],
+    [{ nullable: true, allOf: [{ type: 'string' }] }, 'allOf'],
+    [{ allOf: [ref] }, 'allOf'],
+    [{ nullable: true, default: 'a', allOf: [ref] }, 'default'],
+    [{ type: 'object' }, ''],
+    [{ type: 'object', properties: {} }, ''],
+    [{ type: 'object', additionalProperties: ref }, 'additionalProperties'],
+    [{ type: 'object', properties: {}, additionalProperties: true }, 'additionalProperties'],
+    [{ type: 'array', items: { type: 'string', nullable: true } }, 'items'],
+    [{ type: 'object', additionalProperties: false, properties: { a: { type: 'boolean', default: true } } }, 'properties.a'],
+  ] as const) {
+    assert.deepEqual(schemaOf(schema), at, JSON.stringify(schema))
+  }
+})
+
+test("a default is found through a field's $ref", () => {
+  const files = { [`${SCHEMAS}#/Sort`]: { type: 'string', enum: ['a'], default: 'a' } }
+  assert.deepEqual(schemaOf({ type: 'object', additionalProperties: false, properties: { sort: { $ref: '#/Sort' } } }, files), ['properties.sort'])
+  for (const sort of [{ nullable: true, allOf: [{ $ref: '#/Sort' }] }, { type: 'array', items: { $ref: '#/Sort' } }]) {
+    assert.deepEqual(schemaOf({ type: 'object', additionalProperties: false, properties: { sort } }, files), ['properties.sort'])
+  }
+})
+
+const json = { content: { 'application/json': {} } }
+const sends = (schema: object): object => ({ required: true, content: { 'application/json': { schema } } })
+const OPERATION = { operationId: 'doIt', requestBody: sends({}), responses: { '200': json, '400': { content: { 'application/problem+json': {} } } } }
+const operationOf = (change: Record<string, unknown>, shared: readonly unknown[] = []) =>
+  operationProblems({ ...OPERATION, ...change }, GROUP, resolverOf(SHARED_FILES), 'post', shared).length
+
+test('an operation has an id, one success, JSON bodies, and values in its path and query', () => {
+  const inQuery = (schema: object): object => ({ name: 'a', in: 'query', schema })
+  assert.equal(operationOf({}), 0)
+  assert.equal(operationOf({ parameters: [...TAKES_SHARED, inQuery({ type: 'array', items: { type: 'string', format: 'uuid' } })] }), 0)
+  assert.equal(operationOf({ operationId: undefined }), 1)
+  assert.equal(operationOf({ operationId: 'do-it' }), 1)
+  assert.equal(operationOf({ requestBody: json }), 1)
+  assert.equal(operationOf({ requestBody: sends({ nullable: true }) }), 1)
+  assert.equal(operationProblems(OPERATION, GROUP, resolverOf({}), 'delete').length, 1)
+  assert.equal(operationOf({ responses: { '400': {} } }), 1)
+  assert.equal(operationOf({ responses: { '200': json, '201': json } }), 1)
+  assert.equal(operationOf({ requestBody: { required: true, content: { 'multipart/form-data': {} } } }), 1)
+  assert.equal(operationOf({ responses: { '200': { content: { 'text/csv': {} } } } }), 1)
+  assert.equal(operationOf({ parameters: [{ name: 'a', in: 'header', schema: { type: 'string' } }] }), 1)
+  assert.equal(operationOf({}, [{ name: 'a', in: 'cookie', schema: { type: 'string' } }]), 1)
+  for (const schema of [{ type: 'object' }, { type: 'string', nullable: true }, { nullable: true, allOf: [{}] }, { type: 'array', items: { type: 'integer' } }]) {
+    assert.equal(operationOf({ parameters: [inQuery(schema)] }), 1, JSON.stringify(schema))
+  }
 })
 
 test('a body that is an array is checked, and a schema that holds itself ends the walk', () => {
@@ -201,4 +264,9 @@ test('an operation opens itself to everyone, or lists the 401 of the login it ne
   assert.deepEqual(loginProblems({ responses: { '200': {}, '401': {} } }), [])
   assert.equal(loginProblems({ responses: { '200': {} } }).length, 1)
   assert.equal(loginProblems({ security: [{ login: [] }], responses: { '200': {} } }).length, 1)
+})
+
+test('each part of a path is a name or one parameter', () => {
+  for (const path of ['/items', '/items/{id}', '/order-items/{orderId}/lines']) assert.deepEqual(pathProblems(path), [], path)
+  for (const path of ['/items/{id}:cancel', '/items/{item-id}', '/items/', "/it'ems", '/{a}{b}']) assert.equal(pathProblems(path).length, 1, path)
 })

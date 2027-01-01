@@ -28,11 +28,108 @@ paths:
           description: Nothing
         '400':
           description: Refused
+    post:
+      operationId: uploadBadItem # ✗ contract/operations
+      summary: A body that is a file
+      security: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BadItem'
+      responses:
+        '204':
+          description: Nothing
+        '400':
+          description: Refused
+    put:
+      operationId: replaceBadItem # ✗ contract/operations
+      summary: Two successes
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BadItem'
+      responses:
+        '200':
+          description: Changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadAnswer'
+        '201':
+          description: Made
+        '400':
+          description: Refused
+  /bad-items/{item-id}: # ✗ contract/operations
+    parameters:
+      - name: item-id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    head: # ✗ rule/methods
+      operationId: peekBadItem
+      summary: A method the cores do not serve
+      security: []
+      responses:
+        '204':
+          description: Nothing
+        '400':
+          description: Refused
+  /bad-headers:
+    get:
+      operationId: readBadHeader # ✗ contract/operations
+      summary: A parameter in a header
+      security: []
+      parameters:
+        - name: X-Tenant
+          in: header
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: '^[a-z]+$'
+      responses:
+        '204':
+          description: Nothing
+        '400':
+          description: Refused
 components:
   schemas:
     BadStatus:
       type: string
       enum: [active, archived]
+    BadAnswer:
+      type: object
+      additionalProperties: false
+      properties:
+        either:
+          oneOf: # ✗ contract/schemas
+            - $ref: '#/components/schemas/BadStatus'
+        map:
+          type: object
+          additionalProperties: # ✗ contract/schemas
+            $ref: '#/components/schemas/BadStatus'
+        nulls:
+          type: array
+          maxItems: 100
+          items: # ✗ contract/schemas
+            type: string
+            format: uuid
+            nullable: true
+        names: # ✓
+          type: array
+          maxItems: 100
+          items: # ✓
+            type: string
+            minLength: 1
+            maxLength: 64
+            pattern: '^[a-z]+$'
     BadItem:
       type: object
       additionalProperties: false
@@ -42,17 +139,63 @@ components:
           allOf: # ✓
             - $ref: '#/components/schemas/BadStatus'
         typed:
-          type: string # ✗ rule/nullable-reference
+          type: string
           nullable: true
-          allOf:
+          allOf: # ✗ contract/schemas
             - $ref: '#/components/schemas/BadStatus'
-        bare: # ✗ rule/nullable-type
+        bare: # ✗ contract/schemas
           nullable: true
-        noType: # ✓
-          enum: [a, b] # ✓
+        noType: # ✗ contract/schemas
+          enum: [a, b]
+        nullEnum:
+          type: string
+          enum: [a, b]
+          nullable: true # ✗ contract/schemas
+        dated:
+          type: string
+          format: date
+          pattern: '^2[0-9-]+$' # ✗ contract/schemas
+        sibling:
+          $ref: '#/components/schemas/BadStatus'
+          nullable: true # ✗ spec-ref-siblings
+        merged:
+          allOf: # ✗ contract/schemas
+            - $ref: '#/components/schemas/BadStatus'
+            - $ref: '#/components/schemas/BadStatus'
+        numbered:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 3
+          enum: [1, 2, 3] # ✗ contract/schemas
+        stepped:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10
+          multipleOf: 5 # ✗ contract/schemas
+        distinct:
+          type: array
+          maxItems: 10
+          uniqueItems: true # ✗ contract/schemas
+          items:
+            type: string
+            format: uuid
+        fixed:
+          type: string
+          format: uuid
+          readOnly: true # ✗ contract/schemas
+        filledIn: # ✗ contract/schemas
+          type: boolean
+          default: true
+        above: # ✓
+          type: number # ✓
+          minimum: 0
+          exclusiveMinimum: true # ✓
+          maximum: 100
         email:
           type: string
-          format: email # ✗ rule/text-format
+          format: email # ✗ contract/schemas
           minLength: 1
           maxLength: 64
           pattern: '^[^@\s]+@[^@\s]+$'

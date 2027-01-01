@@ -348,8 +348,6 @@ public sealed class EndpointContractTests
     {
         ("integer", "int64") => typeof(long),
         ("integer", _) => typeof(int),
-        ("number", "float") => typeof(float),
-        ("number", "decimal") => typeof(decimal),
         ("number", _) => typeof(double),
         ("boolean", _) => typeof(bool),
         ("string", "uuid") => typeof(Guid),

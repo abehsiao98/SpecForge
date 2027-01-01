@@ -13,39 +13,6 @@
 - 位置：`stacks/web/nextjs/skeleton/lib/api.ts`。
 - 修法：做「錯誤解析」時一起定。
 
-### F81 契約 lint 放行 stack 做不到的寫法
-
-- 問題：lint 只列出不准的寫法，沒列到的都通過，到執行時才出錯。2027-01-01 實際送請求：
-
-  | 契約寫法 | 結果 |
-  | --- | --- |
-  | 整數的 `enum` | .NET 連合法的值也回 400 |
-  | 請求用 `allOf` 合併物件 | Hono 默默丟掉契約沒有的欄位，回 201；.NET 回 400 |
-  | `multipleOf`、`uniqueItems` | 兩個 core 都沒檢查 |
-  | 請求的欄位寫 `readOnly` | .NET 收下，Hono 拒絕 |
-  | 回應整個是 `oneOf` | .NET 不產生那個型別，架構測試卻要求用它 |
-
-- 位置：`stacks/shared/contract/skeleton/redocly.yaml`、`tools/contract-rules.ts`。實機驗證用的契約（`scripts/probe/`）沒有這些寫法，所以一直是綠的。
-- 修法：lint 改成只准兩個 core 都做得到的寫法，其他都擋。`allOf` 只准用在可以是 null 的單一 `$ref`；回應和請求一樣，不准 `oneOf`、`anyOf` 和 map，只有模板自己的 `ProblemDetails.errors` 例外；header、cookie 參數和請求 body 的 `default` 也不准；`enum` 只准文字。每一種都在 `scripts/bad-code/contract/bad-contract.yaml` 加一個寫錯的例子，准的寫法都放進 `scripts/probe/` 的契約。`techstack.template.md` 跟著改。
-
-### F82 Hono 的回應用 `allOf`、`oneOf` 或 map 時，正常的資料也回 500
-
-- 問題：送出回應前只會處理物件和陣列，這三種裡面有時間或 null 就丟例外。2027-01-01 三種都重現。
-- 位置：`stacks/core/hono/skeleton/src/infrastructure/http/respond.ts` 的 `fit`。
-- 修法：F81 修好後，契約就寫不出這三種，`fit` 不用改。修完確認可以是 null 的引用仍然正常。
-
-### F83 Hono 遇到一筆不合新限制的舊資料，整頁列表回 500
-
-- 問題：送出回應時也檢查長度和範圍。標題上限改短後還留著舊的長標題，讀到它的那一頁就打不開。2027-01-01 重現；.NET 讀程式看是不檢查。第二輪試跑要把標題上限改短，會碰到。
-- 位置：`respond.ts` 的 `schema.parse`。
-- 修法：回應只挑契約有的欄位、轉格式，不檢查長度、範圍和 pattern。只有選填的欄位可以沒有值，必填的沒有值照樣丟例外，不能無聲消失。也要確認 web 收到這種資料時照樣顯示。
-
-### F84 Hono 的 route 用錯別的操作的契約，靜態檢查抓不到
-
-- 問題：只比對方法和路徑，沒看 route 用的 schema 和狀態碼是不是那個操作的，要等驗收的例子剛好踩到才會紅。2027-01-01 重現。.NET 有 `EndpointContractTests` 檢查。
-- 位置：`stacks/core/hono/skeleton/tests/support/contract-routes.ts`。
-- 修法：從契約產生每個操作的對照表（方法、路徑、schema、成功的狀態碼），route 只指定 `operationId`，由同一個函式一次掛上方法、路徑、輸入檢查和回應，漏寫檢查也就不可能。在 `scripts/bad-code/` 加一個寫錯的例子。
-
 ### F85 列表沒有分頁參數，契約 lint 沒擋
 
 - 問題：GET 回 `{ items, total }` 卻沒有 `limit`、`offset`，lint 通過，只擋得住直接回陣列的。`techstack.template.md` 寫這由契約 lint 檢查。2027-01-01 重現。

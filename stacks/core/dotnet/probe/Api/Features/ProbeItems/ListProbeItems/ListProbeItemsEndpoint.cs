@@ -15,6 +15,9 @@ internal sealed class ListProbeItemsEndpoint : IEndpointModule
         Paging paging,
         CancellationToken ct,
         ProbeStatus? status = null,
+        ProbeSort sort = ProbeSort.Newest,
+        Guid[]? ids = null,
+        bool? hasNote = null,
         DateTimeOffset? updatedSince = null,
         int? minQuantity = null,
         string? name = null)
@@ -23,6 +26,16 @@ internal sealed class ListProbeItemsEndpoint : IEndpointModule
         if (status is { } wanted)
         {
             rows = rows.Where(row => row.Status == wanted);
+        }
+
+        if (ids is { Length: > 0 })
+        {
+            rows = rows.Where(row => ids.Contains(row.Id));
+        }
+
+        if (hasNote is { } noted)
+        {
+            rows = rows.Where(row => row.Note != null == noted);
         }
 
         if (updatedSince is { } since)
@@ -40,7 +53,8 @@ internal sealed class ListProbeItemsEndpoint : IEndpointModule
             rows = rows.Where(row => row.Name == name);
         }
 
-        var (items, total) = await paging.ReadAsync(rows.OrderByDescending(row => row.UpdatedAt), ct);
+        var sorted = sort == ProbeSort.Oldest ? rows.OrderBy(row => row.UpdatedAt) : rows.OrderByDescending(row => row.UpdatedAt);
+        var (items, total) = await paging.ReadAsync(sorted, ct);
         return TypedResults.Ok(new ProbeItemPage { Items = [.. items.Select(row => row.ToContract())], Total = total });
     }
 }

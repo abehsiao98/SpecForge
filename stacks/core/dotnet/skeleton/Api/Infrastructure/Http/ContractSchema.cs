@@ -20,11 +20,10 @@ internal sealed partial class ContractSchema
     private static readonly char[] Spaces =
         [.. Enumerable.Range(0, char.MaxValue + 1).Select(code => (char)code).Where(c => c == '\uFEFF' || (char.IsWhiteSpace(c) && c != '\u0085'))];
 
-    // The schema and the schemas its allOf adds.
+    // The schema and, for a $ref that may be null, the one its allOf refers to.
     private readonly JsonElement[] _parts;
     private readonly string? _format;
     private readonly bool _nullable;
-    private readonly bool _closed;
     private readonly bool _oneLine;
     private readonly HashSet<string>? _values;
     private readonly HashSet<string> _required;
@@ -42,7 +41,6 @@ internal sealed partial class ContractSchema
         Type = Find("type")?.GetString();
         _format = Find("format")?.GetString();
         _nullable = _parts.Any(part => part.TryGetProperty("nullable", out var flag) && flag.ValueKind == JsonValueKind.True);
-        _closed = Find("additionalProperties")?.ValueKind == JsonValueKind.False;
         _values = Find("enum")?.EnumerateArray().Select(TextOf).ToHashSet(StringComparer.Ordinal);
         _required = [.. _parts
             .Where(part => part.TryGetProperty("required", out _))
@@ -86,7 +84,6 @@ internal sealed partial class ContractSchema
             ("string", JsonValueKind.String) => ReadText(value, path, errors),
             ("integer" or "number", JsonValueKind.Number) => ReadNumber(value, path, errors),
             ("boolean", JsonValueKind.True or JsonValueKind.False) => JsonValue.Create(value),
-            (null, not JsonValueKind.Null) when _values is null || _values.Contains(TextOf(value)) => JsonValue.Create(value),
             _ => Refused(path, errors, "type"),
         };
     }
@@ -134,13 +131,9 @@ internal sealed partial class ContractSchema
             {
                 read[field.Name] = schema.Read(field.Value, at, errors);
             }
-            else if (_closed)
-            {
-                errors[at] = [ProblemTexts.Unlisted];
-            }
             else
             {
-                read[field.Name] = JsonValue.Create(field.Value);
+                errors[at] = [ProblemTexts.Unlisted];
             }
         }
 

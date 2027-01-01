@@ -13,7 +13,7 @@ const CONTRACTS = 'specs/truth/contracts'
 // operations and its schemas.
 const GROUP = 'groups/probe.yaml'
 const SCHEMAS = 'components/schemas/probe.yaml'
-const PATHS: Readonly<Record<string, string>> = { '/probe-items': 'listProbeItems', '/probe-items/{id}': 'getProbeItem' }
+const PATHS: Readonly<Record<string, string>> = { '/probe-items': 'listProbeItems', '/probe-items/{id}': 'getProbeItem', '/probe-items/total': 'totalProbeItems' }
 
 // The project's root contract with the probe's paths and schemas in front of its own.
 export const withProbe = (openapi: string, schemas: string): string => {
@@ -50,9 +50,9 @@ const ITEMS = '/probe-items'
 const UNKNOWN_ID = '0190c9b0-8d41-7f4e-9a52-3c1d2e4f5a6b'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const UTC_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,7})?Z$/
-const ITEM_FIELDS = ['id', 'name', 'note', 'status', 'quantity', 'points', 'ratio', 'dueDate', 'remindAt', 'nextStatus', 'lines', 'version', 'createdAt', 'updatedAt']
-const NULLABLE = ['remindAt', 'nextStatus']
-const OPTIONAL = ['note']
+const ITEM_FIELDS = ['id', 'name', 'note', 'status', 'quantity', 'points', 'ratio', 'dueDate', 'remindAt', 'nextStatus', 'details', 'lines', 'reminder', 'lineNames', 'version', 'createdAt', 'updatedAt']
+const NULLABLE = ['remindAt', 'nextStatus', 'reminder']
+const OPTIONAL = ['note', 'details']
 const TIMES = ['remindAt', 'createdAt', 'updatedAt']
 
 const VALID = {
@@ -66,6 +66,22 @@ const VALID = {
   remindAt: '2026-03-01T09:30:00Z',
   nextStatus: 'archived',
   lines: [{ name: 'First line' }],
+} as const
+
+const OWNER = '0190c9b0-8d41-7f4e-9a52-3c1d2e4f5a6c'
+// Every other way to write a field that the contract's lint lets through (ProbeDetails).
+const DETAILS = {
+  isUrgent: true,
+  seenAt: '2026-03-01T09:30:00Z',
+  size: 'small',
+  kind: null,
+  weight: 0.5,
+  place: { name: 'Taipei' },
+  statuses: ['archived', 'active'],
+  ownerIds: [OWNER],
+  days: ['2026-03-01'],
+  times: ['2026-03-01T09:30:00Z'],
+  secret: ' kept as it is ',
 } as const
 
 const without = (fields: Fields, key: string): Fields => Object.fromEntries(Object.entries(fields).filter(([k]) => k !== key))
@@ -110,6 +126,19 @@ const BAD_BODIES: readonly (readonly [name: string, body: Fields, field: string,
   ['超過上限的陣列', { ...VALID, lines: Array.from({ length: 101 }, () => ({ name: 'Line' })) }, 'lines'],
   ['陣列裡物件的欄位', { ...VALID, lines: [{ name: 'Line' }, { name: ' ' }] }, 'lines[1].name'],
   ['陣列裡的 null', { ...VALID, lines: [null] }, 'lines[0]'],
+  ['不是布林的布林', { ...VALID, details: { ...DETAILS, isUrgent: 'true' } }, 'details.isUrgent'],
+  ['剛好等於開區間下限的數字', { ...VALID, details: { ...DETAILS, weight: 0 } }, 'details.weight', '重量要大於 0'],
+  ['剛好等於開區間上限的數字', { ...VALID, details: { ...DETAILS, weight: 100 } }, 'details.weight'],
+  ['可空列舉沒列出的值', { ...VALID, details: { ...DETAILS, kind: 'paused' } }, 'details.kind'],
+  ['不可空的列舉送 null', { ...VALID, details: { ...DETAILS, size: null } }, 'details.size'],
+  ['可空物件裡的欄位', { ...VALID, details: { ...DETAILS, place: { name: '' } } }, 'details.place.name'],
+  ['可空物件裡契約沒有的欄位', { ...VALID, details: { ...DETAILS, place: { name: 'Taipei', nmae: 'x' } } }, 'details.place.nmae', '沒有這個欄位。'],
+  ['太少的陣列', { ...VALID, details: { ...DETAILS, statuses: [] } }, 'details.statuses'],
+  ['陣列裡沒列出的列舉值', { ...VALID, details: { ...DETAILS, statuses: ['paused'] } }, 'details.statuses[0]'],
+  ['陣列裡格式錯的 uuid', { ...VALID, details: { ...DETAILS, ownerIds: [OWNER, 'x'] } }, 'details.ownerIds[1]'],
+  ['陣列裡沒有的日期', { ...VALID, details: { ...DETAILS, days: ['2026-02-30'] } }, 'details.days[0]'],
+  ['陣列裡沒帶時區的時間', { ...VALID, details: { ...DETAILS, times: ['2026-03-01T09:30:00'] } }, 'details.times[0]'],
+  ['太短的密碼', { ...VALID, details: { ...DETAILS, secret: 'short' } }, 'details.secret'],
 ]
 
 // With one more than the contract's maximum limit, which runProbe adds.
@@ -126,6 +155,9 @@ const BAD_QUERIES: readonly (readonly [name: string, query: string, field: strin
   ['超長的 name', `name=${'x'.repeat(256)}`, 'name'],
   ['沒列出的列舉值', 'status=paused', 'status'],
   ['數字的列舉值', 'status=0', 'status'],
+  ['陣列裡格式錯的 uuid', `ids=${OWNER}&ids=x`, 'ids[1]'],
+  ['不是布林的布林', 'hasNote=1', 'hasNote'],
+  ['沒列出的排序', 'sort=best', 'sort'],
   ['沒帶時區的時間', 'updatedSince=2026-03-01T09:30:00', 'updatedSince'],
   ['帶偏移的時間', `updatedSince=${encodeURIComponent('2026-03-01T09:30:00+08:00')}`, 'updatedSince'],
 ]
@@ -150,6 +182,9 @@ export const limitOf = (contract: unknown): Limit => {
 
 // Where the core is, and the token sent with every request.
 export type Core = { readonly url: string; readonly token: string | undefined }
+
+// Runs SQL on the database the core uses.
+export type Database = (sql: string) => void
 
 const send = async (core: Core, method: string, path: string, body?: unknown): Promise<Answer> => {
   const response = await fetch(`${core.url}${path}`, {
@@ -221,7 +256,7 @@ const pageOf = (answer: Answer): { readonly items: readonly unknown[]; readonly 
 
 // Sends every case to the core at base, which answers lists with the contract's limit; what it got
 // wrong, each line naming the case.
-export const runProbe = async (core: Core, limit: Limit): Promise<readonly string[]> => {
+export const runProbe = async (core: Core, limit: Limit, database: Database): Promise<readonly string[]> => {
   const failures: string[] = []
   const expect = (name: string, problems: string | readonly string[] | undefined): void => {
     for (const problem of typeof problems === 'string' ? [problems] : (problems ?? [])) failures.push(`${name}：${problem}`)
@@ -244,6 +279,8 @@ export const runProbe = async (core: Core, limit: Limit): Promise<readonly strin
   expect('沒有登入時不先說輸入哪裡錯', statusOf(await send(stranger, 'GET', `${ITEMS}/not-a-uuid`), 401))
   expect('沒有登入就新增公開的', refusalProblem(await send(stranger, 'POST', ITEMS, without(VALID, 'name')), 'name'))
   expect('沒有登入就讀公開的', statusOf(await send(stranger, 'GET', ITEMS), 200))
+  const counted = await send(core, 'GET', `${ITEMS}/total`)
+  expect('固定的路徑在有參數的旁邊', statusOf(counted, 200) ?? (typeof fieldOf(counted.body, 'total') === 'number' ? undefined : `回 ${shown(counted.body)}`))
   expect('讀取不存在的 id', statusOf(await send(core, 'GET', `${ITEMS}/${UNKNOWN_ID}`), 404))
 
   const all = await send(core, 'GET', `${ITEMS}?limit=${limit.maximum}`)
@@ -261,14 +298,28 @@ export const runProbe = async (core: Core, limit: Limit): Promise<readonly strin
   const long = '😀'.repeat(255)
   const padded = await send(core, 'POST', ITEMS, { ...VALID, name: ` ${long}\u3000\n`, note: ' kept ', quantity: 0, lines: [{ name: ' Line ' }] })
   expect('新增時單行文字前後有空白', statusOf(padded, 201) ?? itemProblems(padded.body, { ...VALID, name: long, note: ' kept ', quantity: 0, lines: [{ name: 'Line' }] }))
+  const detailed = { ...VALID, details: DETAILS }
+  const createdDetailed = await send(core, 'POST', ITEMS, detailed)
+  expect('新增時契約准的每一種寫法', statusOf(createdDetailed, 201) ?? itemProblems(createdDetailed.body, { ...detailed, reminder: { at: fieldOf(createdDetailed.body, 'remindAt') }, lineNames: ['First line'] }))
+  const nullPlace = { ...VALID, details: { ...DETAILS, kind: 'active', place: null } }
+  const createdNull = await send(core, 'POST', ITEMS, nullPlace)
+  expect('新增時可空的物件送 null', statusOf(createdNull, 201) ?? itemProblems(createdNull.body, nullPlace))
   const bare = { ...without(VALID, 'note'), status: 'archived', remindAt: null, nextStatus: null }
   const createdBare = await send(core, 'POST', ITEMS, bare)
-  expect('新增時選填欄位不送、可空的欄位送 null', statusOf(createdBare, 201) ?? itemProblems(createdBare.body, { ...bare, version: 1 }))
+  expect('新增時選填欄位不送、可空的欄位送 null', statusOf(createdBare, 201) ?? itemProblems(createdBare.body, { ...bare, reminder: null, version: 1 }))
   if (!isFields(created.body) || typeof created.body.id !== 'string') return [...failures, '新增沒有回 id，後面的項目沒辦法比對']
   const item = `${ITEMS}/${created.body.id}`
 
   const read = await send(core, 'GET', item)
   expect('讀取', statusOf(read, 200) ?? itemProblems(read.body, created.body))
+
+  const ids = [created, createdBare].map(({ body }) => String(fieldOf(body, 'id')))
+  for (const [sort, expected] of [['', ids.toReversed()], ['&sort=oldest', ids]] as const) {
+    const found = pageOf(await send(core, 'GET', `${ITEMS}?${ids.map((id) => `ids=${id}`).join('&')}${sort}`))?.items.map((entry) => fieldOf(entry, 'id'))
+    expect(`列表的陣列篩選和排序${sort}`, isDeepStrictEqual(found, expected) ? undefined : `是 ${shown(found)}，應該是 ${shown(expected)}`)
+  }
+  const noted = pageOf(await send(core, 'GET', `${ITEMS}?hasNote=false&ids=${ids.join('&ids=')}`))?.items.map((entry) => fieldOf(entry, 'id'))
+  expect('列表的布林篩選', isDeepStrictEqual(noted, ids.slice(1)) ? undefined : `是 ${shown(noted)}`)
 
   const change = { ...without(VALID, 'note'), name: 'Renamed', remindAt: null, nextStatus: null, version: 1 }
   const updated = await send(core, 'PUT', item, change)
@@ -284,16 +335,16 @@ export const runProbe = async (core: Core, limit: Limit): Promise<readonly strin
   expect('更新時格式錯的 id', refusalProblem(await send(core, 'PUT', `${ITEMS}/not-a-uuid`, change), 'id'))
   expect('更新不存在的 id', statusOf(await send(core, 'PUT', `${ITEMS}/${UNKNOWN_ID}`, change), 404))
 
-  // Three were added. The first was renamed above, and the padded one has its own name; the bare one still has VALID's.
-  const total = before.total + 3
+  // Five were added. The first was renamed above, and the padded one has its own name; the other three still have VALID's.
+  const total = before.total + 5
   const lists: readonly (readonly [name: string, query: string, items: number, total: number, keeps?: (entry: Fields) => boolean])[] = [
     ['列表', '', Math.min(limit.default, total), total],
     ['列表的 limit=1', 'limit=1', 1, total],
     [`列表的 limit=${limit.maximum}`, `limit=${limit.maximum}`, Math.min(limit.maximum, total), total],
     ['列表的 offset 超過總數', `offset=${total}`, 0, total],
     ['列表的列舉篩選', archived, Math.min(limit.maximum, archivedBefore + 1), archivedBefore + 1, (entry) => entry.status === 'archived'],
-    ['列表的文字篩選', named, Math.min(limit.maximum, namedBefore + 1), namedBefore + 1, (entry) => entry.name === VALID.name],
-    ['列表的文字篩選前後有空白', `name=${encodeURIComponent(` ${VALID.name} `)}&limit=${limit.maximum}`, Math.min(limit.maximum, namedBefore + 1), namedBefore + 1, (entry) => entry.name === VALID.name],
+    ['列表的文字篩選', named, Math.min(limit.maximum, namedBefore + 3), namedBefore + 3, (entry) => entry.name === VALID.name],
+    ['列表的文字篩選前後有空白', `name=${encodeURIComponent(` ${VALID.name} `)}&limit=${limit.maximum}`, Math.min(limit.maximum, namedBefore + 3), namedBefore + 3, (entry) => entry.name === VALID.name],
     ['列表的整數篩選', 'minQuantity=1000', 0, 0],
     ['列表的時間篩選', `updatedSince=${encodeURIComponent('2999-01-01T00:00:00Z')}`, 0, 0],
   ]
@@ -310,5 +361,14 @@ export const runProbe = async (core: Core, limit: Limit): Promise<readonly strin
       if (keeps !== undefined && isFields(entry) && !keeps(entry)) expect(name, `篩出了不符合的 ${shown(entry)}`)
     }
   }
+
+  // Saved before the contract's limits were made tighter: it is still read, alone and in the list.
+  const old = { name: 'x'.repeat(300), quantity: 5000 }
+  database(`update probe_items set name = '${old.name}', quantity = ${old.quantity} where id = '${created.body.id}'`)
+  const readOld = await send(core, 'GET', item)
+  expect('讀取不合現在限制的舊資料', statusOf(readOld, 200) ?? itemProblems(readOld.body, old))
+  const listedOld = await send(core, 'GET', `${ITEMS}?ids=${created.body.id}`)
+  expect('列表有不合現在限制的舊資料', statusOf(listedOld, 200) ?? itemProblems(pageOf(listedOld)?.items[0], old))
+  database(`delete from probe_items where id = '${created.body.id}'`)
   return failures
 }

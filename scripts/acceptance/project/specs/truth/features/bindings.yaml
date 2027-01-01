@@ -9,9 +9,9 @@ steps:
   - step: 清單沒有任何項目
     empty: [probe_items]
   - step: 清單有{state}的項目 "{name}"
-    data: { probe_items: { name: '{name}', status: '{state:state}', lines: [{ name: 第一行 }] } }
+    data: { probe_items: { name: '{name}', status: '{state:state}', details: null, lines: [{ name: 第一行 }] } }
   - step: 清單有這些項目
-    data: { probe_items: { name: '{名稱}', status: '{狀態:state}' } }
+    data: { probe_items: { name: '{名稱}', status: '{狀態:state}', details: null } }
 
   # When
   - step: '{who}新增項目 "{name}"，數量 {quantity}'
@@ -57,6 +57,9 @@ steps:
   - step: '{who}打開項目 "{name}"'
     core: { call: getProbeItem, path: { id: 'probe_items[name={name}].id' } }
     web: { skip: 沒有單獨一筆的畫面 }
+  - step: '{who}看一共有幾筆'
+    core: { call: totalProbeItems }
+    web: { skip: 沒有總數的畫面 }
 
   # Then
   - step: 清單出現項目 "{name}"，數量 {quantity}
@@ -85,3 +88,6 @@ steps:
   - step: 打開的是項目 "{name}"
     core: { status: 200, response: { name: '{name}' } }
     web: { skip: 沒有單獨一筆的畫面 }
+  - step: 一共有 {count} 筆
+    core: { status: 200, response: { total: '{count}' } }
+    web: { skip: 沒有總數的畫面 }

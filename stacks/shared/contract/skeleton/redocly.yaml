@@ -6,11 +6,15 @@ rules:
   # The contract is a codegen source: each client sets the API base URL itself.
   no-empty-servers: off
   info-license: off
-  # rule/nullable-reference takes its place: this one asks for a type beside allOf too.
+  # contract/schemas takes its place: this one asks for a type beside allOf too.
   nullable-type-sibling: off
+  # OpenAPI 3.0 drops what is written beside a $ref.
+  spec-ref-siblings: error
   # techstack.md's design conventions, which both cores rely on to check their input.
   contract/paging: error
   contract/request-bodies: error
+  contract/schemas: error
+  contract/operations: error
   contract/patterns: error
   contract/messages: error
   contract/login: error
@@ -40,14 +44,6 @@ rules:
     assertions:
       requireAny: [enum, format, minLength]
     message: Text needs minLength 1, or an empty string passes as a value.
-  # Each core reads any other format by its own rules, or not at all.
-  rule/text-format:
-    subject:
-      type: Schema
-      property: format
-    assertions:
-      pattern: /^(uuid|date|date-time|password|int32|int64|float|double)$/
-    message: Text has format uuid, date, date-time or password; write any other form, such as an email, as a pattern.
   rule/text-format-length:
     subject:
       type: Schema
@@ -186,32 +182,18 @@ rules:
       defined: true
       const: uuid
     message: Ids are format uuid.
-  rule/closed-objects:
-    subject:
-      type: Schema
-      property: additionalProperties
-    where:
-      - subject:
-          type: Schema
-          property: properties
-        assertions:
-          defined: true
-    assertions:
-      defined: true
-      const: false
-    message: "An object lists all its fields: additionalProperties: false."
   rule/status-codes:
     subject:
       type: Responses
     assertions:
       enum: ['200', '201', '204', '400', '401', '403', '404', '409', '413', '415', '429', '503', '504']
     message: A refusal is 400, 401, 403, 404 or 409; 413, 415, 429, 503 and 504 come from the infrastructure.
-  rule/no-patch:
+  rule/methods:
     subject:
       type: PathItem
     assertions:
-      disallowed: [patch]
-    message: An update is a PUT of the whole resource; CORS does not allow PATCH.
+      disallowed: [patch, head, options, trace]
+    message: An operation is a GET, POST, PUT or DELETE. An update is a PUT of the whole resource.
   rule/parameter-style:
     subject:
       type: Parameter
@@ -224,30 +206,6 @@ rules:
     assertions:
       disallowed: [content]
     message: "A parameter is written with schema, not content: a core reads its value as text, not as JSON."
-  rule/nullable-type:
-    subject:
-      type: Schema
-    where:
-      - subject:
-          type: Schema
-          property: nullable
-        assertions:
-          defined: true
-    assertions:
-      requireAny: [type, allOf]
-    message: "nullable needs a type beside it, or allOf with the one $ref that may be null."
-  # With a type, .NET's generator makes an enum plain text, and any text would pass.
-  rule/nullable-reference:
-    subject:
-      type: Schema
-    where:
-      - subject:
-          type: Schema
-        assertions:
-          required: [nullable, allOf]
-    assertions:
-      disallowed: [type]
-    message: "A $ref that may be null is nullable: true and allOf with that one $ref, without a type."
   rule/named-bodies:
     subject:
       type: MediaType

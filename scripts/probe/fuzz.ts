@@ -13,6 +13,8 @@ const CONTRACT = 'contract.json'
 const SETTINGS = 'schemathesis.toml'
 // Left alone it takes 404 and 409 as a refusal too, and an update made at random nearly always gets one.
 const REFUSED = '[checks.negative_data_rejection]\nexpected-statuses = [400, 415]\n'
+// PUT /probe-items/total is also a PUT of /probe-items/{id}, so a core may say it allows it.
+const BESIDE = '[[operations]]\ninclude-path = "/probe-items/total"\nchecks.allow_header_conformance.enabled = false\n'
 
 // Text with a NUL is refused by rule, not by the contract, so it gets a run of its own that looks only for a 500.
 const RUNS: readonly (readonly string[])[] = [
@@ -53,7 +55,7 @@ export const fuzz = async (contract: unknown, port: string, token: string, log: 
   const dir = mkdtempSync(join(tmpdir(), 'specforge-fuzz-'))
   try {
     writeFileSync(join(dir, CONTRACT), JSON.stringify(withTimes(contract)))
-    writeFileSync(join(dir, SETTINGS), REFUSED)
+    writeFileSync(join(dir, SETTINGS), `${REFUSED}${BESIDE}`)
     const problems: string[] = []
     for (const options of RUNS) {
       const args = [

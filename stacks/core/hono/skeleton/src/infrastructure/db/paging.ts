@@ -3,7 +3,7 @@ import type { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import type { Executor } from './client.ts'
 import { keyOf } from './rows.ts'
 
-// The contract's paging: validate('query', …) has already checked and defaulted limit and offset.
+// The contract's paging: operation() has already checked and defaulted limit and offset.
 type Paging = { readonly limit: number; readonly offset: number }
 
 type Rows = {

@@ -22,7 +22,7 @@ import { wrongMissed } from './acceptance/acceptance.ts'
 import { badCodeMissed } from './bad-code/bad-code.ts'
 import { fuzz } from './probe/fuzz.ts'
 import { tokenFor } from './probe/token.ts'
-import { addProbe, limitOf, runProbe } from './probe/probe.ts'
+import { addProbe, type Database, limitOf, runProbe } from './probe/probe.ts'
 
 const NEW_PROJECT = fileURLToPath(new URL('../skills/new-project/scripts/new-project.ts', import.meta.url))
 // Windows stops at 260 characters, and the deepest file in node_modules is already over 200 inside
@@ -147,7 +147,11 @@ const probeCore = async (dir: string, log: string): Promise<string | undefined> 
       }
       await new Promise((resolve) => setTimeout(resolve, 500))
     }
-    const failures = await runProbe({ url: CORE, token }, limit)
+    const database: Database = (sql) => {
+      const ran = spawnSync('docker', ['compose', 'exec', '-T', 'db-test', 'sh', '-c', 'psql -U postgres -d "$POSTGRES_DB" -v ON_ERROR_STOP=1'], { cwd: dir, input: sql, encoding: 'utf8' })
+      if (ran.status !== 0) throw new Error(`資料庫沒有照做：${ran.stderr}`)
+    }
+    const failures = await runProbe({ url: CORE, token }, limit, database)
     if (failures.length > 0) return failure(`探測有 ${failures.length} 項不對`, failures.join('\n'))
     console.log('  ✔ 探測：每一項都照契約回應')
     const found = await fuzz(contract, new URL(CORE).port, token, (text) => appendFileSync(log, `\n${text}`))

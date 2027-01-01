@@ -9,6 +9,7 @@ internal sealed class ProbeItemRowConfiguration : IEntityTypeConfiguration<Probe
     public void Configure(EntityTypeBuilder<ProbeItemRow> builder)
     {
         builder.ToTable("probe_items");
+        builder.Property(row => row.Details).HasColumnType("jsonb");
         builder.ComplexCollection(row => row.Lines, lines => lines.ToJson());
         builder.HasIndex(row => row.Status);
         builder.HasIndex(row => row.UpdatedAt);

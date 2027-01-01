@@ -9,6 +9,7 @@ Table probe_items {
   due_date date [not null]
   remind_at timestamptz [note: '空的代表不提醒']
   next_status text [note: '空的代表沒有下一個狀態']
+  details jsonb [note: '空的代表沒有細節']
   lines jsonb [not null]
   internal_note text [not null]
   version int [not null]

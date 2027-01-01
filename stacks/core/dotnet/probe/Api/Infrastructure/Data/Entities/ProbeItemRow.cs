@@ -1,4 +1,6 @@
+using System.Text.Json;
 using {{PROJECT_NAMESPACE}}.Generated;
+using {{PROJECT_NAMESPACE}}.Infrastructure.Http;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Data.Entities;
 
@@ -23,6 +25,9 @@ internal sealed class ProbeItemRow
     public DateTimeOffset? RemindAt { get; private set; }
 
     public ProbeStatus? NextStatus { get; private set; }
+
+    // As the contract writes it.
+    public string? Details { get; private set; }
 
     public List<ProbeLineValue> Lines { get; private set; } = [];
 
@@ -49,6 +54,7 @@ internal sealed class ProbeItemRow
             DueDate = input.DueDate,
             RemindAt = input.RemindAt,
             NextStatus = input.NextStatus,
+            Details = DetailsOf(input.Details),
             Lines = LinesOf(input.Lines),
             InternalNote = "probe",
         };
@@ -65,6 +71,7 @@ internal sealed class ProbeItemRow
         DueDate = change.DueDate;
         RemindAt = change.RemindAt;
         NextStatus = change.NextStatus;
+        Details = DetailsOf(change.Details);
         Lines = LinesOf(change.Lines);
     }
 
@@ -81,10 +88,16 @@ internal sealed class ProbeItemRow
         RemindAt = RemindAt,
         NextStatus = NextStatus,
         Lines = [.. Lines.Select(line => new ProbeLine { Name = line.Name })],
+        Details = Details is null ? null : JsonSerializer.Deserialize<ProbeDetails>(Details, ContractJson.Options),
+        Reminder = RemindAt is { } at ? new ProbeReminder { At = at } : null,
+        LineNames = [.. Lines.Select(line => line.Name)],
         Version = Version,
         CreatedAt = CreatedAt,
         UpdatedAt = UpdatedAt,
     };
+
+    private static string? DetailsOf(ProbeDetails? details) =>
+        details is null ? null : JsonSerializer.Serialize(details, ContractJson.Options);
 
     private static List<ProbeLineValue> LinesOf(IEnumerable<ProbeLine> lines) =>
         [.. lines.Select(line => new ProbeLineValue { Name = line.Name })];

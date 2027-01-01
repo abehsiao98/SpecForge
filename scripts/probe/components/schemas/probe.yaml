@@ -13,6 +13,93 @@ ProbeLine:
       minLength: 1
       maxLength: 255
       pattern: '^[^\r\n]*\S[^\r\n]*$'
+ProbeSort:
+  type: string
+  description: 探測項目的排序，不寫就是新的在前。
+  enum: [newest, oldest]
+  default: newest
+ProbePlace:
+  type: object
+  description: 探測項目的地點。
+  additionalProperties: false
+  required: [name]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 64
+      pattern: '^[^\r\n]*\S[^\r\n]*$'
+# 前面沒用到、但契約 lint 准的每一種寫法。
+ProbeDetails:
+  type: object
+  description: 探測項目的細節。
+  additionalProperties: false
+  required: [isUrgent, seenAt, size, kind, weight, place, statuses, ownerIds, days, times, secret]
+  properties:
+    isUrgent:
+      type: boolean
+    seenAt:
+      type: string
+      format: date-time
+    size:
+      type: string
+      enum: [small, large]
+    kind:
+      nullable: true
+      allOf:
+        - $ref: '#/ProbeStatus'
+    weight:
+      type: number
+      format: double
+      minimum: 0
+      exclusiveMinimum: true
+      maximum: 100
+      exclusiveMaximum: true
+      x-messages:
+        minimum: 重量要大於 0
+    place:
+      nullable: true
+      allOf:
+        - $ref: '#/ProbePlace'
+    statuses:
+      type: array
+      minItems: 1
+      maxItems: 2
+      items:
+        $ref: '#/ProbeStatus'
+    ownerIds:
+      type: array
+      maxItems: 100
+      items:
+        type: string
+        format: uuid
+    days:
+      type: array
+      maxItems: 100
+      items:
+        type: string
+        format: date
+    times:
+      type: array
+      maxItems: 100
+      items:
+        type: string
+        format: date-time
+    secret:
+      type: string
+      format: password
+      minLength: 8
+      maxLength: 64
+      pattern: '^[^\r\n]*\S[^\r\n]*$'
+ProbeReminder:
+  type: object
+  description: 提醒。
+  additionalProperties: false
+  required: [at]
+  properties:
+    at:
+      type: string
+      format: date-time
 ProbeItemInput:
   type: object
   description: 新增探測項目。
@@ -64,6 +151,8 @@ ProbeItemInput:
       nullable: true
       allOf:
         - $ref: '#/ProbeStatus'
+    details:
+      $ref: '#/ProbeDetails'
     lines:
       type: array
       maxItems: 100
@@ -120,6 +209,8 @@ ProbeItemChange:
       nullable: true
       allOf:
         - $ref: '#/ProbeStatus'
+    details:
+      $ref: '#/ProbeDetails'
     lines:
       type: array
       maxItems: 100
@@ -134,7 +225,7 @@ ProbeItem:
   type: object
   description: 探測項目。
   additionalProperties: false
-  required: [id, name, status, quantity, points, ratio, dueDate, remindAt, nextStatus, lines, version, createdAt, updatedAt]
+  required: [id, name, status, quantity, points, ratio, dueDate, remindAt, nextStatus, lines, reminder, lineNames, version, createdAt, updatedAt]
   properties:
     id:
       type: string
@@ -175,11 +266,25 @@ ProbeItem:
       nullable: true
       allOf:
         - $ref: '#/ProbeStatus'
+    details:
+      $ref: '#/ProbeDetails'
     lines:
       type: array
       maxItems: 100
       items:
         $ref: '#/ProbeLine'
+    reminder:
+      nullable: true
+      allOf:
+        - $ref: '#/ProbeReminder'
+    lineNames:
+      type: array
+      maxItems: 100
+      items:
+        type: string
+        minLength: 1
+        maxLength: 255
+        pattern: '^[^\r\n]*\S[^\r\n]*$'
     version:
       type: integer
       format: int32
@@ -202,6 +307,17 @@ ProbeItemPage:
       maxItems: 100
       items:
         $ref: '#/ProbeItem'
+    total:
+      type: integer
+      format: int32
+      minimum: 0
+      maximum: 2147483647
+ProbeTotal:
+  type: object
+  description: 探測項目的總數。
+  additionalProperties: false
+  required: [total]
+  properties:
     total:
       type: integer
       format: int32
