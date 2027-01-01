@@ -12,24 +12,30 @@
     "test:bdd": "bddgen && playwright test"
   },
   "dependencies": {
+    "@tanstack/react-query": "catalog:",
     "@{{PROJECT_NAME}}/contracts": "workspace:*",
     "@{{PROJECT_NAME}}/shared": "workspace:*",
-    "@tanstack/react-query": "catalog:",
+    "class-variance-authority": "catalog:",
+    "cn": "catalog:",
+    "lucide-react": "catalog:",
     "next": "catalog:",
+    "radix-ui": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "recharts": "catalog:",
     "zod": "catalog:",
     "zustand": "catalog:"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
-    "@{{PROJECT_NAME}}/eslint-config": "workspace:*",
-    "@{{PROJECT_NAME}}/tsconfig": "workspace:*",
     "@playwright/test": "catalog:",
+    "@tailwindcss/postcss": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@{{PROJECT_NAME}}/eslint-config": "workspace:*",
+    "@{{PROJECT_NAME}}/tsconfig": "workspace:*",
     "eslint": "catalog:",
     "eslint-import-resolver-typescript": "catalog:",
     "eslint-plugin-boundaries": "catalog:",
@@ -37,6 +43,9 @@
     "knip": "catalog:",
     "pg": "catalog:",
     "playwright-bdd": "catalog:",
+    "shadcn": "catalog:",
+    "tailwindcss": "catalog:",
+    "tw-animate-css": "catalog:",
     "typescript": "catalog:"
   }
 }

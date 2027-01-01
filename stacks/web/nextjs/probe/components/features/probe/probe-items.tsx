@@ -11,6 +11,10 @@ import {
   type ProblemDetails,
   updateProbeItemMutation,
 } from '../../../lib/api'
+import { Button } from '../../ui/button'
+import { Field, FieldLabel } from '../../ui/field'
+import { Input } from '../../ui/input'
+import { ProbeChart } from './probe-chart'
 
 const SHOWN: Readonly<Record<ProbeStatus, string>> = { active: '啟用中', archived: '已封存' }
 
@@ -40,9 +44,9 @@ const ProbeRow = ({
 }) => (
   <li>
     <span>{item.name}</span> <span>數量 {item.quantity}</span> <span>{SHOWN[item.status]}</span>{' '}
-    <button type="button" aria-label={`封存「${item.name}」`} onClick={onArchive}>
+    <Button variant="outline" aria-label={`封存「${item.name}」`} onClick={onArchive}>
       封存
-    </button>
+    </Button>
   </li>
 )
 
@@ -84,18 +88,20 @@ export const ProbeItems = () => {
     <main>
       <h1>探測項目</h1>
       <form onSubmit={submit} noValidate>
-        <label>
-          名稱 <input value={name} onChange={(event) => setName(event.target.value)} />
-        </label>
-        <label>
-          數量{' '}
-          <input
+        <Field>
+          <FieldLabel htmlFor="name">名稱</FieldLabel>
+          <Input id="name" value={name} onChange={(event) => setName(event.target.value)} />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="quantity">數量</FieldLabel>
+          <Input
+            id="quantity"
             type="number"
             value={quantity}
             onChange={(event) => setQuantity(event.target.value)}
           />
-        </label>
-        <button type="submit">新增</button>
+        </Field>
+        <Button type="submit">新增</Button>
       </form>
       <label>
         顯示{' '}
@@ -111,6 +117,7 @@ export const ProbeItems = () => {
           <ProbeRow key={item.id} item={item} onArchive={() => archive(item)} />
         ))}
       </ul>
+      <ProbeChart items={list.data?.items ?? []} />
     </main>
   )
 }

@@ -7,18 +7,6 @@
 
 ## 把模板做好時修
 
-### F21 裝模板已經寫死版本的套件，還要使用者按同意
-
-- 問題：第一次做畫面時裝 Tailwind、shadcn 等套件，停下來 2 次、等了 7 分鐘。使用者離開的話，整輪停在那裡。
-- 位置：`stacks/shared/project/module.ts` 和 `stacks/web/nextjs/stack.ts` 的 `packageCommands`。
-- 修法：每個網頁都會用到的套件直接裝在模板裡。
-
-### F46 shadcn 的 chart 裝不起來
-
-- 問題：它依賴 `recharts`，再依賴 `reselect@5.1.1`。pnpm 判斷這一版的發佈來源比以前不可信，可能被盜用，所以整個安裝停下。2026-12-31 實測。產品要畫圖表時會卡住。
-- 位置：`stacks/web/nextjs/stack.ts` 的套件清單。
-- 修法：先查 `reselect` 那一版是不是真的有問題。沒問題就把能裝的版本寫死；有問題就換別的圖表套件。不關掉 pnpm 的這道檢查。
-
 ### F55 網頁直接呼叫 API 時，失敗了沒有人知道
 
 - 問題：契約產生的函式失敗時不丟例外，只放在回傳的 `error`。沒看它的話，畫面當作成功。經過 TanStack Query 的不會這樣。
@@ -58,21 +46,6 @@
 - 問題：新的產品專案跑 `just audit` 會列出 7 個（1 個 critical、5 個 high、1 個 moderate），選 Hono 的再多 1 個 moderate。`/build-product` 每次的完成報告都會列。只有開發時用，成品用不到。
 - 位置：`packages/contracts` 的 `@hey-api/openapi-ts` 帶進 `cross-spawn`、`js-yaml`、`semver`，Hono core 的 `drizzle-kit` 帶進 `esbuild`。
 - 修法：兩個都已經是最新版，更新修不掉（2026-12-28 查）。查能不能指定它們帶進來的套件用修好的版本。
-
-### F26 更新技術驗證到一半中斷，再開時可能不會接著驗證
-
-- 問題：每一項改完就標「改好了」，有沒有驗證過沒有另外記。中斷後再開，可能被當成都做完了，沒驗過的版本就留在電腦裡。讀規則看出來的，還沒重現。
-- 位置：`.claude/skills/upgrade-stacks/SKILL.md`「判斷要做什麼」第 3 步，和 `.claude/skills/upgrade-stacks/rules/change.md`「做到哪裡」。
-- 修法：決定的紀錄還在就當作還沒做完，推上去才刪。
-
-### F27 查新版的程式是自己寫的，現成的指令就做得到
-
-- 問題：210 行要自己維護。npm 標 `deprecated: false` 的版本還會被當成停用而漏掉，今天寫死的套件剛好沒碰到。
-- 位置：`.claude/skills/upgrade-stacks/scripts/upgrade-inventory.ts`。
-- 修法：把 `stacks/` 寫死的套件全寫進一個臨時專案，再跑現成的指令。不要在建好的產品專案裡跑：那樣只看得到根目錄的套件，15 個新版只找到 1 個。2026-12-28 用臨時專案實測：
-  - npm：`pnpm install --lockfile-only`，再 `pnpm outdated`，15 個全找到，14 秒。
-  - .NET：`dotnet restore`，再 `dotnet list package --outdated`，7 個找到 6 個，56 秒，只少 `dotnet-ef`。
-  - `dotnet-ef` 和 Docker 映像另外查。亂數測試的映像寫在 `scripts/probe/fuzz.ts`，不在 `stacks/`，現在的程式不會列出來。
 
 ## 決定不修
 

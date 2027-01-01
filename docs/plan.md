@@ -111,13 +111,12 @@
 
 每一件都照這樣做：改 `stacks/` → 靜態檢查和實機驗證通過 → 派 subagent 審查 → commit、push。照這個順序：
 
-1. F21、F46：web 裝套件時太常停，和圖表套件裝不起來。每個網頁都會用到的套件直接裝進模板；圖表用 `recharts` 3.11.3，它帶的 `reselect` 是 5.2.0，2026-12-31 擋下的是舊版帶的 5.1.1。
-2. F80，和更新技術（見「更新技術（H）」）：排在登入、表單前面，後面的才不用在新版上重做。
-3. 登入預留：照 `decisions.md`「架構與技術」的登入，只做 core 的部分。.NET 加 `Microsoft.AspNetCore.Authentication.JwtBearer`。endpoint 預設要登入，所以實機驗證、通用測試碼和亂數測試送的請求也要帶測試用的 token。`stacks/` 裡寫著 no auth 的 4 個檔案，一起改成只預留驗 token、還沒有登入，`/discuss-requirements` 才會繼續把登入當成缺的技術。`techstack.template.md` 的 BFF 那一行也只留 web。
-4. 後端的效能：同一個列表，通用測試比較有 1 筆和多筆資料時查了幾次資料庫，變多就紅，抓在迴圈裡查資料庫的寫法。.NET 只靠這個抓：2026-12-31 實測，分析器和架構測試都不擋。先確認兩個 core 都能從外面數到次數，做不到就告訴使用者。
-5. web 的固定做法（見「web 的固定做法」），連同 F55：加 `@tanstack/react-form`。要用到登入的 401／403，所以排在登入預留後面。
-6. 前端的效能：開 React Compiler（加 `babel-plugin-react-compiler`），不手寫 `useMemo`、`useCallback`，由 lint 擋；圖片和字型用 Next 內建的。建置變慢太多就不開 React Compiler。
-7. 攻擊和效能測試：前面都做好後，在本機用模板建兩個暫存的產品專案（.NET 和 Hono 各一個），各做一個有登入、列表和表單的小功能，由 AI 實際去打，只打本機的。
+1. F80，和更新技術（見「更新技術（H）」）：排在登入、表單前面，後面的才不用在新版上重做。
+2. 登入預留：照 `decisions.md`「架構與技術」的登入，只做 core 的部分。.NET 加 `Microsoft.AspNetCore.Authentication.JwtBearer`。endpoint 預設要登入，所以實機驗證、通用測試碼和亂數測試送的請求也要帶測試用的 token。`stacks/` 裡寫著 no auth 的 4 個檔案，一起改成只預留驗 token、還沒有登入，`/discuss-requirements` 才會繼續把登入當成缺的技術。`techstack.template.md` 的 BFF 那一行也只留 web。
+3. 後端的效能：同一個列表，通用測試比較有 1 筆和多筆資料時查了幾次資料庫，變多就紅，抓在迴圈裡查資料庫的寫法。.NET 只靠這個抓：2026-12-31 實測，分析器和架構測試都不擋。先確認兩個 core 都能從外面數到次數，做不到就告訴使用者。
+4. web 的固定做法（見「web 的固定做法」），連同 F55：加 `@tanstack/react-form`。要用到登入的 401／403，所以排在登入預留後面。
+5. 前端的效能：開 React Compiler（加 `babel-plugin-react-compiler`），不手寫 `useMemo`、`useCallback`，由 lint 擋；圖片和字型用 Next 內建的。建置變慢太多就不開 React Compiler。
+6. 攻擊和效能測試：前面都做好後，在本機用模板建兩個暫存的產品專案（.NET 和 Hono 各一個），各做一個有登入、列表和表單的小功能，由 AI 實際去打，只打本機的。
    - 攻擊：繞過登入、偽造或改過的 token、看別人的資料、SQL injection、XSS、CORS、超大或很慢的請求、繞過限流、錯誤訊息洩漏內部資訊。
    - 效能：先放大量資料，再量列表、新增和更新在很多人同時用時的回應時間和錯誤率，看連線池用完時會怎樣；網頁量載入時間和 JavaScript 大小。
    - 做完的標準：每一種都寫明試了什麼、結果如何；找到的漏洞記進 `feedback.md` 並修好模板，再打一次確認擋住。能固定重跑的加進資安基線或實機驗證，效能的數字只留紀錄，不當成會變紅的檢查：每台電腦快慢不同。
@@ -146,10 +145,9 @@
 
 「把模板做好」裡的一件，使用者選的：全部升到最新穩定版，不逐項問（`decisions.md`）。第一次用 `.claude/skills/upgrade-stacks/`：
 
-1. 先修它自己的 F26、F27。
-2. 處理 F6。
-3. 先升小更新，再升大版本：.NET 11 整個 .NET stack 一起換（連同不再更新的 `xunit` 換成 `xunit.v3`）、PostgreSQL 19、`playwright-bdd` 10、`@cucumber/*`。每一批都跑實機驗證。
-4. TypeScript 7 先不升：2027-01-01 查，`typescript-eslint` 8.79.0 只支援到 6.0。支援了就一次升，不同時裝兩版。
+1. 處理 F6。
+2. 先升小更新，再升大版本：.NET 11 整個 .NET stack 一起換（連同不再更新的 `xunit` 換成 `xunit.v3`）、PostgreSQL 19、`playwright-bdd` 10、`@cucumber/*`。每一批都跑實機驗證。
+3. TypeScript 7 先不升：2027-01-01 查，`typescript-eslint` 8.79.0 只支援到 6.0。支援了就一次升，不同時裝兩版。
 
 ## mobile
 

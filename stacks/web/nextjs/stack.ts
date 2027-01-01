@@ -15,7 +15,6 @@ react-dom: 19.3.1
 zustand: 5.1.0
 eslint-plugin-react-hooks: 7.1.1
 playwright-bdd: 9.2.1
-# 以下是 /build-product 依功能才裝的套件（含 shadcn 加元件時裝的基礎依賴），版本和其餘一樣寫死在這裡。
 tailwindcss: 4.3.5
 "@tailwindcss/postcss": 4.3.5
 shadcn: 4.24.1
@@ -23,7 +22,8 @@ radix-ui: 1.9.0
 class-variance-authority: 0.7.1
 cn: 0.5.2
 lucide-react: 1.93.0
-tw-animate-css: 1.5.0`,
+tw-animate-css: 1.5.0
+recharts: 3.11.3`,
     ALLOW_BUILDS: 'sharp: true',
   },
   // The security headers, the settings, the one way to call the backend, the baseline steps and the page they call
@@ -61,9 +61,10 @@ tw-animate-css: 1.5.0`,
 | 類別 | 採用技術 | 用途 |
 | --- | --- | --- |
 | Web 框架 | \`Next.js\`（App Router） | webapp；頁面可在伺服器端產生，之後要做 SEO 不必換框架 |
-| UI | \`Tailwind CSS\` + \`shadcn/ui\` | 樣式與元件；由 \`/build-product\` 按功能安裝 |
+| UI | \`Tailwind CSS\` + \`shadcn/ui\` | 樣式與元件，常用的元件已經在專案裡 |
+| 圖表 | \`Recharts\` | 畫圖表，經 \`shadcn/ui\` 的圖表元件用 |
 | Client 狀態 | \`Zustand\` | client 端 UI 狀態 |
-| 伺服器資料 | \`TanStack Query\` | Client Component 的資料抓取與快取；由 \`/build-product\` 按功能安裝 |
+| 伺服器資料 | \`TanStack Query\` | Client Component 的資料抓取與快取 |
 | API client | \`@hey-api/openapi-ts\`（client plugin：\`@hey-api/client-fetch\`，內建） | 消費 \`packages/contracts\` 由 \`specs/truth/contracts/openapi.yaml\` 生成的型別安全 client（web／mobile 共用） |
 | 呼叫後端 | \`lib/api.ts\`（契約生成的 client） | 禁止原生 \`fetch()\`；後端位址只在這裡由 \`NEXT_PUBLIC_API_BASE_URL\` 設定 |`,
     data: [],

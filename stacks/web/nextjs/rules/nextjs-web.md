@@ -31,11 +31,12 @@
 apps/web/
 ├── app/
 │   ├── layout.tsx
+│   ├── globals.css                 # Tailwind 與 shadcn 的顏色、圓角，淺色深色各一組
 │   ├── providers.tsx               # TanStack Query 的 QueryClient
 │   ├── page.tsx
 │   └── backend-status/page.tsx     # 從瀏覽器呼叫 core：web smoke 用它驗整條路
 ├── components/
-│   ├── ui/                         # shadcn 產生：lint 只放過它宣告函式和型別的寫法，其他紅的改到過
+│   ├── ui/                         # shadcn 的元件，常用的都在：lint 只放過它宣告函式和型別的寫法，其他紅的改到過
 │   └── features/                   # 功能性組件
 ├── hooks/                          # 自己的 hook；shadcn 產生的 use-mobile.ts 同 components/ui/
 ├── lib/
@@ -51,6 +52,8 @@ apps/web/
 ├── .env.development                # just dev 時的後端位址
 ├── playwright.config.ts            # defineBddConfig；測試自己起 core 與 web
 ├── next.config.ts
+├── components.json                 # shadcn 的設定
+├── postcss.config.mjs              # 讓 Next 用 Tailwind
 ├── instrumentation.ts              # 伺服器啟動時載入 lib/config.ts：設定錯了 next dev 一啟動就停下
 ├── eslint.config.mjs               # 只有一行：export { default } from './eslint.rules.ts'
 ├── eslint.rules.ts                 # ESLint 規則本體（G-1：禁 fetch 等自己發請求的方式、只經 lib/api.ts 呼叫後端；boundaries 分層）
@@ -90,7 +93,9 @@ apps/web/
 - **契約 client 由 `packages/contracts` 生成並編譯**（web 不自生）：`@{{PROJECT_NAME}}/contracts` 的 `generate` = `openapi-ts`（`openapi-ts.config.ts`：input `../../specs/truth/contracts/openapi.yaml`、output `generated/`、`clean: true`、`module.extension: '.js'`〔相對 specifier 帶 `.js`，`dist` 才能被 Node 直接 import〕；plugins `@hey-api/typescript`、`@hey-api/sdk`、`@hey-api/client-fetch`〔`includeInEntry: true`：client 也匯出，`lib/api.ts` 才設定得到它〕、`zod`〔`requests: true`〕）**接著** `tsc -p tsconfig.build.json` 把 `generated/` 編譯成 `dist/`（`.js` + `.d.ts`）。三個入口：`@{{PROJECT_NAME}}/contracts`（型別＋sdk＋client）、`@{{PROJECT_NAME}}/contracts/react-query`（TanStack Query 的 options 與 key）與 `@{{PROJECT_NAME}}/contracts/zod`（Zod schema，例如 request body 的 `z<OperationId>Body`）；`zod` 是 contracts 的 dependency。`generated/` 與 `dist/` 皆 gitignore、禁止手改；web `package.json` 以 workspace 依賴 `@{{PROJECT_NAME}}/contracts`、消費其 `dist`，契約一改就跑 `just generate` 重產；`pnpm install`（根目錄的 `postinstall`）與 `just check` 也會跑，新 clone 不必另外產生。
 - **playwright-bdd 設定**（`playwright.config.ts`）：`defineBddConfig` 的 `steps` 必須包含 `e2e/fixtures.ts`——bddgen 從它取得 `createBdd` 的自訂 `test`，漏列會報「Can't guess test instance」；`e2e/hooks.ts` 也要列，hook 才會註冊；`features` 指向基線 `../../specs/baseline/web/**`，在 `apps/web` 之外，所以 `featuresRoot` 設為 `../../specs`（產生的測試才留在 `.features-gen` 底下）。流程：先 `bddgen` 由 feature 產生 Playwright 測試，再 `playwright test`。
 - **為何 `packages/contracts` 要編譯**（而非像 `packages/shared` 直接匯出 `.ts`）：web 以 sibling workspace 依賴 import 它，TS 會把被 import 的 `.ts` 併進 web 的嚴格 program 且**無法** `exclude`（放在 web 裡的生成碼才排除得掉）。hey-api 捆進的 client-fetch runtime（`generated/core/*.gen.ts`）不符 web 的 `exactOptionalPropertyTypes` → 直接 import 源碼會讓 `web typecheck` 紅。故 contracts 用 `tsc -p tsconfig.build.json`（`noCheck`：生成的程式不檢查，型別仍照嚴格設定寫出，`useQuery` 才收得下產生的 options）編成 `dist/` 的 `.d.ts`+`.js`；web 對 client 的**用法**仍照型別檢查。`tsconfig.json`（extends 嚴格 base）只用來**引導 openapi-ts 輸出風格**（`import type`、乾淨 optional），不做獨立 typecheck。web `tsconfig.json` 的 `exclude` 仍含 playwright-bdd 產測試的 `.features-gen`。
-- **之後才裝的 UI 套件**：Tailwind、shadcn 與它加元件時裝的基礎依賴，版本都已在 catalog，用 `pnpm --filter web add <名稱>` 加。shadcn 要先有 Tailwind（照 Tailwind 的 Next.js 指南：`tailwindcss`、`@tailwindcss/postcss`、`postcss.config.mjs`、`app/globals.css` 的 `@import 'tailwindcss'`，`app/layout.tsx` 引入它）；再把 `shadcn` 加為 devDependency，第一次跑 `pnpm --filter web exec shadcn init --defaults --base radix --no-monorepo`（不會停下來問；`@/*` 別名與 Biome 讀 Tailwind 的 CSS 骨架已設好），之後用 `pnpm --filter web exec shadcn add <元件>`，不用 `npx shadcn@latest`。加完跑 `pnpm --filter web exec biome check --write .`，把產生的檔案排成專案的格式。它會順便用 pnpm 裝元件的依賴，沒列的也會直接加進 catalog：裝完看 `pnpm-workspace.yaml`，多了沒列過的套件就先問使用者要不要留。
+- **UI 元件**：Tailwind 和 shadcn 都設好了，`components/ui/` 已經有常用的元件，先用這些。沒有的才用 `yes n | pnpm --filter web exec shadcn add <元件>` 加，不用 `npx shadcn@latest`：它用到已經有的元件時會問要不要蓋掉，沒人回答就什麼都不加，卻還是回成功，所以一律答不要，加完確認檔案真的在；加完跑 `pnpm --filter web exec biome check --write .` 排版，把給人看的英文改成中文，再改到 lint 通過。它會順便用 pnpm 裝元件的依賴，沒列的也會直接加進 catalog：裝完看 `pnpm-workspace.yaml`，多了沒列過的套件就先問使用者要不要留。
+- **已經有的元件不重新產生**：`components/ui/` 裡的都改過，不用 `shadcn add --overwrite`。圖表的顏色和名稱寫在 `<ChartContainer config>`，顏色用 `var(--chart-1)` 到 `var(--chart-5)`，資料列用 `var(--color-<key>)`；圓餅圖的 key 是每一塊的名稱。圖表本身要有 `aria-label`，例如 `<BarChart aria-label="每月數量">`；`<FieldError errors>` 只顯示第一個錯誤；`<Button>` 預設不送出表單，送出的那一個寫 `type="submit"`。
+- **字型用系統內建的**：`next/font/google` 在建置時要連到 Google，它的西文字型也沒有中文。
 - **設定只在 `lib/config.ts` 讀**：它用 Zod 驗證，值不合法時 `next dev` 一啟動就停下（`instrumentation.ts` 在伺服器啟動時載入它），`next build` 在產生頁面時停下，都說明原因；其他檔案讀 `process.env` 由 lint 擋（根目錄的工具設定檔除外）。不從 `next.config.ts` 載入：`just check` 的 `next typegen` 也載入它，卻不讀 `.env.development`。要加設定就加在 `lib/config.ts`（受保護）。`NEXT_PUBLIC_` 的值在 `next build` 時就寫進程式：部署時在 build 的環境設好，`next start` 時才改沒有用。它要寫全名、用 bracket notation（`process.env['NEXT_PUBLIC_API_BASE_URL']`）：Next 只替換寫出全名的地方，`noPropertyAccessFromIndexSignature` 擋 dot access。
 - **基線測試打真的 core**：`playwright.config.ts` 起兩個伺服器：`just core-for-tests`（core 在 port 5100，資料庫是每次重建的 `db-test`）與 port 3100 的 `next dev`（`NEXT_PUBLIC_API_BASE_URL` 指向 5100；輸出目錄 `.next/e2e`，因為 Next 不讓同一個輸出目錄跑兩個 dev server，`just dev` 可能開著）。瀏覽器與 Next 伺服器的時區都是 UTC，刻意和業務時區不同：用錯時區的程式在這裡就紅。`e2e/hooks.ts` 在每個 scenario 前清空所有表（migration 歷史除外），所以只用一個 worker；跑完由 `e2e/teardown.ts` 移除 `db-test`，因為每個專案的測試資料庫都用 port 5433。`typecheck` 先跑 `next typegen`：`next-env.d.ts` 由 Next 產生、不進版控。
 #### 聚焦執行

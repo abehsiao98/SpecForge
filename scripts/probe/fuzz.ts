@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const IMAGE = 'schemathesis/schemathesis:4.36.5'
+export const IMAGE = 'schemathesis/schemathesis:4.36.5'
 const CONTRACT = 'contract.json'
 const SETTINGS = 'schemathesis.toml'
 // Left alone it takes 404 and 409 as a refusal too, and an update made at random nearly always gets one.

@@ -14,17 +14,15 @@ disable-model-invocation: true
 2. [IF] 有 `skill-temp/upgrade-stacks/decisions.md`：
    - [READ] `skill-temp/upgrade-stacks/decisions.md`：使用者決定過的每一項
 3. [CHOOSE] 這次要做什麼：
-   - 接著做（有還沒做完的決定，使用者也沒說要做別的）：[GOTO]「修改」
+   - 接著做（有那一份檔案，使用者也沒說要做別的）：[GOTO]「修改」
    - 只說了要加入、換掉或更新哪一個：[GOTO]「提案」
    - 看有沒有新版：[GOTO]「盤點」
 
 ## Phase 2 盤點
 
 1. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/upgrade-inventory.ts"`
-2. [IF] 有沒查到的：
-   - [FIND] 沒查到的每一個：查官方的發行頁
-3. [FIND] 電腦要裝的工具：腳本列出的每一個，官方還有沒有在維護那一版
-4. [CHOOSE] 有沒有要使用者決定的：
+2. [FIND] 映像和電腦要裝的工具：腳本列出的每一個，查官方的發行頁，有沒有新版、還有沒有在維護那一版
+3. [CHOOSE] 有沒有要使用者決定的：
    - 有新版、不再更新或不再維護的，使用者還說了要加入或換掉哪一個，或有還沒做完的決定：[GOTO]「提案」
    - 都沒有：[GOTO]「回報」
 

@@ -113,7 +113,7 @@ const webBans = [
   },
   {
     selector:
-      'JSXOpeningElement[name.name=/^(input|select|textarea|Input|Textarea)$/]:not(:has(> JSXAttribute[name.name=/^(id|aria-label|aria-labelledby)$/])):not(:has(> JSXAttribute[name.name="type"][value.value="hidden"])):not(:has(> JSXSpreadAttribute)):not(JSXElement[openingElement.name.name=/^(label|Label)$/] *)',
+      'JSXOpeningElement[name.name=/^(input|select|textarea|Input|Textarea|Checkbox|Switch|SelectTrigger|RadioGroupItem)$/]:not(:has(> JSXAttribute[name.name=/^(id|aria-label|aria-labelledby)$/])):not(:has(> JSXAttribute[name.name="type"][value.value="hidden"])):not(:has(> JSXSpreadAttribute)):not(JSXElement[openingElement.name.name=/^(label|Label)$/] *)',
     message:
       'Nobody can tell what it is for: give it an id that a <label htmlFor> names, or aria-label.',
   },

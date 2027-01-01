@@ -15,7 +15,7 @@ import {
   unpinned,
 } from '../skills/new-project/scripts/new-project.ts'
 import { loadShared, loadStacks, type Stack } from '../stacks/registry.ts'
-import { docker, hubTags } from '../stacks/shared/database/docker.ts'
+import { docker } from '../stacks/shared/database/docker.ts'
 import { npm } from '../stacks/shared/project/npm.ts'
 import { nuget } from '../stacks/core/dotnet/nuget.ts'
 
@@ -169,26 +169,6 @@ test('Docker: ranges flags any tag that is not a major.minor; a pinned major.min
     ['postgres', '16'],
     ['redis', '7'],
   ])
-})
-
-test("hubTags pages through Docker Hub and keeps only that major's major.minor tags", async () => {
-  const calls: string[] = []
-  const original = globalThis.fetch
-  globalThis.fetch = (async (url: string | URL): Promise<Response> => {
-    calls.push(String(url))
-    const page =
-      calls.length === 1
-        ? { next: 'https://hub.docker.com/PAGE2', results: [{ name: '17.12' }, { name: '17.12-alpine' }, { name: '17' }] }
-        : { next: null, results: [{ name: '17.9' }, { name: '18.0' }] }
-    return { ok: true, json: async () => page } as Response
-  }) as typeof fetch
-  try {
-    assert.deepEqual(await hubTags('postgres', 17), ['17.12', '17.9'])
-    assert.match(calls[0] ?? '', /namespaces\/library\/repositories\/postgres\/tags.*name=17\./)
-    assert.equal(calls[1], 'https://hub.docker.com/PAGE2')
-  } finally {
-    globalThis.fetch = original
-  }
 })
 
 test('a placeholder alone on its line indents each line of its value; an empty value removes the line', () => {
