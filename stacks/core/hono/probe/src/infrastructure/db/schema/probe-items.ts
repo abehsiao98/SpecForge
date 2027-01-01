@@ -25,6 +25,7 @@ export const probeItems = pgTable(
     ratio: doublePrecision().notNull(),
     dueDate: date().notNull(),
     remindAt: timestamp({ withTimezone: true }),
+    nextStatus: text({ enum: ['active', 'archived'] }),
     lines: jsonb().$type<ProbeLine[]>().notNull(),
     // Not in the contract: a response that sent the row as it is would leak it.
     internalNote: text().notNull(),

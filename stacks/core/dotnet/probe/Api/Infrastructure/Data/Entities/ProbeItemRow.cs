@@ -22,6 +22,8 @@ internal sealed class ProbeItemRow
 
     public DateTimeOffset? RemindAt { get; private set; }
 
+    public ProbeStatus? NextStatus { get; private set; }
+
     public List<ProbeLineValue> Lines { get; private set; } = [];
 
     // Not in the contract: a response that sent the row as it is would leak it.
@@ -46,6 +48,7 @@ internal sealed class ProbeItemRow
             Ratio = input.Ratio,
             DueDate = input.DueDate,
             RemindAt = input.RemindAt,
+            NextStatus = input.NextStatus,
             Lines = LinesOf(input.Lines),
             InternalNote = "probe",
         };
@@ -61,6 +64,7 @@ internal sealed class ProbeItemRow
         Ratio = change.Ratio;
         DueDate = change.DueDate;
         RemindAt = change.RemindAt;
+        NextStatus = change.NextStatus;
         Lines = LinesOf(change.Lines);
     }
 
@@ -75,6 +79,7 @@ internal sealed class ProbeItemRow
         Ratio = Ratio,
         DueDate = DueDate,
         RemindAt = RemindAt,
+        NextStatus = NextStatus,
         Lines = [.. Lines.Select(line => new ProbeLine { Name = line.Name })],
         Version = Version,
         CreatedAt = CreatedAt,

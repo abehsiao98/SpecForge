@@ -6,6 +6,8 @@ rules:
   # The contract is a codegen source: each client sets the API base URL itself.
   no-empty-servers: off
   info-license: off
+  # rule/nullable-reference takes its place: this one asks for a type beside allOf too.
+  nullable-type-sibling: off
   # techstack.md's design conventions, which both cores rely on to check their input.
   contract/paging: error
   contract/request-bodies: error
@@ -103,6 +105,7 @@ rules:
           type: Schema
           property: type
         assertions:
+          defined: true
           const: integer
     assertions:
       defined: true
@@ -204,6 +207,36 @@ rules:
     assertions:
       disallowed: [style, explode]
     message: "A parameter keeps the default style: each core reads a repeated name (tags=a&tags=b), not tags=a,b."
+  rule/parameter-schema:
+    subject:
+      type: Parameter
+    assertions:
+      disallowed: [content]
+    message: "A parameter is written with schema, not content: a core reads its value as text, not as JSON."
+  rule/nullable-type:
+    subject:
+      type: Schema
+    where:
+      - subject:
+          type: Schema
+          property: nullable
+        assertions:
+          defined: true
+    assertions:
+      requireAny: [type, allOf]
+    message: "nullable needs a type beside it, or allOf with the one $ref that may be null."
+  # With a type, .NET's generator makes an enum plain text, and any text would pass.
+  rule/nullable-reference:
+    subject:
+      type: Schema
+    where:
+      - subject:
+          type: Schema
+        assertions:
+          required: [nullable, allOf]
+    assertions:
+      disallowed: [type]
+    message: "A $ref that may be null is nullable: true and allOf with that one $ref, without a type."
   rule/named-bodies:
     subject:
       type: MediaType

@@ -25,6 +25,7 @@ steps:
         ratio: 1
         dueDate: '2026-03-31'
         remindAt: null
+        nextStatus: null
         lines: [{ name: 第一行 }]
     web: { do: [{ fill: { 名稱: '{name}', 數量: '{quantity}' } }, { click: 新增 }] }
     changes: [+probe_items]
@@ -44,6 +45,7 @@ steps:
         ratio: 'probe_items[name={name}].ratio'
         dueDate: 'probe_items[name={name}].due_date'
         remindAt: 'probe_items[name={name}].remind_at'
+        nextStatus: 'probe_items[name={name}].next_status'
         lines: 'probe_items[name={name}].lines'
         version: 'probe_items[name={name}].version'
     web: { do: [{ within: '{name}', click: '封存「{name}」' }] }

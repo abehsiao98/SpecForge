@@ -81,6 +81,11 @@ export const readContract = (file: string): Contract => {
     if (found === undefined) return []
     return [...Object.entries(found.properties ?? {}), ...(found.allOf ?? []).flatMap(propertiesOf)]
   }
+  // One that may be null is written as allOf with its $ref.
+  const choicesOf = (node: Schema | undefined): readonly unknown[] => {
+    const found = resolve(node)
+    return found?.enum ?? (found?.allOf ?? []).flatMap(choicesOf)
+  }
   const parameterOf = (node: z.infer<typeof parameter>): z.infer<typeof parameter> =>
     node.$ref === undefined ? node : (components.parameters?.[nameOf(node.$ref)] ?? node)
   const operations = Object.entries(paths).flatMap(([path, item]) =>
@@ -117,7 +122,7 @@ export const readContract = (file: string): Contract => {
   const choices = Object.values(components.schemas)
     .flatMap(propertiesOf)
     .flatMap(([name, node]) => {
-      const [first] = resolve(node)?.enum ?? []
+      const [first] = choicesOf(node)
       return typeof first === 'string' ? [[name, first] as const] : []
     })
   return { operations: new Map(operations.map((o) => [o.id, o])), firstChoice: new Map(choices) }

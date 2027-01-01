@@ -7,18 +7,6 @@
 
 ## 把模板做好時修
 
-### F1 契約的參數用 `content` 寫，.NET 的 endpoint 每個請求都回 500
-
-- 問題：參數用 `content` 而不是 `schema` 寫時，契約 lint 會過，但 .NET 的那個 endpoint 全壞，錯誤訊息看不出原因。
-- 位置：`stacks/core/dotnet/skeleton/Api/Infrastructure/Http/Contract.cs` 的 `ParametersOf`。
-- 修法：還沒定，先列給使用者選。
-
-### F2 契約 lint 誤報「整數要寫 format」，可以是 null 的引用也沒有寫法
-
-- 問題：沒寫 `type` 的 schema（`{}`、只寫 `enum`、`nullable` 加 `allOf`）都被報成整數沒寫 format。可以是 null 的引用補上 `type` 之後，物件的能過，列舉的又被文字長度的規則擋。`design-api` 會卡在這裡。
-- 位置：`stacks/shared/contract/skeleton/redocly.yaml` 的 `rule/integer-format`，`where` 少了 `defined: true`。`stacks/shared/project/techstack.template.md` 也沒寫可以是 null 的引用怎麼寫。
-- 修法：還沒定，先列給使用者選。
-
 ### F9 .NET 的長度檢查把一個表情符號算成 2 個字
 
 - 問題：契約、資料庫和網頁都算 1 個字。上限 100 字時，60 個表情符號網頁放行、後端拒絕。自動檢查回的又是英文，給不了規格寫的字，所以 AI 會把那個 endpoint 的檢查關掉，以後新加的欄位就沒人檢查。
@@ -43,6 +31,18 @@
 - 位置：`stacks/shared/contract/skeleton/redocly.yaml`；.NET 用的是產生的程式上的 `RegularExpression`。
 - 修法：契約的 lint 規定 `pattern` 要用 `^` 開頭、`$` 結尾，兩個 core 就會一樣。
 
+### F75 標題要「去掉前後空白再算長度」時，契約寫不出來，字數會算錯
+
+- 問題：2027-01-01 試跑（Hono），規格是「去掉前後空白後最多 100 字」。契約的 `maxLength` 只能算整串，AI 就把長度塞進 `pattern`（`^\s*\S(.{0,98}\S)?\s*$`），而它把一個表情符號算成 2 個字：51 個就被拒絕，網頁也跟著這樣算。一般文字沒事，所以測試全綠。
+- 位置：`stacks/shared/project/techstack.template.md` 的「字串長度」只說不收前後空白，沒說規格要去掉空白時由誰去掉。
+- 修法：先定由哪一端去掉空白，長度只用 `maxLength` 寫，契約的 lint 擋下在 `pattern` 裡寫長度的。和 F9 一起修。
+
+### F76 輸入不合契約時，core 回的是通用文字，不是規格寫的
+
+- 問題：規格寫「看到錯誤提示 "標題最多 100 字"」，core 的 `detail` 和 `errors` 只有自動檢查的通用文字。試跑時 web 自己又寫了一次同樣的檢查和提示，和「畫面的文字一律用 core 給的」（`plan.md`「web 的固定做法」）矛盾。以後的手機 App 還要再寫一次。綁定只驗狀態碼和欄位，所以測試看不出來。
+- 位置：Hono 是 `stacks/core/hono/skeleton/src/infrastructure/http/validate.ts`，.NET 見 F9。
+- 修法：先定規格寫的提示由哪一端負責，再改兩個 core、綁定的檢查或 web。
+
 ### F21 裝模板已經寫死版本的套件，還要使用者按同意
 
 - 問題：第一次做畫面時裝 Tailwind、shadcn 等套件，停下來 2 次、等了 7 分鐘。使用者離開的話，整輪停在那裡。
@@ -60,6 +60,18 @@
 - 問題：契約產生的函式失敗時不丟例外，只放在回傳的 `error`。沒看它的話，畫面當作成功。經過 TanStack Query 的不會這樣。
 - 位置：`stacks/web/nextjs/skeleton/lib/api.ts`。
 - 修法：做「錯誤解析」時一起定。
+
+## 第二輪試跑前修
+
+### F77 `/build-product` 途中停下來問太多次
+
+- 問題：2027-01-01 用一個小功能（新增待辦，6 條規則）試跑，停了 6 次，目標是最多 2 次（`plan.md`「第二輪試跑」）。2 次是裝套件（F21），其他 4 次：
+  - 確認新的資料表：設計好的停法。
+  - 標題前後有空白時怎麼算 100 字：審綁定才發現。設計 API 時就看得出來，那時問就能和資料表的確認排在一起。
+  - 把上一題的答案再確認一次：使用者 2027-01-01 決定維持。
+  - 還沒存好就打下一筆會怎樣：網頁重構時才發現，而且為了它又從設計重跑一遍。
+- 位置：`skills/design-api/`、`skills/design-database/` 找漏掉的規則的步驟，和 `skills/build-product/rules/tasks.md`「要改的寫在哪一行」。
+- 修法：還沒定，先列給使用者選。
 
 ## 更新技術時修
 

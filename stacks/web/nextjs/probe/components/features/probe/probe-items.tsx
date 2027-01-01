@@ -21,8 +21,9 @@ const statusOf = (label: string): ProbeStatus | undefined => {
 
 // The whole item is sent, without what the core writes itself.
 const archived = (item: ProbeItem): ProbeItemChange => {
-  const { name, note, quantity, points, ratio, dueDate, remindAt, lines, version } = item
-  const kept = { name, quantity, points, ratio, dueDate, remindAt, lines, version }
+  const { name, note, quantity, points, ratio, dueDate, remindAt, nextStatus, lines, version } =
+    item
+  const kept = { name, quantity, points, ratio, dueDate, remindAt, nextStatus, lines, version }
   return { ...kept, ...(note === undefined ? {} : { note }), status: 'archived' }
 }
 
@@ -69,6 +70,7 @@ export const ProbeItems = () => {
         ratio: 1,
         dueDate: '2026-03-31',
         remindAt: null,
+        nextStatus: null,
         lines: [{ name: '第一行' }],
       },
     })

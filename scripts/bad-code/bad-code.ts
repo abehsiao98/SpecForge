@@ -2,6 +2,7 @@
 // silently drops (a plugin that no longer loads, a preset that changed) shows up here and nowhere else.
 // A folder is laid out as the slot of its stack (shared: packages/shared), and each line to be caught names
 // its rule after ✗. A line marked ✓ is right, and no TypeScript check may stop it.
+// contract/ is a contract of its own, linted from the project's root.
 // dotnet-architecture/ builds, and its comments name the tests that must fail, and no other may: when
 // the run itself breaks, every test fails and proves nothing.
 // Nor may a rule go without a sample: every message our ESLint bans and BannedSymbols.txt carry must have been
@@ -18,7 +19,7 @@ const CORE = 'services/core'
 const WEB = 'apps/web'
 const SHARED = 'packages/shared'
 const MARK = /✗ (\S+)/
-const RIGHT = /\/\/ ✓/
+const RIGHT = /(\/\/|#) ✓/
 
 type Sample = { readonly path: string; readonly text: string }
 
@@ -118,6 +119,17 @@ const biome = async (slot: string, paths: readonly string[]): Promise<readonly F
     const full = decodeURIComponent(file).replaceAll('\\', '/')
     return `${paths.find((path) => full.endsWith(path)) ?? full}:${line} ${rule}`
   })
+
+const contract = async (root: string): Promise<readonly string[]> => {
+  const samples = samplesOf('contract', {})
+  return within(root, samples, async () => {
+    const printed = await output(`pnpm exec redocly lint ${samples.map((s) => s.path).join(' ')} --format=github-actions`, root)
+    const found = [...printed.matchAll(/::error title=([^,]+),file=([^,]+),line=(\d+)/g)].map(
+      ([, rule, file = '', line]) => `${file.replaceAll('\\', '/')}:${line} ${rule}`,
+    )
+    return [...missed(expected(samples), found), ...wronglyStopped(samples, found)]
+  })
+}
 
 type KnipIssue = { readonly name: string; readonly line?: number }
 type KnipFile = Readonly<Record<'files' | 'exports' | 'types', readonly KnipIssue[]>> & { readonly file: string }
@@ -220,6 +232,7 @@ export const badCodeMissed = async (dir: string, core: string): Promise<readonly
   const ends = await Promise.allSettled([
     typescript('nextjs', join(root, WEB), project),
     typescript('shared', join(root, SHARED), project, false),
+    contract(root),
     core === 'dotnet' ? dotnet(slot) : typescript(core, slot, project),
   ])
   const results = ends.map((end) => {

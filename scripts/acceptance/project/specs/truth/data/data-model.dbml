@@ -8,6 +8,7 @@ Table probe_items {
   ratio double [not null]
   due_date date [not null]
   remind_at timestamptz [note: '空的代表不提醒']
+  next_status text [note: '空的代表沒有下一個狀態']
   lines jsonb [not null]
   internal_note text [not null]
   version int [not null]

@@ -50,8 +50,8 @@ const ITEMS = '/probe-items'
 const UNKNOWN_ID = '0190c9b0-8d41-7f4e-9a52-3c1d2e4f5a6b'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const UTC_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,7})?Z$/
-const ITEM_FIELDS = ['id', 'name', 'note', 'status', 'quantity', 'points', 'ratio', 'dueDate', 'remindAt', 'lines', 'version', 'createdAt', 'updatedAt']
-const NULLABLE = ['remindAt']
+const ITEM_FIELDS = ['id', 'name', 'note', 'status', 'quantity', 'points', 'ratio', 'dueDate', 'remindAt', 'nextStatus', 'lines', 'version', 'createdAt', 'updatedAt']
+const NULLABLE = ['remindAt', 'nextStatus']
 const OPTIONAL = ['note']
 const TIMES = ['remindAt', 'createdAt', 'updatedAt']
 
@@ -64,6 +64,7 @@ const VALID = {
   ratio: 12.5,
   dueDate: '2026-03-01',
   remindAt: '2026-03-01T09:30:00Z',
+  nextStatus: 'archived',
   lines: [{ name: 'First line' }],
 } as const
 
@@ -86,6 +87,7 @@ const BAD_BODIES: readonly (readonly [name: string, body: Fields, field: string]
   ['沒列出的列舉值', { ...VALID, status: 'paused' }, 'status'],
   ['大小寫不同的列舉值', { ...VALID, status: 'Active' }, 'status'],
   ['數字的列舉值', { ...VALID, status: 0 }, 'status'],
+  ['可空的列舉沒列出的值', { ...VALID, nextStatus: 'paused' }, 'nextStatus'],
   ['不存在的日期', { ...VALID, dueDate: '2026-02-30' }, 'dueDate'],
   ['沒帶時區的時間', { ...VALID, remindAt: '2026-03-01T09:30:00' }, 'remindAt'],
   ['帶偏移的時間', { ...VALID, remindAt: '2026-03-01T09:30:00+08:00' }, 'remindAt'],
@@ -219,7 +221,7 @@ export const runProbe = async (base: string, limit: Limit): Promise<readonly str
 
   const created = await send(base, 'POST', ITEMS, VALID)
   expect('新增', statusOf(created, 201) ?? itemProblems(created.body, { ...VALID, version: 1 }))
-  const bare = { ...without(VALID, 'note'), status: 'archived', remindAt: null }
+  const bare = { ...without(VALID, 'note'), status: 'archived', remindAt: null, nextStatus: null }
   const createdBare = await send(base, 'POST', ITEMS, bare)
   expect('新增時選填欄位不送、可空的欄位送 null', statusOf(createdBare, 201) ?? itemProblems(createdBare.body, { ...bare, version: 1 }))
   if (!isFields(created.body) || typeof created.body.id !== 'string') return [...failures, '新增沒有回 id，後面的項目沒辦法比對']
@@ -228,7 +230,7 @@ export const runProbe = async (base: string, limit: Limit): Promise<readonly str
   const read = await send(base, 'GET', item)
   expect('讀取', statusOf(read, 200) ?? itemProblems(read.body, created.body))
 
-  const change = { ...without(VALID, 'note'), name: 'Renamed', remindAt: null, version: 1 }
+  const change = { ...without(VALID, 'note'), name: 'Renamed', remindAt: null, nextStatus: null, version: 1 }
   const updated = await send(base, 'PUT', item, change)
   const kept = { id: created.body.id, createdAt: created.body.createdAt }
   expect('更新（沒送的選填欄位清掉）', statusOf(updated, 200) ?? itemProblems(updated.body, { ...change, ...kept, version: 2 }))

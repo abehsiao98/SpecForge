@@ -1,0 +1,48 @@
+openapi: 3.0.3
+info:
+  title: Written wrong on purpose
+  version: 0.1.0
+paths:
+  /bad-items:
+    get:
+      operationId: listBadItems
+      summary: Parameters
+      security: []
+      parameters:
+        - name: filter
+          in: query
+          content: # ✗ rule/parameter-schema
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadItem'
+      responses:
+        '204':
+          description: Nothing
+        '400':
+          description: Refused
+components:
+  schemas:
+    BadStatus:
+      type: string
+      enum: [active, archived]
+    BadItem:
+      type: object
+      additionalProperties: false
+      properties:
+        maybe: # ✓
+          nullable: true # ✓
+          allOf: # ✓
+            - $ref: '#/components/schemas/BadStatus'
+        typed:
+          type: string # ✗ rule/nullable-reference
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/BadStatus'
+        bare: # ✗ rule/nullable-type
+          nullable: true
+        noType: # ✓
+          enum: [a, b] # ✓
+        wholeNumber:
+          type: integer # ✗ rule/integer-format
+          minimum: 0
+          maximum: 10
