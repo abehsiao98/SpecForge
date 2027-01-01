@@ -12,8 +12,9 @@ import type { AppWorld } from './world.ts'
 // Not the business's time zone: code that takes the date in the server's time zone fails here too.
 process.env['TZ'] = 'UTC'
 
-const DATABASE_URL =
-  'postgres://postgres:dev-only-postgres-password@localhost:5433/{{PROJECT_DB_NAME}}'
+// Its own line, so how Biome wraps the URL below does not depend on the project name's length.
+const DATABASE_NAME = '{{PROJECT_DB_NAME}}'
+const DATABASE_URL = `postgres://postgres:dev-only-postgres-password@localhost:5433/${DATABASE_NAME}`
 
 let config: AppConfig | undefined
 let database: ReturnType<typeof createDatabase> | undefined

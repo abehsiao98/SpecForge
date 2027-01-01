@@ -144,6 +144,8 @@ const UNSAFE_IN_TITLE = /["'`\\{}<>\r\n]/
 const KEBAB = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
 // `reserved`: names the project cannot take, such as an end's own package name (core, web).
+const LONGEST_NAME = 40
+
 const deriveNames = (rawTitle: string, rawName?: string, reserved: readonly string[] = []): Names => {
   const title = rawTitle.trim()
   if (title === '') throw new Error('專案名稱不可為空。')
@@ -162,6 +164,10 @@ const deriveNames = (rawTitle: string, rawName?: string, reserved: readonly stri
         ? `無法從「${title}」衍生英文代號，請另給一個（小寫英文開頭，例如 my-shop），以 --name 傳入。`
         : `英文代號「${name}」不合格：需小寫英文開頭，只含小寫英數與 -（例如 my-shop）。`,
     )
+  }
+  // Longer, and the lint wraps some of the template's lines in another way (scripts/real-run.ts tries it).
+  if (name.length > LONGEST_NAME) {
+    throw new Error(`英文代號「${name}」太長：最多 ${LONGEST_NAME} 個字，請另給一個，以 --name 傳入。`)
   }
   if (reserved.includes(name)) {
     throw new Error(`英文代號不可是 ${reserved.join('、')}（骨架已用這些名稱），請另給一個，以 --name 傳入。`)
@@ -644,6 +650,7 @@ export {
   assemble,
   create,
   deriveNames,
+  LONGEST_NAME,
   sourcesOf,
   filesUnder,
   fill,

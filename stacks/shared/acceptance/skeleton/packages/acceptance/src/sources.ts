@@ -71,6 +71,8 @@ export type Contract = {
   readonly operations: ReadonlyMap<string, Operation>
   // The first value the contract lists for a field of this name.
   readonly firstChoice: ReadonlyMap<string, string>
+  // Names the contract gives to fields of different lists: an order's status is not a payment's.
+  readonly unclear: ReadonlySet<string>
 }
 
 const nameOf = (ref: string): string => ref.slice(ref.lastIndexOf('/') + 1)
@@ -126,10 +128,17 @@ export const readContract = (file: string): Contract => {
   const choices = Object.values(components.schemas)
     .flatMap(propertiesOf)
     .flatMap(([name, node]) => {
-      const [first] = choicesOf(node)
-      return typeof first === 'string' ? [[name, first] as const] : []
+      const values = choicesOf(node)
+      const [first] = values
+      return typeof first === 'string' ? [{ name, first, list: JSON.stringify(values) }] : []
     })
-  return { operations: new Map(operations.map((o) => [o.id, o])), firstChoice: new Map(choices) }
+  const isUnclear = ({ name, list }: { readonly name: string; readonly list: string }): boolean =>
+    choices.some((other) => other.name === name && other.list !== list)
+  return {
+    operations: new Map(operations.map((o) => [o.id, o])),
+    firstChoice: new Map(choices.map(({ name, first }) => [name, first])),
+    unclear: new Set(choices.filter(isUnclear).map(({ name }) => name)),
+  }
 }
 
 export type Tables = ReadonlyMap<string, ReadonlySet<string>>

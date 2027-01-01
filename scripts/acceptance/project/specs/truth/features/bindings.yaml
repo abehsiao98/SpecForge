@@ -34,7 +34,7 @@ steps:
         lines: [{ name: 第一行 }]
     web: { do: [{ fill: { 名稱: '{name}', 數量: '{quantity}', 狀態: 啟用中 } }, { click: 新增 }] }
     changes: [+probe_items]
-  - step: '{who}新增有三行的項目 "{name}"'
+  - step: '{who}新增項目 "{name}"，有這幾行'
     core:
       call: createProbeItem
       body:
@@ -46,7 +46,7 @@ steps:
         dueDate: '2026-03-31'
         remindAt: null
         nextStatus: null
-        lines: [{ name: 第一行 }, { name: 第二行 }, { name: 第三行 }]
+        lines: [{ each: { name: '{行}' } }]
     web: { skip: 畫面只能新增一行 }
     changes: [+probe_items]
   - step: '{who}只看{state}的項目'
@@ -95,6 +95,9 @@ steps:
         version: 'probe_items[name={name}].version'
     web: { do: [{ fill: { 名稱: '{new}' } }, { click: 儲存 }] }
     changes: ['probe_items[name={name}].name']
+  - step: '{who}看全部的項目'
+    core: { call: listProbeItems }
+    web: { do: [{ open: /probe }] }
   - step: '{who}翻到第 2 頁'
     core: { call: listProbeItems, query: { limit: 20, offset: 20 } }
     web: { do: [{ click: 第 2 頁 }] }
@@ -103,6 +106,9 @@ steps:
     web: { skip: 沒有總數的畫面 }
 
   # Then
+  - step: 清單有這些項目
+    core: { row: { name: '{名稱}', status: '{狀態:state}' } }
+    web: { within: '{名稱}', see: '{狀態}' }
   - step: 清單出現項目 "{name}"，數量 {quantity}
     core: { status: 201, response: { id: 'probe_items[name={name}].id', name: '{name}', quantity: '{quantity}', status: active } }
     web: { within: '{name}', see: '數量 {quantity}' }
@@ -132,8 +138,8 @@ steps:
   - step: 項目 "{name}" 的提醒時間是 {day} 18:00
     core: { response: { name: '{name}', remindAt: 'local({day} 18:00)' } }
     web: { value: { 提醒時間: '{day}T18:00' } }
-  - step: 項目 "{name}" 有三行
-    core: { status: 201, response: { name: '{name}', lineNames: [第一行, 第二行, 第三行] } }
+  - step: 項目 "{name}" 有這幾行
+    core: { status: 201, response: { name: '{name}', lineNames: [{ each: '{行}' }] } }
     web: { skip: 畫面沒有每一行 }
   - step: 只有一個人成功
     core: { statuses: [200, 409] }

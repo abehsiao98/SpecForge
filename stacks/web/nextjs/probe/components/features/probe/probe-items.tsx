@@ -20,6 +20,7 @@ import { useSaveForm } from '../../form/use-save-form'
 import { PageLinks } from '../../page-links'
 import { ProblemAlert } from '../../problem-alert'
 import { QueryView } from '../../query-view'
+import { Alert, AlertDescription } from '../../ui/alert'
 import { Button } from '../../ui/button'
 import { Switch } from '../../ui/switch'
 import { ProbeChart } from './probe-chart'
@@ -128,6 +129,9 @@ export const ProbeItems = ({ chosen }: { readonly chosen: Chosen }) => {
   return (
     <main>
       <h1>探測項目</h1>
+      <Alert>
+        <AlertDescription>每天早上九點更新</AlertDescription>
+      </Alert>
       <NewItem />
       <Filter status={chosen.status} />
       {update.error !== null && <ProblemAlert error={update.error} />}

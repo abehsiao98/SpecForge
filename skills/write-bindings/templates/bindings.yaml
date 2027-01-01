@@ -19,4 +19,4 @@ steps:
     web: { within: "{{{word_in_sentence}}}", see: "{{text}}" }
     data: { "{{table}}[{{column}}={{{word_in_sentence}}}]": { {{column}}: "{{{word_in_sentence}}}" } }
 green:
-  - { example: '{{feature}}.feature：{{example_title}}', end: {{end}}, why: {{reason}} }
+  - { example: '{{feature}}.feature：{{rule_title}}：{{example_title}}', end: {{end}}, why: {{reason}} }

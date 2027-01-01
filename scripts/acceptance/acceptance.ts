@@ -68,6 +68,34 @@ export const GROUPS: readonly Group[] = [
     says: NO_INDEX,
   },
   {
+    what: '不管要幾筆，全部都回',
+    core: 'hono',
+    run: 'accept core',
+    edits: [{ path: HONO_LIST, from: 'readPage(db, probeItems, query, {', to: 'readPage(db, probeItems, { limit: 1000, offset: 0 }, {' }],
+    says: [/listProbeItems：limit=1 卻回了 \d+ 筆/],
+  },
+  {
+    what: '不管第幾頁，都回第一頁',
+    core: 'hono',
+    run: 'accept core',
+    edits: [{ path: HONO_LIST, from: 'readPage(db, probeItems, query, {', to: 'readPage(db, probeItems, { ...query, offset: 0 }, {' }],
+    says: [/listProbeItems：offset=1 拿到的不是從第 2 筆開始/],
+  },
+  {
+    what: '同時送出的請求一送就失敗，還是有報告',
+    core: 'hono',
+    run: 'accept core',
+    edits: [{ path: `${HONO}/Update/route.ts`, from: '    const { version, remindAt, ...fields } = body\n', to: "    if (body.status === 'archived') throw new Error('壞了')\n    const { version, remindAt, ...fields } = body\n" }],
+    says: [/產品沒做到］.*兩個人同時封存同一筆\n.*回 500，契約沒有寫這個狀態碼/],
+  },
+  {
+    what: '不管要幾筆，全部都回',
+    core: 'dotnet',
+    run: 'accept core',
+    edits: [EF, { path: DOTNET_LIST, from: 'await paging.ReadAsync(sorted, ct)', to: '(await sorted.ToListAsync(ct), (await paging.ReadAsync(sorted, ct)).Total)' }],
+    says: [/listProbeItems：limit=1 卻回了 \d+ 筆/],
+  },
+  {
     what: '一筆一筆查資料庫',
     core: 'dotnet',
     run: 'accept core',
@@ -112,13 +140,39 @@ export const GROUPS: readonly Group[] = [
     // The commit before the sample went in: every example is new, and the product already does them.
     run: 'accept-red core HEAD~1',
     edits: [],
-    says: [/還沒做就過了：\S*封存一筆/],
+    says: [/還沒做就過了：.*封存只改狀態：封存一筆/],
   },
   {
     what: '綁定沒有檢查句子說的名稱',
     run: 'accept check',
     edits: [{ path: BINDINGS, from: "core: { status: 200, response: { name: '{name}' } }", to: 'core: { status: 200 }' }, { path: BINDINGS, from: "web: { value: { 名稱: '{name}' } }\n  - step: 項目改名成", to: "web: { value: { 名稱: 甲 } }\n  - step: 項目改名成" }],
     says: [/「打開的是項目 "\{name\}"」的 \{name\} 沒有用到/],
+  },
+  {
+    what: '表格的一列和產品不一樣',
+    run: 'accept core',
+    edits: [{ path: MORE, from: '        | 乙   | 已封存 |\n        | 甲   | 啟用中 |', to: '        | 乙   | 啟用中 |\n        | 甲   | 啟用中 |' }],
+    says: [/產品沒做到］.*每一筆的狀態\n\s+row 應該是/],
+  },
+  {
+    what: '表格有一欄、句子下面有多行文字沒有人讀；Given 呼叫 API',
+    run: 'accept check',
+    edits: [
+      { path: BINDINGS, from: "core: { row: { name: '{名稱}', status: '{狀態:state}' } }\n    web: { within: '{名稱}', see: '{狀態}' }", to: "core: { row: { name: '{名稱}' } }\n    web: { see: '{名稱}' }" },
+      { path: MORE, from: '      When 小明看一共有幾筆\n', to: '      When 小明看一共有幾筆\n        """\n        只算啟用中的\n        """\n' },
+      { path: BINDINGS, from: '    empty: [probe_items]\n', to: '    empty: [probe_items]\n    core: { call: listProbeItems }\n' },
+    ],
+    says: [/「清單有這些項目」的表格欄 狀態 沒有用到/, /「小明看一共有幾筆」下面的多行文字沒有人讀/, /是 Given，不能寫 core/],
+  },
+  {
+    what: '只驗有被拒絕，沒驗是哪一個欄位的錯；同名的列舉有好幾種，沒寫明是哪一個值；表格有的欄在 each 外面',
+    run: 'accept check',
+    edits: [
+      { path: BINDINGS, from: "core: { status: 400, field: { quantity: '{message}' } }", to: 'core: { status: 400 }' },
+      { path: BINDINGS, from: "name: '項目{#}', status: active,", to: "name: '項目{#}'," },
+      { path: BINDINGS, from: "response: { name: '{name}', lineNames: [{ each: '{行}' }] }", to: "response: { name: '{name}{行}', lineNames: [{ each: '{行}' }] }" },
+    ],
+    says: [/說會被拒絕的，core 要寫 field/, /契約有好幾種不同的 status，probe_items 的 status 要寫明/, /的表格欄有的在 each 裡、有的在外面/],
   },
   {
     what: '看的人沒有自己的畫面；沒有一端做或驗的句子；檢查的值指到沒有的欄位，或少了欄位；可能不會發生的沒有人驗',
@@ -131,7 +185,7 @@ export const GROUPS: readonly Group[] = [
       { path: BINDINGS, from: "core: { row: { name: '{name}' } }", to: "core: { row: { id: 'probe_items[name={name}]' } }" },
       { path: BINDINGS, from: "response: { id: 'probe_items[name={name}].id'", to: "response: { id: 'probe_items[name={name}].nope'" },
     ],
-    says: [/小美還沒有畫面/, /「表單的狀態還是啟用中.*」：沒有一端驗這一句/, /「小明看一共有幾筆」：沒有一端從頭做到尾/, /「probe_items\[name=甲\]」少了欄位/, /「小明新增有三行的項目 "甲"」：changes 有加 \? 的/, /資料模型的 probe_items 沒有欄位 nope/],
+    says: [/小美還沒有畫面/, /「表單的狀態還是啟用中.*」：沒有一端驗這一句/, /「小明看一共有幾筆」：沒有一端從頭做到尾/, /「probe_items\[name=甲\]」少了欄位/, /「小明新增項目 "甲"，有這幾行.*」：changes 有加 \? 的/, /資料模型的 probe_items 沒有欄位 nope/],
   },
   {
     what: '綁定說會新增、會改、會刪的，沒有發生；時間差一小時',
@@ -142,7 +196,7 @@ export const GROUPS: readonly Group[] = [
       { path: BINDINGS, from: "同時送出只在 core 測 }\n    changes: ['probe_items[name={name}].status']", to: "同時送出只在 core 測 }\n    changes: ['-probe_items[name={name}]']" },
       { path: BINDINGS, from: "remindAt: 'local({day} 18:00)'", to: "remindAt: 'local({day} 19:00)'" },
     ],
-    says: [/產品沒做到］\S*新增一筆\n.*多了 1 筆，例子說的是 2 筆/, /產品沒做到］\S*封存一筆\n.*的 note，值還是一樣/, /產品沒做到］\S*兩個人同時封存同一筆\n.*例子說會刪掉，還在/, /產品沒做到］\S*提醒時間照業務時區\n\s+response 應該是/],
+    says: [/產品沒做到］.*新增一筆\n.*多了 1 筆，例子說的是 2 筆/, /產品沒做到］.*封存一筆\n.*的 note，值還是一樣/, /產品沒做到］.*兩個人同時封存同一筆\n.*例子說會刪掉，還在/, /產品沒做到］.*提醒時間照業務時區\n\s+response 應該是/],
   },
   {
     what: '那一列不在，也說看不到；清單的名稱只有一部分一樣；單選選到別的',
@@ -152,7 +206,7 @@ export const GROUPS: readonly Group[] = [
       { path: MORE, from: '清單由上到下是 "甲 2 瓶"、"甲"', to: '清單由上到下是 "甲"、"甲"' },
       { path: PAGE, from: 'next: () => EMPTY', to: "next: () => ({ ...EMPTY, status: 'archived' })" },
     ],
-    says: [/產品沒做到］\S*只看啟用中的\n\s+notSee/, /產品沒做到］\S*名稱像的項目照順序排\n\s+list 應該是/, /產品沒做到］\S*新增之後表單不變\n\s+value 應該是/],
+    says: [/產品沒做到］.*只看啟用中的\n\s+notSee/, /產品沒做到］.*名稱像的項目照順序排\n\s+list 應該是/, /產品沒做到］.*新增之後表單不變\n\s+value 應該是/],
   },
   {
     what: '改到例子沒說的資料；動作失敗了，例子卻沒說會失敗',
@@ -161,7 +215,7 @@ export const GROUPS: readonly Group[] = [
       { path: BINDINGS, from: "封存「{name}」' }] }\n    changes: ['probe_items[name={name}].status', 'probe_items[name={name}].updated_at?']", to: "封存「{name}」' }] }" },
       { path: BINDINGS, from: '    rejected: true\n', to: '' },
     ],
-    says: [/封存一筆\n\s+例子沒說會改到 probe_items/, /產品沒做到］\S*數量是 1001/],
+    says: [/封存一筆\n\s+例子沒說會改到 probe_items/, /產品沒做到］.*數量是 1001/],
   },
   {
     what: '測試碼漏做檢查；「看不到」寫成永遠通過',
@@ -170,7 +224,7 @@ export const GROUPS: readonly Group[] = [
       { path: RUN, from: "if (['call',", to: "if (['row', 'call'," },
       { path: API, from: 'noRow: () =>', to: 'noRow: () => true ||' },
     ],
-    says: [/測試漏做檢查］\S*封存一筆\n\s+少做了檢查/, /數量是 1001\n.*的 noRow 換成錯的值 .*還是通過/],
+    says: [/測試漏做檢查］.*封存一筆\n\s+少做了檢查/, /數量是 1001\n.*的 noRow 換成錯的值 .*還是通過/],
   },
   {
     what: '提示在畫面外；篩選沒有作用；網頁自己出錯',
@@ -180,7 +234,7 @@ export const GROUPS: readonly Group[] = [
       { path: QUERY, from: 'status === undefined ? {} : { status }', to: '{}' },
       { path: PAGE, from: 'onClick={onArchive}', to: "onClick={() => {\n        onArchive()\n        throw new Error('網頁自己出錯')\n      }}" },
     ],
-    says: [/產品沒做到］\S*數量是 1001/, /產品沒做到］\S*只看啟用中的/, /產品沒做到］\S*封存一筆\n.*網頁自己出錯/],
+    says: [/產品沒做到］.*數量是 1001/, /產品沒做到］.*只看啟用中的/, /產品沒做到］.*封存一筆\n.*網頁自己出錯/],
   },
   {
     what: '連不上 core 時，畫面上沒有提示；少了雛形有的按鈕',

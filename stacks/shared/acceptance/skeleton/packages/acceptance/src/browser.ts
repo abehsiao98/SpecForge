@@ -14,6 +14,7 @@ import { type Deed, fieldsOf, isFields, listOf, textOf, type Value } from './bin
 import type { Driver } from './driver.ts'
 import { isSkip, type Scenario, type Then } from './plan.ts'
 import { ProductRed, red } from './red.ts'
+import { shotOf } from './shot.ts'
 import type { Contract, Prototype } from './sources.ts'
 
 type Options = {
@@ -526,7 +527,7 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
         if (cut === undefined) {
           for (const name of await controlsOf(page, wordsOf(scenario))) controls.add(name)
           mkdirSync(options.shots, { recursive: true })
-          const file = `${scenario.name} ${who}`.replace(/[^\p{L}\p{N}]+/gu, '-').slice(0, 120)
+          const file = shotOf(scenario.name, who)
           await page.screenshot({ path: join(options.shots, `${file}.png`), fullPage: true })
         }
         if (state.broken.size > 0) red(`${who} 的畫面出錯：${[...state.broken].join('；')}`)

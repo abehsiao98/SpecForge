@@ -167,5 +167,5 @@ apps/web/
 - 後端位址只在 `lib/api.ts` 設定（取自 `lib/config.ts`）：呼叫時不另帶 `baseUrl`，也不拼接 user input；送往其他主機的呼叫會被 `lib/api.ts` 拒絕（security.md G-3）
 - 提示不自己寫：送出前的檢查用 `@{{PROJECT_NAME}}/contracts/zod` 的 `z<OperationId>Body`，提示和 core 同一句；被拒絕時顯示 core 回的。表單和 `<ProblemAlert>` 已經照這樣做
 - 只寫 TypeScript：`next.config.ts` 的 `pageExtensions` 只認 `.tsx`／`.ts`，lint 與型別檢查也只讀它們
-- 時間一律用 `lib/time.ts` 依業務時區顯示與解讀（`showTime`、`toMoment`、`today`；畫面會印今天的頁面，`page.tsx` 先 `await connection()`，不然印的是建置那天），不用瀏覽器或伺服器的時區。跟時間有關的業務規則（到期、營業時段等）由 core 判斷：web 的測試調不到 core 的時鐘
+- 時間一律用 `lib/time.ts` 依業務時區顯示與解讀（`showTime`、`toMoment`、`today`；畫面會印今天的頁面，`page.tsx` 先 `await connection()`，不然印的是建置那天），不用瀏覽器或伺服器的時區。跟時間有關的業務規則（到期、營業時段等）由 core 判斷，測試用綁定的 `clock` 設定 core 的時間
 - `page.tsx`、`layout.tsx` 這類 Next.js 規定要 default export 的檔案用 `export default`；其他檔案用 named export

@@ -127,8 +127,7 @@ export const runExamples = async (options: Options): Promise<Result> => {
         await database.snapshot()
       }
       for (const [table, where] of Object.entries(step.remove)) await database.remove(table, where)
-      const part = step[end]
-      if (part !== undefined && !isSkip(part)) await driver.act(step)
+      if (end === 'web' && step.web !== undefined && !isSkip(step.web)) await driver.act(step)
     }
 
     const doDeed = async (i: number, step: When, rejected: boolean): Promise<void> => {
@@ -149,7 +148,7 @@ export const runExamples = async (options: Options): Promise<Result> => {
       if (!isSkip(part)) {
         await driver.prepare(step)
         for (const [name, wanted] of Object.entries<Value>({ ...part })) {
-          if (['call', 'path', 'query', 'do', 'within'].includes(name)) continue
+          if (['call', 'path', 'query', 'noDetail', 'do', 'within'].includes(name)) continue
           await check(i, step, name, wanted, (value, isRetry) =>
             driver.check(step, name, value, isRetry),
           )

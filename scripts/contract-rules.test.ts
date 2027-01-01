@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { loginProblems, messageProblems, operationProblems, pagingProblems, pathProblems, patternProblems, requestProblems, type Resolve, schemaProblems } from '../stacks/shared/contract/skeleton/tools/contract-rules.ts'
+import { loginProblems, messageProblems, nameProblems, operationProblems, pagingProblems, pathProblems, patternProblems, requestProblems, type Resolve, schemaProblems } from '../stacks/shared/contract/skeleton/tools/contract-rules.ts'
 
 const SHARED = 'components/parameters.yaml'
 const GROUP = 'groups/items.yaml'
@@ -48,6 +48,11 @@ test('a GET without limit or offset is not a list, and answers no bare array', (
   assert.deepEqual(pagingOf(listOf({ type: 'array', items: {} }, [])), [
     'A GET that answers many rows is a list: it takes the shared Limit and Offset and answers { items, total }.',
   ])
+})
+
+test('a page is a list even when it takes no limit; an order with its own items is not', () => {
+  assert.equal(pagingOf(listOf(PAGE, [])).length, 1)
+  assert.deepEqual(pagingOf(listOf({ ...PAGE, properties: { ...PAGE.properties, id: { type: 'string' } } }, [])), [])
 })
 
 test('a list names each part it gets wrong', () => {
@@ -227,6 +232,26 @@ test('an operation has an id, one success, JSON bodies, and values in its path a
   for (const schema of [{ type: 'object' }, { type: 'string', nullable: true }, { nullable: true, allOf: [{}] }, { type: 'array', items: { type: 'integer' } }]) {
     assert.equal(operationOf({ parameters: [inQuery(schema)] }), 1, JSON.stringify(schema))
   }
+})
+
+test('a PUT sends the version it read and may be answered 409, or says why it need not', () => {
+  const putOf = (operation: object): number => operationProblems({ ...OPERATION, ...operation }, GROUP, resolverOf({}), 'put').length
+  const version = { type: 'integer' }
+  const body = sends({ type: 'object', required: ['version'], properties: { version } })
+  const responses = { ...OPERATION.responses, '409': {} }
+  assert.equal(putOf({ requestBody: body, responses }), 0)
+  assert.equal(putOf({ requestBody: body }), 1)
+  assert.equal(putOf({ requestBody: sends({ type: 'object', required: ['version'], properties: { version: { ...version, nullable: true } } }), responses }), 1)
+  assert.equal(putOf({ requestBody: sends({ type: 'object', required: [], properties: { version } }), responses }), 1)
+  assert.equal(putOf({ requestBody: sends({ type: 'object', required: ['name'], properties: { name: {} } }) }), 2)
+  assert.equal(putOf({ 'x-no-version': 'Only its owner changes it' }), 0)
+  assert.equal(putOf({ 'x-no-version': ' ' }), 1)
+})
+
+test("a schema does not take the name of an operation's own", () => {
+  assert.deepEqual(nameProblems('OrderInput', ['createOrder']), [])
+  assert.equal(nameProblems('CreateOrderBody', ['listOrders', 'createOrder']).length, 1)
+  assert.equal(nameProblems('createorderresponse', ['createOrder']).length, 1)
 })
 
 test('a body that is an array is checked, and a schema that holds itself ends the walk', () => {

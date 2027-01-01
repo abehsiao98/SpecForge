@@ -199,6 +199,12 @@ internal sealed partial class ContractSchema
     private JsonNode? ReadNumber(JsonElement value, string path, Dictionary<string, string[]> errors)
     {
         var whole = Type == "integer";
+        // Past what a decimal holds: past any limit on that side.
+        if (value.ValueKind == JsonValueKind.Number && !value.TryGetDecimal(out _))
+        {
+            return Refused(path, errors, value.GetRawText()[0] == '-' ? "minimum" : "maximum");
+        }
+
         if (!TryNumber(value, out var number) || (whole && decimal.Truncate(number) != number))
         {
             return Refused(path, errors, "type");
@@ -229,8 +235,25 @@ internal sealed partial class ContractSchema
 
     private JsonNode? Refused(string path, Dictionary<string, string[]> errors, string limit)
     {
-        Refuse(path, errors, limit, ProblemTexts.Invalid);
+        Refuse(path, errors, limit, TextFor(limit));
         return null;
+    }
+
+    // packages/shared/refusal-text.ts has the same words.
+    private string TextFor(string limit)
+    {
+        var value = Find(limit)?.GetRawText();
+        return limit switch
+        {
+            "minLength" when _shortest <= 1 => ProblemTexts.Missing,
+            "minLength" => $"至少要 {value} 個字。",
+            "maxLength" => $"最多 {value} 個字。",
+            "minItems" => $"至少要 {value} 項。",
+            "maxItems" => $"最多 {value} 項。",
+            "minimum" when value is not null => $"{(Find("exclusiveMinimum")?.ValueKind == JsonValueKind.True ? "要大於" : "不能小於")} {value}。",
+            "maximum" when value is not null => $"{(Find("exclusiveMaximum")?.ValueKind == JsonValueKind.True ? "要小於" : "不能大於")} {value}。",
+            _ => ProblemTexts.Invalid,
+        };
     }
 
     private void Refuse(string path, Dictionary<string, string[]> errors, string limit, string otherwise) =>

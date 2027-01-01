@@ -36,6 +36,7 @@
     "@hey-api/openapi-ts": "catalog:",
     "@redocly/cli": "catalog:",
     "@tanstack/react-query": "catalog:",
+    "@{{PROJECT_NAME}}/shared": "workspace:*",
     "@{{PROJECT_NAME}}/tsconfig": "workspace:*",
     "typescript": "catalog:"
   }

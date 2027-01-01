@@ -64,6 +64,20 @@ paths:
           description: Made
         '400':
           description: Refused
+  /bad-rows:
+    get:
+      operationId: listBadRows # ✗ contract/paging
+      summary: A page that takes no limit
+      security: []
+      responses:
+        '200':
+          description: A page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BadPage'
+        '400':
+          description: Refused
   /bad-items/{item-id}: # ✗ contract/operations
     parameters:
       - name: item-id
@@ -101,6 +115,9 @@ paths:
           description: Refused
 components:
   schemas:
+    UploadBadItemBody: # ✗ contract/names
+      type: string
+      enum: [a, b]
     BadStatus:
       type: string
       enum: [active, archived]
@@ -108,6 +125,8 @@ components:
       type: object
       additionalProperties: false
       properties:
+        taken:
+          $ref: '#/components/schemas/UploadBadItemBody'
         either:
           oneOf: # ✗ contract/schemas
             - $ref: '#/components/schemas/BadStatus'
@@ -130,6 +149,21 @@ components:
             minLength: 1
             maxLength: 64
             pattern: '^[a-z]+$'
+    BadPage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/BadStatus'
+        total:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 9
     BadItem:
       type: object
       additionalProperties: false

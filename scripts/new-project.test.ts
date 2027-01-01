@@ -36,6 +36,8 @@ test('a title with no English name needs --name, which must be kebab-case', () =
   assert.equal(deriveNames('我的商店', 'my-shop').namespace, 'MyShop')
   assert.throws(() => deriveNames('我的商店', 'My_Shop'), /不合格/)
   assert.throws(() => deriveNames('a "quoted" title'), /不可含/)
+  assert.equal(deriveNames('a'.repeat(40)).name.length, 40)
+  assert.throws(() => deriveNames('a'.repeat(41)), /太長/)
 })
 
 test("the project cannot take the name of an end's package", () => {

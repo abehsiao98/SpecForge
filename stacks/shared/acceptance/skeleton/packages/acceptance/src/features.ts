@@ -9,6 +9,8 @@ export type Sentence = {
   readonly kind: Kind
   // The step's table, one record per row under the header.
   readonly table: readonly Readonly<Record<string, string>>[]
+  readonly columns: readonly string[]
+  readonly hasDocString: boolean
 }
 export type Example = {
   readonly feature: string
@@ -22,10 +24,18 @@ export const examplesIn = (file: string, text: string): readonly Example[] => {
   const id = IdGenerator.incrementing()
   const parser = new Parser(new AstBuilder(id), new GherkinClassicTokenMatcher())
   const document = parser.parse(text)
+  // Two rules may each have an example of the same title.
+  const rules = new Map(
+    (document.feature?.children ?? []).flatMap(({ rule }) =>
+      (rule?.children ?? []).flatMap(({ scenario }) =>
+        scenario === undefined ? [] : [[scenario.id, `${rule?.name ?? ''}：`] as const],
+      ),
+    ),
+  )
   return compile(document, file, id).map((pickle) => ({
     // todo-creation.feature is the reviewed one, todo-creation.ai.feature holds the AI's examples of it.
     feature: file.replace(/(\.ai)?\.feature$/, ''),
-    name: `${file}：${pickle.name}`,
+    name: `${file}：${rules.get(pickle.astNodeIds[0] ?? '') ?? ''}${pickle.name}`,
     sentences: pickle.steps.map((step) => {
       const kind = KINDS[step.type ?? '']
       if (kind === undefined)
@@ -36,7 +46,13 @@ export const examplesIn = (file: string, text: string): readonly Example[] => {
       const table = rows.map((row) =>
         Object.fromEntries((header ?? []).map((name, i) => [name, row[i] ?? ''])),
       )
-      return { text: step.text, kind, table }
+      return {
+        text: step.text,
+        kind,
+        table,
+        columns: header ?? [],
+        hasDocString: step.argument?.docString !== undefined,
+      }
     }),
   }))
 }

@@ -8,7 +8,6 @@ steps:
   - step: '{who}借了 "{title}"'
     data: { loans: { book_id: "books[title={title}].id", borrower: "{who}" } }
   - step: '{who}正在看借閱清單'
-    core: { skip: 每次查詢都重新問一次，沒有「正在看」這回事 }
     web: { do: [{ open: "/loans?borrower={who}" }] }
 
   # ---- When

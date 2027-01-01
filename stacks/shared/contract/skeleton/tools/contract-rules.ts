@@ -79,7 +79,8 @@ const itemsOfPage = (schema: Found, resolve: Resolve): Node | undefined => {
 
 // techstack.md's paging: a GET with a `limit` or `offset` query parameter is a list. It takes both
 // as the shared Limit and Offset, and answers 200 with exactly { items, total }, items holding at
-// most the Limit's maximum. Any other GET does not answer a bare array.
+// most the Limit's maximum. Any other GET answers neither that nor a bare array; an order with its own
+// items beside its other fields is one thing, not a list.
 export const pagingProblems = (pathItem: Node, from: string, resolve: Resolve, shared: string): readonly string[] => {
   const get = resolve(pathItem.get, from)
   if (!isNode(get.node)) return []
@@ -95,7 +96,9 @@ export const pagingProblems = (pathItem: Node, from: string, resolve: Resolve, s
   const limit = query.get('limit')
   const offset = query.get('offset')
   if (limit === undefined && offset === undefined) {
-    return isNode(answer.node) && answer.node.type === 'array'
+    const fields = childOf(answer, ['properties'], resolve).node
+    const isPage = isNode(fields) && Object.keys(fields).toSorted().join() === 'items,total'
+    return isPage || (isNode(answer.node) && answer.node.type === 'array')
       ? ['A GET that answers many rows is a list: it takes the shared Limit and Offset and answers { items, total }.']
       : []
   }
@@ -248,6 +251,19 @@ export const pathProblems = (path: string): readonly string[] =>
     ? []
     : ['Each part of a path is a fixed name such as orders, or one parameter such as {orderId}.']
 
+// A PUT sends the version it read, so that of two people who change the same row the later one is told,
+// and does not undo what the first one saved. One that needs none says why.
+const versionProblems = (operation: Node, sent: Found, resolve: Resolve): readonly string[] => {
+  const reason = operation['x-no-version']
+  if (reason !== undefined) return typeof reason === 'string' && reason.trim() !== '' ? [] : ['x-no-version says why two people who change it at the same time lose nothing.']
+  const version = childOf(sent, ['properties', 'version'], resolve).node
+  const isSent = isNode(sent.node) && Array.isArray(sent.node.required) && sent.node.required.includes('version') && isNode(version) && version.type === 'integer' && version.nullable !== true
+  return [
+    ...(isSent ? [] : ['A PUT sends version, a required integer: without it the later of two people undoes what the first one saved. Where that cannot happen, write x-no-version with the reason on the operation.']),
+    ...(isNode(operation.responses) && operation.responses['409'] !== undefined ? [] : ['A PUT lists its 409: the version it was sent is no longer the newest.']),
+  ]
+}
+
 // An operation's request and answers as both cores read and write them: path and query parameters, a JSON
 // body, and one success. Each core finds the operation, and .NET its tests, by these.
 export const operationProblems = (operation: Node, from: string, resolve: Resolve, method = 'post', shared: readonly unknown[] = []): readonly string[] => {
@@ -259,7 +275,8 @@ export const operationProblems = (operation: Node, from: string, resolve: Resolv
   const responses = isNode(operation.responses) ? operation.responses : {}
   const requestBody = childOf(at, ['requestBody'], resolve)
   const body = contentOf(requestBody)
-  const sent = childOf(requestBody, ['content', 'application/json', 'schema'], resolve).node
+  const schemaSent = childOf(requestBody, ['content', 'application/json', 'schema'], resolve)
+  const sent = schemaSent.node
   const answers = Object.keys(responses).flatMap((status) => contentOf(childOf(at, ['responses', status], resolve)))
   return [
     ...(typeof operation.operationId === 'string' && /^[a-z][A-Za-z0-9]*$/.test(operation.operationId)
@@ -269,6 +286,7 @@ export const operationProblems = (operation: Node, from: string, resolve: Resolv
     ...(requestBody.node === undefined || (isNode(requestBody.node) && requestBody.node.required === true) ? [] : ['A request body is required: true: the cores refuse a request without it.']),
     ...(requestBody.node !== undefined && ['get', 'delete'].includes(method) ? ['A GET or a DELETE has no body: put the values in the path or the query.'] : []),
     ...(isNode(sent) && sent.nullable === true ? ['A request body is never null.'] : []),
+    ...(method === 'put' ? versionProblems(operation, schemaSent, resolve) : []),
     ...(body.every((media) => media === 'application/json') ? [] : ['A request body is application/json: the cores have nothing yet that reads another kind, such as a file.']),
     ...(answers.every((media) => MEDIA.includes(media)) ? [] : ['A response is application/json, or application/problem+json for a refusal: the cores have nothing yet that sends another kind, such as a file.']),
     ...[...shared, ...(Array.isArray(operation.parameters) ? operation.parameters : [])].flatMap((entry) => {
@@ -344,6 +362,41 @@ export const messageProblems = (schema: Node): readonly string[] => {
       ...(typeof message === 'string' && message.trim() !== '' ? [] : [`x-messages has no text for ${limit}.`]),
     ]),
   ]
+}
+
+// What openapi-ts names an operation's own types and schemas.
+const OWN = ['Data', 'Body', 'Path', 'Query', 'Headers', 'Response', 'Responses', 'Error', 'Errors']
+
+// The operations a schema of this name would take the place of: the cores would hold their requests to it.
+export const nameProblems = (name: string, operationIds: readonly string[]): readonly string[] =>
+  operationIds
+    .filter((id) => OWN.some((part) => `${id}${part}`.toLowerCase() === name.toLowerCase()))
+    .map((id) => `${name} is what the generated code calls a part of ${id}: give the schema another name, such as one that says what it holds.`)
+
+const names = () => {
+  const ids: string[] = []
+  const schemas = new Map<string, Location>()
+  return {
+    Operation: {
+      enter: (operation: Node): void => {
+        if (typeof operation.operationId === 'string') ids.push(operation.operationId)
+      },
+    },
+    Schema: {
+      enter: (_schema: Node, ctx: Context): void => {
+        // In a file of schemas, or in the contract's own components.
+        const name = /^#\/(?:components\/schemas\/)?(\w+)$/.exec(ctx.location.pointer)?.[1]
+        if (name !== undefined) schemas.set(name, ctx.location)
+      },
+    },
+    Root: {
+      leave: (_root: Node, ctx: Context): void => {
+        for (const [name, location] of schemas) {
+          for (const message of nameProblems(name, ids)) ctx.report({ message, location: location.key() })
+        }
+      },
+    },
+  }
 }
 
 const paging = () => {
@@ -440,4 +493,4 @@ const login = () => ({
   },
 })
 
-export default () => ({ id: 'contract', rules: { oas3: { paging, 'request-bodies': requestBodies, schemas, operations, patterns, messages, login } } })
+export default () => ({ id: 'contract', rules: { oas3: { paging, 'request-bodies': requestBodies, schemas, operations, patterns, messages, names, login } } })

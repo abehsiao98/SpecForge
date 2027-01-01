@@ -53,3 +53,42 @@ export const changeOf = (text: string): Change => {
   }
   return { kind: isGone ? 'delete' : 'change', row, mayStay }
 }
+
+// A column of the database as the contract names the field.
+export const camel = (name: string): string =>
+  name.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase())
+
+type Link = {
+  readonly table: string
+  readonly name: string
+  readonly parent: string | null
+  readonly parentColumn: string | null
+}
+type Held = {
+  readonly table: string
+  readonly key: string
+  readonly values: Readonly<Record<string, unknown>>
+}
+
+// The rows these belong to. An order whose lines change is a new version of it, and the example need
+// not say so.
+export const parentsOf = (
+  links: readonly Link[],
+  children: readonly Held[],
+  rows: readonly Held[],
+): ReadonlySet<string> =>
+  new Set(
+    children.flatMap((child) =>
+      links
+        .filter((link) => link.table === child.table && link.parentColumn !== null)
+        .flatMap(({ name, parent, parentColumn }) =>
+          rows.filter(
+            (row) =>
+              row.table === parent &&
+              child.values[name] !== null &&
+              row.values[parentColumn ?? ''] === child.values[name],
+          ),
+        )
+        .map(({ key }) => key),
+    ),
+  )

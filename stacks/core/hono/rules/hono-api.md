@@ -167,5 +167,5 @@ services/core/
 - 設定只經 `loadConfig` 取得，從 `deps.config` 讀：新設定加進 `config.ts` 的 schema（它放資安預設值，受保護，改時會跳確認）。
 - 呼叫外部服務用 `fetch`，位址直接寫在呼叫裡、主機取自設定：``fetch(`${config.payUrl}/orders/${id}`)``（G-3）。
 - 讀寫檔案：``readFile(join(config.uploadFolder, basename(name)))``，或寫死的檔名（G-9）。
-- 時間從 `deps.clock` 拿：`clock.now()`；業務上的「今天」用 `clock.today()`（業務時區的日期 `YYYY-MM-DD`，techstack.md）。service 要時間就把 `clock` 當參數收。驗收提到時間時，用「現在時間是 "2026-01-31 09:30"」（業務時區）設定；沒設的 scenario 停在 2000-01-01 00:00 UTC。
+- 時間從 `deps.clock` 拿：`clock.now()`；業務上的「今天」用 `clock.today()`（業務時區的日期 `YYYY-MM-DD`，techstack.md）。service 要時間就把 `clock` 當參數收。基線的測試用「現在時間是 "2026-01-31 09:30"」（業務時區）設定時間，功能的測試由綁定的 `clock` 設定；沒設的停在 2000-01-01 00:00 UTC。
 - 要記 log 用 `log(level, fields)`（`infrastructure/http/trace.ts`），帶 `traceId: traceIdOf(c)`；不帶密鑰、token、連線字串（G-5）與資料值。

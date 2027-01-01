@@ -17,6 +17,7 @@ rules:
   contract/operations: error
   contract/patterns: error
   contract/messages: error
+  contract/names: error
   contract/login: error
   rule/text-max-length:
     subject:

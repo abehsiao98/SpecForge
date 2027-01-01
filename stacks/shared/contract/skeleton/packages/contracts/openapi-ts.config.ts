@@ -1,4 +1,5 @@
 import { $, defineConfig } from '@hey-api/openapi-ts'
+import { refusalText } from '@{{PROJECT_NAME}}/shared/refusal-text'
 
 // techstack.md: text of up to this length is one line.
 const ONE_LINE = 255
@@ -6,6 +7,22 @@ const ONE_LINE = 255
 // The contract's x-messages: what a user is told when a value breaks the limit of that name.
 const messagesOf = (schema: object): Readonly<Record<string, string | undefined>> =>
   (schema as { readonly 'x-messages'?: Readonly<Record<string, string>> })['x-messages'] ?? {}
+
+// The generator turns the contract's exclusiveMaximum: true into the limit itself.
+type Limits = { readonly minimum?: number; readonly maximum?: number; readonly exclusiveMinimum?: number; readonly exclusiveMaximum?: number }
+
+// A number past 2^53 breaks Zod's own limit before the contract's: it is told the contract's all the same.
+const withLimits = (schema: object): Readonly<Record<string, string | undefined>> => {
+  const { minimum, maximum, exclusiveMinimum, exclusiveMaximum } = schema as Limits
+  const low = exclusiveMinimum ?? minimum
+  const high = exclusiveMaximum ?? maximum
+  const told = (code: string, limit: object) => refusalText({ code, input: 0, origin: 'number', ...limit })
+  return {
+    ...(low === undefined ? {} : { minimum: told('too_small', { minimum: low, inclusive: exclusiveMinimum === undefined }) }),
+    ...(high === undefined ? {} : { maximum: told('too_big', { maximum: high, inclusive: exclusiveMaximum === undefined }) }),
+    ...messagesOf(schema),
+  }
+}
 
 type Call = { readonly args: (options: unknown) => unknown } | undefined
 type Node = (ctx: never) => unknown
@@ -15,13 +32,13 @@ const text = (message: string | undefined) => (message === undefined ? $.id('und
 const issueIs = (key: string, value: ReturnType<typeof text>) => $('issue').attr(key).eq(value)
 
 // The message for a value left out, and for one that is not of the type. A number too large for its type
-// is zod's too_big too.
-const noValue = ({ required, type, minimum, maximum }: Readonly<Record<string, string | undefined>>) => {
+// is zod's too_big too. Each limit's check asks this one when the contract says nothing for it, and then
+// must not hear about the type.
+const noValue = ({ required, type, minimum, maximum }: Readonly<Record<string, string | undefined>>, hasPattern: boolean) => {
   if ([required, type, minimum, maximum].every((message) => message === undefined)) return undefined
-  const sized = [['too_big', maximum], ['too_small', minimum]] as const
-  const otherwise = sized.reduce(
-    (rest, [code, message]) =>
-      message === undefined ? rest : $.ternary(issueIs('code', $.literal(code))).do($.literal(message)).otherwise(rest),
+  const limits = [['too_big', maximum], ['too_small', minimum], ...(hasPattern ? [['invalid_format', undefined] as const] : [])] as const
+  const otherwise = limits.reduce(
+    (rest, [code, message]) => $.ternary(issueIs('code', $.literal(code))).do(text(message)).otherwise(rest),
     text(type) as never,
   )
   return $.func()
@@ -29,9 +46,10 @@ const noValue = ({ required, type, minimum, maximum }: Readonly<Record<string, s
     .do($.return($.ternary(issueIs('input', $.id('undefined'))).do(text(required)).otherwise(otherwise)))
 }
 
-// Each of a schema's checks says the contract's message for it; one without keeps Zod's own.
+// Each of a schema's checks says the contract's message for it; one without is told in the words of
+// packages/shared/refusal-text.ts.
 const say = (ctx: Resolving, limits: Readonly<Record<string, string>>, options: { readonly abort?: true } = {}): void => {
-  const messages = messagesOf(ctx.schema)
+  const messages = 'max' in limits ? withLimits(ctx.schema) : messagesOf(ctx.schema)
   const nodes = ctx.nodes as Record<string, Node>
   const give = (name: string, error: unknown, abort = false): void => {
     const node = nodes[name]
@@ -41,7 +59,7 @@ const say = (ctx: Resolving, limits: Readonly<Record<string, string>>, options: 
     if (error !== undefined) given.prop('error', error as string)
     nodes[name] = (at) => (node(at) as Call)?.args(given)
   }
-  for (const name of ['base', 'format']) give(name, noValue(messages))
+  for (const name of ['base', 'format']) give(name, noValue(messages, 'pattern' in ctx.schema))
   for (const [name, limit] of Object.entries(limits)) {
     const message = messages[limit]
     give(name, message === undefined ? undefined : $.literal(message), options.abort === true && name !== 'pattern')

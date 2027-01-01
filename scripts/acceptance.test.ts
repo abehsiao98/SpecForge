@@ -3,7 +3,9 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { askedAgain, askedForEach, comparedIn, readInVain } from '../stacks/shared/acceptance/skeleton/packages/acceptance/src/growth.ts'
-import { referenceOf } from '../stacks/shared/acceptance/skeleton/packages/acceptance/src/reference.ts'
+import { parentsOf, referenceOf } from '../stacks/shared/acceptance/skeleton/packages/acceptance/src/reference.ts'
+import { shotOf } from '../stacks/shared/acceptance/skeleton/packages/acceptance/src/shot.ts'
+import { filesUnder } from '../skills/new-project/scripts/new-project.ts'
 import { GROUPS } from './acceptance/acceptance.ts'
 
 // Where an edit's file comes from in this repo. Placeholders do not matter: no edit touches one.
@@ -27,11 +29,33 @@ test('every edit that gets the sample wrong finds its place, exactly once', () =
   }
 })
 
+test('no template file holds the name or the time zone of a project it was tried in', () => {
+  const root = join(import.meta.dirname, '..', 'stacks')
+  const held = filesUnder(root).filter((path) => /real.?run.?(hono|dotnet)|Asia\/Taipei/i.test(readFileSync(join(root, path), 'utf8')))
+  assert.deepEqual(held, [])
+})
+
+test('a picture of a long example keeps its end, its person, and a name every system takes', () => {
+  const long = (rule: string): string => `orders.feature：${rule}：${'很長的例子'.repeat(30)}結尾`
+  assert.ok(Buffer.byteLength(`${shotOf(long('甲'), '小明')}.png`) < 255)
+  assert.ok(shotOf(long('甲'), '小明').endsWith('結尾-小明'))
+  assert.notEqual(shotOf(long('甲'), '小明'), shotOf(long('乙'), '小明'))
+  assert.equal(shotOf('a.feature：規則：例子', '小明'), 'a-feature-規則-例子-小明')
+})
+
 test('a row is picked by several columns, and by a value of another row', () => {
   const found = referenceOf('loans[borrower=小明][book_id=books[title=[甲]=乙][copies=1].id].id')
   assert.deepEqual(found, { table: 'loans', where: [['borrower', '小明'], ['book_id', 'books[title=[甲]=乙][copies=1].id']], column: 'id' })
   assert.deepEqual(referenceOf('books[title=[甲]=乙][copies=1].id')?.where, [['title', '[甲]=乙'], ['copies', '1']])
   for (const text of ['小王子', 'books', 'books[小王子]', 'books[title=小王子']) assert.equal(referenceOf(text), undefined, text)
+})
+
+test('the row a changed row belongs to may have a new version', () => {
+  const links = [{ table: 'lines', name: 'order_id', parent: 'orders', parentColumn: 'id' }, { table: 'lines', name: 'note', parent: null, parentColumn: null }]
+  const orders = ['1', '2'].map((id) => ({ table: 'orders', key: `orders ${id}`, values: { id } }))
+  const line = { table: 'lines', key: 'lines 9', values: { id: '9', order_id: '1', note: '2' } }
+  assert.deepEqual([...parentsOf(links, [line], orders)], ['orders 1'])
+  assert.deepEqual([...parentsOf(links, [{ ...line, values: { ...line.values, order_id: null } }], orders)], [])
 })
 
 const asked = (...calls: readonly (readonly [query: string, calls: number, rows?: number])[]) =>

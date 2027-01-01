@@ -13,11 +13,11 @@
 
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { assemble, deriveNames, filesUnder, fill, projectValues, STACKS, sourcesOf } from '../skills/new-project/scripts/new-project.ts'
+import { assemble, deriveNames, filesUnder, fill, LONGEST_NAME, projectValues, STACKS, sourcesOf } from '../skills/new-project/scripts/new-project.ts'
 import { loadShared, loadStacks, type Module, type Stack } from '../stacks/registry.ts'
 import { wrongMissed } from './acceptance/acceptance.ts'
 import { badCodeMissed } from './bad-code/bad-code.ts'
@@ -95,6 +95,24 @@ const writtenBy = (shared: readonly Module[], all: readonly Stack[], core: Stack
   const stacks = [core, ...all.filter((s) => s.end !== core.end)]
   const { verbatim, outputs } = assemble(shared, stacks, sourcesOf(shared, all), deriveNames(title), dir)
   return [...verbatim.map((c) => c.to), ...outputs.map((o) => o.path)].map((path) => relative(dir, path).replaceAll('\\', '/'))
+}
+
+// The files whose layout the lint would change in a project of a very short or the longest name: this run's
+// own name is of one length. The project lends its Biome; nothing is written in it.
+const misformatted = (shared: readonly Module[], all: readonly Stack[], core: Stack, project: string, log: string): readonly string[] => {
+  const stacks = [core, ...all.filter((s) => s.end !== core.end)]
+  return ['ab', 'z'.repeat(LONGEST_NAME)].flatMap((name) => {
+    const dir = join(ROOT, 'names')
+    rmSync(dir, { recursive: true, force: true })
+    const { verbatim, outputs } = assemble(shared, stacks, sourcesOf(shared, all), deriveNames(name), dir)
+    for (const path of [...verbatim.map((c) => c.to), ...outputs.map((o) => o.path)]) mkdirSync(dirname(path), { recursive: true })
+    for (const { from, to } of verbatim) copyFileSync(from, to)
+    for (const { path, text } of outputs) writeFileSync(path, text)
+    const linted = filesUnder(dir).filter((path) => path.endsWith('/biome.json')).map((path) => dirname(path))
+    const { ok, stdout } = run(`"${join(project, 'packages/shared/node_modules/.bin/biome')}" check --linter-enabled=false ${linted.join(' ')} 2>&1`, dir, log)
+    rmSync(dir, { recursive: true, force: true })
+    return ok ? [] : [`專案名稱是 ${name}：${stdout}`]
+  })
 }
 
 // The probe's files: each end's own (stacks/<end>/<id>/probe/, laid out as its slot), filled in as
@@ -186,6 +204,9 @@ const checks = async (shared: readonly Module[], all: readonly Stack[], core: St
     return failure('第一個 commit 和 new-project 寫的檔案對不上', listed.join('\n'))
   }
   console.log('  ✔ git 乾淨，第一個 commit 只有 new-project 寫的檔案與 lockfile')
+  const wrapped = misformatted(shared, all, core, dir, log)
+  if (wrapped.length > 0) return failure('專案名稱很短或最長時，排版過不了 lint', wrapped.join('\n'))
+  console.log('  ✔ 專案名稱很短和最長時，排版都過得了 lint')
   addProbe(dir, probeFiles([core, ...all.filter((s) => s.end !== 'core')], title))
   const migration = run('just migration AddProbeItems 2>&1', dir, log)
   if (!migration.ok) return failure('探測的 migration 失敗', migration.stdout)

@@ -17,7 +17,7 @@ export const fieldsOf = (node: Value): Fields => {
   if (isFields(node)) return node
   throw new Error(`應該寫成 { 欄位: 值 }：${JSON.stringify(node)}`)
 }
-const isList = (node: Value): node is readonly Value[] => Array.isArray(node)
+export const isList = (node: Value): node is readonly Value[] => Array.isArray(node)
 export const listOf = (node: Value): readonly Value[] => (isList(node) ? node : [node])
 export const textOf = (node: Value): string =>
   typeof node === 'object' && node !== null ? JSON.stringify(node) : String(node ?? '')
@@ -66,6 +66,8 @@ const coreCheck = z.strictObject({
   noRow: some(fields).exactOptional(),
   // The rows' values from first to last, by field.
   list: some(z.record(z.string(), z.array(value))).exactOptional(),
+  // Why no text says what was wrong, of a refusal that is not a 400.
+  noDetail: words.exactOptional(),
 })
 
 const deed = z.strictObject({
@@ -81,6 +83,10 @@ const deed = z.strictObject({
   with: fields.exactOptional(),
 })
 const webAction = z.strictObject({ do: z.array(deed).min(1) })
+// Once for each row of the sentence's table, in a list; only as written, before plan.ts puts the rows in.
+const eachOf = <T extends z.ZodType>(kind: T) => z.strictObject({ each: kind })
+const deedsWritten = z.array(z.union([deed, eachOf(z.union([deed, z.array(deed).min(1)]))])).min(1)
+const rowsWritten = z.array(z.union([z.string(), eachOf(z.string())]))
 const webCheck = z.strictObject({
   do: z.array(deed).min(1).exactOptional(),
   within: z.string().exactOptional(),
@@ -115,7 +121,16 @@ const step = z.strictObject({
   // after it, it may also not happen.
   changes: z.array(z.string()).exactOptional(),
   core: z.union([skip, coreAction, coreCheck]).exactOptional(),
-  web: z.union([skip, webAction, webCheck]).exactOptional(),
+  web: z
+    .union([
+      skip,
+      z.strictObject({ do: deedsWritten }),
+      webCheck.extend({
+        do: deedsWritten.exactOptional(),
+        list: z.union([rowsWritten, z.record(z.string(), rowsWritten)]).exactOptional(),
+      }),
+    ])
+    .exactOptional(),
 })
 
 const bindingsFile = z.strictObject({

@@ -3,8 +3,8 @@ import { isDeepStrictEqual } from 'node:util'
 import { DatabaseError, Pool, types } from 'pg'
 import { type Fields, fieldsOf, isFields, listOf, textOf, type Value } from './bindings.ts'
 import { red } from './red.ts'
-import { type Change, type Reference, referenceOf } from './reference.ts'
-import type { Tables } from './sources.ts'
+import { type Change, camel, parentsOf, type Reference, referenceOf } from './reference.ts'
+import type { Contract, Tables } from './sources.ts'
 import { withMoments } from './time.ts'
 
 // The test database: what an example starts with, and what a deed changed in it.
@@ -88,8 +88,6 @@ const UNIQUES = `
 // Filled in by the core on every write, so a change of the row changes them too.
 const STAMPS = ['updated_at', 'version']
 const quoted = (name: string): string => `"${name.replaceAll('"', '""')}"`
-const camel = (name: string): string =>
-  name.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase())
 
 export const isSame = (one: unknown, other: unknown): boolean =>
   isDeepStrictEqual(withMoments(one), withMoments(other))
@@ -99,7 +97,7 @@ export const has = (row: Fields | undefined, wanted: Fields): boolean =>
 
 export const openDatabase = async (
   url: string,
-  firstChoice: ReadonlyMap<string, string>,
+  { firstChoice, unclear }: Pick<Contract, 'firstChoice' | 'unclear'>,
   model: Tables,
 ): Promise<Database> => {
   const pool = new Pool({ connectionString: url, max: 6 })
@@ -181,7 +179,7 @@ export const openDatabase = async (
     if (type.startsWith('timestamp')) return at
     if (type === 'date') return at.slice(0, 10)
     if (/^(integer|bigint|smallint|numeric|real|double precision)$/.test(type)) return 1
-    if (/^(text|character varying)$/.test(type))
+    if (TEXT.test(type) && !unclear.has(camel(name)))
       return firstChoice.get(camel(name)) ?? `預設 ${count}`
     if (type.endsWith('[]')) return []
     if (type.startsWith('json')) return '[]'
@@ -327,6 +325,11 @@ export const openDatabase = async (
     },
     // Nothing changed that the example does not tell of, and all it tells of did.
     checkChanges: (before, after, allowed) => {
+      const touched = new Set(allowed.flatMap((one) => (one.kind === 'add' ? [] : [one.key])))
+      const moved = [...before.values(), ...after.values()].filter(
+        ({ key }) => touched.has(key) || !before.has(key),
+      )
+      const parents = parentsOf(columns, moved, [...before.values()])
       for (const table of tables) {
         const added = [...after.values()].filter(
           (row) => row.table === table && !before.has(row.key),
@@ -355,7 +358,10 @@ export const openDatabase = async (
           )
           if (still.length > 0)
             red(`例子說會改到 ${nameOf(key)} 的 ${still.join('、')}，值還是一樣`)
-          const may = own.flatMap((one) => (one.kind === 'change' ? [one.column, ...STAMPS] : []))
+          const may = [
+            ...own.flatMap((one) => (one.kind === 'change' ? [one.column, ...STAMPS] : [])),
+            ...(parents.has(key) ? STAMPS : []),
+          ]
           const wrong = Object.keys(row.values).filter(
             (name) => !may.includes(name) && !isDeepStrictEqual(row.values[name], old.values[name]),
           )
@@ -376,15 +382,19 @@ export const openDatabase = async (
         await gate.query('BEGIN')
         if (names.length > 0)
           await gate.query(`LOCK TABLE ${names.map(quoted).join(', ')} IN EXCLUSIVE MODE`)
-        const all = sends.map(async (send) => {
-          try {
-            await send()
-          } finally {
-            left -= 1
-          }
-        })
+        // Settled, not awaited one by one: one that fails while the others still wait is heard at once.
+        const all = Promise.allSettled(
+          sends.map(async (send) => {
+            try {
+              await send()
+            } finally {
+              left -= 1
+            }
+          }),
+        )
         const waiting = async (): Promise<number> => {
-          const { rows } = await gate.query<{ readonly n: number }>(
+          // Not in the gate's own transaction, which goes on seeing the connections it saw first.
+          const { rows } = await pool.query<{ readonly n: number }>(
             "SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'",
           )
           return rows[0]?.n ?? 0
@@ -393,7 +403,8 @@ export const openDatabase = async (
           await new Promise((resolve_) => setTimeout(resolve_, 10))
         }
         await gate.query('COMMIT')
-        await Promise.all(all)
+        const failed = (await all).find((one) => one.status === 'rejected')
+        if (failed !== undefined) throw failed.reason
       } finally {
         gate.release()
       }

@@ -22,13 +22,17 @@ ProbePlace:
   type: object
   description: 探測項目的地點。
   additionalProperties: false
-  required: [name]
+  required: [name, status]
   properties:
     name:
       type: string
       minLength: 1
       maxLength: 64
       pattern: '^[^\r\n]*\S[^\r\n]*$'
+    # 和 ProbeStatus 不一樣的 status。
+    status:
+      type: string
+      enum: [open, closed]
 # 前面沒用到、但契約 lint 准的每一種寫法。
 ProbeDetails:
   type: object

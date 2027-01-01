@@ -133,6 +133,28 @@ export const openApi = (
     for (const one of all) found.push(await readAgain(one))
     return found
   }
+  // A list that answers all it has, whatever page is asked for, grows without an end. Asked once its
+  // tables hold many rows.
+  const checkPaging = async (pages: readonly Read[]): Promise<void> => {
+    for (const { call, url } of pages) {
+      const pageOf = async (limit: number, offset: number): Promise<Rows> => {
+        const page = new URL(url, base)
+        page.searchParams.set('limit', String(limit))
+        page.searchParams.set('offset', String(offset))
+        const { answer } = await readAgain({ call, url: `${page.pathname}${page.search}` })
+        if (answer.status !== 200)
+          red(`${call}：limit=${limit}、offset=${offset} 回 ${answer.status}，應該是 200`)
+        return rowsOf(answer)
+      }
+      const first = await pageOf(1, 0)
+      if (first.length > 1) red(`${call}：limit=1 卻回了 ${first.length} 筆`)
+      const three = await pageOf(3, 0)
+      // Not offset=1 of one row: an offset read as the page's number gives the same.
+      if (three.length > 1 && !isDeepStrictEqual(await pageOf(2, 1), three.slice(1)))
+        red(`${call}：offset=1 拿到的不是從第 2 筆開始`)
+    }
+  }
+
   // The same read with more of each table in turn. Done right it asks the same questions as before, and
   // for a page of one row reads no more rows however many there are.
   const checkGrowth = async (): Promise<void> => {
@@ -173,6 +195,7 @@ export const openApi = (
       }
       before = after
     }
+    await checkPaging(pages)
   }
 
   const only = (): Answer => read[0] ?? red('還沒有呼叫 API，沒有回應可以檢查')
@@ -186,13 +209,13 @@ export const openApi = (
     setNow: () => Promise.resolve(),
     begin: () => Promise.resolve(),
     act: async (step) => {
-      if (step.core === undefined || isSkip(step.core)) return
+      if (step.kind === 'Given' || isSkip(step.core)) return
       if (!('together' in step.core)) {
         answers = [await sendOnce(step.core)]
         return
       }
       const got: Answer[] = []
-      const changes = step.kind === 'When' ? step.changes.map(changeOf) : []
+      const changes = step.changes.map(changeOf)
       const tables = [
         ...new Set(
           changes.map((change) => (change.kind === 'add' ? change.table : change.row.table)),

@@ -5,6 +5,7 @@
   "exports": {
     "./types": "./types.ts",
     "./assert": "./assert.ts",
+    "./refusal-text": "./refusal-text.ts",
     "./result": "./result.ts"
   },
   "scripts": {

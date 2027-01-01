@@ -33,7 +33,6 @@ steps:
   - step: '{who}刪除了待辦 "{title}"'
     delete: { todos: { title: "{title}" } }
   - step: '{who}正在篩選 "{filter}"'
-    core: { skip: 每次查詢自己帶篩選，沒有「正在篩選」這回事 }
     web: { do: [{ open: / }, { click: "{filter}" }] }
 
   # ---- When

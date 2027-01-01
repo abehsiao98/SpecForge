@@ -7,6 +7,8 @@ import {
   type Deed,
   type Fields,
   isFields,
+  isList,
+  listOf,
   type Request,
   textOf,
   type Value,
@@ -30,7 +32,6 @@ export type Given = Common & {
   readonly empty: readonly string[]
   readonly rows: readonly (readonly [table: string, row: Fields])[]
   readonly remove: Readonly<Record<string, Fields>>
-  readonly core?: Skip | CoreAction
   readonly web?: Skip | WebAction
 }
 export type When = Common & {
@@ -104,6 +105,24 @@ const matcherOf = (bindings: Bindings, binding: Binding): Matcher => {
   }
 }
 
+// What a binding uses {name} in.
+const isUsedIn = (written: string, name: string): boolean =>
+  new RegExp(`\\{([^{}]*\\*)?${escaped(name)}[}:*]`, 'u').test(written)
+
+type Each = { readonly each: Value }
+const isEach = (node: unknown): node is Each =>
+  isFields(node) && Object.keys(node).join() === 'each'
+
+// All it does and checks, as text: its step is only how the sentence reads.
+const partsOf = (binding: Binding): string => JSON.stringify({ ...binding, step: '' })
+
+// A table's columns outside { each: … } mean the whole sentence once for each row.
+const isPerRow = (binding: Binding, columns: readonly string[]): boolean => {
+  const parts = { ...binding, step: '' }
+  const written = JSON.stringify(parts, (_, node: unknown) => (isEach(node) ? null : node))
+  return columns.some((name) => isUsedIn(written, name))
+}
+
 const meaningOf = (
   bindings: Bindings,
   words: Words,
@@ -127,7 +146,7 @@ const meaningOf = (
 
 type Book = Bindings & { readonly timeZone: string }
 
-const filler = (bindings: Book, words: Words) => {
+const filler = (bindings: Book, words: Words, rows: readonly Words[] = []) => {
   const filled = (node: string): string =>
     node.replace(/\{([^{}]+)\}/g, (_, expression: string) =>
       String(meaningOf(bindings, words, expression)),
@@ -151,28 +170,34 @@ const filler = (bindings: Book, words: Words) => {
         Object.entries(node).map(([key, child]) => [text(key), fill(child)]),
       )
     }
-    return Array.isArray(node) ? node.map(fill) : node
+    if (!isList(node)) return node
+    return node.flatMap((item): readonly Value[] =>
+      isEach(item)
+        ? rows.flatMap((row) => listOf(filler(bindings, { ...words, ...row }).fill(item.each)))
+        : [fill(item)],
+    )
   }
   return { text, fill }
 }
+
+const numbered = ({ table }: Sentence): readonly Words[] =>
+  table.map((row, i) => ({ '#': i + 1, ...row }))
 
 const rowsOf = (
   bindings: Book,
   binding: Binding,
   words: Words,
   sentence: Sentence,
+  written: readonly Words[],
 ): Given['rows'] => {
   const { data } = binding
   if (data === undefined) return []
   const times =
     binding.times === undefined ? 1 : Number(filler(bindings, words).text(binding.times))
-  const each: readonly Words[] =
-    sentence.table.length > 0
-      ? sentence.table.map((row) => ({ ...words, ...row }))
-      : Array.from({ length: times }, (_, i) => ({ ...words, '#': i + 1 }))
+  const each: readonly Words[] = Array.from({ length: times }, (_, i) => ({ '#': i + 1, ...words }))
   return each.flatMap((own) =>
     Object.entries(data).flatMap(([table, row]) => {
-      const filled = filler(bindings, own).fill(row)
+      const filled = filler(bindings, own, written).fill(row)
       const rows = Array.isArray(filled) ? filled : [filled]
       return rows.map((one: Value) => {
         if (!isFields(one))
@@ -183,9 +208,18 @@ const rowsOf = (
   )
 }
 
-const stepOf = (bindings: Book, binding: Binding, words: Words, sentence: Sentence): Step => {
-  const { text } = sentence
-  const { fill } = filler(bindings, words)
+const stepOf = (
+  bindings: Book,
+  binding: Binding,
+  words: Words,
+  sentence: Sentence,
+  rows: readonly Words[] = [],
+): Step => {
+  // With the rows it takes its values from, which the prototype need not show either.
+  const cells = rows.flatMap((row) => Object.entries(row).filter(([name]) => name !== '#'))
+  const said = cells.map(([, cell]) => `"${cell}"`).join('、')
+  const text = cells.length === 0 ? sentence.text : `${sentence.text}（${said}）`
+  const { fill } = filler(bindings, words, rows)
   const filled = (part: Binding['core'] | Binding['web']): unknown =>
     Object.fromEntries(Object.entries<Value>({ ...part }).map(([name, node]) => [name, fill(node)]))
   // Also a name the binding writes out instead of {who}.
@@ -212,12 +246,12 @@ const stepOf = (bindings: Book, binding: Binding, words: Words, sentence: Senten
     throw new Error(`「${text}」沒有寫 ${missing.join('、')} 怎麼做；不用的寫 skip 和原因`)
   }
   if (sentence.kind === 'Given') {
-    refuse(['rejected', 'changes'])
+    refuse(['rejected', 'changes', 'core'])
     return {
       ...common,
       kind: 'Given',
       empty: binding.empty ?? [],
-      rows: rowsOf(bindings, binding, words, sentence),
+      rows: rowsOf(bindings, binding, words, sentence, rows),
       remove: Object.fromEntries(
         Object.entries(binding.delete ?? {}).map(([table, row]) => [
           table,
@@ -225,7 +259,6 @@ const stepOf = (bindings: Book, binding: Binding, words: Words, sentence: Senten
         ]),
       ),
       ...(binding.clock === undefined ? {} : { clock: textOf(fill(binding.clock)) }),
-      ...(ends.core === undefined ? {} : { core: CORE_ACTION.parse(filled(ends.core)) }),
       ...(ends.web === undefined ? {} : { web: WEB_ACTION.parse(filled(ends.web)) }),
     }
   }
@@ -252,6 +285,49 @@ const stepOf = (bindings: Book, binding: Binding, words: Words, sentence: Senten
   }
 }
 
+// A Given puts data in and never writes core; a When or a Then always does. So one sentence may be both.
+const isFor = ({ core }: Binding, { kind }: Sentence): boolean =>
+  (core === undefined) === (kind === 'Given')
+
+const stepsOf = (
+  bindings: Book,
+  binding: Binding,
+  words: Words,
+  sentence: Sentence,
+): readonly Step[] => {
+  if (!isPerRow(binding, sentence.columns))
+    return [stepOf(bindings, binding, words, sentence, numbered(sentence))]
+  // Emptied once, before the first row goes in.
+  return numbered(sentence).map((row, i) =>
+    stepOf(
+      bindings,
+      i === 0 || binding.empty === undefined ? binding : { ...binding, empty: [] },
+      { ...words, ...row },
+      sentence,
+      [row],
+    ),
+  )
+}
+
+// What is written under a sentence and nobody does or checks.
+const unreadIn = (binding: Binding, sentence: Sentence): readonly string[] => {
+  const written = partsOf(binding)
+  const idle = sentence.columns.filter((name) => !isUsedIn(written, name))
+  return [
+    ...(idle.length === 0
+      ? []
+      : [`「${binding.step}」的表格欄 ${idle.join('、')} 沒有用到，做的或檢查的少了它`]),
+    ...(isPerRow(binding, sentence.columns) && written.includes('{"each":')
+      ? [
+          `「${binding.step}」的表格欄有的在 each 裡、有的在外面：要就全部寫在 each 裡，不然都不要寫 each`,
+        ]
+      : []),
+    ...(sentence.columns.length > 0 && sentence.table.length === 0
+      ? [`「${sentence.text}」的表格只有標題，沒有資料`]
+      : []),
+  ]
+}
+
 export type Plan = { readonly scenarios: readonly Scenario[]; readonly problems: readonly string[] }
 
 export const planOf = (
@@ -265,10 +341,14 @@ export const planOf = (
   const problems = new Set<string>()
   const scenarios = examples.map((example): Scenario => {
     const steps = example.sentences.flatMap((sentence): readonly Step[] => {
-      const hits = matchers.flatMap((matcher) => {
+      if (sentence.hasDocString)
+        problems.add(`「${sentence.text}」下面的多行文字沒有人讀，改成表格或寫進句子`)
+      const fitting = matchers.flatMap((matcher) => {
         const words = matcher.read(sentence.text)
         return words === undefined ? [] : [{ matcher, words }]
       })
+      const own = fitting.filter(({ matcher }) => isFor(matcher.binding, sentence))
+      const hits = own.length > 0 ? own : fitting
       for (const { matcher } of hits) used.add(matcher)
       const [hit] = hits
       if (hit === undefined || hits.length > 1) {
@@ -280,8 +360,9 @@ export const planOf = (
         )
         return []
       }
+      for (const problem of unreadIn(hit.matcher.binding, sentence)) problems.add(problem)
       try {
-        return [stepOf(book, hit.matcher.binding, hit.words, sentence)]
+        return stepsOf(book, hit.matcher.binding, hit.words, sentence)
       } catch (error) {
         problems.add(
           error instanceof Error
@@ -297,10 +378,7 @@ export const planOf = (
     // A word of the sentence that nothing uses is a word nobody does or checks.
     const { step, ...rest } = binding
     const parts = JSON.stringify(rest)
-    const idle = placeholdersIn(step).filter(
-      (name) =>
-        name !== 'who' && !new RegExp(`\\{([^{}]*\\*)?${escaped(name)}[}:*]`, 'u').test(parts),
-    )
+    const idle = placeholdersIn(step).filter((name) => name !== 'who' && !isUsedIn(parts, name))
     if (idle.length > 0)
       problems.add(
         `「${step}」的 ${idle.map((name) => `{${name}}`).join('、')} 沒有用到，做的或檢查的少了它`,

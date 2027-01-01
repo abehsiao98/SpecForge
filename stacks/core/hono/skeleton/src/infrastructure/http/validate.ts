@@ -1,9 +1,10 @@
+import { refusalText } from '@{{PROJECT_NAME}}/shared/refusal-text'
 import { err, ok, type Result } from '@{{PROJECT_NAME}}/shared/result'
 import type { Context } from 'hono'
 import { z } from 'zod'
 import { problemResponse } from './problem.ts'
 
-z.config(z.locales.zhTW())
+z.config({ localeError: refusalText })
 
 type Issue = {
   readonly message: string

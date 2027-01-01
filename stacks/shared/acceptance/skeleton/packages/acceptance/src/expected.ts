@@ -5,7 +5,7 @@ import { isSkip, type Scenario, type Step } from './plan.ts'
 
 export type End = 'core' | 'web'
 
-const NOT_CHECKS = new Set(['call', 'path', 'query', 'do', 'within'])
+const NOT_CHECKS = new Set(['call', 'path', 'query', 'noDetail', 'do', 'within'])
 
 export const checksOf = (step: Step, end: End): readonly string[] => {
   if (step.kind === 'Given') return []

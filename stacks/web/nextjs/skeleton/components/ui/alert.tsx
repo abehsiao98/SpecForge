@@ -26,7 +26,8 @@ function Alert({
   return (
     <div
       data-slot="alert"
-      role="alert"
+      // Read out at once only when something went wrong; the tests take role="alert" for a failure.
+      role={variant === 'destructive' ? 'alert' : 'status'}
       className={cn(alertVariants({ variant }), className)}
       {...props}
     />

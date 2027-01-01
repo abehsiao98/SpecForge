@@ -1,7 +1,8 @@
+import { refusalText } from '@{{PROJECT_NAME}}/shared/refusal-text'
 import { z } from 'zod'
 
 // What the user is told when the contract gives no words of its own.
-z.config(z.locales.zhTW())
+z.config({ localeError: refusalText })
 
 const isFields = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)

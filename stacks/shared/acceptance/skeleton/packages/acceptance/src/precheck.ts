@@ -1,7 +1,7 @@
 import type { Deed, Fields, Request } from './bindings.ts'
 import { checksOf, type End } from './expected.ts'
 import { type CoreAction, isSkip, type Scenario, type Step, type Then } from './plan.ts'
-import { changeOf, type Reference, referenceOf } from './reference.ts'
+import { camel, changeOf, type Reference, referenceOf } from './reference.ts'
 import type { Contract, Operation, Prototype, Tables } from './sources.ts'
 
 // What needs no server to see: a binding that names something the contract, the data model or the
@@ -40,6 +40,13 @@ export const problemsIn = (
     if (known === undefined) return [`資料模型沒有資料表 ${table}`]
     return columns.filter((c) => !known.has(c)).map((c) => `資料模型的 ${table} 沒有欄位 ${c}`)
   }
+  // The value filled in would be of the other field of that name.
+  const unclearProblems = (table: string, row: Fields): readonly string[] =>
+    [...(tables.get(table) ?? [])]
+      .filter((column) => contract.unclear.has(camel(column)) && row[column] === undefined)
+      .map(
+        (column) => `契約有好幾種不同的 ${camel(column)}，${table} 的 ${column} 要寫明是哪一個值`,
+      )
   const referenceProblems = ({ table, where, column }: Reference): readonly string[] => [
     ...columnProblems(table, [
       ...where.map(([name]) => name),
@@ -152,10 +159,7 @@ export const problemsIn = (
   }
 
   const stepProblems = (step: Step, before: Operation | undefined): readonly string[] => {
-    const requests =
-      step.kind === 'Then' || step.core === undefined || isSkip(step.core)
-        ? []
-        : requestsOf(step.core)
+    const requests = step.kind !== 'When' || isSkip(step.core) ? [] : requestsOf(step.core)
     const own = [...requests.flatMap(requestProblems), ...webProblems(step)]
     if (step.kind === 'Given') {
       return [
@@ -164,6 +168,7 @@ export const problemsIn = (
         ...step.rows.flatMap(([table, row]) => [
           ...columnProblems(table, Object.keys(row)),
           ...valueProblems(row),
+          ...unclearProblems(table, row),
         ]),
         ...Object.entries(step.remove).flatMap(([table, row]) =>
           columnProblems(table, Object.keys(row)),
@@ -229,6 +234,32 @@ export const problemsIn = (
             : [],
         )
   }
+  // Refused for another reason than the sentence's would pass too.
+  const refusalProblems = ({ steps }: Scenario): readonly string[] => {
+    if (steps.some((step) => step.kind === 'When' && isSkip(step.core))) return []
+    const refused = steps.find((step) => step.kind === 'Then' && step.rejected)
+    if (refused === undefined) return []
+    const own = steps.flatMap((step) =>
+      step.kind === 'Then' && !isSkip(step.core) && step.core.call === undefined ? [step.core] : [],
+    )
+    const status = own.flatMap((check) => [
+      ...(check.status === undefined ? [] : [check.status]),
+      ...(check.statuses ?? []),
+    ])
+    const isTold = own.some(
+      (check) => check.response?.['detail'] !== undefined || check.noDetail !== undefined,
+    )
+    const lacking = [
+      ...(status.length === 0 ? ['status'] : []),
+      ...(status.includes(400) && own.every((check) => check.field === undefined)
+        ? ['field（是哪一個欄位的錯）']
+        : []),
+      ...(status.some((one) => one > 400) && !isTold
+        ? ['response: { detail: 提示的原文 }，沒有原文的寫 noDetail: 原因']
+        : []),
+    ]
+    return lacking.map((one) => `「${refused.text}」：說會被拒絕的，core 要寫 ${one}`)
+  }
   // Whose screen a Then reads: a person's own, or the last one looked at when it names nobody.
   const screenProblems = ({ steps }: Scenario): readonly string[] => {
     if (steps.some((step) => step.kind === 'When' && isSkip(step.web))) return []
@@ -251,7 +282,7 @@ export const problemsIn = (
   const found = scenarios.flatMap((scenario) => {
     let last: Operation | undefined
     const own = scenario.steps.flatMap((step) => {
-      if (step.kind !== 'Then' && step.core !== undefined && !isSkip(step.core)) {
+      if (step.kind === 'When' && !isSkip(step.core)) {
         const [first] = requestsOf(step.core)
         last = contract.operations.get(first?.call ?? '')
       }
@@ -261,6 +292,7 @@ export const problemsIn = (
       ...own,
       ...unseenProblems(scenario),
       ...unsureProblems(scenario),
+      ...refusalProblems(scenario),
       ...screenProblems(scenario),
     ]
   })

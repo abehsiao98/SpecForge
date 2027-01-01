@@ -171,7 +171,7 @@ const runEnd = async (end: End, chosen: readonly Scenario[], isWhole: boolean): 
       })
       if (!answer.ok) throw new Error(`時鐘設定不了：${answer.status}`)
     }
-    const database = await openDatabase(`${DATABASE}/${name}`, contract.firstChoice, tables)
+    const database = await openDatabase(`${DATABASE}/${name}`, contract, tables)
     const driver =
       end === 'core'
         ? openApi(api, contract, database, await openMeter(DATABASE, name))
