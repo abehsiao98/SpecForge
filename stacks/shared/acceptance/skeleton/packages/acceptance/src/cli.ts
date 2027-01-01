@@ -15,6 +15,7 @@ import { planOf, type Scenario } from './plan.ts'
 import { problemsIn } from './precheck.ts'
 import { type Result, runExamples } from './run.ts'
 import { readContract, readPrototype, readTables } from './sources.ts'
+import { openMeter } from './speed.ts'
 
 // Runs the reviewed Gherkin against one end, from outside it: just accept <core|web> [feature…].
 // `check` only looks for what is wrong before anything starts. `red` runs the examples that are new or
@@ -173,7 +174,7 @@ const runEnd = async (end: End, chosen: readonly Scenario[], isWhole: boolean): 
     const database = await openDatabase(`${DATABASE}/${name}`, contract.firstChoice, tables)
     const driver =
       end === 'core'
-        ? openApi(api, contract, database)
+        ? openApi(api, contract, database, await openMeter(DATABASE, name))
         : await openBrowser({
             web,
             api,
@@ -194,6 +195,7 @@ const runEnd = async (end: End, chosen: readonly Scenario[], isWhole: boolean): 
         isWhole,
       })
       report(result, Date.now() - began)
+      for (const note of driver.notes()) say(note)
       return result
     } finally {
       await driver.close()

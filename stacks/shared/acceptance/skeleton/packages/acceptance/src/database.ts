@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { Pool, types } from 'pg'
+import { DatabaseError, Pool, types } from 'pg'
 import { type Fields, fieldsOf, isFields, listOf, textOf, type Value } from './bindings.ts'
 import { red } from './red.ts'
 import { type Change, type Reference, referenceOf } from './reference.ts'
@@ -23,6 +23,8 @@ type Column = {
   readonly parent: string | null
   readonly parentColumn: string | null
   readonly key: boolean
+  readonly generated: boolean
+  readonly length: number | null
 }
 type Row = {
   readonly table: string
@@ -50,12 +52,19 @@ export type Database = {
     tables: readonly string[],
     sends: readonly (() => Promise<unknown>)[],
   ) => Promise<void>
+  // Parents first.
+  readonly tables: readonly string[]
+  // So many more of each row the table has, of the same parents where it can. False when it has rows and
+  // none could be added.
+  readonly multiply: (table: string, times: number) => Promise<boolean>
   readonly close: () => Promise<void>
 }
 
 const COLUMNS = `
   SELECT c.relname AS "table", a.attname AS name, format_type(a.atttypid, NULL) AS type, NOT a.attnotnull AS nullable,
-    p.relname AS parent, pa.attname AS "parentColumn", COALESCE(a.attnum = ANY (k.conkey), false) AS key
+    p.relname AS parent, pa.attname AS "parentColumn", COALESCE(a.attnum = ANY (k.conkey), false) AS key,
+    a.attgenerated <> '' AS generated,
+    CASE WHEN a.atttypid = 'varchar'::regtype AND a.atttypmod > 4 THEN a.atttypmod - 4 END AS length
   FROM pg_class c
   JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
   LEFT JOIN pg_constraint k ON k.conrelid = c.oid AND k.contype = 'p'
@@ -64,6 +73,17 @@ const COLUMNS = `
   LEFT JOIN pg_attribute pa ON pa.attrelid = f.confrelid AND pa.attnum = f.confkey[1]
   WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r' AND NOT starts_with(c.relname, '__')
   ORDER BY c.relname, a.attnum`
+
+const TEXT = /^(text|character varying)$/
+const FRESH =
+  /^(text|character varying|uuid|date|timestamp.*|smallint|integer|bigint|numeric|real|double precision)$/
+
+// Each unique index as it was written: a copy of a row must differ in one of its columns.
+const UNIQUES = `
+  SELECT t.relname AS "table", pg_get_indexdef(i.indexrelid) AS written
+  FROM pg_index i
+  JOIN pg_class t ON t.oid = i.indrelid AND t.relnamespace = 'public'::regnamespace
+  WHERE i.indisunique`
 
 // Filled in by the core on every write, so a change of the row changes them too.
 const STAMPS = ['updated_at', 'version']
@@ -85,6 +105,10 @@ export const openDatabase = async (
   const pool = new Pool({ connectionString: url, max: 6 })
   const { rows: columns } = await pool.query<Column>(COLUMNS)
   const tables = [...new Set(columns.map((column) => column.table))]
+  const { rows: uniques } = await pool.query<{
+    readonly table: string
+    readonly written: string
+  }>(UNIQUES)
   const lacking = [...model.keys()].filter((table) => !tables.includes(table))
   // Every row seen in this example, the newest state last: a screen may still show one that is gone.
   let seen: ReadonlyMap<string, Row> = new Map()
@@ -201,6 +225,65 @@ export const openDatabase = async (
       )
   }
 
+  // A value no other row of the table has; of a link, one of the rows it may point to.
+  const freshOf = ({ table, name, type, length, parent, parentColumn }: Column): string => {
+    const own = quoted(name)
+    if (parent !== null && parentColumn !== null) {
+      const other = `p.${quoted(parentColumn)}`
+      return `(SELECT ${other} FROM ${quoted(parent)} p WHERE r.${own} IS NOT NULL ORDER BY md5(${other}::text || n) LIMIT 1)`
+    }
+    if (type === 'uuid') return 'gen_random_uuid()'
+    if (TEXT.test(type))
+      return `left(md5(r.${own} || n || random()), ${Math.min(length ?? 12, 12)})`
+    if (type.startsWith('timestamp')) return `r.${own} + n * interval '1 millisecond'`
+    if (type === 'date') return `r.${own} + n`
+    return `(SELECT max(${own}) FROM ${quoted(table)}) + row_number() OVER ()`
+  }
+  // The last that is the row's own, since the first often says whose it is; not a word the contract lists.
+  const changedBy = (written: string, own: readonly Column[]): Column | undefined => {
+    const [, parts = ''] = /\((.*)$/s.exec(written.replace(/ WHERE .*$/s, '')) ?? []
+    const named = own.filter(({ name }) => new RegExp(`\\b${name}\\b`).test(parts))
+    const free = named.filter(
+      ({ name, type, parent }) =>
+        parent === null && FRESH.test(type) && !firstChoice.has(camel(name)),
+    )
+    return free.at(-1) ?? named.findLast(({ parent }) => parent !== null)
+  }
+  // Parents before their children: a copy may need a parent of its own.
+  const inOrder = (left: readonly string[]): readonly string[] => {
+    const isFree = (table: string): boolean =>
+      !columnsOf(table).some(
+        ({ parent }) => parent !== null && parent !== table && left.includes(parent),
+      )
+    const free = left.filter(isFree)
+    // Tables that point at each other have no first one.
+    return free.length === 0
+      ? left
+      : [...free, ...inOrder(left.filter((table) => !free.includes(table)))]
+  }
+  const multiply = async (table: string, times: number): Promise<boolean> => {
+    const own = columnsOf(table).filter((column) => !column.generated)
+    const changed = new Set(
+      uniques
+        .filter((unique) => unique.table === table)
+        .map(({ written }) => changedBy(written, own)),
+    )
+    const names = own.map(({ name }) => quoted(name)).join(', ')
+    const values = own
+      .map((column) => (changed.has(column) ? freshOf(column) : `r.${quoted(column.name)}`))
+      .join(', ')
+    const copies = `INSERT INTO ${quoted(table)} (${names}) OVERRIDING SYSTEM VALUE SELECT ${values} FROM ${quoted(table)} r, generate_series(1, $1::int) n ON CONFLICT DO NOTHING`
+    try {
+      const { rowCount } = await pool.query(copies, [times])
+      if ((rowCount ?? 0) > 0) return true
+    } catch (error) {
+      // A rule of the table's own refuses the copies.
+      if (!(error instanceof DatabaseError)) throw error
+    }
+    const { rows } = await pool.query(`SELECT 1 FROM ${quoted(table)} LIMIT 1`)
+    return rows.length === 0
+  }
+
   const nameOf = (key: string): string => {
     const row = seen.get(key)
     return row === undefined ? key : `${row.table} 的 ${JSON.stringify(row.values)}`
@@ -315,6 +398,8 @@ export const openDatabase = async (
         gate.release()
       }
     },
+    tables: inOrder(tables),
+    multiply,
     close: () => pool.end(),
   }
 }

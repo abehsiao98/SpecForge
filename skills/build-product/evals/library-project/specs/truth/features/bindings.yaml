@@ -15,7 +15,7 @@ steps:
   - step: '{who}借 "{title}"'
     core: { call: borrowBook, body: { bookId: "books[title={title}].id", borrower: "{who}" } }
     web: { do: [{ open: / }, { fill: { 借書的人: "{who}" } }, { click: "借「{title}」" }] }
-    changes: ["+loans", "books[title={title}].copies"]
+    changes: ["+loans?", "books[title={title}].copies"]
   - step: '{who}還 "{title}"'
     core: { call: returnLoan, path: { id: "loans[borrower={who}].id" } }
     web: { do: [{ click: "還「{title}」" }] }

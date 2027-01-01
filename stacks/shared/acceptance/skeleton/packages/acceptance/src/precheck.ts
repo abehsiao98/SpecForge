@@ -214,6 +214,21 @@ export const problemsIn = (
       ]
     })
   }
+  // What may not happen has to be looked at, or the example passes either way.
+  // Of the deed that is refused nothing may change, which is looked at anyway.
+  const unsureProblems = ({ steps }: Scenario): readonly string[] => {
+    const isRefused = steps.some((step) => step.kind === 'Then' && step.rejected)
+    const last = steps.findLast((step) => step.kind === 'When')
+    return steps.some((step) => step.kind === 'Then' && step.data !== undefined)
+      ? []
+      : steps.flatMap((step) =>
+          step.kind === 'When' &&
+          !(isRefused && step === last) &&
+          step.changes.some((change) => changeOf(change).mayStay)
+            ? [`「${step.text}」：changes 有加 ? 的，這個例子要有一句 Then 用 data 驗有沒有發生`]
+            : [],
+        )
+  }
   // Whose screen a Then reads: a person's own, or the last one looked at when it names nobody.
   const screenProblems = ({ steps }: Scenario): readonly string[] => {
     if (steps.some((step) => step.kind === 'When' && isSkip(step.web))) return []
@@ -242,7 +257,12 @@ export const problemsIn = (
       }
       return stepProblems(step, last).map((problem) => `「${step.text}」：${problem}`)
     })
-    return [...own, ...unseenProblems(scenario), ...screenProblems(scenario)]
+    return [
+      ...own,
+      ...unseenProblems(scenario),
+      ...unsureProblems(scenario),
+      ...screenProblems(scenario),
+    ]
   })
   // The template's own health checks are specs/baseline/'s.
   const unused = [...contract.operations.values()]

@@ -225,10 +225,10 @@ internal sealed class AppValidationException(IReadOnlyDictionary<string, string[
 - **只取需要的欄位**：`.Select()` 投影成 DTO / Result record，不洩漏 Entity。
 - **在資料庫篩選與分頁**：`ToListAsync`／`AsEnumerable` 之後不再 `Where`／`Skip`／`Take`。
 - **篩選條件不在欄位上包函式**（`x.Name.ToLower() == …`、`x.CreatedAt.Date == …`），以免索引失效：改成直接比較欄位的值或範圍。
-- **多筆一次讀寫**：一個查詢讀完（`Where(x => ids.Contains(x.Id))`）、一次 `SaveChangesAsync` 寫完，不在迴圈裡逐筆查。
+- **多筆一次讀寫**（`just accept core` 會把資料變多，比查詢次數和讀回的筆數）：一個查詢讀完（`Where(x => ids.Contains(x.Id))`）、一次 `SaveChangesAsync` 寫完，不在迴圈裡逐筆查。
 - **數量的增減用條件式更新一次完成**（例如庫存夠才扣）：條件寫進 `UpdateWhereAsync`，看更新的筆數，不讀出來再寫回。
 - **交易只包資料庫的變更**：一次 `SaveChangesAsync` 本身就是一個交易，跨多次寫入才用 `db.Database.BeginTransactionAsync`；呼叫外部服務、寄通知、耗時的計算放在交易外面。
-- **Include 顯式**：兩個以上集合 Include 加 `.AsSplitQuery()`。
+- **Include 顯式**：一個查詢讀兩個以上的集合（`Include` 或 `Select` 裡的 `ToList`，一層包一層的也算）加 `.AsSplitQuery()`，沒加會丟例外、回 500。
 - **單筆用 `FirstOrDefaultAsync(x => x.Id == id, ct)`**，不用 `FindAsync`：預設 NoTracking 下它讀到的資料也不追蹤，改了不會存。
 - **Entity Configuration**：`IEntityTypeConfiguration<T>` 自動登記；表名、固定欄位、更新與刪除的寫法見「`/build-product` 產出時必須遵守」。
 - **主鍵**：`Guid.CreateVersion7()` 於應用層產生，對應 PostgreSQL `uuid`。

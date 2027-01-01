@@ -4,7 +4,7 @@
 // that show in different examples, so one run tells them all.
 
 import { execFile } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const BINDINGS = 'specs/truth/features/bindings.yaml'
@@ -13,17 +13,98 @@ const API = 'packages/acceptance/src/api.ts'
 const BROWSER = 'packages/acceptance/src/browser.ts'
 const FEATURE = 'specs/truth/features/probe-items.feature'
 const MORE = 'specs/truth/features/probe-items.ai.feature'
+const HONO = 'services/core/src/features/ProbeItems'
+const DOTNET = 'services/core/Api/Features/ProbeItems'
 const PAGE = 'apps/web/components/features/probe/probe-items.tsx'
 
 type Edit = { readonly path: string; readonly from: string; readonly to: string }
 type Group = {
   readonly what: string
+  // Of one core's own code; the others are the same for every core.
+  readonly core?: 'hono' | 'dotnet'
   readonly run: string
   readonly edits: readonly Edit[]
   readonly says: readonly RegExp[]
 }
 
+const HONO_LIST = `${HONO}/List/route.ts`
+const HONO_ANSWER = '    return answer({ items: items.map(toContract), total })'
+const DOTNET_LIST = `${DOTNET}/ListProbeItems/ListProbeItemsEndpoint.cs`
+const DOTNET_ANSWER = '        return TypedResults.Ok(new ProbeItemPage'
+const EF: Edit = { path: DOTNET_LIST, from: 'using Microsoft.AspNetCore.Http.HttpResults;', to: 'using Microsoft.AspNetCore.Http.HttpResults;\nusing Microsoft.EntityFrameworkCore;' }
+const ASKED_TOO_MUCH = [/listProbeItems：probe_items 變多，同一句就查了 \d+ 次/, /新增有三行的\n\s+createProbeItem 一次就把同一句查了 3 次/]
+const READ_TOO_MUCH = [/listProbeItems：只要 1 筆，probe_items 變多，卻多讀回 \d+ 筆/]
+const NO_INDEX = [/probe_items 的排序 name 沒有索引/, /probe_items 的篩選 points 沒有索引/]
+
 export const GROUPS: readonly Group[] = [
+  {
+    what: '一筆一筆查資料庫',
+    core: 'hono',
+    run: 'accept core',
+    edits: [
+      { path: HONO_LIST, from: HONO_ANSWER, to: `    await Promise.all(items.map(({ id }) => db.select().from(probeItems).where(eq(probeItems.id, id))))\n${HONO_ANSWER}` },
+      { path: `${HONO}/Create/route.ts`, from: "    assertDefined(row, 'The insert returned no row')", to: "    assertDefined(row, 'The insert returned no row')\n    await Promise.all(body.lines.map(() => db.$count(probeItems)))" },
+    ],
+    says: ASKED_TOO_MUCH,
+  },
+  {
+    what: '整張表讀進程式才篩選',
+    core: 'hono',
+    run: 'accept core',
+    edits: [{ path: HONO_LIST, from: HONO_ANSWER, to: `    await db.select().from(probeItems)\n${HONO_ANSWER}` }],
+    says: READ_TOO_MUCH,
+  },
+  {
+    what: '照沒有索引的欄位排序、篩選',
+    core: 'hono',
+    run: 'accept core',
+    edits: [
+      { path: HONO_LIST, from: 'desc(probeItems.updatedAt)', to: 'desc(probeItems.name)' },
+      { path: `${HONO}/Total/route.ts`, from: 'db.$count(probeItems)', to: 'db.$count(probeItems, sql`${probeItems.points} >= 0`)' },
+      { path: `${HONO}/Total/route.ts`, from: "import { probeItems }", to: "import { sql } from 'drizzle-orm'\nimport { probeItems }" },
+    ],
+    says: NO_INDEX,
+  },
+  {
+    what: '一筆一筆查資料庫',
+    core: 'dotnet',
+    run: 'accept core',
+    edits: [
+      EF,
+      { path: DOTNET_LIST, from: DOTNET_ANSWER, to: `        foreach (var row in items)\n        {\n            await db.Set<ProbeItemRow>().FirstAsync(x => x.Id == row.Id, ct);\n        }\n\n${DOTNET_ANSWER}` },
+      { path: `${DOTNET}/CreateProbeItem/CreateProbeItemEndpoint.cs`, from: EF.from, to: EF.to },
+      { path: `${DOTNET}/CreateProbeItem/CreateProbeItemEndpoint.cs`, from: '        return TypedResults.Created(', to: '        foreach (var line in request.Lines)\n        {\n            await db.Set<ProbeItemRow>().CountAsync(x => x.Name == line.Name, ct);\n        }\n\n        return TypedResults.Created(' },
+    ],
+    says: ASKED_TOO_MUCH,
+  },
+  {
+    what: '整張表讀進程式才篩選',
+    core: 'dotnet',
+    run: 'accept core',
+    edits: [EF, { path: DOTNET_LIST, from: DOTNET_ANSWER, to: `        await db.Set<ProbeItemRow>().ToListAsync(ct);\n${DOTNET_ANSWER}` }],
+    says: READ_TOO_MUCH,
+  },
+  {
+    what: '照沒有索引的欄位排序、篩選',
+    core: 'dotnet',
+    run: 'accept core',
+    edits: [
+      { path: DOTNET_LIST, from: 'rows.OrderByDescending(row => row.UpdatedAt)', to: 'rows.OrderByDescending(row => row.Name)' },
+      { path: `${DOTNET}/TotalProbeItems/TotalProbeItemsEndpoint.cs`, from: 'CountAsync(ct)', to: 'CountAsync(row => row.Points >= 0, ct)' },
+    ],
+    says: NO_INDEX,
+  },
+  {
+    what: '一個查詢讀兩個集合，資料重複相乘',
+    core: 'dotnet',
+    run: 'accept core',
+    edits: [
+      EF,
+      { path: DOTNET_LIST, from: DOTNET_ANSWER, to: `        try\n        {\n            await db.Set<ProbeItemRow>().Select(x => new { x.Id, Same = db.Set<ProbeItemRow>().Where(y => y.Name == x.Name).ToList(), Like = db.Set<ProbeItemRow>().Where(y => y.Status == x.Status).ToList() }).ToListAsync(ct);\n        }\n        catch (InvalidOperationException error) when (error.Message.Contains("MultipleCollectionIncludeWarning", StringComparison.Ordinal))\n        {\n            total = -1;\n        }\n\n${DOTNET_ANSWER}` },
+      { path: BINDINGS, from: "core: { row: { name: '{name}' } }", to: "core: { response: { total: 1 }, row: { name: '{name}' } }" },
+    ],
+    says: [/只看啟用中的\n\s+response 應該是 \{"total":1\}.*"total":-1/],
+  },
   {
     what: '新的例子還沒做就過了',
     // The commit before the sample went in: every example is new, and the product already does them.
@@ -38,22 +119,23 @@ export const GROUPS: readonly Group[] = [
     says: [/「打開的是項目 "\{name\}"」的 \{name\} 沒有用到/],
   },
   {
-    what: '看的人沒有自己的畫面；沒有一端做或驗的句子；檢查的值指到沒有的欄位，或少了欄位',
+    what: '看的人沒有自己的畫面；沒有一端做或驗的句子；檢查的值指到沒有的欄位，或少了欄位；可能不會發生的沒有人驗',
     run: 'accept check',
     edits: [
       { path: FEATURE, from: 'Then 小明看得到項目 "甲"', to: 'Then 小美看得到項目 "甲"' },
       { path: BINDINGS, from: "web: { value: { 狀態: '{state}', 顯示說明: true }, list: { 項目: ['數量 {quantity}'] } }", to: 'web: { skip: 不驗 }' },
       { path: BINDINGS, from: 'core: { call: totalProbeItems }', to: 'core: { skip: 不做 }' },
+      { path: BINDINGS, from: '只能新增一行 }\n    changes: [+probe_items]', to: '只能新增一行 }\n    changes: [+probe_items?]' },
       { path: BINDINGS, from: "core: { row: { name: '{name}' } }", to: "core: { row: { id: 'probe_items[name={name}]' } }" },
       { path: BINDINGS, from: "response: { id: 'probe_items[name={name}].id'", to: "response: { id: 'probe_items[name={name}].nope'" },
     ],
-    says: [/小美還沒有畫面/, /「表單的狀態還是啟用中.*」：沒有一端驗這一句/, /「小明看一共有幾筆」：沒有一端從頭做到尾/, /「probe_items\[name=甲\]」少了欄位/, /資料模型的 probe_items 沒有欄位 nope/],
+    says: [/小美還沒有畫面/, /「表單的狀態還是啟用中.*」：沒有一端驗這一句/, /「小明看一共有幾筆」：沒有一端從頭做到尾/, /「probe_items\[name=甲\]」少了欄位/, /「小明新增有三行的項目 "甲"」：changes 有加 \? 的/, /資料模型的 probe_items 沒有欄位 nope/],
   },
   {
     what: '綁定說會新增、會改、會刪的，沒有發生；時間差一小時',
     run: 'accept core',
     edits: [
-      { path: BINDINGS, from: 'changes: [+probe_items]', to: 'changes: [+probe_items, +probe_items]' },
+      { path: BINDINGS, from: '{ click: 新增 }] }\n    changes: [+probe_items]', to: '{ click: 新增 }] }\n    changes: [+probe_items, +probe_items]' },
       { path: BINDINGS, from: "'probe_items[name={name}].updated_at?'", to: "'probe_items[name={name}].note'" },
       { path: BINDINGS, from: "同時送出只在 core 測 }\n    changes: ['probe_items[name={name}].status']", to: "同時送出只在 core 測 }\n    changes: ['-probe_items[name={name}]']" },
       { path: BINDINGS, from: "remindAt: 'local({day} 18:00)'", to: "remindAt: 'local({day} 19:00)'" },
@@ -122,7 +204,8 @@ const just = (dir: string, run: string): Promise<{ readonly ok: boolean; readonl
 // What the acceptance tests let through, one line for each group that was not red for its reason.
 export const wrongMissed = async (dir: string): Promise<readonly string[]> => {
   const missed: string[] = []
-  for (const { what, run, edits, says } of GROUPS) {
+  const own = existsSync(join(dir, 'services/core/package.json')) ? 'hono' : 'dotnet'
+  for (const { what, run, edits, says } of GROUPS.filter(({ core }) => core === undefined || core === own)) {
     const kept = new Map(edits.map(({ path }) => [path, readFileSync(join(dir, path), 'utf8')]))
     try {
       for (const { path, from, to } of edits) {

@@ -547,6 +547,7 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
       }
       return problems
     },
+    notes: () => [],
     close: async () => {
       await closeAll()
       await browser.close()

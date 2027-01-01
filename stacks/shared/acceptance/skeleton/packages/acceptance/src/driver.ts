@@ -17,5 +17,7 @@ export type Driver = {
   readonly finish: (scenario: Scenario) => Promise<void>
   // Checks no example is written for, once the examples have run.
   readonly extras: (run: (scenario: Scenario) => Promise<void>) => Promise<readonly string[]>
+  // What it could not look at: said, not red.
+  readonly notes: () => readonly string[]
   readonly close: () => Promise<void>
 }

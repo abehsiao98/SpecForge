@@ -31,6 +31,21 @@ steps:
         lines: [{ name: 第一行 }]
     web: { do: [{ fill: { 名稱: '{name}', 數量: '{quantity}', 狀態: 啟用中 } }, { click: 新增 }] }
     changes: [+probe_items]
+  - step: '{who}新增有三行的項目 "{name}"'
+    core:
+      call: createProbeItem
+      body:
+        name: '{name}'
+        status: active
+        quantity: 1
+        points: 1
+        ratio: 1
+        dueDate: '2026-03-31'
+        remindAt: null
+        nextStatus: null
+        lines: [{ name: 第一行 }, { name: 第二行 }, { name: 第三行 }]
+    web: { skip: 畫面只能新增一行 }
+    changes: [+probe_items]
   - step: '{who}只看{state}的項目'
     core: { call: listProbeItems, query: { status: '{state:state}' } }
     web: { do: [{ fill: { 顯示: '{state}' } }] }
@@ -93,6 +108,9 @@ steps:
   - step: 項目 "{name}" 的提醒時間是 {day} 18:00
     core: { response: { name: '{name}', remindAt: 'local({day} 18:00)' } }
     web: { skip: 畫面沒有提醒時間 }
+  - step: 項目 "{name}" 有三行
+    core: { status: 201, response: { name: '{name}', lineNames: [第一行, 第二行, 第三行] } }
+    web: { skip: 畫面沒有每一行 }
   - step: 只有一個人成功
     core: { statuses: [200, 409] }
     web: { skip: 同時送出只在 core 測 }

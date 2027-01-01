@@ -12,10 +12,12 @@ import {
 } from './bindings.ts'
 import { type Database, has, isSame } from './database.ts'
 import type { Driver } from './driver.ts'
+import { type Asked, askedAgain, askedForEach, readInVain } from './growth.ts'
 import { isSkip } from './plan.ts'
 import { red } from './red.ts'
 import { changeOf } from './reference.ts'
 import type { Contract } from './sources.ts'
+import type { Meter } from './speed.ts'
 
 type Answer = { readonly status: number; readonly body: Readonly<Record<string, Value>> }
 type Rows = readonly Fields[]
@@ -41,7 +43,29 @@ const rowsOf = (answer: Answer): Rows => {
   return items.filter(isFields)
 }
 
-export const openApi = (base: string, contract: Contract, database: Database): Driver => {
+// Enough that a growing number is not chance.
+const MANY = 20
+type Read = { readonly call: string; readonly url: string }
+
+const sqlOf = ({ query }: Asked): string => query.replace(/\s+/g, ' ').slice(0, 300)
+const mostRead = (asked: readonly Asked[]): string =>
+  asked
+    .toSorted((a, b) => b.rows - a.rows)
+    .slice(0, 1)
+    .map(sqlOf)
+    .join('')
+const totalOf = ({ body }: Answer): number => Number(body['total'] ?? 0)
+
+export const openApi = (
+  base: string,
+  contract: Contract,
+  database: Database,
+  meter: Meter,
+): Driver => {
+  // The reads this example made, to make again with more data.
+  const reads = new Map<string, Read>()
+  // Tables it could not get more data into, or only data the core does not read.
+  const uncompared = new Set<string>()
   // What the last deed was answered, and what the Then being checked reads: that, unless it asks itself.
   let answers: readonly Answer[] = []
   let read: readonly Answer[] = []
@@ -64,7 +88,8 @@ export const openApi = (base: string, contract: Contract, database: Database): D
           .map((one) => [name, String(one)]),
       ),
     )
-    const response = await fetch(`${base}${path}?${query.toString()}`, {
+    const url = `${path}?${query.toString()}`
+    const response = await fetch(`${base}${url}`, {
       method: operation.method,
       signal: AbortSignal.timeout(TIMEOUT),
       headers: {
@@ -77,8 +102,77 @@ export const openApi = (base: string, contract: Contract, database: Database): D
     if (!operation.statuses.includes(response.status)) {
       red(`${request.call} 回 ${response.status}，契約沒有寫這個狀態碼：${text.slice(0, 300)}`)
     }
+    if (operation.method === 'GET' && response.ok) reads.set(url, { call: request.call, url })
     const body = answerBody.parse(text === '' ? {} : JSON.parse(text))
     return { status: response.status, body: isFields(body) ? body : { items: body } }
+  }
+
+  const sendOnce = async (request: Request): Promise<Answer> => {
+    const { result, asked } = await meter.measure(() => send(request))
+    const again = askedForEach(request.body, asked)
+    if (again !== undefined)
+      red(`${request.call} 一次就把同一句查了 ${again.calls} 次，改成一次查完：${sqlOf(again)}`)
+    return result
+  }
+
+  type Asking = { readonly read: Read; readonly answer: Answer; readonly asked: readonly Asked[] }
+  const readAgain = async (one: Read): Promise<Asking> => {
+    const { result: answer, asked } = await meter.measure(async (): Promise<Answer> => {
+      const { isPublic } = contract.operations.get(one.call) ?? { isPublic: false }
+      const response = await fetch(`${base}${one.url}`, {
+        signal: AbortSignal.timeout(TIMEOUT),
+        headers: isPublic ? {} : { authorization: `Bearer ${loginToken()}` },
+      })
+      const body = answerBody.parse(await response.json())
+      return { status: response.status, body: isFields(body) ? body : {} }
+    })
+    return { read: one, answer, asked }
+  }
+  const readAll = async (all: readonly Read[]): Promise<readonly Asking[]> => {
+    const found: Asking[] = []
+    for (const one of all) found.push(await readAgain(one))
+    return found
+  }
+  // The same read with more of each table in turn. Done right it asks the same questions as before, and
+  // for a page of one row reads no more rows however many there are.
+  const checkGrowth = async (): Promise<void> => {
+    const pages = [...reads.values()].flatMap(({ call, url }): readonly Read[] => {
+      if (contract.operations.get(call)?.queryNames.includes('limit') !== true) return []
+      const one = new URL(url, base)
+      one.searchParams.set('limit', '1')
+      return [{ call, url: `${one.pathname}${one.search}` }]
+    })
+    const all = [...reads.values(), ...pages]
+    if (all.length === 0) return
+    let before = await readAll(all)
+    const queries = before.flatMap((one) => one.asked.map(({ query }) => query)).join('\n')
+    for (const table of database.tables.filter((name) =>
+      new RegExp(`\\b${name}\\b`).test(queries),
+    )) {
+      const isMore = await database.multiply(table, MANY)
+      const after = await readAll(all)
+      if (!isMore || after.some(({ answer }, i) => answer.status !== before[i]?.answer.status))
+        uncompared.add(table)
+      for (const [i, now] of after.entries()) {
+        const old = before[i]
+        if (old?.answer.status !== 200 || now.answer.status !== 200) continue
+        const again = askedAgain(old.asked, now.asked)
+        if (again !== undefined)
+          red(
+            `${now.read.call}：${table} 變多，同一句就查了 ${again.calls} 次，改成一次查完：${sqlOf(again)}`,
+          )
+        const isPage = i >= reads.size && totalOf(now.answer) >= totalOf(old.answer) + MANY
+        const vain = readInVain(
+          { body: old.answer.body, asked: old.asked },
+          { body: now.answer.body, asked: now.asked },
+        )
+        if (isPage && vain >= MANY)
+          red(
+            `${now.read.call}：只要 1 筆，${table} 變多，卻多讀回 ${vain} 筆，篩選和分頁要在資料庫做：${mostRead(now.asked)}`,
+          )
+      }
+      before = after
+    }
   }
 
   const only = (): Answer => read[0] ?? red('還沒有呼叫 API，沒有回應可以檢查')
@@ -86,6 +180,7 @@ export const openApi = (base: string, contract: Contract, database: Database): D
   return {
     start: () => {
       answers = []
+      reads.clear()
       return Promise.resolve()
     },
     setNow: () => Promise.resolve(),
@@ -93,7 +188,7 @@ export const openApi = (base: string, contract: Contract, database: Database): D
     act: async (step) => {
       if (step.core === undefined || isSkip(step.core)) return
       if (!('together' in step.core)) {
-        answers = [await send(step.core)]
+        answers = [await sendOnce(step.core)]
         return
       }
       const got: Answer[] = []
@@ -182,8 +277,14 @@ export const openApi = (base: string, contract: Contract, database: Database): D
           : Object.fromEntries(fields.map((field) => [field, row[field] ?? null])),
       )
     },
-    finish: () => Promise.resolve(),
-    extras: () => Promise.resolve([]),
-    close: () => Promise.resolve(),
+    finish: checkGrowth,
+    extras: async () =>
+      (await meter.unindexed()).map((one) => `${one} 沒有索引，在 DBML 和資料表加上`),
+    notes: () =>
+      [...uncompared].map(
+        (table) =>
+          `沒比到 ${table} 變多時查幾次資料庫：它的限制讓測試加不了資料，自己看有沒有在迴圈裡查`,
+      ),
+    close: () => meter.close(),
   }
 }
