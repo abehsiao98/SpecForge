@@ -4,7 +4,8 @@
 // goes in with its migration and a commit, the project's own `just check` must pass and leave git
 // clean, the code written wrong on purpose (scripts/bad-code/) must be caught, the sample feature got
 // wrong on purpose (scripts/acceptance/) must be red, and the core that
-// `just core-for-tests` starts must answer each of the probe's cases as the contract says. Docker is
+// `just core-for-tests` starts must answer each of the probe's cases, and random requests made from
+// the contract (scripts/probe/fuzz.ts), as the contract says. Docker is
 // cleared after each project, and only each core's newest project is kept. The templates are sound
 // when this is all green.
 //
@@ -19,6 +20,7 @@ import { assemble, deriveNames, filesUnder, fill, projectValues, STACKS, sources
 import { loadShared, loadStacks, type Module, type Stack } from '../stacks/registry.ts'
 import { wrongMissed } from './acceptance/acceptance.ts'
 import { badCodeMissed } from './bad-code/bad-code.ts'
+import { fuzz } from './probe/fuzz.ts'
 import { addProbe, limitOf, runProbe } from './probe/probe.ts'
 
 const NEW_PROJECT = fileURLToPath(new URL('../skills/new-project/scripts/new-project.ts', import.meta.url))
@@ -121,14 +123,15 @@ const stop = (server: ChildProcess): void => {
   else process.kill(-server.pid, 'SIGTERM')
 }
 
-// Starts the core as the web tests do, sends the probe's cases, and stops it.
+// Starts the core as the web tests do, sends the probe's cases and the random requests, and stops it.
 const probeCore = async (dir: string, log: string): Promise<string | undefined> => {
   if (await answers(`${CORE}/health`)) return failure(`${CORE} 已經有服務在跑，先停掉它`, '')
   // The page sizes the lists answer with, as the project's contract sets them; printed, not written,
   // so that the project stays clean.
   const bundle = run('pnpm exec redocly bundle specs/truth/contracts/openapi.yaml --dereferenced --ext json', dir, log)
   if (!bundle.ok) return failure('契約打包失敗', readFileSync(log, 'utf8'))
-  const limit = limitOf(JSON.parse(bundle.stdout))
+  const contract: unknown = JSON.parse(bundle.stdout)
+  const limit = limitOf(contract)
   appendFileSync(log, '\n$ just core-for-tests\n')
   const server = spawn('just core-for-tests', { cwd: dir, shell: true, detached: process.platform !== 'win32' })
   server.stdout?.on('data', (chunk: Buffer) => appendFileSync(log, chunk))
@@ -144,6 +147,9 @@ const probeCore = async (dir: string, log: string): Promise<string | undefined> 
     const failures = await runProbe(CORE, limit)
     if (failures.length > 0) return failure(`探測有 ${failures.length} 項不對`, failures.join('\n'))
     console.log('  ✔ 探測：每一項都照契約回應')
+    const found = await fuzz(contract, new URL(CORE).port, (text) => appendFileSync(log, `\n${text}`))
+    if (found.length > 0) return failure('照契約的亂數測試有問題', found.join('\n'))
+    console.log('  ✔ 照契約的亂數測試：沒有問題')
     return undefined
   } finally {
     stop(server)

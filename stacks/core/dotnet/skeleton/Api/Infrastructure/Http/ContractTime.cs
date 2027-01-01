@@ -13,8 +13,9 @@ internal static class ContractTime
     // PostgreSQL keeps microseconds: a saved time is answered as it reads back.
     private const string Written = "yyyy-MM-dd'T'HH:mm:ss.FFFFFF'Z'";
 
+    // No core takes a year before 100: JavaScript reads it back from PostgreSQL as another year.
     public static bool TryParse(string? text, out DateTimeOffset time) =>
-        DateTimeOffset.TryParseExact(text, Read, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out time);
+        DateTimeOffset.TryParseExact(text, Read, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out time) && time.Year >= 100;
 
     public static string Format(DateTimeOffset time) => time.ToUniversalTime().ToString(Written, CultureInfo.InvariantCulture);
 }

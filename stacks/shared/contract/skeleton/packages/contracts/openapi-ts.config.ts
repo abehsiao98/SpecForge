@@ -48,10 +48,11 @@ const say = (ctx: Resolving, limits: Readonly<Record<string, string>>, options: 
   }
 }
 
-// Zod also takes the year 0000, a time without seconds and finer than 7 digits: PostgreSQL or .NET does not.
+// Zod also takes the year 0000, which PostgreSQL does not, and a time without seconds or finer than 7 digits,
+// which .NET does not. JavaScript reads a time of the years before 100 back from PostgreSQL as another year.
 const STORABLE: Readonly<Record<string, string>> = {
   date: '^(?!0000)',
-  'date-time': '^(?!0000)[0-9-]{10}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,7})?Z$',
+  'date-time': '^(?!00)[0-9-]{10}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,7})?Z$',
 }
 
 export default defineConfig({

@@ -112,6 +112,18 @@ internal sealed partial class ContractSchema
         }
     }
 
+    // A decimal reads 2.5e-42 as 0: the nearest number that is not 0 stands for it.
+    private static bool TryNumber(JsonElement value, out decimal number)
+    {
+        var isNumber = value.TryGetDecimal(out number);
+        if (isNumber && number == 0 && value.GetDouble() is not 0 and var exact)
+        {
+            number = exact > 0 ? 1e-28m : -1e-28m;
+        }
+
+        return isNumber;
+    }
+
     private JsonObject ReadObject(JsonElement value, string path, Dictionary<string, string[]> errors)
     {
         var read = new JsonObject();
@@ -194,7 +206,7 @@ internal sealed partial class ContractSchema
     private JsonNode? ReadNumber(JsonElement value, string path, Dictionary<string, string[]> errors)
     {
         var whole = Type == "integer";
-        if (!value.TryGetDecimal(out var number) || (whole && decimal.Truncate(number) != number))
+        if (!TryNumber(value, out var number) || (whole && decimal.Truncate(number) != number))
         {
             return Refused(path, errors, "type");
         }

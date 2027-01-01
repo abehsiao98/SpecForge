@@ -7,12 +7,6 @@
 
 ## 把模板做好時修
 
-### F79 兩個 core 對少見的空白字元和網址參數的大小寫，讀法不同
-
-- 問題：2027-01-01 審查時讀程式發現，還沒實際送請求確認 .NET 那邊。名稱只有一個 U+0085（控制字元）時，Hono 收下，.NET 當成空白拒絕。網址寫 `?Status=active` 時，.NET 當成 `status`，Hono 當成沒有這個參數。
-- 位置：`stacks/core/dotnet/skeleton/Api/Infrastructure/Http/` 的 `ContractSchema.cs`、`ContractRequests.cs`；Hono 去空白的寫法由 `stacks/shared/contract/skeleton/packages/contracts/openapi-ts.config.ts` 產生。
-- 修法：兩個 core 把同一組字元當空白；.NET 的網址參數名稱也分大小寫。做照契約的亂數測試時一起修。
-
 ### F21 裝模板已經寫死版本的套件，還要使用者按同意
 
 - 問題：第一次做畫面時裝 Tailwind、shadcn 等套件，停下來 2 次、等了 7 分鐘。使用者離開的話，整輪停在那裡。
@@ -30,6 +24,13 @@
 - 問題：契約產生的函式失敗時不丟例外，只放在回傳的 `error`。沒看它的話，畫面當作成功。經過 TanStack Query 的不會這樣。
 - 位置：`stacks/web/nextjs/skeleton/lib/api.ts`。
 - 修法：做「錯誤解析」時一起定。
+
+### F80 Docker 的時鐘往回跳時，.NET 的測試整批失敗
+
+- 問題：2027-01-01 實機驗證碰到 2 次，26 題基線測試等一分鐘後全部失敗，訊息是 `No such container`。重跑就過。
+- 原因：Testcontainers 的清理容器（Ryuk）起來了沒，是看它在「建立時間」之後印的紀錄。Docker 的時鐘在建立和啟動之間往回跳，「已啟動」那一行就被漏掉。看過 4.17.0（最新版）的原始碼和 `docker events`，其中一次的啟動時間比建立早 1 秒。
+- 位置：`stacks/core/dotnet/skeleton/Tests/Hooks/ContainerHooks.cs`。Hono 也用 Testcontainers，還沒碰到過。
+- 修法：做「更新技術」動到測試專案時一起修：基線測試改用專案自己的 `db-test` 容器，不再靠 Testcontainers 啟動，「突變測試」要的共用一個容器也就做好了。
 
 ## 第二輪試跑前修
 
@@ -71,7 +72,7 @@
 - 修法：把 `stacks/` 寫死的套件全寫進一個臨時專案，再跑現成的指令。不要在建好的產品專案裡跑：那樣只看得到根目錄的套件，15 個新版只找到 1 個。2026-12-28 用臨時專案實測：
   - npm：`pnpm install --lockfile-only`，再 `pnpm outdated`，15 個全找到，14 秒。
   - .NET：`dotnet restore`，再 `dotnet list package --outdated`，7 個找到 6 個，56 秒，只少 `dotnet-ef`。
-  - `dotnet-ef` 和 Docker 映像另外查。
+  - `dotnet-ef` 和 Docker 映像另外查。亂數測試的映像寫在 `scripts/probe/fuzz.ts`，不在 `stacks/`，現在的程式不會列出來。
 
 ## 決定不修
 
@@ -85,3 +86,5 @@
 - 拿掉 `DataConventions.Apply` 裡不連帶刪除的那一行，測試還是綠的。它只影響之後產生的 migration，模板在那一行留了原因。
 - migration 報告只認得 EF Core 和 drizzle-kit 現在的寫法，升級後可能悄悄少列。它是第二道提醒，第一道是動手前給使用者確認。
 - Hono 的資料列時鐘（`rows.ts` 的 `setRowClock`）整個程序共用一個：Drizzle 自動填值的函式不收參數，時鐘傳不進去。正式執行時只有一個 app。唯一鍵對應的欄位（`conflicts.ts`）也是共用的，載入後就不變。
+- 名稱只有一個 U+0085（控制字元）時，Hono 收下，.NET 當成空白拒絕。使用者打不出這個字元。
+- 網址參數的名稱，.NET 不分大小寫，Hono 分。照契約寫的請求，兩邊都一樣。

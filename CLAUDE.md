@@ -69,7 +69,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `new-pro
 | 改了什麼 | 要通過什麼 |
 | --- | --- |
 | 程式、skill 或模板 | 靜態檢查：`node --test "scripts/*.test.ts"`，不用 Docker |
-| `stacks/` 或 `new-project.ts` | 再加實機驗證：`node scripts/real-run.ts`，每個 core 各建一個全新的產品專案，跑完全部檢查，確認故意寫錯的程式都擋下、通用測試故意做錯的例子都會紅，再送固定的請求和契約比對。要網路、Docker 和 `just`；`--core <id>` 只跑一個 |
+| `stacks/` 或 `new-project.ts` | 再加實機驗證：`node scripts/real-run.ts`，每個 core 各建一個全新的產品專案，跑完全部檢查，確認故意寫錯的程式都擋下、通用測試故意做錯的例子都會紅，再送固定的請求和照契約產生的亂數請求，和契約比對。要網路、Docker 和 `just`；`--core <id>` 只跑一個 |
 | skill 的行為 | 再加它的 `evals/`，做法在 `write-skill/SKILL.md`「測試」。不用 Docker |
 | 只有文件 | 不用跑測試，確認指到的檔案和章節都在 |
 

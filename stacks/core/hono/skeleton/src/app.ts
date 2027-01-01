@@ -3,6 +3,7 @@ import { Hono } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
+import { methodNotAllowed } from 'hono/method-not-allowed'
 import { timeout } from 'hono/timeout'
 import { DatabaseError } from 'pg'
 import {
@@ -83,6 +84,15 @@ export const createApp = async (deps: AppDeps): Promise<Hono> => {
     }),
   )
   app.use(timeout(config.requestTimeoutSeconds * 1000))
+  app.use(
+    methodNotAllowed({
+      app,
+      onMethodNotAllowed: (c, methods) => {
+        c.header('Allow', methods.join(', '))
+        return problemResponse(c, 405)
+      },
+    }),
+  )
 
   registerHealthRoutes(app, db)
   await registerFeatureRoutes(app, deps, fileURLToPath(new URL('./features/', import.meta.url)))

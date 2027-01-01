@@ -99,7 +99,9 @@ const BAD_BODIES: readonly (readonly [name: string, body: Fields, field: string,
   ['0000 年的日期', { ...VALID, dueDate: '0000-01-01' }, 'dueDate', '沒有這一天'],
   ['沒有秒的時間', { ...VALID, remindAt: '2026-03-01T09:30Z' }, 'remindAt'],
   ['太細的時間', { ...VALID, remindAt: '2026-03-01T09:30:00.12345678Z' }, 'remindAt'],
-  ['0000 年的時間', { ...VALID, remindAt: '0000-01-01T00:00:00Z' }, 'remindAt'],
+  ['0099 年的時間', { ...VALID, remindAt: '0099-12-31T23:59:59Z' }, 'remindAt'],
+  ['比下限小一點點的小數', { ...VALID, ratio: -2.5e-42 }, 'ratio'],
+  ['小到幾乎是 0 的小數當整數', { ...VALID, quantity: 2.5e-42 }, 'quantity', '數量要是整數'],
   ['大到放不進任何整數的整數', { ...VALID, quantity: 1e20 }, 'quantity', '數量最多 1000'],
   ['名稱是 constructor 的欄位', { ...VALID, constructor: 1 }, 'constructor', '沒有這個欄位。'],
   ['很長又帶換行的單行文字', { ...VALID, name: `${'a'.repeat(200_000)}\nb` }, 'name', '名稱最多 255 字'],
@@ -229,6 +231,7 @@ export const runProbe = async (base: string, limit: Limit): Promise<readonly str
   }
   expect('新增時欄位名稱只有半個表情符號', statusOf(await send(base, 'POST', ITEMS, { ...VALID, '\ud800': 1 }), 400))
   expect('讀取時版本不對的 id', refusalProblem(await send(base, 'GET', `${ITEMS}/12345678-1234-0000-0000-123456789abc`), 'id'))
+  expect('契約沒有的動作', statusOf(await send(base, 'DELETE', ITEMS), 405))
   expect('讀取時格式錯的 id', refusalProblem(await send(base, 'GET', `${ITEMS}/not-a-uuid`), 'id'))
   expect('讀取不存在的 id', statusOf(await send(base, 'GET', `${ITEMS}/${UNKNOWN_ID}`), 404))
 
@@ -265,6 +268,7 @@ export const runProbe = async (base: string, limit: Limit): Promise<readonly str
   const after = await send(base, 'GET', item)
   expect('版本對不上的更新之後', statusOf(after, 200) ?? itemProblems(after.body, { ...change, ...kept, version: 2 }))
   expect('更新時缺 version', refusalProblem(await send(base, 'PUT', item, without(change, 'version')), 'version'))
+  expect('更新時契約沒有的欄位', refusalProblem(await send(base, 'PUT', item, { ...change, nmae: 'x' }), 'nmae', '沒有這個欄位。'))
   expect('更新時 version 是 0', refusalProblem(await send(base, 'PUT', item, { ...change, version: 0 }), 'version'))
   expect('更新時格式錯的 id', refusalProblem(await send(base, 'PUT', `${ITEMS}/not-a-uuid`, change), 'id'))
   expect('更新不存在的 id', statusOf(await send(base, 'PUT', `${ITEMS}/${UNKNOWN_ID}`, change), 404))
