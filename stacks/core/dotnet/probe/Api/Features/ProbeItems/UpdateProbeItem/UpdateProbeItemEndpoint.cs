@@ -17,7 +17,7 @@ internal sealed class UpdateProbeItemEndpoint : IEndpointModule
         var row = await db.Set<ProbeItemRow>().AsTracking().FirstOrDefaultAsync(row => row.Id == id, ct)
             ?? throw new NotFoundException("找不到這個探測項目。");
         row.Change(request);
-        db.ExpectVersion(row, request.Version);
+        db.ExpectVersion(row, request.Version, "這個項目已經被別人改過");
         await db.SaveChangesAsync(ct);
         return TypedResults.Ok(row.ToContract());
     }

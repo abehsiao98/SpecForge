@@ -71,7 +71,7 @@ steps:
     data: { 'probe_items[name={name}]': { status: '{state:state}' } }
   - step: '{who}看到錯誤提示 "{message}"'
     rejected: true
-    core: { status: 400, field: quantity }
+    core: { status: 400, field: { quantity: '{message}' } }
     web: { alert: '{message}' }
   - step: '{who}看得到項目 "{name}"'
     core: { row: { name: '{name}' } }

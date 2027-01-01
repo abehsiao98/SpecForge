@@ -116,6 +116,7 @@ apps/web/
 
 - 呼叫後端只用 `lib/api.ts` 匯出的函式，Server、Client Component 都一樣（security.md G-1）
 - 後端位址只在 `lib/api.ts` 設定（取自 `lib/config.ts`）：呼叫時不另帶 `baseUrl`，也不拼接 user input；送往其他主機的呼叫會被 `lib/api.ts` 拒絕（security.md G-3）
+- 送出被拒絕時，畫面的提示照 core 回的顯示：有 `errors` 的，在那個欄位顯示它的第一句；沒有的顯示 `detail`。送出前要先檢查的，用 `@{{PROJECT_NAME}}/contracts/zod` 的 `z<OperationId>Body`：它會去掉單行文字的前後空白，契約有寫 `x-messages` 的，提示和 core 同一句。不自己再寫一次檢查或提示
 - 只寫 TypeScript：`next.config.ts` 的 `pageExtensions` 只認 `.tsx`／`.ts`，lint 與型別檢查也只讀它們
 - 時間依業務時區（`lib/config.ts` 的 `BUSINESS_TIME_ZONE`，techstack.md）顯示與解讀，不用瀏覽器或伺服器的時區。跟時間有關的業務規則（到期、營業時段等）由 core 判斷：web 的測試調不到 core 的時鐘
 - `page.tsx`、`layout.tsx` 這類 Next.js 規定要 default export 的檔案用 `export default`；其他檔案用 named export

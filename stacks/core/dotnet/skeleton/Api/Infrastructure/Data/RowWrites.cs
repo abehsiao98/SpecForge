@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Query;
 
@@ -6,7 +7,13 @@ namespace {{PROJECT_NAMESPACE}}.Infrastructure.Data;
 
 internal static class RowWrites
 {
-    public static void ExpectVersion<TEntity>(this DbContext db, TEntity entity, int version)
+    // What the user reads when the row has moved on: the database finds out only when saving.
+    private static readonly ConditionalWeakTable<object, string> ToldWhenStale = [];
+
+    public static string? StaleTextOf(object entity) => ToldWhenStale.TryGetValue(entity, out var told) ? told : null;
+
+    // Without a text, the infrastructure's own is told.
+    public static void ExpectVersion<TEntity>(this DbContext db, TEntity entity, int version, string? told = null)
         where TEntity : class
     {
         var entry = db.Entry(entity);
@@ -18,6 +25,10 @@ internal static class RowWrites
         var stamp = entry.Property(RowStamps.Version);
         stamp.OriginalValue = version;
         stamp.CurrentValue = version + 1;
+        if (told is not null)
+        {
+            ToldWhenStale.AddOrUpdate(entity, told);
+        }
     }
 
     // The condition is asked for, so that no call deletes or changes a whole table by leaving it out.

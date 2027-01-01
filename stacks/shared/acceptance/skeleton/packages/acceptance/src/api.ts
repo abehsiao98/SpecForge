@@ -133,7 +133,14 @@ export const openApi = (base: string, contract: Contract, database: Database): D
               .map(Number)
               .toSorted((a, b) => a - b),
           ),
-        field: () => isFields(body['errors']) && Object.hasOwn(body['errors'], textOf(wanted)),
+        field: () => {
+          const errors = body['errors']
+          if (!isFields(errors)) return false
+          if (!isFields(wanted)) return Object.hasOwn(errors, textOf(wanted))
+          return Object.entries(wanted).every(([field, told]) =>
+            listOf(errors[field] ?? []).includes(told),
+          )
+        },
         response: () => has(body, fieldsOf(wanted)),
         row: () => rowsOf(only()).some((row) => has(row, fieldsOf(wanted))),
         noRow: () => !rowsOf(only()).some((row) => has(row, fieldsOf(wanted))),

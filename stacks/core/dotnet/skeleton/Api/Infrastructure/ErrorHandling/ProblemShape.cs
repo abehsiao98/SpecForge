@@ -1,5 +1,3 @@
-using System.Text.Json;
-
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.ErrorHandling;
 
 internal static class ProblemShape
@@ -20,19 +18,5 @@ internal static class ProblemShape
 
         problem.Detail ??= ProblemTexts.For(problem.Status ?? StatusCodes.Status500InternalServerError);
         problem.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
-
-        // `errors` keys are the contract's field names (JSON camelCase), not C# property names.
-        if (problem is HttpValidationProblemDetails validation)
-        {
-            var renamed = validation.Errors.ToDictionary(
-                e => string.Join('.', e.Key.Split('.').Select(JsonNamingPolicy.CamelCase.ConvertName)),
-                e => e.Value,
-                StringComparer.Ordinal);
-            validation.Errors.Clear();
-            foreach (var (key, messages) in renamed)
-            {
-                validation.Errors[key] = messages;
-            }
-        }
     }
 }

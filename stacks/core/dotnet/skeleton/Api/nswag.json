@@ -12,7 +12,7 @@
       "generateClientInterfaces": false,
       "generateExceptionClasses": false,
       "generateDtoTypes": true,
-      "generateDataAnnotations": true,
+      "generateDataAnnotations": false,
       "jsonLibrary": "SystemTextJson",
       "dateType": "System.DateOnly",
       "useRequiredKeyword": true,

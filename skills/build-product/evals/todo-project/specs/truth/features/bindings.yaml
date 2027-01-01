@@ -100,11 +100,11 @@ steps:
     data: { "todos[title={title}]": { due_date: null } }
   - step: '{who}看到錯誤提示 "請輸入待辦事項標題"'
     rejected: true
-    core: { status: 400, field: title }
+    core: { status: 400, field: { title: 請輸入待辦事項標題 } }
     web: { alert: 請輸入待辦事項標題 }
   - step: '{who}看到錯誤提示 "待辦事項標題最多 100 字"'
     rejected: true
-    core: { status: 400, field: title }
+    core: { status: 400, field: { title: 待辦事項標題最多 100 字 } }
     web: { alert: 待辦事項標題最多 100 字 }
   - step: '{who}看到錯誤提示 "這筆待辦已經被刪除"'
     rejected: true

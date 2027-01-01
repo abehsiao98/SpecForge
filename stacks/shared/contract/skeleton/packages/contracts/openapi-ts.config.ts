@@ -1,4 +1,58 @@
-import { defineConfig } from '@hey-api/openapi-ts'
+import { $, defineConfig } from '@hey-api/openapi-ts'
+
+// techstack.md: text of up to this length is one line.
+const ONE_LINE = 255
+
+// The contract's x-messages: what a user is told when a value breaks the limit of that name.
+const messagesOf = (schema: object): Readonly<Record<string, string | undefined>> =>
+  (schema as { readonly 'x-messages'?: Readonly<Record<string, string>> })['x-messages'] ?? {}
+
+type Call = { readonly args: (options: unknown) => unknown } | undefined
+type Node = (ctx: never) => unknown
+type Resolving = { readonly schema: object; readonly nodes: object }
+
+const text = (message: string | undefined) => (message === undefined ? $.id('undefined') : $.literal(message))
+const issueIs = (key: string, value: ReturnType<typeof text>) => $('issue').attr(key).eq(value)
+
+// The message for a value left out, and for one that is not of the type. A number too large for its type
+// is zod's too_big too.
+const noValue = ({ required, type, minimum, maximum }: Readonly<Record<string, string | undefined>>) => {
+  if ([required, type, minimum, maximum].every((message) => message === undefined)) return undefined
+  const sized = [['too_big', maximum], ['too_small', minimum]] as const
+  const otherwise = sized.reduce(
+    (rest, [code, message]) =>
+      message === undefined ? rest : $.ternary(issueIs('code', $.literal(code))).do($.literal(message)).otherwise(rest),
+    text(type) as never,
+  )
+  return $.func()
+    .param('issue')
+    .do($.return($.ternary(issueIs('input', $.id('undefined'))).do(text(required)).otherwise(otherwise)))
+}
+
+// Each of a schema's checks says the contract's message for it; one without keeps Zod's own.
+const say = (ctx: Resolving, limits: Readonly<Record<string, string>>, options: { readonly abort?: true } = {}): void => {
+  const messages = messagesOf(ctx.schema)
+  const nodes = ctx.nodes as Record<string, Node>
+  const give = (name: string, error: unknown, abort = false): void => {
+    const node = nodes[name]
+    if (node === undefined || (error === undefined && !abort)) return
+    const given = $.object()
+    if (abort) given.prop('abort', $.literal(true))
+    if (error !== undefined) given.prop('error', error as string)
+    nodes[name] = (at) => (node(at) as Call)?.args(given)
+  }
+  for (const name of ['base', 'format']) give(name, noValue(messages))
+  for (const [name, limit] of Object.entries(limits)) {
+    const message = messages[limit]
+    give(name, message === undefined ? undefined : $.literal(message), options.abort === true && name !== 'pattern')
+  }
+}
+
+// Zod also takes the year 0000, a time without seconds and finer than 7 digits: PostgreSQL or .NET does not.
+const STORABLE: Readonly<Record<string, string>> = {
+  date: '^(?!0000)',
+  'date-time': '^(?!0000)[0-9-]{10}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,7})?Z$',
+}
 
 export default defineConfig({
   // The contract bundled into one file (package.json's generate): read split, every type's name
@@ -19,6 +73,41 @@ export default defineConfig({
         number: (ctx) => {
           ctx.utils.shouldCoerceToBigInt = () => false
           ctx.utils.maybeBigInt = (value) => ctx.$.fromValue(value)
+          say(ctx, { min: 'minimum', max: 'maximum' })
+          return undefined
+        },
+        string: (ctx) => {
+          // One length, min and max alike, is two checks, each with its own message.
+          ctx.nodes.length = () => undefined
+          // abort: a pattern is not tried on text that is too long, which could take it minutes.
+          say(ctx, { minLength: 'minLength', maxLength: 'maxLength', pattern: 'pattern' }, { abort: true })
+          // techstack.md: text of one line is read without the spaces around it.
+          const { base } = ctx.nodes
+          const { format, maxLength } = ctx.schema
+          const storable = STORABLE[format ?? '']
+          if (storable !== undefined) {
+            const written = ctx.nodes.format
+            const { type } = messagesOf(ctx.schema)
+            ctx.nodes.format = (given) =>
+              written(given)?.attr('regex').call($.regexp(storable), ...(type === undefined ? [] : [$.literal(type)]))
+          }
+          if (format === undefined && maxLength !== undefined && maxLength <= ONE_LINE) {
+            ctx.nodes.base = (given) => base(given).attr('trim').call()
+          }
+          return undefined
+        },
+        array: (ctx) => {
+          ctx.nodes.length = () => undefined
+          say(ctx, { minLength: 'minItems', maxLength: 'maxItems' })
+          return undefined
+        },
+        boolean: (ctx) => {
+          say(ctx, {})
+          return undefined
+        },
+        enum: (ctx) => {
+          say(ctx, {})
+          return undefined
         },
       },
     },

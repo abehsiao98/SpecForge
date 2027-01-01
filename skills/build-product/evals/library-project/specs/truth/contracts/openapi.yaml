@@ -21,6 +21,7 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LoanInput' } } } }
       responses:
         '201': { description: 借到了, content: { application/json: { schema: { $ref: '#/components/schemas/Loan' } } } }
+        '400': { description: 欄位有誤, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
         '409': { description: 已經借完了, content: { application/problem+json: { schema: { $ref: '#/components/schemas/ProblemDetails' } } } }
   /loans/{id}:
     parameters:
@@ -50,7 +51,7 @@ components:
       required: [bookId, borrower]
       properties:
         bookId: { type: string, format: uuid }
-        borrower: { type: string }
+        borrower: { type: string, minLength: 1, maxLength: 20, x-messages: { required: 請填借書的人, minLength: 請填借書的人 } }
     Loan:
       type: object
       required: [id, title, borrower]
@@ -72,3 +73,4 @@ components:
         title: { type: string }
         status: { type: integer }
         detail: { type: string }
+        errors: { type: object, description: 欄位錯誤, additionalProperties: { type: array, items: { type: string } } }

@@ -1,7 +1,5 @@
-using System.Text.Json;
 using {{PROJECT_NAMESPACE}}.Domain.Exceptions;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Data;
-using {{PROJECT_NAMESPACE}}.Infrastructure.Http;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -25,9 +23,9 @@ internal sealed partial class AppExceptionHandler(
             NotFoundException => Problem(StatusCodes.Status404NotFound, exception.Message),
             ConflictException => Problem(StatusCodes.Status409Conflict, exception.Message),
             AppValidationException { Errors: var errors } => Problem(StatusCodes.Status400BadRequest, null, errors),
-            BadHttpRequestException { InnerException: JsonException json } => Problem(StatusCodes.Status400BadRequest, null, FieldErrors(json)),
             BadHttpRequestException { StatusCode: var status } => Problem(status, null),
-            DbUpdateConcurrencyException => Problem(StatusCodes.Status409Conflict, ProblemTexts.Modified),
+            DbUpdateConcurrencyException stale =>
+                Problem(StatusCodes.Status409Conflict, stale.Entries.Select(entry => RowWrites.StaleTextOf(entry.Entity)).FirstOrDefault(told => told is not null) ?? ProblemTexts.Modified),
             DbUpdateException { InnerException: PostgresException database } update when IsConflict(database) =>
                 Conflict(httpContext, database, update.Entries is [var entry, ..] ? entry.Metadata.Model : null),
             PostgresException database when IsConflict(database) =>
@@ -53,21 +51,6 @@ internal sealed partial class AppExceptionHandler(
         }
 
         return problemDetails;
-    }
-
-    // STJ's path ($.lines[1].name) is the contract's field path (lines[1].name).
-    private static Dictionary<string, string[]>? FieldErrors(JsonException json)
-    {
-        var path = json.Path is ['$', .. var rest] ? rest.TrimStart('.') : "";
-        if (json is MissingFieldsException missing)
-        {
-            return missing.Fields.ToDictionary(
-                field => path.Length == 0 ? field : $"{path}.{field}",
-                _ => new[] { ProblemTexts.Missing },
-                StringComparer.Ordinal);
-        }
-
-        return path.Length == 0 ? null : new Dictionary<string, string[]>(StringComparer.Ordinal) { [path] = [ProblemTexts.Invalid] };
     }
 
     private static bool IsConflict(PostgresException database) =>

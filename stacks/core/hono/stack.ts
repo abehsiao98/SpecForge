@@ -9,7 +9,6 @@ export default {
   fills: {
     CATALOG: `hono: 5.0.3
 "@hono/node-server": 2.1.13
-"@hono/standard-validator": 0.4.2
 # drizzle-orm 與 drizzle-kit 沒有宣告彼此的相容範圍，要一起升級：drizzle-kit 寫的 migration 由 drizzle-orm 套用。
 drizzle-orm: 0.45.4
 drizzle-kit: 0.31.11
@@ -113,7 +112,7 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
 | --- | --- | --- |
 | 架構 | Vertical Slice Architecture | 依功能切片，切片只依賴共用層與契約生成物；路由由 \`src/features/<Feature>/<Action>/route.ts\` 自動註冊 |
 | 執行環境 | \`Hono\` on \`Node\`（直接執行 TS、\`@hono/node-server\`） | 後端執行環境與路由 |
-| Request 驗證 | \`@hono/standard-validator\` + \`packages/contracts\` 生成的 Zod | API 邊界的格式與必填驗證 |
+| Request 驗證 | Hono 的 \`validator\` + \`packages/contracts\` 生成的 Zod | 照契約檢查請求、去掉單行文字的前後空白、回契約寫的提示 |
 | 錯誤格式 | ProblemDetails（RFC 9457） | 領域錯誤 union 與 \`onError\`／\`notFound\` 轉成標準錯誤回應；資料衝突回 409 |
 | 限流 | 骨架內建（\`infrastructure/http/rate-limit.ts\`） | 全域固定時間窗（單一實例、in-process） |
 | 日誌 | \`console\`（每行一個 JSON） | 每個請求一行，帶追蹤編號；未預期錯誤帶 stack |

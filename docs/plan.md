@@ -59,7 +59,7 @@
 - 標題上限改短之後，不合的舊例子有沒有在審的時候就列出來。
 - 突變測試找到的是不是真的漏洞，多花了多久。web 要不要也做，看這個決定。
 - 驗收 Gherkin 的句子變固定之後，還好不好讀。
-- 是不是只改到受影響的地方，原本的測試有沒有都還是綠的，新欄位的限制有沒有真的檢查到（F9）。
+- 是不是只改到受影響的地方，原本的測試有沒有都還是綠的，新欄位的限制有沒有真的檢查到。
 - 雛形的清單現在至少 30 筆：審的時候好不好用，想看清單空的樣子要一筆一筆刪，會不會嫌麻煩。
 - 規格、程式和測試有沒有互相矛盾。出現一次，就加一個檢查一致性的 skill（使用者選了先不加）。
 - `new-project` 的問題看不看得懂，建好的訊息夠不夠用。
@@ -113,14 +113,13 @@
 
 每一件都照這樣做：改 `stacks/` → 靜態檢查和實機驗證通過 → 派 subagent 審查 → commit、push。照這個順序：
 
-1. F9、F12、F22、F74、F75、F76：輸入的檢查和錯誤訊息，和兩個 core 對 `pattern` 的讀法不同。F75、F76 照 `decisions.md`「規格」的「輸入由 `core` 照契約檢查」做。
-2. 照契約的亂數測試（`decisions.md`「驗證關卡」）：用 Docker 跑寫死版本的 Schemathesis。先只驗模板：對兩個 core 的 `probe/` 跑，接進 `scripts/real-run.ts`。記下誤報多不多、要多久：誤報少又跑得快，才也放進產品專案的 `just check`。限流照 F5 的修法調高。把 F22 的錯放回去，要抓得到。
-3. F21、F46：web 裝套件時太常停，和圖表套件裝不起來。
-4. 登入預留：照 `decisions.md`「架構與技術」的登入，只做 core 的部分。.NET 加 `Microsoft.AspNetCore.Authentication.JwtBearer`。endpoint 預設要登入，所以實機驗證、通用測試碼和亂數測試送的請求也要帶測試用的 token。`stacks/` 裡寫著 no auth 的 4 個檔案，一起改成只預留驗 token、還沒有登入，`/discuss-requirements` 才會繼續把登入當成缺的技術。`techstack.template.md` 的 BFF 那一行也只留 web。
-5. 後端的效能：同一個列表，通用測試比較有 1 筆和多筆資料時查了幾次資料庫，變多就紅，抓在迴圈裡查資料庫的寫法。.NET 只靠這個抓：2026-12-31 實測，分析器和架構測試都不擋。先確認兩個 core 都能從外面數到次數，做不到就告訴使用者。
-6. web 的固定做法（見「web 的固定做法」），連同 F55：加 `@tanstack/react-form`。要用到登入的 401／403，所以排在登入預留後面。
-7. 前端的效能：開 React Compiler（加 `babel-plugin-react-compiler`），不手寫 `useMemo`、`useCallback`，由 lint 擋；圖片和字型用 Next 內建的。建置變慢太多就不開 React Compiler。
-8. 攻擊和效能測試：前面都做好後，在本機用模板建兩個暫存的產品專案（.NET 和 Hono 各一個），各做一個有登入、列表和表單的小功能，由 AI 實際去打，只打本機的。
+1. F79，和照契約的亂數測試（`decisions.md`「驗證關卡」）：用 Docker 跑寫死版本的 Schemathesis。先只驗模板：對兩個 core 的 `probe/` 跑，接進 `scripts/real-run.ts`。記下誤報多不多、要多久：誤報少又跑得快，才也放進產品專案的 `just check`。限流照 F5 的修法調高。故意讓 core 收下契約沒有的欄位、或讓帶 NUL 字元的文字回 500，要抓得到。
+2. F21、F46：web 裝套件時太常停，和圖表套件裝不起來。
+3. 登入預留：照 `decisions.md`「架構與技術」的登入，只做 core 的部分。.NET 加 `Microsoft.AspNetCore.Authentication.JwtBearer`。endpoint 預設要登入，所以實機驗證、通用測試碼和亂數測試送的請求也要帶測試用的 token。`stacks/` 裡寫著 no auth 的 4 個檔案，一起改成只預留驗 token、還沒有登入，`/discuss-requirements` 才會繼續把登入當成缺的技術。`techstack.template.md` 的 BFF 那一行也只留 web。
+4. 後端的效能：同一個列表，通用測試比較有 1 筆和多筆資料時查了幾次資料庫，變多就紅，抓在迴圈裡查資料庫的寫法。.NET 只靠這個抓：2026-12-31 實測，分析器和架構測試都不擋。先確認兩個 core 都能從外面數到次數，做不到就告訴使用者。
+5. web 的固定做法（見「web 的固定做法」），連同 F55：加 `@tanstack/react-form`。要用到登入的 401／403，所以排在登入預留後面。
+6. 前端的效能：開 React Compiler（加 `babel-plugin-react-compiler`），不手寫 `useMemo`、`useCallback`，由 lint 擋；圖片和字型用 Next 內建的。建置變慢太多就不開 React Compiler。
+7. 攻擊和效能測試：前面都做好後，在本機用模板建兩個暫存的產品專案（.NET 和 Hono 各一個），各做一個有登入、列表和表單的小功能，由 AI 實際去打，只打本機的。
    - 攻擊：繞過登入、偽造或改過的 token、看別人的資料、SQL injection、XSS、CORS、超大或很慢的請求、繞過限流、錯誤訊息洩漏內部資訊。
    - 效能：先放大量資料，再量列表、新增和更新在很多人同時用時的回應時間和錯誤率，看連線池用完時會怎樣；網頁量載入時間和 JavaScript 大小。
    - 做完的標準：每一種都寫明試了什麼、結果如何；找到的漏洞記進 `feedback.md` 並修好模板，再打一次確認擋住。能固定重跑的加進資安基線或實機驗證，效能的數字只留紀錄，不當成會變紅的檢查：每台電腦快慢不同。

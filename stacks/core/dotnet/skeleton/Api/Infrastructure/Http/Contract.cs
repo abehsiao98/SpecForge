@@ -49,6 +49,16 @@ internal static class Contract
         return [.. parameters.Values];
     }
 
+    // The JSON schema of the operation's body; null when it has none.
+    public static JsonElement? BodyOf(string method, RoutePattern pattern) =>
+        OperationOf(method, pattern) is { } operation
+        && operation.TryGetProperty("requestBody", out var body)
+        && Resolve(body).TryGetProperty("content", out var content)
+        && content.TryGetProperty("application/json", out var media)
+        && media.TryGetProperty("schema", out var schema)
+            ? schema
+            : null;
+
     // Follows a $ref, which in the bundled file is always to a node of the same file.
     public static JsonElement Resolve(JsonElement node)
     {

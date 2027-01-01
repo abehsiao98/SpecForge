@@ -140,6 +140,9 @@ export const requestProblems = (schema: Found, resolve: Resolve): readonly strin
         `${name}: an object in a request lists its fields, since not every core checks the values of a map or of a free-form object; put the entries in an array of objects.`,
       )
     }
+    if (Array.isArray(node.oneOf) || Array.isArray(node.anyOf)) {
+      problems.push(`${name}: a request has no oneOf or anyOf, since the cores choose among them differently; write one object with optional fields, or an operation for each.`)
+    }
     if (node.type === 'array') {
       const item = resolve(node.items, found.from).node
       if (!isItem(item)) {
@@ -161,6 +164,65 @@ export const requestProblems = (schema: Found, resolve: Resolve): readonly strin
   }
   walk(schema, '')
   return problems
+}
+
+// One letter for each part of a pattern: F is free text (\S, a class with it, or a class of all but a few),
+// c any other character or class. Anchors, groups, | and quantifiers stay.
+const partsOf = (pattern: string): string =>
+  pattern.replace(/\[(\^?)((?:\\.|[^\]\\])*)\]|\\(.)/g, (_, not: string | undefined, within: string | undefined, escaped: string | undefined) =>
+    escaped === 'S' || not === '^' || within?.includes('\\S') === true ? 'F' : 'c',
+  )
+
+const UNBOUNDED = /[*+U]|\{[0-9]+,\}/
+
+// Groups from the inside out, each then read as one part, with U after it when what it holds has no end.
+const groupsOf = (parts: string): { readonly flat: string; readonly isNested: boolean } => {
+  const [group, inner = ''] = /\((?:\?(?::|<?[=!]))?([^()]*)\)/.exec(parts) ?? []
+  if (group === undefined) return { flat: parts, isNested: false }
+  const at = parts.indexOf(group)
+  const after = parts.slice(at + group.length)
+  const isUnbounded = UNBOUNDED.test(inner)
+  const rest = groupsOf(parts.slice(0, at) + (inner.includes('F') ? 'F' : 'c') + (isUnbounded ? 'U' : '') + after)
+  return { flat: rest.flat, isNested: rest.isNested || (isUnbounded && /^[*+{]/.test(after)) }
+}
+
+// What JavaScript and .NET read alike, and what a pattern is not for.
+export const patternProblems = (pattern: string): readonly string[] => {
+  const parts = partsOf(pattern)
+  const { flat, isNested } = groupsOf(parts)
+  return [
+    ...(parts.startsWith('^') && parts.endsWith('$') && !flat.includes('|')
+      ? []
+      : ['A pattern starts with ^ and ends with $, with any | inside ( ): without them one core looks for it anywhere in the text, the other holds the whole text to it.']),
+    ...(parts.includes('.') ? ['A pattern has no bare . : the cores differ on the line breaks it takes. Write [^\\r\\n].'] : []),
+    ...(/\\[dDwWbBpP]/.test(pattern.replaceAll('\\\\', ''))
+      ? ['A pattern has no \\d, \\w, \\b or \\p: the cores take different letters and digits for them. Write [0-9] or [A-Za-z0-9_].']
+      : []),
+    ...(/FU?\{/.test(flat) ? ['A pattern does not count the characters of free text, since it counts an emoji as 2: write minLength and maxLength.'] : []),
+    ...(isNested ? ['A pattern does not repeat a group that itself repeats without end, such as ([a-z]+)*: a short text could take it minutes.'] : []),
+  ]
+}
+
+// The limits a message may be written for; required and type are for a value left out, and one of another kind.
+const LIMITS = ['minLength', 'maxLength', 'pattern', 'minimum', 'maximum', 'minItems', 'maxItems']
+
+export const messageProblems = (schema: Node): readonly string[] => {
+  const messages = schema['x-messages']
+  if (messages === undefined) return []
+  if (!isNode(messages)) return ['x-messages is a map from a limit to what the user is told.']
+  const { type } = schema
+  return [
+    ...(type === undefined || type === 'object' ? ['x-messages goes on a text, number, boolean, list or enum, beside its type. A field that is a $ref takes the messages written on the schema it refers to.'] : []),
+    ...Object.entries(messages).flatMap(([limit, message]) => [
+      ...(['required', 'type'].includes(limit) || (LIMITS.includes(limit) && schema[limit] !== undefined)
+        ? []
+        : [`x-messages has ${limit}, which is not a limit this field has: write required, type, or one of its ${LIMITS.join(', ')}.`]),
+      ...(['minItems', 'maxItems'].includes(limit) && schema.minItems === schema.maxItems
+        ? ['A list whose minItems and maxItems are the same takes no message for them: write the fixed number as fields.']
+        : []),
+      ...(typeof message === 'string' && message.trim() !== '' ? [] : [`x-messages has no text for ${limit}.`]),
+    ]),
+  ]
 }
 
 const paging = () => {
@@ -195,4 +257,16 @@ const requestBodies = () => ({
   },
 })
 
-export default () => ({ id: 'contract', rules: { oas3: { paging, 'request-bodies': requestBodies } } })
+const schemaRule = (problemsOf: (schema: Node) => readonly string[], key: string) => () => ({
+  Schema: {
+    enter: (schema: Node, ctx: Context): void => {
+      for (const message of problemsOf(schema)) ctx.report({ message, location: ctx.location.child([key]) })
+    },
+  },
+})
+
+const patterns = schemaRule((schema) => (typeof schema.pattern === 'string' ? patternProblems(schema.pattern) : []), 'pattern')
+
+const messages = schemaRule(messageProblems, 'x-messages')
+
+export default () => ({ id: 'contract', rules: { oas3: { paging, 'request-bodies': requestBodies, patterns, messages } } })

@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Data;
 
-// The contract's paging, answered as items and total: ContractParameters has checked limit and offset
+// The contract's paging, answered as items and total: ContractRequests has checked limit and offset
 // against the contract's shared Limit and Offset, and given them their defaults.
 internal sealed class Paging(int limit, int offset)
 {

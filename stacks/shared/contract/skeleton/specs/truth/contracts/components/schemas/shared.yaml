@@ -28,7 +28,7 @@ ProblemDetails:
       type: string
       minLength: 1
       maxLength: 255
-      pattern: '^\S(.*\S)?$'
+      pattern: '^[^\r\n]*\S[^\r\n]*$'
     status:
       type: integer
       format: int32

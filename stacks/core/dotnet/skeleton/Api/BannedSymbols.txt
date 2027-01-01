@@ -80,7 +80,7 @@ M:System.Environment.GetEnvironmentVariable(System.String,System.EnvironmentVari
 M:System.Environment.GetEnvironmentVariables;Read settings through IOptions<AppSettings>
 M:System.Environment.GetEnvironmentVariables(System.EnvironmentVariableTarget);Read settings through IOptions<AppSettings>
 T:Microsoft.AspNetCore.Http.Results;Use TypedResults: the return type declares the response, which the contract test reads
-T:Microsoft.AspNetCore.Http.AsParametersAttribute;Declare each route and query value as a parameter: ContractParameters checks it against the contract
+T:Microsoft.AspNetCore.Http.AsParametersAttribute;Declare each route and query value as a parameter: ContractRequests checks it against the contract
 M:System.DateTimeOffset.Parse(System.String);It reads a time without a zone in the server's time zone: use ContractTime.TryParse
 M:System.DateTimeOffset.Parse(System.String,System.IFormatProvider);It reads a time without a zone in the server's time zone: use ContractTime.TryParse
 M:System.DateTimeOffset.Parse(System.String,System.IFormatProvider,System.Globalization.DateTimeStyles);It reads a time without a zone in the server's time zone: use ContractTime.TryParse

@@ -37,7 +37,14 @@ export const versioned = {
     }),
 }
 
-export class VersionConflict extends Error {}
+// `told` is what the user reads; without it, the infrastructure's own text.
+export class VersionConflict extends Error {
+  readonly told: string | undefined
+  constructor(version: number, told: string | undefined) {
+    super(`The row moved past version ${version}`)
+    this.told = told
+  }
+}
 
 type Versioned = PgTable & { readonly version: PgColumn }
 
@@ -58,6 +65,7 @@ export const updateVersioned = async <T extends Versioned>(
   id: string,
   version: number,
   values: Partial<T['$inferInsert']>,
+  told?: string,
 ): Promise<T['$inferSelect'] | undefined> => {
   const rows: Versioned = table
   const [name, key] = keyOf(rows)
@@ -75,5 +83,5 @@ export const updateVersioned = async <T extends Versioned>(
   if (row !== undefined) return row
   const [found] = await db.select({ key }).from(rows).where(eq(key, id))
   if (found === undefined) return undefined
-  throw new VersionConflict(`The row moved past version ${version}`)
+  throw new VersionConflict(version, told)
 }

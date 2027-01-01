@@ -18,10 +18,9 @@ export const route: RouteFactory = ({ db }) =>
     async (c) => {
       const { id } = c.req.valid('param')
       const { version, remindAt, ...fields } = c.req.valid('json')
-      const row = await updateVersioned(db, probeItems, id, version, {
-        ...fields,
-        remindAt: remindAt === null ? null : new Date(remindAt),
-      })
+      const changed = { ...fields, remindAt: remindAt === null ? null : new Date(remindAt) }
+      const told = '這個項目已經被別人改過'
+      const row = await updateVersioned(db, probeItems, id, version, changed, told)
       return row === undefined ? c.notFound() : respond(c, zUpdateProbeItemResponse, row)
     },
   )

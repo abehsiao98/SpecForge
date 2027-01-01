@@ -7,41 +7,11 @@
 
 ## 把模板做好時修
 
-### F9 .NET 的長度檢查把一個表情符號算成 2 個字
+### F79 兩個 core 對少見的空白字元和網址參數的大小寫，讀法不同
 
-- 問題：契約、資料庫和網頁都算 1 個字。上限 100 字時，60 個表情符號網頁放行、後端拒絕。自動檢查回的又是英文，給不了規格寫的字，所以 AI 會把那個 endpoint 的檢查關掉，以後新加的欄位就沒人檢查。
-- 位置：body 在 `stacks/core/dotnet/skeleton/Api/Program.cs` 的 `AddValidation()`，網址的參數在 `Api/Infrastructure/Http/ContractParameters.cs` 的 `TextCheck`。
-- 修法：長度照契約的算法，也要能回規格寫的字。
-
-### F12 .NET 兩個人同一瞬間改同一筆時，只能回模板固定的字
-
-- 問題：平常由程式先比對版本，回得了規格寫的字；真的同一瞬間才由資料庫擋下，就回不了。很少發生，但 AI 會為了它停下來問能不能改受保護的檔案。
-- 位置：`stacks/core/dotnet/skeleton/Api/Infrastructure/ErrorHandling/AppExceptionHandler.cs` 的 `DbUpdateConcurrencyException`。
-- 修法：讓功能可以指定這時要回的字。
-
-### F22 .NET 收下契約沒有的欄位，文字帶 NUL 字元時回 500
-
-- 問題：契約寫了不收多的欄位，兩個 core 還是收下並悄悄丟掉，打錯欄位名稱的人不會知道。文字裡有 `\u0000` 時，.NET 回 500，不是 400；Hono 的檢查也沒有擋。
-- 位置：`stacks/core/dotnet/skeleton/Api/Infrastructure/Http/ContractJson.cs`。
-- 修法：兩種都擋下，回 400。
-
-### F74 契約的 `pattern` 沒寫 `^` 和 `$` 時，兩個 core 收的資料不一樣
-
-- 問題：2026-12-31 契約寫 `pattern: '\S'`（至少一個不是空白的字），契約的 lint 沒有擋。Hono 只要裡面有就收，.NET 要整串都符合，所以標題「買牛奶」在 .NET 回 400。body 的欄位實際碰到，path 和 query 還沒查。
-- 位置：`stacks/shared/contract/skeleton/redocly.yaml`；.NET 用的是產生的程式上的 `RegularExpression`。
-- 修法：契約的 lint 規定 `pattern` 要用 `^` 開頭、`$` 結尾，兩個 core 就會一樣。
-
-### F75 標題要「去掉前後空白再算長度」時，契約寫不出來，字數會算錯
-
-- 問題：2027-01-01 試跑（Hono），規格是「去掉前後空白後最多 100 字」。契約的 `maxLength` 只能算整串，AI 就把長度塞進 `pattern`（`^\s*\S(.{0,98}\S)?\s*$`），而它把一個表情符號算成 2 個字：51 個就被拒絕，網頁也跟著這樣算。一般文字沒事，所以測試全綠。
-- 位置：`stacks/shared/project/techstack.template.md` 的「字串長度」只說不收前後空白，沒說規格要去掉空白時由誰去掉。
-- 修法：使用者選了由 `core` 去掉（`decisions.md`「規格」）。長度只用 `maxLength` 寫，契約的 lint 擋下在 `pattern` 裡寫長度的。和 F9 一起修。
-
-### F76 輸入不合契約時，core 回的是通用文字，不是規格寫的
-
-- 問題：規格寫「看到錯誤提示 "標題最多 100 字"」，core 的 `detail` 和 `errors` 只有自動檢查的通用文字。試跑時 web 自己又寫了一次同樣的檢查和提示，和「畫面的文字一律用 core 給的」（`plan.md`「web 的固定做法」）矛盾。以後的手機 App 還要再寫一次。綁定只驗狀態碼和欄位，所以測試看不出來。
-- 位置：Hono 是 `stacks/core/hono/skeleton/src/infrastructure/http/validate.ts`，.NET 見 F9。
-- 修法：使用者選了由 `core` 回，提示寫在契約（`decisions.md`「規格」）。改兩個 core、契約的 lint 和綁定的檢查。
+- 問題：2027-01-01 審查時讀程式發現，還沒實際送請求確認 .NET 那邊。名稱只有一個 U+0085（控制字元）時，Hono 收下，.NET 當成空白拒絕。網址寫 `?Status=active` 時，.NET 當成 `status`，Hono 當成沒有這個參數。
+- 位置：`stacks/core/dotnet/skeleton/Api/Infrastructure/Http/` 的 `ContractSchema.cs`、`ContractRequests.cs`；Hono 去空白的寫法由 `stacks/shared/contract/skeleton/packages/contracts/openapi-ts.config.ts` 產生。
+- 修法：兩個 core 把同一組字元當空白；.NET 的網址參數名稱也分大小寫。做照契約的亂數測試時一起修。
 
 ### F21 裝模板已經寫死版本的套件，還要使用者按同意
 

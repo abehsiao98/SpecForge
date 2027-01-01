@@ -8,11 +8,15 @@ import {
   type ProbeItem,
   type ProbeItemChange,
   type ProbeStatus,
+  type ProblemDetails,
   updateProbeItemMutation,
 } from '../../../lib/api'
 
 const SHOWN: Readonly<Record<ProbeStatus, string>> = { active: '啟用中', archived: '已封存' }
-const MOST = 1000
+
+// What the core says of a field, or of the request; a request that never reached it has neither.
+const toldBy = (error: Partial<ProblemDetails>): string =>
+  Object.values(error.errors ?? {})[0]?.[0] ?? error.detail ?? '操作失敗，請稍後再試'
 
 const statusOf = (label: string): ProbeStatus | undefined => {
   if (label === SHOWN.active) return 'active'
@@ -49,7 +53,7 @@ export const ProbeItems = () => {
   const [shown, setShown] = useState('全部')
   const [problem, setProblem] = useState<string>()
   const settled = {
-    onError: () => setProblem('操作失敗，請稍後再試'),
+    onError: (error: Partial<ProblemDetails>) => setProblem(toldBy(error)),
     onSettled: () => queryClient.invalidateQueries(),
   }
   const status = statusOf(shown)
@@ -58,9 +62,7 @@ export const ProbeItems = () => {
   const update = useMutation({ ...updateProbeItemMutation(), ...settled })
   const submit = (event: SyntheticEvent): void => {
     event.preventDefault()
-    const isTooMany = Number(quantity) > MOST
-    setProblem(isTooMany ? `數量最多 ${MOST}` : undefined)
-    if (isTooMany) return
+    setProblem(undefined)
     create.mutate({
       body: {
         name,

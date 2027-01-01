@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { pagingProblems, requestProblems, type Resolve } from '../stacks/shared/contract/skeleton/tools/contract-rules.ts'
+import { messageProblems, pagingProblems, patternProblems, requestProblems, type Resolve } from '../stacks/shared/contract/skeleton/tools/contract-rules.ts'
 
 const SHARED = 'components/parameters.yaml'
 const GROUP = 'groups/items.yaml'
@@ -135,6 +135,13 @@ test('an array in a request holds no other text, no numbers and no null, however
   assert.equal(problems[2], 'notes: an array in a request holds no null.')
 })
 
+test('a request has no oneOf or anyOf, however deep', () => {
+  const text = { type: 'string', minLength: 1, maxLength: 64 }
+  const body = { type: 'object', properties: { kind: { oneOf: [text] }, lines: { type: 'array', items: { anyOf: [text] } } } }
+  const problems = requestProblems({ node: body, from: SCHEMAS }, resolverOf({}))
+  assert.deepEqual(problems.filter((problem) => problem.includes('oneOf')).map((problem) => problem.split(':')[0]), ['kind', 'lines[]'])
+})
+
 test('an object in a request lists its fields: no map and no free-form object, however deep', () => {
   const text = { type: 'string', minLength: 1, maxLength: 64 }
   const body = {
@@ -166,4 +173,25 @@ test('a body that is an array is checked, and a schema that holds itself ends th
   assert.deepEqual(requestProblems({ node: { $ref: '#/Node' }, from: SCHEMAS }, resolverOf(files)), [])
   const numbers = { node: { type: 'array', items: { type: 'integer' } }, from: SCHEMAS }
   assert.deepEqual(fieldsOf(requestProblems(numbers, resolverOf({}))), ['The request body'])
+})
+
+test('a pattern both cores read alike passes', () => {
+  for (const pattern of ['^[^\\r\\n]*\\S[^\\r\\n]*$', '^[0-9a-f]{32}$', '^(a|b)$', '^[|.]{2}$', '^a\\.b\\|c$', '^[A-Z]{3}-[0-9]{1,4}$', '^[a-z]+(-[a-z0-9]{1,9})*$', '^[^@\\s]+@[^@\\s]+$']) {
+    assert.deepEqual(patternProblems(pattern), [], pattern)
+  }
+})
+
+test('a pattern the cores would read differently, or that counts free text, is named', () => {
+  for (const pattern of ['\\S', '^a', 'a$', '^a|b$', '^a\\$', '^a.b$', '^\\d+$', '^[\\w-]+$', '^\\S{1,9}$', '^[^\\r\\n]{0,98}$', '^[\\s\\S]{1,100}$', '^(?:[^\\r\\n]){1,100}$', '^(\\S){1,5}$', '^\\p{L}+$', '^\\bfoo$', '^([a-z]+)*$', '^(a(b+)c){2,}$']) {
+    assert.equal(patternProblems(pattern).length, 1, pattern)
+  }
+})
+
+test('x-messages speaks only of what the field is held to', () => {
+  const text = { type: 'string', minLength: 1, maxLength: 64 }
+  assert.deepEqual(messageProblems(text), [])
+  assert.deepEqual(messageProblems({ ...text, 'x-messages': { required: 'a', type: 'b', minLength: 'c', maxLength: 'd' } }), [])
+  assert.equal(messageProblems({ ...text, 'x-messages': { maximum: 'a' } }).length, 1)
+  assert.equal(messageProblems({ ...text, 'x-messages': { maxLength: ' ' } }).length, 1)
+  assert.equal(messageProblems({ type: 'object', properties: {}, 'x-messages': { required: 'a' } }).length, 1)
 })

@@ -59,8 +59,8 @@ const coreCheck = z.strictObject({
   status: z.number().exactOptional(),
   // Of a `together`, in any order.
   statuses: z.array(z.number()).exactOptional(),
-  // The field a 400 names.
-  field: words.exactOptional(),
+  // The field a 400 names, or { field: what the user is told }.
+  field: z.union([words, some(z.record(words, words))]).exactOptional(),
   response: some(fields).exactOptional(),
   row: some(fields).exactOptional(),
   noRow: some(fields).exactOptional(),

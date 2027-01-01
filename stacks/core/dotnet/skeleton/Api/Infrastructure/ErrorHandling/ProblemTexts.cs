@@ -12,6 +12,10 @@ internal static class ProblemTexts
 
     public const string Missing = "這個欄位必填。";
 
+    public const string Unlisted = "沒有這個欄位。";
+
+    public const string Unstorable = "文字裡有不能存的字元。";
+
     public static string For(int status) => status switch
     {
         StatusCodes.Status400BadRequest => "送出的資料有誤，請檢查後再試。",

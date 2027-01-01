@@ -11,7 +11,7 @@
       type: string
       minLength: 1
       maxLength: {{max_length}}
-      pattern: '^\S(.*\S)?$'
+      pattern: '^[^\r\n]*\S[^\r\n]*$'
     version:
       type: integer
       format: int32
@@ -49,7 +49,12 @@
       type: string
       minLength: 1
       maxLength: {{max_length}}
-      pattern: '^\S(.*\S)?$'
+      pattern: '^[^\r\n]*\S[^\r\n]*$'
+      x-messages:
+        required: {{message}}
+        minLength: {{message}}
+        maxLength: {{message}}
+        pattern: {{message}}
 {{Item}}Change:
   type: object
   description: {{meaning}}
@@ -60,7 +65,12 @@
       type: string
       minLength: 1
       maxLength: {{max_length}}
-      pattern: '^\S(.*\S)?$'
+      pattern: '^[^\r\n]*\S[^\r\n]*$'
+      x-messages:
+        required: {{message}}
+        minLength: {{message}}
+        maxLength: {{message}}
+        pattern: {{message}}
     version:
       type: integer
       format: int32

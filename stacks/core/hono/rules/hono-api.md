@@ -15,7 +15,7 @@
 | DB（測試環境） | **@testcontainers/postgresql**——映像讀專案根目錄的 `compose.yaml` |
 | 主鍵 | **UUID v7**——`randomUUIDv7()`（`import { randomUUIDv7 } from 'node:crypto'`；全域的 `crypto` 是 Web Crypto，沒有這個函式） |
 | 契約 | **`packages/contracts`**——`@hey-api/openapi-ts` 生成的 TS 型別（`@{{PROJECT_NAME}}/contracts`）與 Zod schema（`@{{PROJECT_NAME}}/contracts/zod`） |
-| Request 驗證 | **`@hono/standard-validator`**——骨架包成 `validate()`，搭配契約的 Zod |
+| Request 驗證 | **Hono 的 `validator`**——骨架包成 `validate()`，搭配契約的 Zod |
 | 錯誤格式 | **RFC 9457 ProblemDetails**——骨架的 `problem.ts`（`type`／`title` 依狀態碼對照表，`detail` 的固定文字） |
 | CORS | **Hono 內建**（`hono/cors`） |
 | Rate limit | 骨架內建（`infrastructure/http/rate-limit.ts`）——全域固定時間窗，in-process |
@@ -140,7 +140,7 @@ services/core/
 
 - 安全標頭、CSP、HSTS（只在 production）、回應預設 `no-store`：`infrastructure/http/security-headers.ts`。
 - 錯誤一律回 ProblemDetails（security.md §6）；未預期的錯誤回 500、不帶例外訊息、寫進 log：`infrastructure/http/problem.ts`、`app.ts` 的 `onError`／`notFound`。
-- 輸入驗證：失敗回 400，`errors` 的 key 是欄位路徑；path／query 的值照契約轉成數字、布林：`infrastructure/http/validate.ts`。
+- 輸入驗證：失敗回 400，`errors` 的 key 是欄位路徑，值是契約 `x-messages` 寫的提示；契約沒有的欄位也拒絕；單行文字已去掉前後空白，path／query 的值照契約轉成數字、布林：`infrastructure/http/validate.ts`。
 - 回應只送契約列出的欄位：`infrastructure/http/respond.ts`。
 - 唯一鍵、外鍵與版本衝突回 409：`app.ts` 的 `onError`、`infrastructure/db/conflicts.ts`、`rows.ts`。
 - 追蹤編號、`X-Request-Id`、每個請求一行 log：`infrastructure/http/request-log.ts`、`trace.ts`。
@@ -152,7 +152,7 @@ services/core/
 ### `/build-product` 產出時必須遵守
 
 - 每個 action 一個 `src/features/<Feature>/<Action>/route.ts`（auto-discovery，**禁止修改 `app.ts` 掛載路由**）。
-- 所有 request 輸入（body、path、query）都經 `validate()`；schema 取自 `@{{PROJECT_NAME}}/contracts/zod`，直接用生成的，path／query 不自己轉型。
+- 所有 request 輸入（body、path、query）都經 `validate()`；schema 取自 `@{{PROJECT_NAME}}/contracts/zod`，直接用生成的，path／query 不自己轉型，也不自己去空白或再檢查一次長度、範圍。
 - 回應用 `respond(c, z<OperationId>Response, value)`（新增傳 `201`），沒有 body 的成功用 `noContent(c)`（`infrastructure/http/respond.ts`）；資料表的列直接傳，時間與 null 它會處理。
 - 回應預設 `no-store`：能快取的回應先 `c.header('Cache-Control', …)` 再 `respond`。錯誤回應要帶標頭時（例如 401 的 `WWW-Authenticate`），一樣先 `c.header(…)`，再 `return problemResponse(c, 401)`。
 - 列表用 `readPage(db, table, c.req.valid('query'), { where, orderBy })`（`infrastructure/db/paging.ts`）：`limit`／`offset`（契約的共用參數）已由契約驗證、給預設值，排序最後加主鍵，回 `{ items, total }`。join 多表的列表自己寫查詢，排序最後一樣加主鍵。
@@ -161,7 +161,7 @@ services/core/
 - 唯一鍵衝突要指出欄位時（例如「email 已被使用」），在資料表的 schema 檔、表的旁邊寫明唯一索引對應的請求欄位（契約的欄位名）：`reportConflictsOn(users, { users_email_unique: 'email' })`（`infrastructure/db/conflicts.ts`；索引用 `uniqueIndex('users_email_unique')` 明寫名稱；表上沒有這個名稱，app 載入時就停下）。
 - 新增時引用的資料不存在，外鍵衝突一樣回 409；驗收要求回 404 時，先查它存不存在再新增。
 - 資料表：一張表一個 `src/infrastructure/db/schema/<表>.ts`，`schema/index.ts` 加一行匯出。`pgTable('<DBML 的表名>', { … })`，欄位寫 camelCase 的 key、不寫欄位名稱（資料庫是 snake_case）。每張表 `...timestamps`，契約有 PUT 的再 `...versioned`（`infrastructure/db/rows.ts`）：新增、更新時自動填（時間取自 app 的時鐘），slice 不寫。時間欄位 `timestamp({ withTimezone: true })`，只有日期的用 `date()`（字串）。列舉存文字：`text({ enum: [...] })`。每個外鍵都要有以它開頭的索引（`index().on(t.orderId)`，基線會查）。外鍵預設不連帶刪除，刪除還被引用的資料回 409；DBML 的關聯寫明連帶刪除時寫 `.references(() => carts.cartId, { onDelete: 'cascade' })`。
-- 更新（PUT）：body 用 `validate('json', replacement(z<OperationId>Body))`：沒送的選填欄位是 `null`，存檔時清掉（Drizzle 的 `set` 跳過 `undefined`，舊值會留著）。`updateVersioned(db, table, id, body.version, body)` 回傳存檔後的整筆（`version` 已經加一）；`id` 是這張表主鍵的值（主鍵叫 `product_id` 也行）；沒有這筆回 `undefined`（slice 回 404）；版本已經不是最新時 `onError` 回 409。body 裡的主鍵與時間不會寫進去。有 `version` 的表，改一筆都用它：app 自己的修改（例如付款後改狀態）帶讀到的 `version`。只改到子列（DBML 裡隨父層更新、沒有 `version` 的表，例如 `cart_items`）時，在同一個交易裡一樣對父層呼叫 `updateVersioned`（`values` 可以是 `{}`）：父層的版本照樣檢查、加一。一次更新多筆照常 `db.update(table).set(…).where(…)`，時間與版本一樣自動更新。
+- 更新（PUT）：body 用 `validate('json', replacement(z<OperationId>Body))`：沒送的選填欄位是 `null`，存檔時清掉（Drizzle 的 `set` 跳過 `undefined`，舊值會留著）。`updateVersioned(db, table, id, body.version, body)` 回傳存檔後的整筆（`version` 已經加一）；`id` 是這張表主鍵的值（主鍵叫 `product_id` 也行）；沒有這筆回 `undefined`（slice 回 404）；版本已經不是最新時 `onError` 回 409，驗收寫了提示原文的，放在最後一個參數：`updateVersioned(…, body, '這筆資料已經被別人改過')`，不用自己先比對版本。body 裡的主鍵與時間不會寫進去。有 `version` 的表，改一筆都用它：app 自己的修改（例如付款後改狀態）帶讀到的 `version`。只改到子列（DBML 裡隨父層更新、沒有 `version` 的表，例如 `cart_items`）時，在同一個交易裡一樣對父層呼叫 `updateVersioned`（`values` 可以是 `{}`）：父層的版本照樣檢查、加一。一次更新多筆照常 `db.update(table).set(…).where(…)`，時間與版本一樣自動更新。
 - Drizzle 的寫法：只 select 需要的欄位；篩選與分頁寫在查詢裡，不 select 整批再用 JS 篩；篩選條件不在欄位上包函式（`lower(name) = …`、日期轉型），以免索引失效；多筆用一個查詢讀寫（`inArray`、`values([...])`）；多次寫入要一起成功或一起取消的，用 `inTransaction(db, async (tx) => …)`（`infrastructure/db/transaction.ts`），回傳 `err(…)` 時寫過的會全部還原；交易只包資料庫的變更，呼叫外部服務、寄通知、耗時的計算放在交易外面；數量的增減（例如庫存夠才扣）用一個帶條件的 `update … where`，看 `returning()` 的筆數，不讀出來再寫回。
 - 設定只經 `loadConfig` 取得，從 `deps.config` 讀：新設定加進 `config.ts` 的 schema（它放資安預設值，受保護，改時會跳確認）。
 - 呼叫外部服務用 `fetch`，位址直接寫在呼叫裡、主機取自設定：``fetch(`${config.payUrl}/orders/${id}`)``（G-3）。

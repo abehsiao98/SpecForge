@@ -43,9 +43,10 @@ export const createApp = async (deps: AppDeps): Promise<Hono> => {
       const unique = database.code === UNIQUE_VIOLATION
       return conflictResponse(c, unique ? conflictField(database.constraint) : undefined)
     }
-    if (causeOf(error, VersionConflict) !== undefined) {
+    const stale = causeOf(error, VersionConflict)
+    if (stale !== undefined) {
       log('info', { traceId: traceIdOf(c), message: 'Version conflict' })
-      return versionConflictResponse(c)
+      return versionConflictResponse(c, stale.told)
     }
     // Unexpected: log it, answer a generic 500 with no detail and no stack (security.md §6).
     log('error', {

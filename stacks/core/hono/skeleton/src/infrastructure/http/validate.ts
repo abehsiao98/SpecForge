@@ -1,5 +1,5 @@
-import { sValidator } from '@hono/standard-validator'
 import type { Context, ValidationTargets } from 'hono'
+import { validator } from 'hono/validator'
 import { z } from 'zod'
 import { problemResponse } from './problem.ts'
 
@@ -24,22 +24,53 @@ const fieldKey = (path: Issue['path']): string =>
     return key === '' ? String(part) : `${key}.${String(part)}`
   }, '')
 
+// A field's first error only: a blank name is too short, and then also fails its pattern.
 const toFieldErrors = (issues: readonly Issue[]): Record<string, string[]> => {
-  const errors: Record<string, string[]> = {}
-  for (const issue of issues) {
-    const key = fieldKey(issue.path)
-    errors[key] = [...(errors[key] ?? []), issue.message]
+  const errors = new Map<string, string[]>()
+  for (const { path, message } of issues) {
+    const key = fieldKey(path)
+    if (!errors.has(key)) errors.set(key, [message])
   }
-  return errors
+  return Object.fromEntries(errors)
 }
 
-// The schema under .optional(), .nullable() and .default().
-export const innerSchema = (schema: z.core.$ZodType): z.core.$ZodType =>
-  schema instanceof z.ZodOptional ||
-  schema instanceof z.ZodNullable ||
-  schema instanceof z.ZodDefault
+const UNLISTED = '沒有這個欄位。'
+const UNSTORABLE = '文字裡有不能存的字元。'
+
+// The schema under .optional(), .nullable() and .default(), and under replacement().
+export const innerSchema = (schema: z.core.$ZodType): z.core.$ZodType => {
+  if (schema instanceof z.ZodPipe) return innerSchema(schema.in)
+  return schema instanceof z.ZodOptional ||
+    schema instanceof z.ZodNullable ||
+    schema instanceof z.ZodDefault ||
+    schema instanceof z.ZodLazy
     ? innerSchema(schema.unwrap())
     : schema
+}
+
+// What zod lets through: it drops a field the contract does not list, and PostgreSQL stores no text
+// with a NUL or half of a surrogate pair. Without a schema, only the text is looked at.
+const missedIssues = (
+  schema: z.core.$ZodType | undefined,
+  sent: unknown,
+  path: readonly PropertyKey[],
+): Issue[] => {
+  if (typeof sent === 'string') {
+    return sent.includes('\0') || !sent.isWellFormed() ? [{ message: UNSTORABLE, path }] : []
+  }
+  if (typeof sent !== 'object' || sent === null) return []
+  const inner = schema === undefined ? undefined : innerSchema(schema)
+  if (Array.isArray(sent)) {
+    const element = inner instanceof z.ZodArray ? inner.element : undefined
+    return sent.flatMap((item: unknown, index) => missedIssues(element, item, [...path, index]))
+  }
+  const shape: z.core.$ZodShape | undefined = inner instanceof z.ZodObject ? inner.shape : undefined
+  return Object.entries(sent).flatMap(([key, value]) =>
+    shape === undefined || Object.hasOwn(shape, key)
+      ? missedIssues(shape?.[key], value, [...path, key])
+      : [{ message: UNLISTED, path: [...path, key] }],
+  )
+}
 
 const NUMBER = /^-?(0|[1-9]\d*)(\.\d+)?$/
 
@@ -85,27 +116,29 @@ export const replacement = <S extends z.ZodObject>(schema: S) => {
   })
 }
 
-const refusal = (
-  c: Context,
-  target: keyof ValidationTargets,
-  issues: readonly Issue[] | undefined,
-): Response | undefined => {
-  if (target === 'json' && !isJson(c.req.header('Content-Type'))) return problemResponse(c, 415)
-  if (issues === undefined) return undefined
-  return problemResponse(c, 400, { title: VALIDATION_TITLE, errors: toFieldErrors(issues) })
-}
+const refusal = (c: Context, issues: readonly Issue[]): Response =>
+  problemResponse(c, 400, { title: VALIDATION_TITLE, errors: toFieldErrors(issues) })
 
 export const validate = <Target extends keyof ValidationTargets, S extends z.ZodType>(
   target: Target,
   given: S,
 ) => {
   const schema = target === 'query' || target === 'param' ? readingText(given) : given
-  const validator = sValidator(target, schema, (result, c) =>
-    Promise.resolve(refusal(c, target, result.success ? undefined : result.error)),
+  const validating = validator(
+    target,
+    async (sent: unknown, c): Promise<z.output<S> | Response> => {
+      if (target === 'json' && !isJson(c.req.header('Content-Type'))) return problemResponse(c, 415)
+      const read = await schema.safeParseAsync(sent)
+      // A query value the contract does not list is ignored, as any server ignores it.
+      const missed =
+        target === 'json' ? missedIssues(given, sent, []) : missedIssues(undefined, read.data, [])
+      if (read.success && missed.length === 0) return read.data
+      return refusal(c, [...missed, ...(read.error?.issues ?? [])])
+    },
   )
-  if (target !== 'json') return validator
-  const jsonValidator: typeof validator = async (c, next) => {
-    if ((await c.req.text()) !== '') return validator(c, next)
+  if (target !== 'json') return validating
+  const jsonValidator: typeof validating = async (c, next) => {
+    if ((await c.req.text()) !== '') return validating(c, next)
     const result = await schema['~standard'].validate(undefined)
     if (result.issues !== undefined) return problemResponse(c, 400)
     const { value } = result

@@ -70,29 +70,43 @@ const VALID = {
 
 const without = (fields: Fields, key: string): Fields => Object.fromEntries(Object.entries(fields).filter(([k]) => k !== key))
 
-// Each differs from VALID in one field, which the 400's errors must name as the contract spells it.
-const BAD_BODIES: readonly (readonly [name: string, body: Fields, field: string])[] = [
-  ['超長的單行文字', { ...VALID, name: 'x'.repeat(256) }, 'name'],
-  ['空字串', { ...VALID, name: '' }, 'name'],
-  ['只有空白的單行文字', { ...VALID, name: '   ' }, 'name'],
-  ['前後有空白的單行文字', { ...VALID, name: ' Probe item ' }, 'name'],
+// Each differs from VALID in one field, which the 400's errors must name as the contract spells it, with
+// the contract's own message (x-messages) where it has one for that limit.
+const BAD_BODIES: readonly (readonly [name: string, body: Fields, field: string, told?: string])[] = [
+  ['超長的單行文字', { ...VALID, name: 'x'.repeat(256) }, 'name', '名稱最多 255 字'],
+  ['表情符號超長的單行文字', { ...VALID, name: '😀'.repeat(256) }, 'name', '名稱最多 255 字'],
+  ['空字串', { ...VALID, name: '' }, 'name', '請輸入名稱'],
+  ['只有空白的單行文字', { ...VALID, name: ' \t\u3000' }, 'name', '請輸入名稱'],
   ['換行的單行文字', { ...VALID, name: 'Probe\nitem' }, 'name'],
   ['超長的多行文字', { ...VALID, note: 'x'.repeat(2001) }, 'note'],
-  ['缺必填欄位', without(VALID, 'name'), 'name'],
-  ['超出範圍的整數', { ...VALID, quantity: 1001 }, 'quantity'],
-  ['超出 int32 的整數', { ...VALID, quantity: 2147483648 }, 'quantity'],
-  ['不是整數的整數', { ...VALID, quantity: 1.5 }, 'quantity'],
+  ['缺必填欄位', without(VALID, 'name'), 'name', '請輸入名稱'],
+  ['送 null 的選填欄位', { ...VALID, note: null }, 'note'],
+  ['契約沒有的欄位', { ...VALID, nmae: 'Probe item' }, 'nmae', '沒有這個欄位。'],
+  ['陣列裡物件的契約沒有的欄位', { ...VALID, lines: [{ name: 'Line', note: 'x' }] }, 'lines[0].note', '沒有這個欄位。'],
+  ['帶 NUL 的文字', { ...VALID, note: 'a\0b' }, 'note', '文字裡有不能存的字元。'],
+  ['只有半個表情符號的文字', { ...VALID, note: '\ud83d' }, 'note', '文字裡有不能存的字元。'],
+  ['超出範圍的整數', { ...VALID, quantity: 1001 }, 'quantity', '數量最多 1000'],
+  ['超出 int32 的整數', { ...VALID, quantity: 2147483648 }, 'quantity', '數量最多 1000'],
+  ['不是整數的整數', { ...VALID, quantity: 1.5 }, 'quantity', '數量要是整數'],
+  ['寫成文字的整數', { ...VALID, quantity: '3' }, 'quantity', '數量要是整數'],
   ['超過 2^53−1 的 int64', { ...VALID, points: 9007199254740992 }, 'points'],
   ['超出範圍的小數', { ...VALID, ratio: 100.5 }, 'ratio'],
   ['沒列出的列舉值', { ...VALID, status: 'paused' }, 'status'],
   ['大小寫不同的列舉值', { ...VALID, status: 'Active' }, 'status'],
   ['數字的列舉值', { ...VALID, status: 0 }, 'status'],
   ['可空的列舉沒列出的值', { ...VALID, nextStatus: 'paused' }, 'nextStatus'],
-  ['不存在的日期', { ...VALID, dueDate: '2026-02-30' }, 'dueDate'],
+  ['不存在的日期', { ...VALID, dueDate: '2026-02-30' }, 'dueDate', '沒有這一天'],
+  ['0000 年的日期', { ...VALID, dueDate: '0000-01-01' }, 'dueDate', '沒有這一天'],
+  ['沒有秒的時間', { ...VALID, remindAt: '2026-03-01T09:30Z' }, 'remindAt'],
+  ['太細的時間', { ...VALID, remindAt: '2026-03-01T09:30:00.12345678Z' }, 'remindAt'],
+  ['0000 年的時間', { ...VALID, remindAt: '0000-01-01T00:00:00Z' }, 'remindAt'],
+  ['大到放不進任何整數的整數', { ...VALID, quantity: 1e20 }, 'quantity', '數量最多 1000'],
+  ['名稱是 constructor 的欄位', { ...VALID, constructor: 1 }, 'constructor', '沒有這個欄位。'],
+  ['很長又帶換行的單行文字', { ...VALID, name: `${'a'.repeat(200_000)}\nb` }, 'name', '名稱最多 255 字'],
   ['沒帶時區的時間', { ...VALID, remindAt: '2026-03-01T09:30:00' }, 'remindAt'],
   ['帶偏移的時間', { ...VALID, remindAt: '2026-03-01T09:30:00+08:00' }, 'remindAt'],
   ['超過上限的陣列', { ...VALID, lines: Array.from({ length: 101 }, () => ({ name: 'Line' })) }, 'lines'],
-  ['陣列裡物件的欄位', { ...VALID, lines: [{ name: 'Line' }, { name: ' Line ' }] }, 'lines[1].name'],
+  ['陣列裡物件的欄位', { ...VALID, lines: [{ name: 'Line' }, { name: ' ' }] }, 'lines[1].name'],
   ['陣列裡的 null', { ...VALID, lines: [null] }, 'lines[0]'],
 ]
 
@@ -105,8 +119,8 @@ const BAD_QUERIES: readonly (readonly [name: string, query: string, field: strin
   ['minQuantity=-1', 'minQuantity=-1', 'minQuantity'],
   ['minQuantity=1001', 'minQuantity=1001', 'minQuantity'],
   ['空字串的 name', 'name=', 'name'],
-  ['前後有空白的 name', `name=${encodeURIComponent(' Probe item ')}`, 'name'],
-  ['結尾換行的 name', `name=${encodeURIComponent('Probe item\n')}`, 'name'],
+  ['換行的 name', `name=${encodeURIComponent('Probe\nitem')}`, 'name'],
+  ['帶 NUL 的 name', 'name=a%00b', 'name'],
   ['超長的 name', `name=${'x'.repeat(256)}`, 'name'],
   ['沒列出的列舉值', 'status=paused', 'status'],
   ['數字的列舉值', 'status=0', 'status'],
@@ -151,12 +165,16 @@ const shown = (value: unknown): string => JSON.stringify(value)?.slice(0, 200) ?
 const statusOf = (answer: Answer, expected: number): string | undefined =>
   answer.status === expected ? undefined : `回 ${answer.status}，應該是 ${expected}：${shown(answer.body)}`
 
-// A 400 whose errors name exactly this field.
-export const refusalProblem = (answer: Answer, field: string): string | undefined => {
+// A 400 whose errors name exactly this field, once, and say what was told where that is known.
+export const refusalProblem = (answer: Answer, field: string, told?: string): string | undefined => {
   const status = statusOf(answer, 400)
   if (status !== undefined) return status
-  const keys = isFields(answer.body) && isFields(answer.body.errors) ? Object.keys(answer.body.errors) : []
-  return keys.length === 1 && keys[0] === field ? undefined : `errors 的 key 是 ${shown(keys)}，應該只有 ${field}`
+  const errors = isFields(answer.body) && isFields(answer.body.errors) ? answer.body.errors : {}
+  const keys = Object.keys(errors)
+  if (keys.length !== 1 || keys[0] !== field) return `errors 的 key 是 ${shown(keys)}，應該只有 ${field}`
+  const texts = errors[field]
+  const isSaid = Array.isArray(texts) && texts.length === 1 && (told === undefined || texts[0] === told)
+  return isSaid ? undefined : `${field} 的錯誤是 ${shown(texts)}，應該只有一句${told === undefined ? '' : `「${told}」`}`
 }
 
 // Times are compared as instants: either core may write fractions of a second.
@@ -201,11 +219,16 @@ export const runProbe = async (base: string, limit: Limit): Promise<readonly str
     for (const problem of typeof problems === 'string' ? [problems] : (problems ?? [])) failures.push(`${name}：${problem}`)
   }
 
-  for (const [name, body, field] of BAD_BODIES) expect(`新增時${name}`, refusalProblem(await send(base, 'POST', ITEMS, body), field))
+  for (const [name, body, field, told] of BAD_BODIES) expect(`新增時${name}`, refusalProblem(await send(base, 'POST', ITEMS, body), field, told))
+  const several = await send(base, 'POST', ITEMS, { ...without(VALID, 'name'), nmae: 'x', quantity: 1001 })
+  const named400 = isFields(several.body) && isFields(several.body.errors) ? Object.keys(several.body.errors).toSorted().join() : ''
+  expect('新增時三個欄位都錯', statusOf(several, 400) ?? (named400 === 'name,nmae,quantity' ? undefined : `errors 的 key 是 ${named400}`))
   const tooMany = `limit=${limit.maximum + 1}`
   for (const [name, query, field] of [[tooMany, tooMany, 'limit'] as const, ...BAD_QUERIES]) {
     expect(`列表的${name}`, refusalProblem(await send(base, 'GET', `${ITEMS}?${query}`), field))
   }
+  expect('新增時欄位名稱只有半個表情符號', statusOf(await send(base, 'POST', ITEMS, { ...VALID, '\ud800': 1 }), 400))
+  expect('讀取時版本不對的 id', refusalProblem(await send(base, 'GET', `${ITEMS}/12345678-1234-0000-0000-123456789abc`), 'id'))
   expect('讀取時格式錯的 id', refusalProblem(await send(base, 'GET', `${ITEMS}/not-a-uuid`), 'id'))
   expect('讀取不存在的 id', statusOf(await send(base, 'GET', `${ITEMS}/${UNKNOWN_ID}`), 404))
 
@@ -221,6 +244,9 @@ export const runProbe = async (base: string, limit: Limit): Promise<readonly str
 
   const created = await send(base, 'POST', ITEMS, VALID)
   expect('新增', statusOf(created, 201) ?? itemProblems(created.body, { ...VALID, version: 1 }))
+  const long = '😀'.repeat(255)
+  const padded = await send(base, 'POST', ITEMS, { ...VALID, name: ` ${long}\u3000\n`, note: ' kept ', quantity: 0, lines: [{ name: ' Line ' }] })
+  expect('新增時單行文字前後有空白', statusOf(padded, 201) ?? itemProblems(padded.body, { ...VALID, name: long, note: ' kept ', quantity: 0, lines: [{ name: 'Line' }] }))
   const bare = { ...without(VALID, 'note'), status: 'archived', remindAt: null, nextStatus: null }
   const createdBare = await send(base, 'POST', ITEMS, bare)
   expect('新增時選填欄位不送、可空的欄位送 null', statusOf(createdBare, 201) ?? itemProblems(createdBare.body, { ...bare, version: 1 }))
@@ -234,7 +260,8 @@ export const runProbe = async (base: string, limit: Limit): Promise<readonly str
   const updated = await send(base, 'PUT', item, change)
   const kept = { id: created.body.id, createdAt: created.body.createdAt }
   expect('更新（沒送的選填欄位清掉）', statusOf(updated, 200) ?? itemProblems(updated.body, { ...change, ...kept, version: 2 }))
-  expect('版本對不上的更新', statusOf(await send(base, 'PUT', item, { ...change, name: 'Stale' }), 409))
+  const stale = await send(base, 'PUT', item, { ...change, name: 'Stale' })
+  expect('版本對不上的更新', statusOf(stale, 409) ?? (fieldOf(stale.body, 'detail') === '這個項目已經被別人改過' ? undefined : `detail 是 ${shown(fieldOf(stale.body, 'detail'))}`))
   const after = await send(base, 'GET', item)
   expect('版本對不上的更新之後', statusOf(after, 200) ?? itemProblems(after.body, { ...change, ...kept, version: 2 }))
   expect('更新時缺 version', refusalProblem(await send(base, 'PUT', item, without(change, 'version')), 'version'))
@@ -242,25 +269,27 @@ export const runProbe = async (base: string, limit: Limit): Promise<readonly str
   expect('更新時格式錯的 id', refusalProblem(await send(base, 'PUT', `${ITEMS}/not-a-uuid`, change), 'id'))
   expect('更新不存在的 id', statusOf(await send(base, 'PUT', `${ITEMS}/${UNKNOWN_ID}`, change), 404))
 
-  // The first item was renamed above; the bare one still has VALID's name.
+  // Three were added. The first was renamed above, and the padded one has its own name; the bare one still has VALID's.
+  const total = before.total + 3
   const lists: readonly (readonly [name: string, query: string, items: number, total: number, keeps?: (entry: Fields) => boolean])[] = [
-    ['列表', '', Math.min(limit.default, before.total + 2), before.total + 2],
-    ['列表的 limit=1', 'limit=1', 1, before.total + 2],
-    [`列表的 limit=${limit.maximum}`, `limit=${limit.maximum}`, Math.min(limit.maximum, before.total + 2), before.total + 2],
-    ['列表的 offset 超過總數', `offset=${before.total + 2}`, 0, before.total + 2],
+    ['列表', '', Math.min(limit.default, total), total],
+    ['列表的 limit=1', 'limit=1', 1, total],
+    [`列表的 limit=${limit.maximum}`, `limit=${limit.maximum}`, Math.min(limit.maximum, total), total],
+    ['列表的 offset 超過總數', `offset=${total}`, 0, total],
     ['列表的列舉篩選', archived, Math.min(limit.maximum, archivedBefore + 1), archivedBefore + 1, (entry) => entry.status === 'archived'],
     ['列表的文字篩選', named, Math.min(limit.maximum, namedBefore + 1), namedBefore + 1, (entry) => entry.name === VALID.name],
+    ['列表的文字篩選前後有空白', `name=${encodeURIComponent(` ${VALID.name} `)}&limit=${limit.maximum}`, Math.min(limit.maximum, namedBefore + 1), namedBefore + 1, (entry) => entry.name === VALID.name],
     ['列表的整數篩選', 'minQuantity=1000', 0, 0],
     ['列表的時間篩選', `updatedSince=${encodeURIComponent('2999-01-01T00:00:00Z')}`, 0, 0],
   ]
-  for (const [name, query, items, total, keeps] of lists) {
+  for (const [name, query, items, count, keeps] of lists) {
     const answer = await send(base, 'GET', `${ITEMS}${query === '' ? '' : `?${query}`}`)
     const page = pageOf(answer)
     if (answer.status !== 200 || page === undefined) {
       expect(name, statusOf(answer, 200) ?? `不是 { items, total }：${shown(answer.body)}`)
       continue
     }
-    if (page.items.length !== items || page.total !== total) expect(name, `${page.items.length} 筆、total ${page.total}，應該是 ${items} 筆、total ${total}`)
+    if (page.items.length !== items || page.total !== count) expect(name, `${page.items.length} 筆、total ${page.total}，應該是 ${items} 筆、total ${count}`)
     for (const entry of page.items) {
       expect(name, itemProblems(entry))
       if (keeps !== undefined && isFields(entry) && !keeps(entry)) expect(name, `篩出了不符合的 ${shown(entry)}`)

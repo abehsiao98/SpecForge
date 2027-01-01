@@ -12,7 +12,7 @@ ProbeLine:
       type: string
       minLength: 1
       maxLength: 255
-      pattern: '^\S(.*\S)?$'
+      pattern: '^[^\r\n]*\S[^\r\n]*$'
 ProbeItemInput:
   type: object
   description: 新增探測項目。
@@ -23,7 +23,11 @@ ProbeItemInput:
       type: string
       minLength: 1
       maxLength: 255
-      pattern: '^\S(.*\S)?$'
+      pattern: '^[^\r\n]*\S[^\r\n]*$'
+      x-messages:
+        required: 請輸入名稱
+        minLength: 請輸入名稱
+        maxLength: 名稱最多 255 字
     note:
       type: string
       minLength: 1
@@ -35,6 +39,9 @@ ProbeItemInput:
       format: int32
       minimum: 0
       maximum: 1000
+      x-messages:
+        type: 數量要是整數
+        maximum: 數量最多 1000
     points:
       type: integer
       format: int64
@@ -47,6 +54,8 @@ ProbeItemInput:
     dueDate:
       type: string
       format: date
+      x-messages:
+        type: 沒有這一天
     remindAt:
       type: string
       format: date-time
@@ -70,7 +79,11 @@ ProbeItemChange:
       type: string
       minLength: 1
       maxLength: 255
-      pattern: '^\S(.*\S)?$'
+      pattern: '^[^\r\n]*\S[^\r\n]*$'
+      x-messages:
+        required: 請輸入名稱
+        minLength: 請輸入名稱
+        maxLength: 名稱最多 255 字
     note:
       type: string
       minLength: 1
@@ -82,6 +95,9 @@ ProbeItemChange:
       format: int32
       minimum: 0
       maximum: 1000
+      x-messages:
+        type: 數量要是整數
+        maximum: 數量最多 1000
     points:
       type: integer
       format: int64
@@ -94,6 +110,8 @@ ProbeItemChange:
     dueDate:
       type: string
       format: date
+      x-messages:
+        type: 沒有這一天
     remindAt:
       type: string
       format: date-time
@@ -125,7 +143,7 @@ ProbeItem:
       type: string
       minLength: 1
       maxLength: 255
-      pattern: '^\S(.*\S)?$'
+      pattern: '^[^\r\n]*\S[^\r\n]*$'
     note:
       type: string
       minLength: 1

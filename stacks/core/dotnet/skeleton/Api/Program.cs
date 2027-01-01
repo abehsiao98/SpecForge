@@ -28,7 +28,7 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
 builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.ConfigureHttpJsonOptions(options => ContractJson.Configure(options.SerializerOptions));
 
-// Outside Development a request minimal API cannot read is a bare 400: as an exception, it names the field.
+// Outside Development a request minimal API cannot read is a bare 400: as an exception, it gets its ProblemDetails.
 builder.Services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
 builder.Services.AddEndpointModules();
 
@@ -46,7 +46,6 @@ builder.Services.AddDbContext<AppDbContext>((sp, options) =>
 
 builder.Services.AddSingleton<TimeProvider, SystemClock>();
 builder.Services.AddSingleton<ReadinessCheck>();
-builder.Services.AddValidation();
 
 // security.md §3: the default HSTS (30 days, no subdomains) is weaker.
 builder.Services.AddHsts(options =>
@@ -174,7 +173,7 @@ app.Use(async (context, next) =>
 
 app.UseRequestTimeouts();
 
-app.UseMiddleware<ContractParameters>();
+app.UseMiddleware<ContractRequests>();
 
 // Not rate limited: a 429 would read as down and take the instance out of service.
 app.MapGet("/health", () => TypedResults.Ok(new Health { Status = HealthStatus.Ok })).DisableRateLimiting();

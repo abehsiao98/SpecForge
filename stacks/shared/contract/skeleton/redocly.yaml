@@ -11,6 +11,8 @@ rules:
   # techstack.md's design conventions, which both cores rely on to check their input.
   contract/paging: error
   contract/request-bodies: error
+  contract/patterns: error
+  contract/messages: error
   rule/text-max-length:
     subject:
       type: Schema
@@ -37,6 +39,14 @@ rules:
     assertions:
       requireAny: [enum, format, minLength]
     message: Text needs minLength 1, or an empty string passes as a value.
+  # Each core reads any other format by its own rules, or not at all.
+  rule/text-format:
+    subject:
+      type: Schema
+      property: format
+    assertions:
+      pattern: /^(uuid|date|date-time|password|int32|int64|float|double)$/
+    message: Text has format uuid, date, date-time or password; write any other form, such as an email, as a pattern.
   rule/text-format-length:
     subject:
       type: Schema
@@ -46,10 +56,10 @@ rules:
           property: format
         assertions:
           defined: true
-          notPattern: /^(uuid|date|date-time|int32|int64|float|double)$/
+          const: password
     assertions:
       required: [minLength, maxLength]
-    message: Only uuid, date and date-time text goes without minLength and maxLength.
+    message: A password needs minLength and maxLength.
   rule/text-min-length-value:
     subject:
       type: Schema
@@ -69,7 +79,7 @@ rules:
           pattern: /^([0-9]{1,2}|1[0-9]{2}|2[0-4][0-9]|25[0-5])$/
     assertions:
       required: [pattern]
-    message: "Text of up to 255 characters is one line: give it a pattern such as '^\\S(.*\\S)?$', which refuses blank, padded and multi-line values."
+    message: "Text of up to 255 characters is one line: give it a pattern such as '^[^\\r\\n]*\\S[^\\r\\n]*$', which refuses blank and multi-line values. The core takes off the spaces around it first."
   rule/array-max-items:
     subject:
       type: Schema

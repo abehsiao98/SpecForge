@@ -111,8 +111,8 @@ export const problemResponse = (
 export const conflictResponse = (c: Context, field: string | undefined): Response =>
   problemResponse(c, 409, field === undefined ? {} : { errors: { [field]: [VALUE_TAKEN] } })
 
-export const versionConflictResponse = (c: Context): Response =>
-  problemResponse(c, 409, { detail: MODIFIED })
+export const versionConflictResponse = (c: Context, told: string = MODIFIED): Response =>
+  problemResponse(c, 409, { detail: told })
 
 export const appErrorResponse = (c: Context, error: AppError): Response => {
   switch (error.kind) {

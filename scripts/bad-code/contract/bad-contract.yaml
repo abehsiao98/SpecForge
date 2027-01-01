@@ -42,6 +42,39 @@ components:
           nullable: true
         noType: # ✓
           enum: [a, b] # ✓
+        email:
+          type: string
+          format: email # ✗ rule/text-format
+          minLength: 1
+          maxLength: 64
+          pattern: '^[^@\s]+@[^@\s]+$'
+        loosePattern:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '[A-Z]' # ✗ contract/patterns
+        splitPattern:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^a|b$' # ✗ contract/patterns
+        countingPattern:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^\S{1,20}$' # ✗ contract/patterns
+        code:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: '^(?:[A-Z]{3}|[0-9]{4})$' # ✓
+          x-messages: # ✓
+            pattern: 代碼是 3 個字母或 4 個數字
+        misspeltMessage:
+          type: string
+          enum: [a, b]
+          x-messages:
+            maxlength: 最多 64 字 # ✗ contract/messages
         wholeNumber:
           type: integer # ✗ rule/integer-format
           minimum: 0

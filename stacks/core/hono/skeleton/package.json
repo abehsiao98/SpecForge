@@ -13,7 +13,6 @@
     "@{{PROJECT_NAME}}/contracts": "workspace:*",
     "@{{PROJECT_NAME}}/shared": "workspace:*",
     "@hono/node-server": "catalog:",
-    "@hono/standard-validator": "catalog:",
     "drizzle-orm": "catalog:",
     "hono": "catalog:",
     "pg": "catalog:",

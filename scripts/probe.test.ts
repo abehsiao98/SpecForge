@@ -55,6 +55,9 @@ test('a refusal is a 400 whose errors name exactly the field', () => {
   assert.match(refusalProblem({ status: 500, body: {} }, 'name') ?? '', /回 500/)
   assert.match(refusalProblem({ status: 400, body: { title: 'Bad Request' } }, 'name') ?? '', /errors 的 key 是 \[\]/)
   assert.match(refusalProblem({ status: 400, body: { errors: { name: [], Name: [] } } }, 'name') ?? '', /應該只有 name/)
+  assert.match(refusalProblem({ status: 400, body: { errors: { name: ['x', 'y'] } } }, 'name') ?? '', /應該只有一句/)
+  assert.equal(refusalProblem({ status: 400, body: { errors: { name: ['x'] } } }, 'name', 'x'), undefined)
+  assert.match(refusalProblem({ status: 400, body: { errors: { name: ['x'] } } }, 'name', 'z') ?? '', /「z」/)
 })
 
 const ITEM = {

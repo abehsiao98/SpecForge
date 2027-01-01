@@ -28,7 +28,7 @@ listProbeItems:
           type: string
           minLength: 1
           maxLength: 255
-          pattern: '^\S(.*\S)?$'
+          pattern: '^[^\r\n]*\S[^\r\n]*$'
     responses:
       '200':
         description: 一頁探測項目
