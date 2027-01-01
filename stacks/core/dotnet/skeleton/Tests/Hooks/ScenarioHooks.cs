@@ -4,9 +4,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Reqnroll;
 using Xunit;
+using Xunit.Sdk;
+using Xunit.v3;
 
 // Every scenario empties every table, so the scenarios of different features must not run at once.
-[assembly: CollectionBehavior(DisableTestParallelization = true)]
+[assembly: Parallelization(Mode = ParallelMode.None)]
+
+// The log of a scenario shows only when it fails.
+[assembly: CaptureConsole]
 
 namespace {{PROJECT_NAMESPACE}}.Tests.Hooks;
 

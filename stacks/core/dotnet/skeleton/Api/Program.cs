@@ -108,7 +108,12 @@ var settings = app.Services.GetRequiredService<IOptions<AppSettings>>().Value;
 if (app.Environment.IsDevelopment())
 {
     await using var scope = app.Services.CreateAsyncScope();
-    await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    var database = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
+    // EF Core refuses to apply no migration at all, which is right only once there is a table.
+    if (database.GetMigrations().Any() || database.HasPendingModelChanges())
+    {
+        await database.MigrateAsync();
+    }
 }
 
 // Outermost, so its log line has the final status, the exception handler's 500 included.

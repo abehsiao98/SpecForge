@@ -7,17 +7,15 @@ export default {
   languages: ['typescript'],
   tools: [],
   fills: {
-    CATALOG: `hono: 5.0.3
-"@hono/node-server": 2.1.13
+    CATALOG: `hono: 5.0.7
+"@hono/node-server": 2.2.0
 # drizzle-orm 與 drizzle-kit 沒有宣告彼此的相容範圍，要一起升級：drizzle-kit 寫的 migration 由 drizzle-orm 套用。
 drizzle-orm: 0.45.4
 drizzle-kit: 0.31.11
-"@cucumber/cucumber": 13.3.0
-"@testcontainers/postgresql": 12.2.3`,
-    ALLOW_BUILDS: `cpu-features: false # 來自 @testcontainers/postgresql → dockerode → ssh2：可選的原生加速
-esbuild: false # 來自 drizzle-kit（含其 @esbuild-kit/esm-loader）：平台 binary 由 optional 依賴提供
-protobufjs: false # 來自 @testcontainers/postgresql → dockerode → @grpc/proto-loader：postinstall 只做版本檢查
-ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH 連遠端 Docker 時用到，原生加速可選`,
+"@cucumber/cucumber": 13.3.0`,
+    ALLOW_BUILDS:
+      'esbuild: false # 來自 drizzle-kit（含其 @esbuild-kit/esm-loader）：平台 binary 由 optional 依賴提供',
+    OVERRIDES: '"esbuild@<0.25.0": 0.25.12 # 來自 drizzle-kit 的 @esbuild-kit/core-utils',
   },
   // The Tier 1 pipeline, the row stamps, the migrations, the baseline steps, the test harness and the
   // lint, type and test settings.
@@ -122,7 +120,7 @@ ssh2: false # 來自 @testcontainers/postgresql → dockerode：只在經 SSH �
       '| ORM | `Drizzle ORM` + `pg`（`drizzle-kit`） | 資料存取與 schema |',
     ],
     tests: [
-      '| 基線測試（後端） | `cucumber-js` + `@testcontainers/postgresql` + `app.request()` | 只跑 `specs/baseline/core/`：資安、時鐘、資料慣例 |',
+      '| 基線測試（後端） | `cucumber-js` + `app.request()` | 只跑 `specs/baseline/core/`：資安、時鐘、資料慣例 |',
       '| 架構守門（後端） | `eslint-plugin-boundaries` | VSA 切片隔離 |',
       '| Lint / Format（後端） | `ESLint` + `Biome` | 程式碼規則與排版 |',
     ],

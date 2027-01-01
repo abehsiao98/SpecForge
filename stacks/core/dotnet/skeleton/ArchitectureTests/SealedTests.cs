@@ -1,7 +1,10 @@
 using ArchUnitNET.Loader;
-using ArchUnitNET.xUnit;
+using ArchUnitNET.xUnitV3;
 using Xunit;
 using static ArchUnitNET.Fluent.ArchRuleDefinition;
+
+// The log of a test shows only when it fails.
+[assembly: CaptureConsole]
 
 namespace {{PROJECT_NAMESPACE}}.ArchitectureTests;
 

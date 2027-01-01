@@ -7,21 +7,21 @@ export default {
   languages: ['typescript'],
   tools: [],
   fills: {
-    CATALOG: `next: 16.5.2
+    CATALOG: `next: 16.5.3
 react: 19.3.1
 react-dom: 19.3.1
 "@types/react": 19.3.4
 "@types/react-dom": 19.3.0
-zustand: 5.1.0
+zustand: 5.1.1
 eslint-plugin-react-hooks: 7.1.1
 playwright-bdd: 9.2.1
 tailwindcss: 4.3.5
 "@tailwindcss/postcss": 4.3.5
 shadcn: 4.24.1
-radix-ui: 1.9.0
+radix-ui: 1.10.1
 class-variance-authority: 0.7.1
 cn: 0.5.2
-lucide-react: 1.93.0
+lucide-react: 1.98.0
 tw-animate-css: 1.5.0
 recharts: 3.11.3`,
     ALLOW_BUILDS: 'sharp: true',

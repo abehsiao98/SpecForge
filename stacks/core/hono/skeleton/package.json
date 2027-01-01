@@ -23,7 +23,6 @@
     "@cucumber/cucumber": "catalog:",
     "@{{PROJECT_NAME}}/eslint-config": "workspace:*",
     "@{{PROJECT_NAME}}/tsconfig": "workspace:*",
-    "@testcontainers/postgresql": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
     "drizzle-kit": "catalog:",

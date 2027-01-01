@@ -18,7 +18,7 @@ export type ToolSpec = {
   readonly id: string
   readonly label: string
   readonly min?: string
-  // Only this major will do: an SDK 11 alone cannot run the net10.0 tests (no .NET 10 runtime).
+  // Only this major will do: an SDK 12 alone cannot run the net11.0 tests (no .NET 11 runtime).
   readonly major?: number
   // Every x.y.z in its output counts as an installed version.
   readonly probe: string

@@ -163,11 +163,11 @@ const build = async (slot: string): Promise<{ readonly found: readonly Finding[]
 
 // The tests that failed and those that passed, as Class.Test.
 const architecture = async (slot: string): Promise<{ readonly failed: readonly string[]; readonly passed: readonly string[] }> => {
-  const printed = await output('dotnet test ArchitectureTests --logger "console;verbosity=normal"', slot)
-  if (!/Total tests: [1-9]/.test(printed)) throw new Error(`架構測試沒有跑起來：\n${printed.slice(-2000)}`)
+  const printed = await output('dotnet test --project ArchitectureTests --output detailed', slot)
+  if (!/total: [1-9]/.test(printed)) throw new Error(`架構測試沒有跑起來：\n${printed.slice(-2000)}`)
   const named = (result: string): readonly string[] =>
-    [...printed.matchAll(new RegExp(`${result} \\S*\\.(\\w+Tests\\.\\w+) \\[`, 'g'))].map(([, name = '']) => name)
-  return { failed: named('Failed'), passed: named('Passed') }
+    [...printed.matchAll(new RegExp(`^${result} \\S*\\.(\\w+Tests\\.\\w+) \\(`, 'gm'))].map(([, name = '']) => name)
+  return { failed: named('failed'), passed: named('passed') }
 }
 
 const within = async <T>(slot: string, samples: readonly Sample[], step: () => Promise<T>): Promise<T> => {

@@ -4,10 +4,13 @@ import type { ModuleDefinition } from '../../registry.ts'
 // generated from it (packages/contracts).
 export default {
   fills: {
-    CATALOG: `"@redocly/cli": 2.94.0
+    CATALOG: `"@redocly/cli": 2.99.0
 zod: 4.6.7
 "@hey-api/openapi-ts": 0.99.0
-"@tanstack/react-query": 5.108.7`,
+"@tanstack/react-query": 5.109.0`,
+    OVERRIDES: `"cross-spawn@>=7.0.0 <7.1.1": 7.1.2 # 來自 @hey-api/openapi-ts
+"js-yaml@>=4.0.0 <4.3.3": 4.3.3 # 來自 @hey-api/openapi-ts
+"semver@>=7.0.0 <7.8.6": 7.8.6 # 來自 @hey-api/openapi-ts`,
   },
   // The checks read the contract's generated code: regenerate it before they run.
   verify: [{ run: 'just lint-contracts' }, { run: 'just generate' }],

@@ -16,3 +16,6 @@ catalog:
 # 依賴的 build script 預設被擋：每個都要在這裡寫明跑（true）或不跑（false）。
 allowBuilds:
   {{ALLOW_BUILDS}}
+# 別的套件帶進來、有已知漏洞的版本，換成修好的。帶進它的套件自己換了，就把那一行拿掉。
+overrides:
+  {{OVERRIDES}}

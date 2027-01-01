@@ -2,7 +2,6 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import {
-  type Browser,
   type BrowserContext,
   chromium,
   expect,
@@ -78,7 +77,7 @@ const squeezed = (text: string): string => text.replace(/\s+/g, '')
 
 export const openBrowser = async (options: Options): Promise<Driver> => {
   const { contract, prototype } = options
-  const browser: Browser = await chromium.launch()
+  const browser = await chromium.launch()
   const sessions = new Map<string, Session>()
   const controls = new Set<string>()
   const firstUse = new Map<string, Scenario>()

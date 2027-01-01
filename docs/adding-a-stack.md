@@ -49,8 +49,8 @@
 4. **版本只在一份清單，都寫精確的版號**
    - npm：`package.json` 一律寫 `"catalog:"`，版本寫在 `stack.ts` 的 `fills.CATALOG`。兩端都要的搬進共用層。要跑 build script 的套件寫在 `fills.ALLOW_BUILDS`。
    - 其他生態系：stack 自己提供 `packages`，例如 .NET 的 `nuget.ts`。
-   - PostgreSQL：core 的測試讀 `compose.yaml` 的映像，不另外寫版本。
-   - `/build-product` 之後才會裝的套件也先列進來。跟框架綁死的套件，主版號要和框架一樣，例如 net10.0 配 `10.0.x`。
+   - PostgreSQL：core 的測試用 `compose.yaml` 的 `db-test`，不另外寫版本。
+   - `/build-product` 之後才會裝的套件也先列進來。跟框架綁死的套件，主版號要和框架一樣，例如 net11.0 配 `11.0.x`。
 5. **通用測試測得到**：`scripts/acceptance/project/` 的例子全過，`scripts/acceptance/acceptance.ts` 故意做錯的每一組都紅。這一端要做到：
    - 啟動檔讀 `ACCEPTANCE_` 開頭的環境變數，用測試碼給的連接埠和資料庫。寫法照現有的 stack。
    - core 能從外面設定現在的時間，可以往回調。限流調高，測試送得很快。

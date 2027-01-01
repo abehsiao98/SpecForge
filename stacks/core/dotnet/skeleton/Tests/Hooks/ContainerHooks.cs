@@ -1,47 +1,34 @@
-using System.Text.RegularExpressions;
+using System.Diagnostics;
 using Reqnroll;
-using Testcontainers.PostgreSql;
 
 namespace {{PROJECT_NAMESPACE}}.Tests.Hooks;
 
+/// <summary>The project's own test database, new and empty for every run.</summary>
 [Binding]
-public static partial class ContainerHooks
+public static class ContainerHooks
 {
-    public static string ConnectionString { get; private set; } = string.Empty;
-    private static PostgreSqlContainer? _container;
-
-    [GeneratedRegex(@"^\s*image:\s*(postgres:\S+)\s*$")]
-    private static partial Regex PostgresImage();
+    public const string ConnectionString =
+        "Host=localhost;Port=5433;Database={{PROJECT_DB_NAME}};Username=postgres;Password=dev-only-postgres-password";
 
     [BeforeTestRun]
-    public static async Task StartContainer()
-    {
-        _container = new PostgreSqlBuilder(DevelopmentImage()).Build();
-        await _container.StartAsync();
-        ConnectionString = _container.GetConnectionString();
-    }
+    public static Task StartDatabase() => Just("db-test");
 
     [AfterTestRun]
-    public static async Task StopContainer()
-    {
-        if (_container is not null)
-        {
-            await _container.DisposeAsync();
-        }
-    }
+    public static Task StopDatabase() => Just("db-test-stop");
 
-    private static string DevelopmentImage()
+    // just finds the project's justfile above the test output.
+    private static async Task Just(string recipe)
     {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
+        using var process = Process.Start(new ProcessStartInfo("just", recipe)
         {
-            var compose = Path.Combine(directory.FullName, "compose.yaml");
-            if (File.Exists(compose))
-            {
-                var image = File.ReadLines(compose).Select(line => PostgresImage().Match(line)).FirstOrDefault(match => match.Success)
-                    ?? throw new InvalidOperationException("compose.yaml names no postgres image.");
-                return image.Groups[1].Value;
-            }
+            WorkingDirectory = AppContext.BaseDirectory,
+            RedirectStandardError = true,
+        }) ?? throw new InvalidOperationException($"just {recipe} did not start.");
+        var problem = await process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        if (process.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"just {recipe} failed: {problem}");
         }
-        throw new InvalidOperationException("No compose.yaml above the test output.");
     }
 }

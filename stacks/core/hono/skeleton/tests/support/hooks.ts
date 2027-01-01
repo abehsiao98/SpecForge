@@ -1,18 +1,20 @@
 import assert from 'node:assert/strict'
+import { execSync } from 'node:child_process'
 import { AfterAll, Before, BeforeAll } from '@cucumber/cucumber'
-import { PostgreSqlContainer, type StartedPostgreSqlContainer } from '@testcontainers/postgresql'
 import { createApp } from '../../src/app.ts'
 import { type AppConfig, loadConfig } from '../../src/config.ts'
 import { createDatabase } from '../../src/infrastructure/db/client.ts'
 import { applyMigrations } from '../../src/infrastructure/db/migrate.ts'
 import { createClock } from '../../src/infrastructure/time/clock.ts'
-import { postgresImage, schemaIsMigrated, truncateAllTables } from './database.ts'
+import { schemaIsMigrated, truncateAllTables } from './database.ts'
 import type { AppWorld } from './world.ts'
 
 // Not the business's time zone: code that takes the date in the server's time zone fails here too.
 process.env['TZ'] = 'UTC'
 
-let container: StartedPostgreSqlContainer | undefined
+const DATABASE_URL =
+  'postgres://postgres:dev-only-postgres-password@localhost:5433/{{PROJECT_DB_NAME}}'
+
 let config: AppConfig | undefined
 let database: ReturnType<typeof createDatabase> | undefined
 
@@ -21,8 +23,9 @@ BeforeAll({ timeout: 120_000 }, async () => {
     schemaIsMigrated(),
     'The schema changed without a migration: run just migration <name>.',
   )
-  container = await new PostgreSqlContainer(postgresImage()).start()
-  config = loadConfig({ NODE_ENV: 'test', DATABASE_URL: container.getConnectionUri() })
+  // The project's own test database, new and empty for every run.
+  execSync('just db-test')
+  config = loadConfig({ NODE_ENV: 'test', DATABASE_URL })
   database = createDatabase(config)
   await applyMigrations(database.db)
 })
@@ -38,5 +41,5 @@ Before(async function (this: AppWorld) {
 
 AfterAll(async () => {
   await database?.close()
-  await container?.stop()
+  execSync('just db-test-stop')
 })

@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text.Json;
 using {{PROJECT_NAMESPACE}}.Tests.Fixtures;
 using {{PROJECT_NAMESPACE}}.Tests.Hooks;

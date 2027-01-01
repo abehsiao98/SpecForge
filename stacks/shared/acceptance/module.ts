@@ -5,9 +5,9 @@ import type { ModuleDefinition } from '../../registry.ts'
 // and checked, and each stack's `acceptance` how its end starts.
 export default {
   fills: {
-    CATALOG: `"@cucumber/gherkin": 42.0.1
-"@cucumber/messages": 34.2.1
-"@playwright/test": 1.66.0
+    CATALOG: `"@cucumber/gherkin": 43.1.2
+"@cucumber/messages": 35.0.0
+"@playwright/test": 1.66.1
 yaml: 2.9.1`,
   },
   verify: [{ run: 'pnpm -C packages/acceptance lint' }, { run: 'pnpm -C packages/acceptance typecheck' }],

@@ -1,11 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>{{PROJECT_NAMESPACE}}.Tests</RootNamespace>
-    <AnalysisLevel>10.0-default</AnalysisLevel>
+    <AnalysisLevel>11.0-default</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <!-- Unused usings are found only with the documentation file on; what it asks for itself stays off. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -22,16 +23,10 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Reqnroll" />
     <PackageReference Include="Reqnroll.Tools.MsBuild.Generation" />
-    <PackageReference Include="Reqnroll.xUnit" />
-    <PackageReference Include="Testcontainers.PostgreSql" />
-    <PackageReference Include="xunit" />
-    <PackageReference Include="xunit.runner.visualstudio">
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      <PrivateAssets>all</PrivateAssets>
-    </PackageReference>
+    <PackageReference Include="Reqnroll.xunit.v3" />
+    <PackageReference Include="xunit.v3" />
   </ItemGroup>
 
   <!-- Reqnroll supports feature files outside the project only with the code-behind in obj/. -->

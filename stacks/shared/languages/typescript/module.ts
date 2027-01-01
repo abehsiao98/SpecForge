@@ -6,12 +6,12 @@ export default {
   fills: {
     CATALOG: `# typescript-eslint 8 的 peer 範圍只到 typescript <6.1：升 TS 7 要等 typescript-eslint 支援。
 typescript: 6.0.3
-typescript-eslint: 8.76.0
+typescript-eslint: 8.79.0
 eslint: 10.17.0
 eslint-plugin-boundaries: 7.4.5
 # eslint-plugin-boundaries 靠它解析 TS import；少了它，分層檢查會靜默通過。
 eslint-import-resolver-typescript: 4.4.6
-"@biomejs/biome": 2.6.11
+"@biomejs/biome": 2.6.12
 knip: 6.59.0
 "@types/node": 26.6.12`,
     ALLOW_BUILDS: '"@biomejs/biome": false',

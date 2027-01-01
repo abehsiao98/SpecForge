@@ -60,6 +60,10 @@ export const pinned = (modules: readonly Module[], stacks: readonly Stack[]): re
   return [...new Map(pins.map((pin) => [Object.values(pin).join(' '), pin])).values()]
 }
 
+// The versions forced on what a package brings along, for a leak it has not fixed itself. Nothing else asks for newer ones.
+export const overridesOf = (modules: readonly Module[], stacks: readonly Stack[]): readonly string[] =>
+  [...modules, ...stacks].flatMap(({ fills }) => (fills?.['OVERRIDES'] ?? '').split('\n').filter((line) => line !== ''))
+
 type PackageJson = {
   readonly engines?: Readonly<Record<string, string>>
   readonly devEngines?: Readonly<Record<string, { readonly name: string; readonly version?: string }>>
@@ -154,7 +158,7 @@ const askDotnet = async (dir: string, pins: readonly Pin[], framework: string): 
 // What semver promises will still work: the same major or, below 1.0, the same minor.
 const lineOf = (version: string): string => version.split('.').slice(0, version.startsWith('0.') ? 2 : 1).join('.')
 
-export const formatReport = (pins: readonly Pin[], found: readonly Found[], tools: readonly string[]): string => {
+export const formatReport = (pins: readonly Pin[], found: readonly Found[], tools: readonly string[], overrides: readonly string[] = []): string => {
   const rows = (ecosystem: string): readonly Pin[] => pins.filter((pin) => pin.ecosystem === ecosystem)
   const asked = [...rows('npm'), ...rows('nuget')]
   const versionOf = (name: string): string => asked.find((pin) => pin.name.toLowerCase() === name.toLowerCase())?.version ?? '?'
@@ -168,6 +172,7 @@ export const formatReport = (pins: readonly Pin[], found: readonly Found[], tool
     ...(newer.length === 0 ? ['每一個都是最新的。'] : []),
     ...section('有新版的：', newer),
     ...section('官方說不再更新的：', retired),
+    ...section('為了補漏洞指定的版本，拿掉後 just audit 沒有漏洞就刪掉，還有就換成補好的最新版：', overrides),
     ...section('映像和電腦要裝的工具，這裡查不到，看官方發行頁：', [...rows('docker').map(({ name, version }) => `${name}：${version}`), ...tools]),
   ].join('\n')
 }
@@ -184,7 +189,7 @@ const main = async (): Promise<void> => {
     for (const path of [npm, net]) mkdirSync(path)
     const of = (ecosystem: string): readonly Pin[] => pins.filter((pin) => pin.ecosystem === ecosystem)
     const found = await Promise.all([askPnpm(npm, of('npm')), askDotnet(net, of('nuget'), framework)])
-    console.log(formatReport(pins, found.flat(), toolsOf(modules, stacks)))
+    console.log(formatReport(pins, found.flat(), toolsOf(modules, stacks), overridesOf(modules, stacks)))
   } finally {
     rmSync(dir, { recursive: true, force: true, maxRetries: 3 })
   }

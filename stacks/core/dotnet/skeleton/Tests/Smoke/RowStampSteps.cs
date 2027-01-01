@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net.Http.Json;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Data;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Time;
 using {{PROJECT_NAMESPACE}}.Tests.Fixtures;

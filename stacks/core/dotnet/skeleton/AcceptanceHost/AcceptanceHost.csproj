@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>{{PROJECT_NAMESPACE}}.AcceptanceHost</RootNamespace>
-    <AnalysisLevel>10.0-default</AnalysisLevel>
+    <AnalysisLevel>11.0-default</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <!-- Unused usings are found only with the documentation file on; what it asks for itself stays off. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

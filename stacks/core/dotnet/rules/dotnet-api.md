@@ -11,8 +11,8 @@
 | :--- | :--- |
 | Framework | **.NET (Minimal API)** |
 | Architecture | **Vertical Slice Architecture** |
-| ORM | **Entity Framework Core 10 + Npgsql**（PostgreSQL） |
-| DB（測試環境） | **Testcontainers.PostgreSql**——建構子帶 image 參數 |
+| ORM | **Entity Framework Core 11 + Npgsql**（PostgreSQL） |
+| DB（測試環境） | 專案自己的 `db-test`（`compose.yaml`），每次測試都重建 |
 | 主鍵 | **UUID v7**——`Guid.CreateVersion7()` |
 | OpenAPI Codegen | **NSwag**——DTO-only（`generateClientClasses: false`）；`NSwag.MSBuild` 接進 `dotnet build`（compile 前增量重產） |
 | CORS | **ASP.NET Core 內建** |
@@ -107,7 +107,7 @@ services/core/
 │   └── ArchitectureTests.csproj
 ├── Tests/                               # 基線測試（Tests.csproj，引用 Api），要 Docker；都受保護
 │   ├── Hooks/
-│   │   ├── ContainerHooks.cs            # [BeforeTestRun]：啟動 PostgreSQL container（映像讀 compose.yaml）
+│   │   ├── ContainerHooks.cs            # [BeforeTestRun]：重建並啟動 db-test，跑完關掉
 │   │   └── ScenarioHooks.cs             # [BeforeScenario]：清空所有資料表（migration 歷史表除外）
 │   ├── Fixtures/
 │   │   ├── AppFactory.cs                # WebApplicationFactory：固定環境與 CORS_ORIGIN、測試資料庫的連線字串、時鐘換成 FakeTimeProvider
@@ -116,7 +116,7 @@ services/core/
 │   ├── Smoke/                           # 基線（specs/baseline/core）的步驟：資安、時鐘、資料慣例、時間與版本
 │   ├── Baseline/                        # 虛擬路徑：基線 specs/baseline/core/
 │   └── Tests.csproj
-├── Core.slnx                            # `dotnet test services/core` 跑的就是它列的測試專案
+├── Core.slnx                            # `just test-core` 跑的就是它列的測試專案
 ├── Directory.Packages.props             # 所有 NuGet 版本
 └── .editorconfig                        # 這個 stack 的分析器設定（C# 共通的在專案根目錄那份）
 ```
@@ -158,14 +158,14 @@ internal sealed class CreateItemEndpoint : IEndpointModule
 以下都已在骨架實作。寫法以 `services/core` 內的實際檔案為準；本文只記原則與地雷，不重抄程式碼。
 
 - **設定在 `Build()` 之後才讀**（`Program.cs`、`Infrastructure/Settings/AppSettings.cs`）：`WebApplicationFactory.ConfigureWebHost` 在 builder 完成**之後**才被呼叫，在 builder 階段讀的值，測試改不到。所以設定綁到 `AppSettings`，用到的地方從 `IOptions<AppSettings>` 拿（`AddDbContext((sp, options) => …)`、`AddOptions<T>().Configure<IOptions<AppSettings>>(…)`）。值不合法（連線字串沒設、CORS 含 `*`、上限不是正整數……）就在啟動時停下並說明原因（security.md §1）。要加設定：加在 `AppSettings`（受保護，要使用者同意），驗證寫成 DataAnnotations。
-- **SDK 版本**：專案根目錄的 `global.json` 把 SDK 限定在 10.0.x（`rollForward: latestFeature`、不用預覽版），`AnalysisLevel` 也固定在 10.0：裝了較新 SDK 的機器，analyzer 規則和其他機器一樣。dotnet 從執行指令的目錄往上找 `global.json`，所以它放在專案根目錄，不放 `services/core`。
+- **SDK 版本**：專案根目錄的 `global.json` 把 SDK 限定在 11.0.x（`rollForward: latestFeature`、不用預覽版），`AnalysisLevel` 也固定在 11.0：裝了較新 SDK 的機器，analyzer 規則和其他機器一樣。dotnet 從執行指令的目錄往上找 `global.json`，所以它放在專案根目錄，不放 `services/core`。
 - **不設 `applicationUrl`**（`Api/Properties/launchSettings.json`）：設了會蓋掉呼叫端的 `ASPNETCORE_URLS`。讓區網上的實體手機連 dev server 時設 `ASPNETCORE_URLS`（例如 `http://0.0.0.0:5000`）。
 - **基線的 feature（Reqnroll）**：`Tests/Tests.csproj` 用 `<ReqnrollFeatureFiles>` 連入 `specs/baseline/core/**/*.feature`。用 `<SpecFlowFeature>` 會 build 成功但跑出 0 個測試。code-behind 產生在 `obj/`（`ReqnrollUseIntermediateOutputPathForCodeBehind`）：專案目錄外的 feature 只有這樣才支援，`specs/` 裡也不會多出 `.feature.cs`。
 - **`AcceptanceHost/`**：通用測試碼用它啟動 core、換資料庫和設定時間。受保護。
 - **NSwag 只產 DTO**（`nswag.json`）：來源是 `specs/truth/contracts/`（先打包成一個檔：`obj/contract.json`，也嵌進組件給 `Contract.cs` 讀），輸出 `Api/Generated/Contracts.g.cs`（namespace `<RootNamespace>.Generated`）。只開 `generateDtoTypes`，不產 client、介面與例外類別。JSON 屬性用 System.Text.Json（`jsonLibrary: SystemTextJson`）：ASP.NET Core 用它序列化，Newtonsoft 的屬性它不看。必填欄位是 `required`（`useRequiredKeyword`：沒送就是 400，回應也要填齊），選填與 `nullable` 的型別帶 `?`，`format: date` 是 `DateOnly`。
-- **契約 codegen 接進 build**（`Api/Api.csproj`）：`NSwag.MSBuild`（`PrivateAssets=all`、build-time only）提供 `$(NSwagExe_Net100)`；`NSwagGenerateContracts` target 在 `CoreCompile` 前打包契約、跑 `nswag run nswag.json`。`Inputs` 是 `nswag.json` 與整個 `specs/truth/contracts/`（含 `components/`），`Outputs` 是 `Generated/Contracts.g.cs` 與 `obj/contract.json`：契約一改，`dotnet build`／`dotnet test` 自動重產 DTO，沒改就略過。`Generated/` 不進版控、禁止手改；新 clone 還沒有這個檔案，csproj 先把它列進編譯，第一次 build 就能用。`just generate` 只重產 TS 端 client（`pnpm -r generate`），.NET DTO 走 build-time、不在 `just generate` 內。
-- **測試 DB**：`Tests/Hooks/ContainerHooks.cs` 在 `[BeforeTestRun]` 啟動一個 PostgreSQL container（映像讀專案根目錄的 `compose.yaml`，和 `just dev` 同一版），整個 test run 共用。`Tests/Fixtures/AppFactory.cs` 以 `ConfigureAppConfiguration` 注入 `ConnectionStrings:DefaultConnection`（in-memory collection），讓上面的 lambda 讀到 container 的連線字串。
-- **資料庫結構只由 migration 建立**：改了資料模型就跑 `just migration <名稱>`（`dotnet ef`，版本在專案根目錄的 `.config/dotnet-tools.json`），產生 `Api/Infrastructure/Data/Migrations/`，接著列出這次 migration 裡刪改資料或要先處理舊資料的寫法（只列出、不擋）。Development 環境啟動時自動套用（`Program.cs`），測試主機也是 Development。改了模型卻沒產 migration，EF Core 套用時會丟例外，測試全紅。名稱用 PascalCase（`AddItems`）：EF 拿它當類別名稱，`add-items`、`items` 會編譯失敗。產錯了用 `dotnet ef migrations remove --project services/core/Api`；只刪 migration 檔會留下已更新的 `AppDbContextModelSnapshot.cs`，下一個 migration 就少了這次的變更。
+- **契約 codegen 接進 build**（`Api/Api.csproj`）：`NSwag.MSBuild`（`PrivateAssets=all`、build-time only）提供 `$(NSwagExe_Net110)`；`NSwagGenerateContracts` target 在 `CoreCompile` 前打包契約、跑 `nswag run nswag.json`。`Inputs` 是 `nswag.json` 與整個 `specs/truth/contracts/`（含 `components/`），`Outputs` 是 `Generated/Contracts.g.cs` 與 `obj/contract.json`：契約一改，`dotnet build`／`dotnet test` 自動重產 DTO，沒改就略過。`Generated/` 不進版控、禁止手改；新 clone 還沒有這個檔案，csproj 先把它列進編譯，第一次 build 就能用。`just generate` 只重產 TS 端 client（`pnpm -r generate`），.NET DTO 走 build-time、不在 `just generate` 內。
+- **測試 DB**：`Tests/Hooks/ContainerHooks.cs` 在 `[BeforeTestRun]` 用 `just db-test` 重建並啟動 `compose.yaml` 的 `db-test`，整個 test run 共用，跑完關掉。通用測試和 web 的基線也用它，所以同一台電腦一次只跑一種測試。`Tests/Fixtures/AppFactory.cs` 以 `ConfigureAppConfiguration` 注入 `ConnectionStrings:DefaultConnection`（in-memory collection），讓上面的 lambda 讀到 `db-test` 的連線字串。
+- **資料庫結構只由 migration 建立**：改了資料模型就跑 `just migration <名稱>`（`dotnet ef`，版本在專案根目錄的 `.config/dotnet-tools.json`），產生 `Api/Infrastructure/Data/Migrations/`，接著列出這次 migration 裡刪改資料或要先處理舊資料的寫法（只列出、不擋）。Development 環境啟動時自動套用（`Program.cs`），測試主機也是 Development。改了模型卻沒產 migration，EF Core 套用時會丟例外，測試全紅。名稱用 PascalCase（`AddItems`）。產錯了用 `dotnet ef migrations remove --project services/core/Api`；只刪 migration 檔會留下已更新的 `AppDbContextModelSnapshot.cs`，下一個 migration 就少了這次的變更。
 - **每個 scenario 前清空資料**：`Tests/Hooks/ScenarioHooks.cs` 在 `[BeforeScenario]` 清空 public schema 的所有資料表（`__EFMigrationsHistory` 除外）。測試 hooks 豁免 Raw SQL 禁令（security.md G-7）。
 
 #### 聚焦執行

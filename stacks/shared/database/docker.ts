@@ -1,4 +1,4 @@
-// Docker image tags in compose.yaml. The template writes an exact major.minor tag (postgres:17.12);
+// Docker image tags in compose.yaml. The template writes an exact major.minor tag (postgres:19.0);
 // any other tag (a bare major, latest, none) is a range that fails new-project.
 
 import { basename } from 'node:path'

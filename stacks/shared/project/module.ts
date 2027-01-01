@@ -41,8 +41,8 @@ export default {
     },
   ],
   packages: [npm],
-  // pnpm-workspace.yaml's catalog and allowBuilds: each module and stack adds its own packages.
-  placeholders: ['CATALOG', 'ALLOW_BUILDS'],
+  // pnpm-workspace.yaml's catalog, allowBuilds and overrides: each module and stack adds its own packages.
+  placeholders: ['CATALOG', 'ALLOW_BUILDS', 'OVERRIDES'],
   // pnpm install also generates the contract's code: the root package.json's postinstall.
   install: ['pnpm install'],
   // Every end's npm packages, the whole workspace's lockfile.

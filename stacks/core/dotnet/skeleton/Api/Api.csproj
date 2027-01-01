@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>{{PROJECT_NAMESPACE}}</RootNamespace>
-    <AnalysisLevel>10.0-all</AnalysisLevel>
+    <AnalysisLevel>11.0-all</AnalysisLevel>
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <!-- Unused usings are found only with the documentation file on; what it asks for itself stays off. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
@@ -43,7 +43,7 @@
     <InternalsVisibleTo Include="Tests" />
   </ItemGroup>
 
-  <!-- $(NSwagExe_Net100) must match "runtime": "Net100" in nswag.json. -->
+  <!-- $(NSwagExe_Net110) must match "runtime": "Net110" in nswag.json. -->
   <ItemGroup>
     <ContractFile Include="../../../specs/truth/contracts/**" />
   </ItemGroup>
@@ -55,7 +55,7 @@
          checks route and query values against it (Infrastructure/Http/Contract.cs). -->
     <Exec Command="pnpm exec redocly bundle specs/truth/contracts/openapi.yaml --ext json --output &quot;$(MSBuildProjectDirectory)/obj/contract.json&quot;"
           WorkingDirectory="$(MSBuildProjectDirectory)/../../.." />
-    <Exec Command="$(NSwagExe_Net100) run nswag.json" />
+    <Exec Command="$(NSwagExe_Net110) run nswag.json" />
   </Target>
   <ItemGroup>
     <EmbeddedResource Include="obj/contract.json" LogicalName="contract.json" />

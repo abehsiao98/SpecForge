@@ -18,7 +18,7 @@
 | Docker Desktop | 要先啟動 | 開發和測試用的 PostgreSQL |
 | just | 1.42 以上 | 執行專案的指令，例如 `just check` |
 | Git | 2 以上 | 記錄每一輪改了什麼 |
-| .NET SDK | 10 | .NET 後端用。目前選 Hono 也會檢查，所以都要裝 |
+| .NET SDK | 11 | .NET 後端用。目前選 Hono 也會檢查，所以都要裝 |
 
 `/new-project` 一開始會全部檢查一次，缺的會告訴你怎麼裝。
 
@@ -46,7 +46,7 @@ claude --plugin-dir <specforge 的位置> --permission-mode auto
 
 | 端 | 技術 |
 | --- | --- |
-| 後端（選一種） | .NET 10 Minimal API、Hono |
+| 後端（選一種） | .NET 11 Minimal API、Hono |
 | 前端（🚧 可以複選） | Next.js、🚧 Expo |
 
 資料庫用 PostgreSQL。

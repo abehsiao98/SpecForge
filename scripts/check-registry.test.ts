@@ -75,7 +75,7 @@ describe('check-registry.ts', { concurrency: 8 }, () => {
     const problems = await run((root) => {
       replace(join(root, 'shared', 'database', 'module.ts'), /\bpg: [\d.]+/, 'pg: ^8.0.0')
       replace(join(root, 'core', 'hono', 'stack.ts'), /\bhono: [\d.]+/, 'hono: ^5.0.0')
-      replace(join(root, 'core', 'dotnet', 'skeleton', 'Directory.Packages.props'), /Include="xunit" Version="[\d.]+"/, 'Include="xunit" Version="2.*"')
+      replace(join(root, 'core', 'dotnet', 'skeleton', 'Directory.Packages.props'), /Include="xunit.v3" Version="[\d.]+"/, 'Include="xunit" Version="2.*"')
       replace(join(root, 'shared', 'database', 'skeleton', 'compose.yaml'), /image: postgres:[\d.]+/, 'image: postgres:17')
     })
     const note = 'write an exact version (ranges change only through the upgrade-stacks skill)'

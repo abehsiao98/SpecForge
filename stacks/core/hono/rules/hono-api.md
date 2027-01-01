@@ -12,7 +12,7 @@
 | Framework | **Hono**（`@hono/node-server`）——Node 直接執行 TS，沒有建置步驟 |
 | Architecture | **Vertical Slice Architecture** |
 | ORM | **Drizzle ORM + pg**（PostgreSQL）；`drizzle-kit` 產生 migration（`just migration`） |
-| DB（測試環境） | **@testcontainers/postgresql**——映像讀專案根目錄的 `compose.yaml` |
+| DB（測試環境） | 專案自己的 `db-test`（`compose.yaml`），每次測試都重建 |
 | 主鍵 | **UUID v7**——`randomUUIDv7()`（`import { randomUUIDv7 } from 'node:crypto'`；全域的 `crypto` 是 Web Crypto，沒有這個函式） |
 | 契約 | **`packages/contracts`**——`@hey-api/openapi-ts` 生成的 TS 型別（`@{{PROJECT_NAME}}/contracts`）與 Zod schema（`@{{PROJECT_NAME}}/contracts/zod`） |
 | Request 驗證 | **Hono 的 `validator`**——骨架包成 `validate()`，搭配契約的 Zod |
@@ -70,10 +70,10 @@ services/core/
 ├── tests/
 │   ├── support/
 │   │   ├── world.ts                      # AppWorld：app、db、response、now（app 的時鐘讀它）
-│   │   ├── hooks.ts                      # TZ=UTC；BeforeAll：確認沒漏產 migration、PostgreSQL container＋套用 migration；Before：清表＋新 app；AfterAll：關閉
+│   │   ├── hooks.ts                      # TZ=UTC；BeforeAll：確認沒漏產 migration、重建 `db-test`＋套用 migration；Before：清表＋新 app；AfterAll：關閉
 │   │   ├── clock.steps.ts                # 「現在時間是 "yyyy-MM-dd HH:mm"」
 │   │   ├── contract-routes.ts            # lint 時跑：app 的路由都要在契約裡
-│   │   └── database.ts                   # schemaIsMigrated、postgresImage（讀 compose.yaml）、truncateAllTables
+│   │   └── database.ts                   # schemaIsMigrated、truncateAllTables
 │   ├── smoke/                            # 基線（specs/baseline/core）的步驟：資安、時鐘、資料慣例、時間與版本
 │   └── acceptance-host.ts                # 通用測試碼用它啟動 core、換資料庫和設定時間
 ├── drizzle/                              # migration（`just migration <名稱>` 產生；手改要使用者同意）
@@ -117,7 +117,7 @@ services/core/
   - operation 的回應：`z<OperationId>Response`。
 
   型別（`Item`、`ProblemDetails`…）以 `import type` 從 `@{{PROJECT_NAME}}/contracts` 取。
-- **資料庫結構只由 migration 建立**：改了 `src/infrastructure/db/schema/` 就跑 `just migration <名稱>`，產生 `drizzle/` 裡的 SQL，接著列出這次 migration 裡刪改資料或要先處理舊資料的寫法（只列出、不擋）。測試的 `BeforeAll` 先比對 schema 與最後一個 migration，有還沒產 migration 的變更就失敗，再套用 migration；開發環境啟動時（`server.ts`，`NODE_ENV=development`）也套用。測試的 PostgreSQL 映像讀 `compose.yaml`，和 `just dev` 同一版。drizzle-kit 分不出改名還是刪了再加時會停下來問；沒有終端機時只印錯誤、不寫檔，結束碼仍是 0。這種變更分兩次做（先刪、產 migration，再加、產 migration）；要保留資料的改名，請使用者在終端機執行 `just migration`。
+- **資料庫結構只由 migration 建立**：改了 `src/infrastructure/db/schema/` 就跑 `just migration <名稱>`，產生 `drizzle/` 裡的 SQL，接著列出這次 migration 裡刪改資料或要先處理舊資料的寫法（只列出、不擋）。測試的 `BeforeAll` 先比對 schema 與最後一個 migration，有還沒產 migration 的變更就失敗，再套用 migration；開發環境啟動時（`server.ts`，`NODE_ENV=development`）也套用。測試用 `compose.yaml` 的 `db-test`，每次重建；通用測試和 web 的基線也用它，所以同一台電腦一次只跑一種測試。drizzle-kit 分不出改名還是刪了再加時會停下來問；沒有終端機時只印錯誤、不寫檔，結束碼仍是 0。這種變更分兩次做（先刪、產 migration，再加、產 migration）；要保留資料的改名，請使用者在終端機執行 `just migration`。
 - **每個 scenario 一個新 app**：`Before` 先清空 public schema 的所有資料表，再用 `createApp` 建新 app，以 `app.request()` 在程式內打 API。限流計數因此不跨 scenario 累積。`createApp` 把 `rows.ts` 填時間用的時鐘換成傳入的 `clock`，整個程序只有一個：step 裡另建 app 時傳 `this.clock`。
 - **World**：step 透過 `this.app` 發請求、`this.db`（Drizzle）驗 DB 權威狀態、`this.response` 取最後一個回應。欄位型別含 `undefined`，先用 `assert.ok(…)`（`node:assert/strict`）確認再用。step 與 hook 寫成 `function (this: AppWorld) { … }`：箭頭函式拿不到 `this`。只有基線用，都受保護。
 - **`NODE_ENV` 未設時等於 `development`**：dev 預設值（DB 連線字串、CORS origin）只供本機。部署必須設 `NODE_ENV=production` 與 `DATABASE_URL`（production 缺 `DATABASE_URL` 時啟動即失敗）；HSTS 也只在 production 送出。

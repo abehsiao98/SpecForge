@@ -1,7 +1,7 @@
 name: {{PROJECT_NAME}}
 
 x-postgres: &postgres
-  image: postgres:17.12
+  image: postgres:19.0
   environment:
     POSTGRES_PASSWORD: dev-only-postgres-password
     POSTGRES_DB: {{PROJECT_DB_NAME}}
@@ -17,16 +17,15 @@ services:
     # 只開給本機：每個專案的密碼都一樣
     ports:
       - "127.0.0.1:5432:5432"
-    # PostgreSQL 18 起改掛 /var/lib/postgresql（db-test 的 tmpfs 也是）
     volumes:
-      - db-data:/var/lib/postgresql/data
+      - db-data:/var/lib/postgresql
 
   db-test:
     <<: *postgres
     ports:
       - "127.0.0.1:5433:5432"
     tmpfs:
-      - /var/lib/postgresql/data
+      - /var/lib/postgresql
 
 volumes:
   db-data:

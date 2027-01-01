@@ -2,17 +2,17 @@ import type { StackDefinition } from '../../registry.ts'
 import { nuget } from './nuget.ts'
 
 export default {
-  title: '.NET 10 Minimal API',
-  summary: 'C# / .NET 10 Minimal API；編譯期分析器與內建輸入驗證',
+  title: '.NET 11 Minimal API',
+  summary: 'C# / .NET 11 Minimal API；編譯期分析器與內建輸入驗證',
   slot: 'services/core',
   languages: ['csharp'],
   tools: [
     {
       id: 'dotnet',
       label: '.NET SDK',
-      major: 10,
+      major: 11,
       probe: 'dotnet --list-sdks',
-      install: 'https://dotnet.microsoft.com/download/dotnet/10.0',
+      install: 'https://dotnet.microsoft.com/download/dotnet/11.0',
       purpose: '.NET 的 core（`services/core`）',
     },
   ],
@@ -37,7 +37,7 @@ export default {
     'Api/Infrastructure/Data/*.cs',
     // Written by `just migration`; a hand edit (a value for the rows already there) is the user's call.
     '**/Infrastructure/Data/Migrations/**',
-    // appsettings*.json, and Api.settings*.json, which .NET 10 also reads.
+    // appsettings*.json, and Api.settings*.json, which .NET also reads.
     'Api/*settings*.json',
     'ArchitectureTests/**',
     'AcceptanceHost/**',
@@ -46,7 +46,7 @@ export default {
     'Tests/Hooks/ScenarioHooks.cs',
     'Tests/Fixtures/AppFactory.cs',
     'Tests/Fixtures/ClockSteps.cs',
-    // The solution file decides which projects `dotnet test` runs; global.json, which SDK builds.
+    // The solution file decides which projects `dotnet test` runs; global.json, which SDK builds and how the tests run.
     'Core.slnx',
     '/global.json',
     '/.config/dotnet-tools.json',
@@ -62,7 +62,7 @@ export default {
   // Each writes a version into Directory.Packages.props or the tool manifest.
   packageCommands: ['dotnet add *package *', 'dotnet package add *', 'dotnet package update*', 'dotnet tool install*', 'dotnet tool update*'],
   ignore: ['bin', 'obj', '/Api/Generated', 'TestResults', '*.feature.cs'],
-  test: 'dotnet test services/core',
+  test: 'dotnet test --solution services/core/Core.slnx',
   acceptance: 'dotnet run --project services/core/AcceptanceHost',
   // Its own build output: the running app locks its files, and `just check` may build beside it.
   dev: 'dotnet watch --non-interactive --project services/core/Api --artifacts-path services/core/Api/bin/watch',
@@ -108,15 +108,14 @@ export default {
   // The NuGet packages, the ones they bring in included.
   audit: ['dotnet package list --project services/core --vulnerable --include-transitive'],
   // Counted apart, so the architecture tests cannot stand in for zero scenarios. They need no Docker.
-  // Without the setting, dotnet test passes with zero tests.
   verify: [
     {
-      run: 'dotnet test services/core/ArchitectureTests -- RunConfiguration.TreatNoTestsAsError=true',
-      count: { pattern: /Passed:\s+(\d+)/, sample: 'Passed!  - Failed:     0, Passed:     3, Skipped:     0, Total:     3' },
+      run: 'dotnet test --project services/core/ArchitectureTests',
+      count: { pattern: /succeeded: (\d+)/, sample: 'Test run summary: Passed!\n  total: 3\n  failed: 0\n  succeeded: 3\n  skipped: 0' },
     },
     {
-      run: 'dotnet test services/core/Tests -- RunConfiguration.TreatNoTestsAsError=true',
-      count: { pattern: /Passed:\s+(\d+)/, sample: 'Passed!  - Failed:     0, Passed:     6, Skipped:     0, Total:     6' },
+      run: 'dotnet test --project services/core/Tests',
+      count: { pattern: /succeeded: (\d+)/, sample: 'Test run summary: Passed!\n  total: 6\n  failed: 0\n  succeeded: 6\n  skipped: 0' },
     },
     { run: 'just accept core' },
   ],
@@ -137,7 +136,7 @@ export default {
       '| ORM | `EF Core` + `Npgsql` | 資料存取與 entity configuration |',
     ],
     tests: [
-      '| 基線測試（後端） | `Reqnroll` + `xUnit` + `WebApplicationFactory` + `Testcontainers.PostgreSql` | 只跑 `specs/baseline/core/`：資安、時鐘、資料慣例 |',
+      '| 基線測試（後端） | `Reqnroll` + `xUnit` + `WebApplicationFactory` | 只跑 `specs/baseline/core/`：資安、時鐘、資料慣例 |',
       '| 架構守門（後端） | `ArchUnitNET` | VSA 切片隔離；`Domain` 不用框架；業務程式不讀設定 |',
       '| Lint / Format（後端） | Roslyn analyzers（含 `BannedApiAnalyzers`、`SonarAnalyzer.CSharp`）+ `dotnet format`（SDK 內建） | 程式碼規則與排版；禁用的 API 列在 `Api/BannedSymbols.txt` |',
     ],

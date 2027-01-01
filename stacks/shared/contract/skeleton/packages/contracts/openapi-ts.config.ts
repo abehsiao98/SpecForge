@@ -64,7 +64,9 @@ export default defineConfig({
     '@hey-api/typescript',
     '@hey-api/sdk',
     { name: '@hey-api/client-fetch', includeInEntry: true },
-    '@tanstack/react-query',
+    // Lists are read by page. What it generates for endless scrolling has types tsc cannot write out
+    // from react-query 5.109 on.
+    { name: '@tanstack/react-query', infiniteQueryOptions: false },
     {
       name: 'zod',
       requests: true,

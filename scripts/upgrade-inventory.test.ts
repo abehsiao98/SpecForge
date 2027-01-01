@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { filesUnder, sourcesOf, STACKS } from '../skills/new-project/scripts/new-project.ts'
 import { loadShared, loadStacks } from '../stacks/registry.ts'
-import { formatReport, pinned, readDotnet, readPnpm, toolsOf } from '../.claude/skills/upgrade-stacks/scripts/upgrade-inventory.ts'
+import { formatReport, overridesOf, pinned, readDotnet, readPnpm, toolsOf } from '../.claude/skills/upgrade-stacks/scripts/upgrade-inventory.ts'
 
 const modules = await loadShared(STACKS)
 const stacks = await loadStacks(STACKS, modules)
@@ -12,7 +12,7 @@ const stacks = await loadStacks(STACKS, modules)
 test('every version stacks/ writes is asked about, also of what only /build-product installs', () => {
   const pins = pinned(modules, stacks)
   const names = pins.map(({ ecosystem, name }) => `${ecosystem} ${name}`)
-  for (const name of ['npm tailwindcss', 'npm @hey-api/openapi-ts', 'nuget xunit', 'nuget dotnet-ef', 'docker postgres']) {
+  for (const name of ['npm tailwindcss', 'npm @hey-api/openapi-ts', 'nuget xunit.v3', 'nuget dotnet-ef', 'docker postgres']) {
     assert.ok(names.includes(name), `${name} is missing`)
   }
 
@@ -77,4 +77,7 @@ test('the report says how many were asked, what is newer, and what may not be co
   assert.match(report, /Node\.js：>= 26\.0\.0/)
   assert.doesNotMatch(report, /都是最新/)
   assert.match(formatReport(pins, [], []), /都是最新/)
+  const overrides = overridesOf(modules, stacks)
+  assert.ok(overrides.some((line) => line.includes('esbuild')) && overrides.some((line) => line.includes('semver')))
+  assert.ok(overrides.every((line) => formatReport(pins, [], [], overrides).includes(`- ${line}`)))
 })

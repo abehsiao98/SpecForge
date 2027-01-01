@@ -31,13 +31,6 @@ export const schemaIsMigrated = (): boolean => {
   return isDeepStrictEqual(shapeOf(migrated), shapeOf(snapshotOf(schema)))
 }
 
-export const postgresImage = (): string => {
-  const compose = readFileSync(new URL('../../../../compose.yaml', import.meta.url), 'utf8')
-  const image = /^\s*image:\s*(postgres:\S+)\s*$/m.exec(compose)?.[1]
-  if (image === undefined) throw new Error('compose.yaml names no postgres image')
-  return image
-}
-
 export const truncateAllTables = async (db: Database): Promise<void> => {
   const { rows } = await db.execute<{ readonly tablename: string }>(
     sql`select tablename from pg_tables where schemaname = 'public'`,

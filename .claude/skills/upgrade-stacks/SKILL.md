@@ -22,7 +22,8 @@ disable-model-invocation: true
 
 1. [RUN] `node "${CLAUDE_SKILL_DIR}/scripts/upgrade-inventory.ts"`
 2. [FIND] 映像和電腦要裝的工具：腳本列出的每一個，查官方的發行頁，有沒有新版、還有沒有在維護那一版
-3. [CHOOSE] 有沒有要使用者決定的：
+3. [FIND] 為了補漏洞指定的版本：腳本列出的每一個，還需不需要、有沒有新版
+4. [CHOOSE] 有沒有要使用者決定的：
    - 有新版、不再更新或不再維護的，使用者還說了要加入或換掉哪一個，或有還沒做完的決定：[GOTO]「提案」
    - 都沒有：[GOTO]「回報」
 

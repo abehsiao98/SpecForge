@@ -3,7 +3,7 @@ import { integer, type PgColumn, type PgTable, timestamp } from 'drizzle-orm/pg-
 import { type Clock, systemClock } from '../time/clock.ts'
 import type { Executor } from './client.ts'
 
-let rowClock: Clock = systemClock
+let rowClock = systemClock
 
 export const setRowClock = (clock: Clock): void => {
   rowClock = clock
