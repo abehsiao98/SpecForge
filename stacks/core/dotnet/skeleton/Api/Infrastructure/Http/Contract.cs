@@ -11,6 +11,12 @@ internal static class Contract
     // The operation the contract writes for the method and route, followed to its node; null when it has none.
     public static JsonElement? OperationOf(string method, RoutePattern pattern) => Find(method, pattern)?.Operation;
 
+    // Whether the contract opens the operation to everyone: security: [] on the operation itself.
+    public static bool IsPublic(string method, RoutePattern pattern) =>
+        OperationOf(method, pattern) is { } operation
+        && operation.TryGetProperty("security", out var security)
+        && security.GetArrayLength() == 0;
+
     // The route and query parameters of the operation, path-level ones included; null when the contract
     // has no such operation.
     public static IReadOnlyList<ContractParameter>? ParametersOf(string method, RoutePattern pattern)

@@ -35,6 +35,12 @@ Feature: Security baseline
     And the response should be a problem with type "https://tools.ietf.org/html/rfc9110#section-15.5.5" and title "Not Found"
     And the problem detail should be "找不到要求的資源。"
 
+  Scenario: A refusal is a ProblemDetails, whatever format the caller asks for
+    Given the server is running
+    When I send a GET request to "/no-such-route" that accepts only "application/xml"
+    Then the response status should be 404
+    And the problem detail should be "找不到要求的資源。"
+
   Scenario: A client cannot choose the trace id
     Given the server is running
     When I send a GET request to "/no-such-route" with the trace id "0af7651916cd43dd8448eb211c80319c" in a traceparent header

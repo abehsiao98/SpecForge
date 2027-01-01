@@ -16,6 +16,14 @@ When(
 )
 
 When(
+  'I send a GET request to {string} that accepts only {string}',
+  async function (this: AppWorld, path: string, accept: string) {
+    assert.ok(this.app, 'No app: the Before hook did not run')
+    this.response = await this.app.request(path, { headers: { accept } })
+  },
+)
+
+When(
   'I send a GET request to {string} with the trace id {string} in a traceparent header',
   async function (this: AppWorld, path: string, traceId: string) {
     assert.ok(this.app, 'No app: the Before hook did not run')

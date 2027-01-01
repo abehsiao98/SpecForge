@@ -15,6 +15,7 @@ import {
 } from './infrastructure/db/conflicts.ts'
 import { setRowClock, VersionConflict } from './infrastructure/db/rows.ts'
 import { registerHealthRoutes } from './infrastructure/http/health.ts'
+import { requireLogin } from './infrastructure/http/login.ts'
 import {
   conflictResponse,
   problemResponse,
@@ -67,7 +68,7 @@ export const createApp = async (deps: AppDeps): Promise<Hono> => {
   app.use(
     cors({
       origin: [config.corsOrigin],
-      allowHeaders: ['Content-Type'],
+      allowHeaders: ['Authorization', 'Content-Type'],
       allowMethods: ['GET', 'POST', 'PUT', 'DELETE'],
       maxAge: 86_400,
     }),
@@ -93,6 +94,8 @@ export const createApp = async (deps: AppDeps): Promise<Hono> => {
       },
     }),
   )
+
+  app.use(requireLogin(config.jwtKey))
 
   registerHealthRoutes(app, db)
   await registerFeatureRoutes(app, deps, fileURLToPath(new URL('./features/', import.meta.url)))

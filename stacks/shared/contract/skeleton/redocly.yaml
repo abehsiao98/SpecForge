@@ -13,6 +13,7 @@ rules:
   contract/request-bodies: error
   contract/patterns: error
   contract/messages: error
+  contract/login: error
   rule/text-max-length:
     subject:
       type: Schema
@@ -203,8 +204,8 @@ rules:
     subject:
       type: Responses
     assertions:
-      enum: ['200', '201', '204', '400', '404', '409', '413', '415', '429', '503', '504']
-    message: A refusal is 400, 404 or 409; 413, 415, 429, 503 and 504 come from the infrastructure.
+      enum: ['200', '201', '204', '400', '401', '403', '404', '409', '413', '415', '429', '503', '504']
+    message: A refusal is 400, 401, 403, 404 or 409; 413, 415, 429, 503 and 504 come from the infrastructure.
   rule/no-patch:
     subject:
       type: PathItem

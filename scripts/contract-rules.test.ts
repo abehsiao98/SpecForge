@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { messageProblems, pagingProblems, patternProblems, requestProblems, type Resolve } from '../stacks/shared/contract/skeleton/tools/contract-rules.ts'
+import { loginProblems, messageProblems, pagingProblems, patternProblems, requestProblems, type Resolve } from '../stacks/shared/contract/skeleton/tools/contract-rules.ts'
 
 const SHARED = 'components/parameters.yaml'
 const GROUP = 'groups/items.yaml'
@@ -194,4 +194,11 @@ test('x-messages speaks only of what the field is held to', () => {
   assert.equal(messageProblems({ ...text, 'x-messages': { maximum: 'a' } }).length, 1)
   assert.equal(messageProblems({ ...text, 'x-messages': { maxLength: ' ' } }).length, 1)
   assert.equal(messageProblems({ type: 'object', properties: {}, 'x-messages': { required: 'a' } }).length, 1)
+})
+
+test('an operation opens itself to everyone, or lists the 401 of the login it needs', () => {
+  assert.deepEqual(loginProblems({ security: [], responses: { '200': {} } }), [])
+  assert.deepEqual(loginProblems({ responses: { '200': {}, '401': {} } }), [])
+  assert.equal(loginProblems({ responses: { '200': {} } }).length, 1)
+  assert.equal(loginProblems({ security: [{ login: [] }], responses: { '200': {} } }).length, 1)
 })

@@ -19,6 +19,8 @@ internal static class ProblemTexts
     public static string For(int status) => status switch
     {
         StatusCodes.Status400BadRequest => "送出的資料有誤，請檢查後再試。",
+        StatusCodes.Status401Unauthorized => "請先登入。",
+        StatusCodes.Status403Forbidden => "沒有權限做這個操作。",
         StatusCodes.Status404NotFound => "找不到要求的資源。",
         StatusCodes.Status405MethodNotAllowed => "不支援這個操作。",
         StatusCodes.Status409Conflict => Conflict,

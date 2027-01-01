@@ -1,7 +1,7 @@
 # 後端技術規格：Hono
 
 > 本文件是 `services/core` 的技術細節與資料夾結構。
-> 本專案無驗證／授權（no auth）；資料庫為 PostgreSQL。
+> 還沒有登入，只預留驗 token；資料庫為 PostgreSQL。
 
 ---
 
@@ -39,7 +39,7 @@ services/core/
 │   │           ├── <規則>.ts              # 只有這個 action 用的業務規則（純函式）；沒有規則就不用
 │   │           └── route.ts              # export const route: RouteFactory——一個 action 一個檔（auto-discovery）
 │   ├── domain/                           # 兩個以上 slice 用的業務規則（純函式）
-│   │   └── errors.ts                     # AppError union（not_found／conflict／validation）＋建構函式
+│   │   └── errors.ts                     # AppError union（not_found／forbidden／conflict／validation）＋建構函式
 │   ├── infrastructure/
 │   │   ├── db/
 │   │   │   ├── client.ts                 # createDatabase(config)：pg Pool（連線池上限、連線與查詢逾時照設定）＋Drizzle（snake_case）；Database、Executor 型別
@@ -52,6 +52,7 @@ services/core/
 │   │   │       └── index.ts              # 一張表一個檔（由 /build-product 新增），這裡每張一行匯出
 │   │   ├── http/
 │   │   │   ├── health.ts                 # /health、/health/ready（資料庫檢查，結果重用 1 秒）
+│   │   │   ├── login.ts                  # requireLogin：契約沒寫 security: [] 的路由都要 token
 │   │   │   ├── problem.ts                # problemResponse／appErrorResponse／conflictResponse：ProblemDetails（型別取自 contracts）＋固定文字
 │   │   │   ├── respond.ts                # respond(c, schema, value)／noContent(c)：回應只經契約的 schema 送出
 │   │   │   ├── request-log.ts            # 每個請求：追蹤編號、X-Request-Id、一行 log
@@ -73,6 +74,7 @@ services/core/
 │   │   ├── hooks.ts                      # TZ=UTC；BeforeAll：確認沒漏產 migration、重建 `db-test`＋套用 migration；Before：清表＋新 app；AfterAll：關閉
 │   │   ├── clock.steps.ts                # 「現在時間是 "yyyy-MM-dd HH:mm"」
 │   │   ├── contract-routes.ts            # lint 時跑：app 的路由都要在契約裡
+│   │   ├── login.ts                      # 測試用的 token
 │   │   └── database.ts                   # schemaIsMigrated、truncateAllTables
 │   ├── smoke/                            # 基線（specs/baseline/core）的步驟：資安、時鐘、資料慣例、時間與版本
 │   └── acceptance-host.ts                # 通用測試碼用它啟動 core、換資料庫和設定時間
@@ -120,7 +122,8 @@ services/core/
 - **資料庫結構只由 migration 建立**：改了 `src/infrastructure/db/schema/` 就跑 `just migration <名稱>`，產生 `drizzle/` 裡的 SQL，接著列出這次 migration 裡刪改資料或要先處理舊資料的寫法（只列出、不擋）。測試的 `BeforeAll` 先比對 schema 與最後一個 migration，有還沒產 migration 的變更就失敗，再套用 migration；開發環境啟動時（`server.ts`，`NODE_ENV=development`）也套用。測試用 `compose.yaml` 的 `db-test`，每次重建；通用測試和 web 的基線也用它，所以同一台電腦一次只跑一種測試。drizzle-kit 分不出改名還是刪了再加時會停下來問；沒有終端機時只印錯誤、不寫檔，結束碼仍是 0。這種變更分兩次做（先刪、產 migration，再加、產 migration）；要保留資料的改名，請使用者在終端機執行 `just migration`。
 - **每個 scenario 一個新 app**：`Before` 先清空 public schema 的所有資料表，再用 `createApp` 建新 app，以 `app.request()` 在程式內打 API。限流計數因此不跨 scenario 累積。`createApp` 把 `rows.ts` 填時間用的時鐘換成傳入的 `clock`，整個程序只有一個：step 裡另建 app 時傳 `this.clock`。
 - **World**：step 透過 `this.app` 發請求、`this.db`（Drizzle）驗 DB 權威狀態、`this.response` 取最後一個回應。欄位型別含 `undefined`，先用 `assert.ok(…)`（`node:assert/strict`）確認再用。step 與 hook 寫成 `function (this: AppWorld) { … }`：箭頭函式拿不到 `this`。只有基線用，都受保護。
-- **`NODE_ENV` 未設時等於 `development`**：dev 預設值（DB 連線字串、CORS origin）只供本機。部署必須設 `NODE_ENV=production` 與 `DATABASE_URL`（production 缺 `DATABASE_URL` 時啟動即失敗）；HSTS 也只在 production 送出。
+- **登入照契約擋**（`infrastructure/http/login.ts`）：契約沒寫 `security: []` 的路由就要 token，契約裡沒有的也要；`route.ts` 不自己驗。誰在操作，用 `userIdOf(c)` 拿；公開的 API 不讀是誰在操作：帶了 token 也不一定會驗。沒有權限回 `forbidden(…)`。token 用 `JWT_KEY` 驗，development 和 test 有寫死的值，production 不收那個值；沒設時沒有一個 token 算數。
+- **`NODE_ENV` 未設時等於 `production`**：`pnpm dev` 從 `.env.development` 設成 `development`，連線字串和登入金鑰才有 dev 預設值。部署漏設時不會收開發用的金鑰；缺 `DATABASE_URL` 時啟動即失敗。HSTS 也只在 production 送出。
 
 #### 聚焦執行
 
@@ -142,6 +145,7 @@ services/core/
 - 錯誤一律回 ProblemDetails（security.md §6）；未預期的錯誤回 500、不帶例外訊息、寫進 log：`infrastructure/http/problem.ts`、`app.ts` 的 `onError`／`notFound`。
 - 輸入驗證：失敗回 400，`errors` 的 key 是欄位路徑，值是契約 `x-messages` 寫的提示；契約沒有的欄位也拒絕；單行文字已去掉前後空白，path／query 的值照契約轉成數字、布林：`infrastructure/http/validate.ts`。
 - 回應只送契約列出的欄位：`infrastructure/http/respond.ts`。
+- 沒登入回 401、驗 token：`infrastructure/http/login.ts`。
 - 唯一鍵、外鍵與版本衝突回 409：`app.ts` 的 `onError`、`infrastructure/db/conflicts.ts`、`rows.ts`。
 - 追蹤編號、`X-Request-Id`、每個請求一行 log：`infrastructure/http/request-log.ts`、`trace.ts`。
 - `/health`、`/health/ready`：`infrastructure/http/health.ts`。
@@ -154,7 +158,7 @@ services/core/
 - 每個 action 一個 `src/features/<Feature>/<Action>/route.ts`（auto-discovery，**禁止修改 `app.ts` 掛載路由**）。
 - 所有 request 輸入（body、path、query）都經 `validate()`；schema 取自 `@{{PROJECT_NAME}}/contracts/zod`，直接用生成的，path／query 不自己轉型，也不自己去空白或再檢查一次長度、範圍。
 - 回應用 `respond(c, z<OperationId>Response, value)`（新增傳 `201`），沒有 body 的成功用 `noContent(c)`（`infrastructure/http/respond.ts`）；資料表的列直接傳，時間與 null 它會處理。
-- 回應預設 `no-store`：能快取的回應先 `c.header('Cache-Control', …)` 再 `respond`。錯誤回應要帶標頭時（例如 401 的 `WWW-Authenticate`），一樣先 `c.header(…)`，再 `return problemResponse(c, 401)`。
+- 回應預設 `no-store`：能快取的回應先 `c.header('Cache-Control', …)` 再 `respond`。錯誤回應要帶標頭時（例如 429 的 `Retry-After`），一樣先 `c.header(…)`，再 `return problemResponse(…)`。
 - 列表用 `readPage(db, table, c.req.valid('query'), { where, orderBy })`（`infrastructure/db/paging.ts`）：`limit`／`offset`（契約的共用參數）已由契約驗證、給預設值，排序最後加主鍵，回 `{ items, total }`。join 多表的列表自己寫查詢，排序最後一樣加主鍵。
 - 要回給使用者的業務拒絕（找不到、狀態衝突、欄位錯誤）是值，不是例外：service 回 `Result<T, AppError>`（`@{{PROJECT_NAME}}/shared/result`＋`src/domain/errors.ts`），路由以 `appErrorResponse(c, error)` 轉成 ProblemDetails；只有未預期的錯誤才 throw（由 `onError` 回 500），該有值卻沒有的用 `assertDefined`。`AppError` 的 `message` 就是回應的 `detail`，給使用者看：用介面語言寫（security.md §6）。
 - 資料庫的錯誤不轉成 `AppError`：唯一鍵、外鍵衝突由 `onError` 回 409，其餘回 500。不用 `tryCatchAsync` 包：包了 `onError` 就找不到原本的錯誤。唯一性也不先查再新增。

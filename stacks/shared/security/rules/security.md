@@ -8,7 +8,7 @@ paths:
 # 跨端資安規範
 
 > 所有端共用的資安基準；各 stack 怎麼做到，見該 stack 規範的〈資安守護〉。
-> 骨架本身無 auth（不含登入實作），但定義 auth 來臨時的慣例（§0 Tier 2）與 token／密鑰禁令（§1、G-5）。
+> 還沒有登入。core 只預留驗 token：每個 API 預設要登入，契約寫 `security: []` 的才公開。發 token 和登入畫面的慣例見 §0 Tier 2，密鑰的禁令見 §1、G-5。
 
 ---
 
@@ -23,7 +23,7 @@ paths:
 | 層 | 意義 | 內容（細則見各節） |
 |:---|:---|:---|
 | **Tier 1 烘進骨架** | app 無關、便宜、事後補很痛；**所有 HTTP 邊界（core＋各 BFF）從第一天就齊**；原生 client（mobile app／瀏覽器）另見 delta | TLS/HSTS（§3）、安全 header 與預設不快取（§3）、CORS 白名單（§4，瀏覽器邊界才適用）、結構／schema 驗證管線（§5）、body size（§5）、rate limit 機制（in-process／單實例；proxy-safe 全域粗上限預設、per-IP 分流屬 Tier 2 opt-in）＋拒絕回 ProblemDetails(429)、錯誤衛生、請求逾時、追蹤編號與 log（§6）、密鑰走 env（§1、G-5）、禁 raw SQL（G-7）、依賴 pin＋lockfile、不裝剛發布的版本、cookie SameSite 基線（§2） |
-| **Tier 2 示範慣例、app 填** | app 相關；骨架定好慣例，功能來了 `/build-product` 接 | authN/Z（外部 IdP→驗 JWT→core 授權）、業務規則驗證、嚴格 CSP（nonce）、逐端點授權與 CSRF token、rate limit 閾值與分流 key、對外第三方 token（最小權限＋secret store） |
+| **Tier 2 示範慣例、app 填** | app 相關；骨架定好慣例，功能來了 `/build-product` 接 | authN/Z（外部 IdP 發 token、core 做業務授權；驗 token 和預設擋下已在骨架）、業務規則驗證、嚴格 CSP（nonce）、逐端點授權與 CSRF token、rate limit 閾值與分流 key、對外第三方 token（最小權限＋secret store） |
 | **Tier 3 明確不做** | 投機／平台／營運層；app 或營運需求出現才談 | WAF/DDoS、COOP/CORP/COEP 跨源隔離、CI 漏洞掃描、審計日誌/SIEM、密鑰輪替機器 |
 
 **升級觸發條件**（讓分層是活決策、非死禁令）：
@@ -52,7 +52,7 @@ paths:
 
 - 密鑰（connection string 密碼、API key 等）由環境變數、secrets manager 或 CI env 注入，**嚴禁 hardcode 或 commit**。
 - Production 缺少必要密鑰 → **啟動時 throw**，不 fallback 至預設值。
-- Development 的預設值只能是明顯的 dev-only 值，且不得與 production 相同。
+- Development 的預設值只能是明顯的 dev-only 值，且不得與 production 相同。沒說是哪個環境時當作 Production。
 - 禁止在 log 中記錄密鑰原文。
 
 ---
@@ -95,7 +95,7 @@ paths:
 | 參數 | 值 | 說明 |
 |:---|:---|:---|
 | `origin` | 白名單（`CORS_ORIGIN` 環境變數） | **嚴禁 `*`**：core 的 `CORS_ORIGIN` 是空字串或含 `*` 就拒絕啟動 |
-| `allowHeaders` | `Content-Type` | 僅允許必要 header |
+| `allowHeaders` | `Authorization`、`Content-Type` | 僅允許必要 header |
 | `allowMethods` | `GET`, `POST`, `PUT`, `DELETE` | 僅允許必要 method；更新一律 PUT 送整筆，契約寫 PATCH 由契約 lint 擋 |
 | `maxAge` | `86400`（24 小時） | 減少 preflight 請求 |
 
@@ -121,8 +121,8 @@ CSP 高度依賴應用內容，故骨架**只預設與內容無關的指令**：
 
 | 錯誤 | `detail` |
 |:---|:---|
-| 業務上的拒絕（產品碼依驗收回的 404、409 等） | 產品碼寫的說明；`errors` 的欄位訊息也是 |
-| 基礎設施的錯誤：框架直接回的（未知路由 404、壞 JSON 400、Content-Type 不符 415、超過 body 上限 413、限流 429、逾時 504）、資料衝突的 409、未預期的 5xx | 模板寫好的固定文字；不分環境，不帶例外訊息、stack trace、表名、索引名稱與資料值 |
+| 業務上的拒絕（產品碼依驗收回的 403、404、409 等） | 產品碼寫的說明；`errors` 的欄位訊息也是 |
+| 基礎設施的錯誤：框架直接回的（沒登入 401、未知路由 404、壞 JSON 400、Content-Type 不符 415、超過 body 上限 413、限流 429、逾時 504）、資料衝突的 409、未預期的 5xx | 模板寫好的固定文字；不分環境，不帶例外訊息、stack trace、表名、索引名稱與資料值 |
 
 - **追蹤編號**：`traceId` 等於回應的 `X-Request-Id`，由 core 產生，不採用請求帶來的；錯誤的原因用它在 log 查。
 - **資料衝突**：唯一鍵、外鍵（含新增時引用了不存在的資料、刪除還被引用的資料）與更新時帶的版本已經不是最新（別人先存了）由基礎設施轉 409，產品碼不自己抓資料庫的錯誤。唯一鍵要指出欄位時、更新怎麼帶版本，寫法見該 stack 的規範。

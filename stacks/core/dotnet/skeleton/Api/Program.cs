@@ -34,6 +34,8 @@ builder.Services.AddEndpointModules();
 
 builder.Services.AddSingleton<DistributedContextPropagator, IgnoreIncomingTraceContext>();
 
+builder.Services.AddLogin();
+
 builder.Services.AddRequestTimeouts();
 builder.Services.AddOptions<RequestTimeoutOptions>().Configure<IOptions<AppSettings>>((timeouts, settings) =>
     timeouts.DefaultPolicy = new RequestTimeoutPolicy { Timeout = TimeSpan.FromSeconds(settings.Value.RequestTimeoutSeconds) });
@@ -58,7 +60,7 @@ builder.Services.AddCors();
 builder.Services.AddOptions<CorsOptions>().Configure<IOptions<AppSettings>>((cors, settings) =>
     cors.AddDefaultPolicy(policy =>
         policy.WithOrigins(settings.Value.CorsOrigin)
-            .WithHeaders("Content-Type")
+            .WithHeaders("Authorization", "Content-Type")
             .WithMethods("GET", "POST", "PUT", "DELETE")
             .SetPreflightMaxAge(TimeSpan.FromHours(24))));
 
@@ -104,6 +106,11 @@ builder.Services.AddRateLimiter(options =>
 var app = builder.Build();
 var settings = app.Services.GetRequiredService<IOptions<AppSettings>>().Value;
 
+if (!app.Environment.IsDevelopment() && settings.JwtKey == AppSettings.DevelopmentJwtKey)
+{
+    throw new InvalidOperationException("JWT_KEY must not be the development key outside Development (security.md §1).");
+}
+
 // So `just dev` and the tests (Development too) run the current schema.
 if (app.Environment.IsDevelopment())
 {
@@ -118,6 +125,13 @@ if (app.Environment.IsDevelopment())
 
 // Outermost, so its log line has the final status, the exception handler's 500 included.
 app.UseMiddleware<RequestLog>();
+
+// Every answer is JSON. Asked for anything else, ASP.NET Core writes no ProblemDetails, and a 404 ends as a 500.
+app.Use((context, next) =>
+{
+    context.Request.Headers.Accept = default;
+    return next(context);
+});
 
 app.UseExceptionHandler();
 
@@ -178,17 +192,23 @@ app.Use(async (context, next) =>
 
 app.UseRequestTimeouts();
 
+// Before the contract's check, which would tell a stranger what the input lacks.
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.UseMiddleware<ContractRequests>();
 
+var routes = app.MapWithLogin();
+
 // Not rate limited: a 429 would read as down and take the instance out of service.
-app.MapGet("/health", () => TypedResults.Ok(new Health { Status = HealthStatus.Ok })).DisableRateLimiting();
-app.MapGet("/health/ready", async Task<Results<Ok<Health>, ProblemHttpResult>> (ReadinessCheck readiness) =>
+routes.MapGet("/health", () => TypedResults.Ok(new Health { Status = HealthStatus.Ok })).DisableRateLimiting();
+routes.MapGet("/health/ready", async Task<Results<Ok<Health>, ProblemHttpResult>> (ReadinessCheck readiness) =>
         await readiness.IsReadyAsync()
             ? TypedResults.Ok(new Health { Status = HealthStatus.Ok })
             : TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable))
     .DisableRateLimiting();
 
-app.MapEndpointModules();
+routes.MapEndpointModules();
 
 await app.RunAsync();
 

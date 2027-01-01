@@ -148,10 +148,16 @@ export const limitOf = (contract: unknown): Limit => {
   return { default: byDefault, maximum }
 }
 
-const send = async (base: string, method: string, path: string, body?: unknown): Promise<Answer> => {
-  const response = await fetch(`${base}${path}`, {
+// Where the core is, and the token sent with every request.
+export type Core = { readonly url: string; readonly token: string | undefined }
+
+const send = async (core: Core, method: string, path: string, body?: unknown): Promise<Answer> => {
+  const response = await fetch(`${core.url}${path}`, {
     method,
-    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    headers: {
+      ...(core.token === undefined ? {} : { Authorization: `Bearer ${core.token}` }),
+      ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+    },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   const text = await response.text()
@@ -215,63 +221,68 @@ const pageOf = (answer: Answer): { readonly items: readonly unknown[]; readonly 
 
 // Sends every case to the core at base, which answers lists with the contract's limit; what it got
 // wrong, each line naming the case.
-export const runProbe = async (base: string, limit: Limit): Promise<readonly string[]> => {
+export const runProbe = async (core: Core, limit: Limit): Promise<readonly string[]> => {
   const failures: string[] = []
   const expect = (name: string, problems: string | readonly string[] | undefined): void => {
     for (const problem of typeof problems === 'string' ? [problems] : (problems ?? [])) failures.push(`${name}：${problem}`)
   }
 
-  for (const [name, body, field, told] of BAD_BODIES) expect(`新增時${name}`, refusalProblem(await send(base, 'POST', ITEMS, body), field, told))
-  const several = await send(base, 'POST', ITEMS, { ...without(VALID, 'name'), nmae: 'x', quantity: 1001 })
+  for (const [name, body, field, told] of BAD_BODIES) expect(`新增時${name}`, refusalProblem(await send(core, 'POST', ITEMS, body), field, told))
+  const several = await send(core, 'POST', ITEMS, { ...without(VALID, 'name'), nmae: 'x', quantity: 1001 })
   const named400 = isFields(several.body) && isFields(several.body.errors) ? Object.keys(several.body.errors).toSorted().join() : ''
   expect('新增時三個欄位都錯', statusOf(several, 400) ?? (named400 === 'name,nmae,quantity' ? undefined : `errors 的 key 是 ${named400}`))
   const tooMany = `limit=${limit.maximum + 1}`
   for (const [name, query, field] of [[tooMany, tooMany, 'limit'] as const, ...BAD_QUERIES]) {
-    expect(`列表的${name}`, refusalProblem(await send(base, 'GET', `${ITEMS}?${query}`), field))
+    expect(`列表的${name}`, refusalProblem(await send(core, 'GET', `${ITEMS}?${query}`), field))
   }
-  expect('新增時欄位名稱只有半個表情符號', statusOf(await send(base, 'POST', ITEMS, { ...VALID, '\ud800': 1 }), 400))
-  expect('讀取時版本不對的 id', refusalProblem(await send(base, 'GET', `${ITEMS}/12345678-1234-0000-0000-123456789abc`), 'id'))
-  expect('契約沒有的動作', statusOf(await send(base, 'DELETE', ITEMS), 405))
-  expect('讀取時格式錯的 id', refusalProblem(await send(base, 'GET', `${ITEMS}/not-a-uuid`), 'id'))
-  expect('讀取不存在的 id', statusOf(await send(base, 'GET', `${ITEMS}/${UNKNOWN_ID}`), 404))
+  expect('新增時欄位名稱只有半個表情符號', statusOf(await send(core, 'POST', ITEMS, { ...VALID, '\ud800': 1 }), 400))
+  expect('讀取時版本不對的 id', refusalProblem(await send(core, 'GET', `${ITEMS}/12345678-1234-0000-0000-123456789abc`), 'id'))
+  expect('契約沒有的動作', statusOf(await send(core, 'DELETE', ITEMS), 405))
+  expect('讀取時格式錯的 id', refusalProblem(await send(core, 'GET', `${ITEMS}/not-a-uuid`), 'id'))
+  const stranger: Core = { ...core, token: undefined }
+  expect('沒有登入就讀要登入的', statusOf(await send(stranger, 'GET', `${ITEMS}/${UNKNOWN_ID}`), 401))
+  expect('沒有登入時不先說輸入哪裡錯', statusOf(await send(stranger, 'GET', `${ITEMS}/not-a-uuid`), 401))
+  expect('沒有登入就新增公開的', refusalProblem(await send(stranger, 'POST', ITEMS, without(VALID, 'name')), 'name'))
+  expect('沒有登入就讀公開的', statusOf(await send(stranger, 'GET', ITEMS), 200))
+  expect('讀取不存在的 id', statusOf(await send(core, 'GET', `${ITEMS}/${UNKNOWN_ID}`), 404))
 
-  const all = await send(base, 'GET', `${ITEMS}?limit=${limit.maximum}`)
+  const all = await send(core, 'GET', `${ITEMS}?limit=${limit.maximum}`)
   const before = pageOf(all)
   if (before === undefined) return [...failures, `列表沒有回 { items, total }，後面的項目沒辦法比對：回 ${all.status}：${shown(all.body)}`]
   // The development database keeps earlier runs' items. The filters' own cases below name it when
   // these are no page.
   const archived = `status=archived&limit=${limit.maximum}`
   const named = `name=${encodeURIComponent(VALID.name)}&limit=${limit.maximum}`
-  const archivedBefore = pageOf(await send(base, 'GET', `${ITEMS}?${archived}`))?.total ?? 0
-  const namedBefore = pageOf(await send(base, 'GET', `${ITEMS}?${named}`))?.total ?? 0
+  const archivedBefore = pageOf(await send(core, 'GET', `${ITEMS}?${archived}`))?.total ?? 0
+  const namedBefore = pageOf(await send(core, 'GET', `${ITEMS}?${named}`))?.total ?? 0
 
-  const created = await send(base, 'POST', ITEMS, VALID)
+  const created = await send(core, 'POST', ITEMS, VALID)
   expect('新增', statusOf(created, 201) ?? itemProblems(created.body, { ...VALID, version: 1 }))
   const long = '😀'.repeat(255)
-  const padded = await send(base, 'POST', ITEMS, { ...VALID, name: ` ${long}\u3000\n`, note: ' kept ', quantity: 0, lines: [{ name: ' Line ' }] })
+  const padded = await send(core, 'POST', ITEMS, { ...VALID, name: ` ${long}\u3000\n`, note: ' kept ', quantity: 0, lines: [{ name: ' Line ' }] })
   expect('新增時單行文字前後有空白', statusOf(padded, 201) ?? itemProblems(padded.body, { ...VALID, name: long, note: ' kept ', quantity: 0, lines: [{ name: 'Line' }] }))
   const bare = { ...without(VALID, 'note'), status: 'archived', remindAt: null, nextStatus: null }
-  const createdBare = await send(base, 'POST', ITEMS, bare)
+  const createdBare = await send(core, 'POST', ITEMS, bare)
   expect('新增時選填欄位不送、可空的欄位送 null', statusOf(createdBare, 201) ?? itemProblems(createdBare.body, { ...bare, version: 1 }))
   if (!isFields(created.body) || typeof created.body.id !== 'string') return [...failures, '新增沒有回 id，後面的項目沒辦法比對']
   const item = `${ITEMS}/${created.body.id}`
 
-  const read = await send(base, 'GET', item)
+  const read = await send(core, 'GET', item)
   expect('讀取', statusOf(read, 200) ?? itemProblems(read.body, created.body))
 
   const change = { ...without(VALID, 'note'), name: 'Renamed', remindAt: null, nextStatus: null, version: 1 }
-  const updated = await send(base, 'PUT', item, change)
+  const updated = await send(core, 'PUT', item, change)
   const kept = { id: created.body.id, createdAt: created.body.createdAt }
   expect('更新（沒送的選填欄位清掉）', statusOf(updated, 200) ?? itemProblems(updated.body, { ...change, ...kept, version: 2 }))
-  const stale = await send(base, 'PUT', item, { ...change, name: 'Stale' })
+  const stale = await send(core, 'PUT', item, { ...change, name: 'Stale' })
   expect('版本對不上的更新', statusOf(stale, 409) ?? (fieldOf(stale.body, 'detail') === '這個項目已經被別人改過' ? undefined : `detail 是 ${shown(fieldOf(stale.body, 'detail'))}`))
-  const after = await send(base, 'GET', item)
+  const after = await send(core, 'GET', item)
   expect('版本對不上的更新之後', statusOf(after, 200) ?? itemProblems(after.body, { ...change, ...kept, version: 2 }))
-  expect('更新時缺 version', refusalProblem(await send(base, 'PUT', item, without(change, 'version')), 'version'))
-  expect('更新時契約沒有的欄位', refusalProblem(await send(base, 'PUT', item, { ...change, nmae: 'x' }), 'nmae', '沒有這個欄位。'))
-  expect('更新時 version 是 0', refusalProblem(await send(base, 'PUT', item, { ...change, version: 0 }), 'version'))
-  expect('更新時格式錯的 id', refusalProblem(await send(base, 'PUT', `${ITEMS}/not-a-uuid`, change), 'id'))
-  expect('更新不存在的 id', statusOf(await send(base, 'PUT', `${ITEMS}/${UNKNOWN_ID}`, change), 404))
+  expect('更新時缺 version', refusalProblem(await send(core, 'PUT', item, without(change, 'version')), 'version'))
+  expect('更新時契約沒有的欄位', refusalProblem(await send(core, 'PUT', item, { ...change, nmae: 'x' }), 'nmae', '沒有這個欄位。'))
+  expect('更新時 version 是 0', refusalProblem(await send(core, 'PUT', item, { ...change, version: 0 }), 'version'))
+  expect('更新時格式錯的 id', refusalProblem(await send(core, 'PUT', `${ITEMS}/not-a-uuid`, change), 'id'))
+  expect('更新不存在的 id', statusOf(await send(core, 'PUT', `${ITEMS}/${UNKNOWN_ID}`, change), 404))
 
   // Three were added. The first was renamed above, and the padded one has its own name; the bare one still has VALID's.
   const total = before.total + 3
@@ -287,7 +298,7 @@ export const runProbe = async (base: string, limit: Limit): Promise<readonly str
     ['列表的時間篩選', `updatedSince=${encodeURIComponent('2999-01-01T00:00:00Z')}`, 0, 0],
   ]
   for (const [name, query, items, count, keeps] of lists) {
-    const answer = await send(base, 'GET', `${ITEMS}${query === '' ? '' : `?${query}`}`)
+    const answer = await send(core, 'GET', `${ITEMS}${query === '' ? '' : `?${query}`}`)
     const page = pageOf(answer)
     if (answer.status !== 200 || page === undefined) {
       expect(name, statusOf(answer, 200) ?? `不是 { items, total }：${shown(answer.body)}`)

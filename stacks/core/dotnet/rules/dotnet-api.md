@@ -1,7 +1,7 @@
 # 後端技術規格：.NET
 
 > 本文件是 `services/core` 的技術細節與資料夾結構。
-> 本專案無驗證／授權（no auth）；資料庫為 PostgreSQL。
+> 還沒有登入，只預留驗 token；資料庫為 PostgreSQL。
 
 ---
 
@@ -54,6 +54,7 @@ services/core/
 │   │       ├── AppException.cs          # abstract 基底例外
 │   │       ├── NotFoundException.cs     # 404
 │   │       ├── ConflictException.cs     # 409
+│   │       ├── ForbiddenException.cs    # 403
 │   │       └── AppValidationException.cs  # 400 + Errors 欄位
 │   ├── Infrastructure/
 │   │   ├── Data/
@@ -75,6 +76,7 @@ services/core/
 │   │   │   ├── ContractJson.cs          # body 的 JSON：列舉只收契約的字串、時間只收 Z、選填沒值不送；Options 給測試收送用
 │   │   │   ├── ContractEnums.cs         # 列舉與契約字串（NSwag 的 [EnumMember]）的對照
 │   │   │   ├── ContractTime.cs          # 時間只收 Z 結尾的 UTC，送出到微秒
+│   │   │   ├── Login.cs                 # MapWithLogin：契約沒寫 security: [] 的 endpoint 都要 token
 │   │   │   ├── Contract.cs              # build 時打包、嵌進組件的契約：一個操作的 path／query 參數與 body
 │   │   │   ├── ContractSchema.cs        # 一個值照契約檢查，讀成程式要的樣子（單行文字去掉前後空白），錯誤用契約 x-messages 的提示
 │   │   │   └── ContractRequests.cs      # 每個請求的 path、query、body 都先經 ContractSchema，補預設值，再交給 minimal API 的 binding
@@ -165,6 +167,7 @@ internal sealed class CreateItemEndpoint : IEndpointModule
 - **NSwag 只產 DTO**（`nswag.json`）：來源是 `specs/truth/contracts/`（先打包成一個檔：`obj/contract.json`，也嵌進組件給 `Contract.cs` 讀），輸出 `Api/Generated/Contracts.g.cs`（namespace `<RootNamespace>.Generated`）。只開 `generateDtoTypes`，不產 client、介面與例外類別。JSON 屬性用 System.Text.Json（`jsonLibrary: SystemTextJson`）：ASP.NET Core 用它序列化，Newtonsoft 的屬性它不看。必填欄位是 `required`（`useRequiredKeyword`：沒送就是 400，回應也要填齊），選填與 `nullable` 的型別帶 `?`，`format: date` 是 `DateOnly`。
 - **契約 codegen 接進 build**（`Api/Api.csproj`）：`NSwag.MSBuild`（`PrivateAssets=all`、build-time only）提供 `$(NSwagExe_Net110)`；`NSwagGenerateContracts` target 在 `CoreCompile` 前打包契約、跑 `nswag run nswag.json`。`Inputs` 是 `nswag.json` 與整個 `specs/truth/contracts/`（含 `components/`），`Outputs` 是 `Generated/Contracts.g.cs` 與 `obj/contract.json`：契約一改，`dotnet build`／`dotnet test` 自動重產 DTO，沒改就略過。`Generated/` 不進版控、禁止手改；新 clone 還沒有這個檔案，csproj 先把它列進編譯，第一次 build 就能用。`just generate` 只重產 TS 端 client（`pnpm -r generate`），.NET DTO 走 build-time、不在 `just generate` 內。
 - **測試 DB**：`Tests/Hooks/ContainerHooks.cs` 在 `[BeforeTestRun]` 用 `just db-test` 重建並啟動 `compose.yaml` 的 `db-test`，整個 test run 共用，跑完關掉。通用測試和 web 的基線也用它，所以同一台電腦一次只跑一種測試。`Tests/Fixtures/AppFactory.cs` 以 `ConfigureAppConfiguration` 注入 `ConnectionStrings:DefaultConnection`（in-memory collection），讓上面的 lambda 讀到 `db-test` 的連線字串。
+- **登入照契約擋**（`Infrastructure/Http/Login.cs`）：從 `MapWithLogin()` 掛上的 endpoint，契約沒寫 `security: []` 就要 token，契約裡沒有的也要；slice 不寫 `[Authorize]`、`AllowAnonymous()`，和契約不合時 `EndpointContractTests` 會紅。誰在操作，handler 收 `ClaimsPrincipal`，`FindFirstValue("sub")` 是使用者 id（token 一定有）；公開的 API 不讀是誰在操作：帶了 token 也不一定會驗。沒有權限丟 `ForbiddenException`。token 用 `JWT_KEY` 驗，Development 有寫死的值，其他環境不收那個值；沒設時沒有一個 token 算數。
 - **資料庫結構只由 migration 建立**：改了資料模型就跑 `just migration <名稱>`（`dotnet ef`，版本在專案根目錄的 `.config/dotnet-tools.json`），產生 `Api/Infrastructure/Data/Migrations/`，接著列出這次 migration 裡刪改資料或要先處理舊資料的寫法（只列出、不擋）。Development 環境啟動時自動套用（`Program.cs`），測試主機也是 Development。改了模型卻沒產 migration，EF Core 套用時會丟例外，測試全紅。名稱用 PascalCase（`AddItems`）。產錯了用 `dotnet ef migrations remove --project services/core/Api`；只刪 migration 檔會留下已更新的 `AppDbContextModelSnapshot.cs`，下一個 migration 就少了這次的變更。
 - **每個 scenario 前清空資料**：`Tests/Hooks/ScenarioHooks.cs` 在 `[BeforeScenario]` 清空 public schema 的所有資料表（`__EFMigrationsHistory` 除外）。測試 hooks 豁免 Raw SQL 禁令（security.md G-7）。
 
@@ -182,6 +185,7 @@ internal sealed class CreateItemEndpoint : IEndpointModule
 internal abstract class AppException(string message) : Exception(message);
 internal sealed class NotFoundException(string message) : AppException(message);
 internal sealed class ConflictException(string message) : AppException(message);
+internal sealed class ForbiddenException(string message) : AppException(message);
 internal sealed class AppValidationException(IReadOnlyDictionary<string, string[]> errors)
     : AppException("One or more validation errors occurred.")
 {
@@ -191,7 +195,7 @@ internal sealed class AppValidationException(IReadOnlyDictionary<string, string[
 
 - 放在 `Domain/Exceptions/`，一檔一型別。
 - 只新增「全域處理器需要區分」的例外類型；不要為每個 use case 各開子類別。
-- `NotFoundException`、`ConflictException` 的 message 就是回應的 `detail`，給使用者看：用介面語言寫（security.md §6）。`AppValidationException` 的欄位訊息也是。
+- `NotFoundException`、`ConflictException`、`ForbiddenException` 的 message 就是回應的 `detail`，給使用者看：用介面語言寫（security.md §6）。`AppValidationException` 的欄位訊息也是。
 
 ### 例外 → HTTP 狀態碼
 
@@ -201,6 +205,7 @@ internal sealed class AppValidationException(IReadOnlyDictionary<string, string[
 | :--- | :--- |
 | `NotFoundException` | 404 |
 | `ConflictException` | 409 |
+| `ForbiddenException` | 403 |
 | `AppValidationException` | 400，`errors` 是它的欄位訊息 |
 | 資料庫的唯一鍵、外鍵衝突；`DbUpdateConcurrencyException` | 409（固定文字，版本衝突可以在 `ExpectVersion` 指定；唯一鍵要指出欄位見「`/build-product` 產出時必須遵守」） |
 | 其他 | 500（固定文字；例外進 log） |
@@ -241,6 +246,7 @@ internal sealed class AppValidationException(IReadOnlyDictionary<string, string[
 - 安全標頭、CSP、HSTS（Development 以外）、回應預設 `no-store`：`Program.cs`。
 - 錯誤一律回 ProblemDetails（security.md §6），例外對照見「錯誤處理」；其他例外回 500、寫進 log：`Program.cs`、`Infrastructure/ErrorHandling/`。
 - 輸入照契約檢查，不合的回 400，`errors` 的 key 是契約的欄位路徑（`lines[1].name`），值是契約 `x-messages` 寫的提示；契約沒有的欄位也拒絕。單行文字已去掉前後空白，handler 不自己去空白，也不再檢查一次長度、範圍：`Infrastructure/Http/`。
+- 沒登入回 401、驗 token：`Infrastructure/Http/Login.cs`，endpoint 從 `MapWithLogin()` 掛。
 - 回應只送契約型別，選填沒值不送；endpoint 都在契約裡，body、成功回應與參數都是契約為這個 operation 寫的：`Infrastructure/Http/ContractJson.cs`、`ArchitectureTests/EndpointContractTests.cs`。
 - 唯一鍵、外鍵與並行衝突回 409：`Infrastructure/ErrorHandling/`。
 - 追蹤編號、`X-Request-Id`、每個請求一行 log：`Infrastructure/Observability/`。

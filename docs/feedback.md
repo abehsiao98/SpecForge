@@ -102,3 +102,4 @@
 - Hono 的資料列時鐘（`rows.ts` 的 `setRowClock`）整個程序共用一個：Drizzle 自動填值的函式不收參數，時鐘傳不進去。正式執行時只有一個 app。唯一鍵對應的欄位（`conflicts.ts`）也是共用的，載入後就不變。
 - 名稱只有一個 U+0085（控制字元）時，Hono 收下，.NET 當成空白拒絕。使用者打不出這個字元。
 - 網址參數的名稱，.NET 不分大小寫，Hono 分。照契約寫的請求，兩邊都一樣。
+- 沒登入又送錯 Content-Type 時，.NET 回 415，Hono 回 401。ASP.NET Core 選路由時就先看 Content-Type，兩邊都沒有執行到功能。

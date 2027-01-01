@@ -75,8 +75,7 @@ getProbeItem:
         format: uuid
   get:
     operationId: getProbeItem
-    summary: 讀一筆探測項目
-    security: []
+    summary: 讀一筆探測項目（要登入）
     responses:
       '200':
         description: 探測項目
@@ -86,6 +85,12 @@ getProbeItem:
               $ref: ../components/schemas/probe.yaml#/ProbeItem
       '400':
         description: id 格式有誤
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../components/schemas/shared.yaml#/ProblemDetails
+      '401':
+        description: 沒有登入
         content:
           application/problem+json:
             schema:

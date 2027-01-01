@@ -30,6 +30,7 @@ const content = z.record(z.string(), z.object({ schema: schema.optional() })).op
 const operation = z.object({
   operationId: z.string().optional(),
   parameters: z.array(parameter).optional(),
+  security: z.array(z.unknown()).optional(),
   requestBody: z.object({ content }).optional(),
   responses: z.record(z.string(), z.object({ ['$ref']: z.string().optional(), content })),
 })
@@ -60,6 +61,8 @@ export type Operation = {
   readonly queryNames: readonly string[]
   readonly bodyFields: readonly string[]
   readonly statuses: readonly number[]
+  // security: []. It is called without a login, as a stranger does.
+  readonly isPublic: boolean
   // Of any of its answers, and of the rows of a list it answers.
   readonly answerFields: readonly string[]
   readonly rowFields: readonly string[]
@@ -103,6 +106,7 @@ export const readContract = (file: string): Contract => {
       return [
         {
           id: found.operationId,
+          isPublic: found.security?.length === 0,
           method: method.toUpperCase(),
           path,
           pathNames: named('path'),

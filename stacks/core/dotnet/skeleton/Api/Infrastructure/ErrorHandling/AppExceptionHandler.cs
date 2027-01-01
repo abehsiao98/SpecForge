@@ -21,6 +21,7 @@ internal sealed partial class AppExceptionHandler(
         var problemDetails = exception switch
         {
             NotFoundException => Problem(StatusCodes.Status404NotFound, exception.Message),
+            ForbiddenException => Problem(StatusCodes.Status403Forbidden, exception.Message),
             ConflictException => Problem(StatusCodes.Status409Conflict, exception.Message),
             AppValidationException { Errors: var errors } => Problem(StatusCodes.Status400BadRequest, null, errors),
             BadHttpRequestException { StatusCode: var status } => Problem(status, null),

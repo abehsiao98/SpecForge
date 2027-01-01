@@ -269,4 +269,18 @@ const patterns = schemaRule((schema) => (typeof schema.pattern === 'string' ? pa
 
 const messages = schemaRule(messageProblems, 'x-messages')
 
-export default () => ({ id: 'contract', rules: { oas3: { paging, 'request-bodies': requestBodies, patterns, messages } } })
+// An operation anyone may call says so itself; any other needs a login, and may be answered 401.
+export const loginProblems = (operation: Node): readonly string[] =>
+  (Array.isArray(operation.security) && operation.security.length === 0) || (isNode(operation.responses) && operation.responses['401'] !== undefined)
+    ? []
+    : ['An operation needs a login unless it has security: []. Write that when anyone may call it; otherwise list its 401 response.']
+
+const login = () => ({
+  Operation: {
+    enter: (operation: Node, ctx: Context): void => {
+      for (const message of loginProblems(operation)) ctx.report({ message, location: ctx.location })
+    },
+  },
+})
+
+export default () => ({ id: 'contract', rules: { oas3: { paging, 'request-bodies': requestBodies, patterns, messages, login } } })

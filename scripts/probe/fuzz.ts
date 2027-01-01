@@ -48,8 +48,8 @@ const docker = (args: readonly string[]): Promise<Ran> =>
     child.on('close', (status) => resolve({ status, output: Buffer.concat(chunks).toString('utf8') }))
   })
 
-// port: where the core serves on this computer. log gets all that each run said.
-export const fuzz = async (contract: unknown, port: string, log: (text: string) => void): Promise<readonly string[]> => {
+// port: where the core serves on this computer. token: sent with every request. log gets all that each run said.
+export const fuzz = async (contract: unknown, port: string, token: string, log: (text: string) => void): Promise<readonly string[]> => {
   const dir = mkdtempSync(join(tmpdir(), 'specforge-fuzz-'))
   try {
     writeFileSync(join(dir, CONTRACT), JSON.stringify(withTimes(contract)))
@@ -58,7 +58,7 @@ export const fuzz = async (contract: unknown, port: string, log: (text: string) 
     for (const options of RUNS) {
       const args = [
         ...['run', '--rm', '-v', `${dir}:/fuzz:ro`, IMAGE, '--config-file', `/fuzz/${SETTINGS}`, 'run', `/fuzz/${CONTRACT}`],
-        ...['--url', `http://host.docker.internal:${port}`, '--seed', '1', '--generation-database', 'none'],
+        ...['--url', `http://host.docker.internal:${port}`, '--seed', '1', '--generation-database', 'none', '--header', `Authorization: Bearer ${token}`],
         ...['--continue-on-failure', '--no-color', '--coverage-no-report', ...options],
       ]
       const { status, output } = await docker(args)

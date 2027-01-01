@@ -3,6 +3,9 @@ info:
   title: "{{PROJECT_TITLE}} API"
   version: 0.1.0
   description: "{{PROJECT_TITLE}} 系統目前唯一的 API 契約。"
+# 每個 API 預設要登入；公開的在自己那裡寫 security: []。
+security:
+  - login: []
 paths:
   /health:
     get:
@@ -35,6 +38,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetails"
 components:
+  securitySchemes:
+    login:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
     Health:
       $ref: ./components/schemas/shared.yaml#/Health

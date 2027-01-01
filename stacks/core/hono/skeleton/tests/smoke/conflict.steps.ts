@@ -3,6 +3,7 @@ import { Given, Then, When } from '@cucumber/cucumber'
 import { eq, sql } from 'drizzle-orm'
 import { type AnyPgColumn, pgSchema, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { reportConflictsOn } from '../../src/infrastructure/db/conflicts.ts'
+import { loggedIn } from '../support/login.ts'
 import { problemOf } from '../support/problem.ts'
 import type { AppWorld } from '../support/world.ts'
 
@@ -56,7 +57,7 @@ const addProbeRow = async (world: AppWorld, row: ProbeRow): Promise<Response> =>
   assert.ok(world.app, 'No app: the Before hook did not run')
   return await world.app.request('/conflict-probe', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { ...(await loggedIn()), 'Content-Type': 'application/json' },
     body: JSON.stringify(row),
   })
 }
@@ -76,7 +77,10 @@ When('I remove a probe row that another probe row refers to', async function (th
   assert.equal(parent.status, 204, 'The parent is added')
   const child = await addProbeRow(this, { id: CHILD, code: 'child-4711', parentId: PARENT })
   assert.equal(child.status, 204, 'The child is added')
-  this.response = await this.app.request(`/conflict-probe/${PARENT}`, { method: 'DELETE' })
+  this.response = await this.app.request(`/conflict-probe/${PARENT}`, {
+    method: 'DELETE',
+    headers: await loggedIn(),
+  })
 })
 
 Then('the problem should list the field {string}', async function (this: AppWorld, field: string) {

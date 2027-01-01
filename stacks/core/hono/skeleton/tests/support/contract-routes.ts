@@ -18,7 +18,8 @@ if (import.meta.main) {
     ),
   )
   const extra = app.routes
-    .filter(({ method }) => method !== 'ALL')
+    // Our own middleware covers every path; a slice's .all() or .mount() is no operation of the contract.
+    .filter(({ method, path }) => method !== 'ALL' || path !== '/*')
     .map(({ method, path }) => `${method} ${path}`)
     .filter((route) => !inContract.has(route))
   if (extra.length > 0) {

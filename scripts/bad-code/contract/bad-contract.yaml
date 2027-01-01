@@ -20,6 +20,14 @@ paths:
           description: Nothing
         '400':
           description: Refused
+    delete:
+      operationId: deleteBadItems # ✗ contract/login
+      summary: Neither open nor with a 401
+      responses:
+        '204':
+          description: Nothing
+        '400':
+          description: Refused
 components:
   schemas:
     BadStatus:

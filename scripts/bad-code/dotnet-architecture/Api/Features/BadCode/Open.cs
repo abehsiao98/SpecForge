@@ -23,7 +23,8 @@ internal sealed class BadCodeAnswer : IEndpointModule
 {
     // ✗ EndpointContractTests.EndpointsReadAndAnswerContractTypes
     // ✗ EndpointContractTests.EndpointsTakeTheContractsParameters
-    public void MapEndpoints(IEndpointRouteBuilder app) => app.MapGet("/bad-code", () => Task.CompletedTask);
+    // ✗ EndpointContractTests.EndpointsAskForTheContractsLogin
+    public void MapEndpoints(IEndpointRouteBuilder app) => app.MapGet("/bad-code", () => Task.CompletedTask).AllowAnonymous();
 }
 
 // ✗ SuppressionTests.CodeShouldNotSwitchWarningsOff

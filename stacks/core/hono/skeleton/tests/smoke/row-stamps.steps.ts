@@ -7,6 +7,7 @@ import { conflict } from '../../src/domain/errors.ts'
 import { timestamps, updateVersioned, versioned } from '../../src/infrastructure/db/rows.ts'
 import { inTransaction } from '../../src/infrastructure/db/transaction.ts'
 import { appErrorResponse } from '../../src/infrastructure/http/problem.ts'
+import { loggedIn } from '../support/login.ts'
 import type { AppWorld } from '../support/world.ts'
 
 // security.md G-8: never edit this file or specs/baseline/ to make a test pass.
@@ -79,7 +80,7 @@ const send = async (
   assert.ok(world.app, 'No app: the Before hook did not run')
   return await world.app.request(path, {
     method,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { ...(await loggedIn()), 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
 }

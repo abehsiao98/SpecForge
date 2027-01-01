@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Text.Json;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Data;
 using {{PROJECT_NAMESPACE}}.Infrastructure.Http;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -29,6 +30,9 @@ public sealed class EndpointContractTests
     [Fact]
     public void EndpointsTakeTheContractsParameters() => AssertNone(ParameterProblems);
 
+    [Fact]
+    public void EndpointsAskForTheContractsLogin() => AssertNone(LoginProblems);
+
     private static void AssertNone(Func<RouteEndpoint, IEnumerable<string>> problemsOf)
     {
         using var factory = new EndpointFactory();
@@ -37,6 +41,20 @@ public sealed class EndpointContractTests
             .SelectMany(problemsOf)
             .ToList();
         Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
+
+    // ASP.NET Core lets everyone in where anything on the endpoint does, whatever else it asks for.
+    private static IEnumerable<string> LoginProblems(RouteEndpoint endpoint)
+    {
+        var where = endpoint.DisplayName ?? endpoint.RoutePattern.RawText;
+        var methods = endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [];
+        var isPublic = methods.Count > 0 && methods.All(method => Contract.IsPublic(method, endpoint.RoutePattern));
+        if (endpoint.Metadata.GetMetadata<IAllowAnonymous>() is not null)
+        {
+            return isPublic ? [] : [$"{where} lets everyone in: take out AllowAnonymous, or write security: [] for it in the contract"];
+        }
+
+        return endpoint.Metadata.GetMetadata<IAuthorizeData>() is null ? [$"{where} asks for no login: map it on what MapWithLogin() returns"] : [];
     }
 
     private static IEnumerable<string> AnswerProblems(RouteEndpoint endpoint)

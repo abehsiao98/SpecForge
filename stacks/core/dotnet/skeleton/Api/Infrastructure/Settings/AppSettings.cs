@@ -7,6 +7,12 @@ internal sealed class AppSettings : IValidatableObject
     // A project constant, not a setting: the web's is the same one.
     public const string BusinessTimeZone = "{{BUSINESS_TIME_ZONE}}";
 
+    // Signs the tests' tokens. Anyone can read it here, so production refuses it.
+    public const string DevelopmentJwtKey = "dev-only-jwt-key-never-in-production";
+
+    // Who issues the tokens, and for whom. The real login brings its own.
+    public const string JwtParty = "{{PROJECT_NAME}}";
+
     private const string CorsOriginMessage =
         "CORS_ORIGIN must name an origin; empty and \"*\" are not allowed (security.md §4).";
 
@@ -14,6 +20,11 @@ internal sealed class AppSettings : IValidatableObject
     [ConfigurationKeyName("ConnectionStrings:DefaultConnection")]
     [Required(ErrorMessage = "ConnectionStrings__DefaultConnection must be set (security.md §1).")]
     public string ConnectionString { get; init; } = "";
+
+    // Without one no token is valid; in Development it is the key above.
+    [ConfigurationKeyName("JWT_KEY")]
+    [MinLength(32, ErrorMessage = "JWT_KEY must be at least 32 characters: HS256 takes no shorter key.")]
+    public string? JwtKey { get; init; }
 
     [ConfigurationKeyName("CORS_ORIGIN")]
     [Required(ErrorMessage = CorsOriginMessage)]

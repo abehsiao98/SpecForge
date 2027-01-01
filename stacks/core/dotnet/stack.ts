@@ -128,6 +128,7 @@ export default {
 | 架構 | Vertical Slice Architecture | 依功能切片，切片只依賴共用層與 codegen 產物 |
 | 執行環境 | \`.NET\` Minimal API | 後端執行環境與路由（\`IEndpointModule\` 自動註冊） |
 | Request 驗證 | 嵌進組件的契約 | 照契約檢查請求、去掉單行文字的前後空白、回契約寫的提示；DTO 由 \`NSwag\` 從契約生成 |
+| 登入（預留） | \`Microsoft.AspNetCore.Authentication.JwtBearer\` | 只驗 token，照契約決定哪個 API 要登入 |
 | 錯誤格式 | ProblemDetails（RFC 9457） | \`AppExceptionHandler\` 將領域例外轉成標準錯誤回應；資料衝突回 409 |
 | 日誌 | \`ILogger\`（console 每行一個 JSON） | 每個請求一行，帶追蹤編號；未預期錯誤帶例外 |
 | 時間 | 注入的 \`TimeProvider\`；\`GetBusinessToday()\` | 業務時區的「今天」；讀系統時間與本機時區的 API 由 BannedApiAnalyzers 禁掉 |`,

@@ -11,7 +11,7 @@
 
 ## 技術堆疊總覽
 
-本專案沒有驗證／授權（no auth）：沒有登入、token、密碼與路由保護。
+本專案還沒有登入：不發 token、不存密碼，也沒有角色與權限。core 只預留驗 token。
 
 {{END_SECTIONS}}
 
@@ -36,7 +36,8 @@
 - **字串長度**：代碼／短名稱 64、單行文字 255、多行文字 2000、陣列 100；uuid、日期時間等固定格式字串免填。文字欄位一律 `minLength: 1`，單行文字（上限 255 以內）另寫 `pattern: '^[^\r\n]*\S[^\r\n]*$'`（不收純空白、換行）。單行文字由 core 去掉前後空白，再檢查、再存；多行文字和 `format: password` 照原樣。文字的 `format` 只用 `uuid`、`date`、`date-time`、`password`，email 這類寫成 `pattern`。字數一個表情符號算 1 個，只用 `maxLength` 限制，不寫在 `pattern` 裡。`pattern` 一律 `^` 開頭、`$` 結尾，數字寫 `[0-9]` 不寫 `\d`，也不寫 `.`、`\w`、`\b`、`\p`：不然兩種 core 讀法不同，契約 lint 會擋。
 - **不合時的提示**：寫在那個欄位的 `x-messages`，和限制放在一起，例如 `x-messages: { required: 請輸入標題, minLength: 請輸入標題, maxLength: 標題最多 100 字 }`。可以寫的有 `required`（沒送）、`type`（型別、格式或列舉值不對），和欄位有的限制（`minLength`、`maxLength`、`pattern`、`minimum`、`maximum`、`minItems`、`maxItems`）。core 放進 `errors` 的那個欄位，前端產生的 Zod 也用同一句；沒寫的用內建的文字。欄位是 `$ref` 時，寫在它指到的那個 schema。
 - **body**：用 OpenAPI 自然語意——該必填的列進 `required`、選填的可以不送、該可空的寫 `nullable`，請求與回應一致。可空的引用寫 `nullable: true` 加 `allOf: [$ref]`，不寫 `type`。JSON body 一律引用 `components/schemas` 裡有名字的 schema。請求裡不用 `oneOf`、`anyOf`。請求裡的物件都列出欄位（不用 map 或沒寫欄位的物件，鍵值改成物件陣列）；陣列只放物件、列舉值，或 uuid／日期／日期時間字串，不放 null（其他值包進物件）。參數一律用 `schema` 寫（不用 `content`），不寫 `style`、`explode`：陣列寫成重複的名字（`tags=a&tags=b`）。這些契約 lint 都檢查。更新一律 PUT 送整筆（不做部分更新）；新增與更新成功都回整筆（含新的 `version`）。
-- **拒絕的狀態碼**：業務拒絕只用 400（欄位錯誤）、404、409（和目前狀態衝突，含唯一鍵衝突、版本對不上、刪到被引用）；不用 422。給使用者看的錯誤文字寫在 ProblemDetails 的 `detail`，用介面語言。401／403 之後接登入時再定；405／413／415／429／逾時／5xx 由基礎設施回。
+- **登入**：契約預設每個 API 都要登入，core 照契約擋，沒帶或不合的 token 回 401。還沒有登入，所以 API 一律寫 `security: []`（公開）；需求要登入、角色或權限時，當成缺的技術，先停下來問。
+- **拒絕的狀態碼**：業務拒絕只用 400（欄位錯誤）、404、409（和目前狀態衝突，含唯一鍵衝突、版本對不上、刪到被引用）；不用 422。給使用者看的錯誤文字寫在 ProblemDetails 的 `detail`，用介面語言。沒有登入回 401，文字固定在 core；沒有權限回 403，文字由產品碼寫；405／413／415／429／逾時／5xx 由基礎設施回。
 - **業務時區**：`{{BUSINESS_TIME_ZONE}}`（專案常數，不開環境變數）。畫面上的時間依它顯示、輸入也依它解讀；「今天」由 core 依注入的時鐘＋業務時區算，AI 不自己算。
 - **介面語言**：預設繁體中文（`zh-TW`）——錯誤文字與 Zod 訊息都用它。
 
@@ -58,11 +59,11 @@ npm 套件的版本只寫在 `pnpm-workspace.yaml` 的 `catalog`，`package.json
 ## 範圍外
 
 ### 非目標（不做）
-- 驗證／授權（登入、token、密碼雜湊、路由保護）
+- 登入、發 token、存密碼、角色與權限
 - Desktop app
 - PWA（Service Worker、離線快取）
 - core 之間的遷移工具：換 core 時由契約、Gherkin 和綁定重新產生，不做遷移
 
 ### 已設計，之後引入
 - 行動端 `apps/mobile`
-- BFF 分層：web／mobile 的 API routes 作薄 BFF，核心業務與 DB 收斂於 `services/core`
+- BFF：web 自己的一層薄伺服器，和登入一起做，不放業務規則、不碰資料庫

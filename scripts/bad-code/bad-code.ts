@@ -147,10 +147,13 @@ const knip = async (slot: string): Promise<readonly Finding[]> => {
 
 // A core's own check of its routes against the contract. It names routes, not lines: red, it has caught the marked ones.
 const CONTRACT_ROUTES = 'tests/support/contract-routes.ts'
-const contractRoutes = async (slot: string, samples: readonly Sample[]): Promise<readonly Finding[]> =>
-  existsSync(join(slot, CONTRACT_ROUTES)) && (await output(`node ${CONTRACT_ROUTES}`, slot)).includes('Not in the contract: GET /bad-code/')
+const contractRoutes = async (slot: string, samples: readonly Sample[]): Promise<readonly Finding[]> => {
+  if (!existsSync(join(slot, CONTRACT_ROUTES))) return []
+  const printed = await output(`node ${CONTRACT_ROUTES}`, slot)
+  return ['GET /bad-code/', 'ALL /bad-code/'].every((route) => printed.includes(route))
     ? expected(samples).filter((finding) => finding.endsWith(' contract-routes'))
     : []
+}
 
 const build = async (slot: string): Promise<{ readonly found: readonly Finding[]; readonly untried: readonly string[] }> => {
   const printed = await output('dotnet build Api', slot)

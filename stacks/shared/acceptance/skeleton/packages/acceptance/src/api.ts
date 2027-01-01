@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import {
   value as answerBody,
@@ -20,6 +21,18 @@ type Answer = { readonly status: number; readonly body: Readonly<Record<string, 
 type Rows = readonly Fields[]
 
 const TIMEOUT = 15_000
+
+// The core's own development key (its settings): an API that needs a login is called as someone logged in.
+const KEY = 'dev-only-jwt-key-never-in-production'
+const PARTY = '{{PROJECT_NAME}}'
+
+const encoded = (value: unknown): string => Buffer.from(JSON.stringify(value)).toString('base64url')
+
+export const loginToken = (): string => {
+  const exp = Math.floor(Date.now() / 1000) + 3600
+  const content = `${encoded({ alg: 'HS256', typ: 'JWT' })}.${encoded({ iss: PARTY, aud: PARTY, sub: 'acceptance', exp })}`
+  return `${content}.${createHmac('sha256', KEY).update(content).digest('base64url')}`
+}
 
 const rowsOf = (answer: Answer): Rows => {
   const { items } = answer.body
@@ -54,12 +67,11 @@ export const openApi = (base: string, contract: Contract, database: Database): D
     const response = await fetch(`${base}${path}?${query.toString()}`, {
       method: operation.method,
       signal: AbortSignal.timeout(TIMEOUT),
-      ...(request.body === undefined
-        ? {}
-        : {
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(resolved(request.body)),
-          }),
+      headers: {
+        ...(operation.isPublic ? {} : { authorization: `Bearer ${loginToken()}` }),
+        ...(request.body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      ...(request.body === undefined ? {} : { body: JSON.stringify(resolved(request.body)) }),
     })
     const text = await response.text()
     if (!operation.statuses.includes(response.status)) {

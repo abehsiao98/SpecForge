@@ -21,6 +21,7 @@ import { loadShared, loadStacks, type Module, type Stack } from '../stacks/regis
 import { wrongMissed } from './acceptance/acceptance.ts'
 import { badCodeMissed } from './bad-code/bad-code.ts'
 import { fuzz } from './probe/fuzz.ts'
+import { tokenFor } from './probe/token.ts'
 import { addProbe, limitOf, runProbe } from './probe/probe.ts'
 
 const NEW_PROJECT = fileURLToPath(new URL('../skills/new-project/scripts/new-project.ts', import.meta.url))
@@ -132,6 +133,8 @@ const probeCore = async (dir: string, log: string): Promise<string | undefined> 
   if (!bundle.ok) return failure('契約打包失敗', readFileSync(log, 'utf8'))
   const contract: unknown = JSON.parse(bundle.stdout)
   const limit = limitOf(contract)
+  const { name } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { readonly name: string }
+  const token = tokenFor(name)
   appendFileSync(log, '\n$ just core-for-tests\n')
   const server = spawn('just core-for-tests', { cwd: dir, shell: true, detached: process.platform !== 'win32' })
   server.stdout?.on('data', (chunk: Buffer) => appendFileSync(log, chunk))
@@ -144,10 +147,10 @@ const probeCore = async (dir: string, log: string): Promise<string | undefined> 
       }
       await new Promise((resolve) => setTimeout(resolve, 500))
     }
-    const failures = await runProbe(CORE, limit)
+    const failures = await runProbe({ url: CORE, token }, limit)
     if (failures.length > 0) return failure(`探測有 ${failures.length} 項不對`, failures.join('\n'))
     console.log('  ✔ 探測：每一項都照契約回應')
-    const found = await fuzz(contract, new URL(CORE).port, (text) => appendFileSync(log, `\n${text}`))
+    const found = await fuzz(contract, new URL(CORE).port, token, (text) => appendFileSync(log, `\n${text}`))
     if (found.length > 0) return failure('照契約的亂數測試有問題', found.join('\n'))
     console.log('  ✔ 照契約的亂數測試：沒有問題')
     return undefined

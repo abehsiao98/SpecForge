@@ -60,6 +60,8 @@ const PROBLEM_META: Readonly<Record<number, ProblemMeta>> = {
 
 const DETAILS: Readonly<Record<number, string>> = {
   400: '送出的資料有誤，請檢查後再試。',
+  401: '請先登入。',
+  403: '沒有權限做這個操作。',
   404: '找不到要求的資源。',
   405: '不支援這個操作。',
   409: '資料和現有的資料衝突，請確認後再試。',
@@ -105,6 +107,7 @@ export const problemResponse = (
     traceId: traceIdOf(c),
     ...(extras.errors === undefined ? {} : { errors: copyErrors(extras.errors) }),
   }
+  if (status === 401) c.header('WWW-Authenticate', 'Bearer')
   return c.body(JSON.stringify(body), status, { 'Content-Type': 'application/problem+json' })
 }
 
@@ -118,6 +121,8 @@ export const appErrorResponse = (c: Context, error: AppError): Response => {
   switch (error.kind) {
     case 'not_found':
       return problemResponse(c, 404, { detail: error.message })
+    case 'forbidden':
+      return problemResponse(c, 403, { detail: error.message })
     case 'conflict':
       return problemResponse(c, 409, { detail: error.message })
     case 'validation':

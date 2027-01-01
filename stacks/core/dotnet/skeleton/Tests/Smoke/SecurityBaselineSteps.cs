@@ -24,6 +24,16 @@ public sealed partial class SecurityBaselineSteps(AppFactory factory, ResponseCo
         context.Body = await context.Response.Content.ReadAsStringAsync();
     }
 
+    [When(@"I send a GET request to ""([^""]*)"" that accepts only ""([^""]*)""")]
+    public async Task WhenISendAGetRequestThatAcceptsOnly(string path, string accept)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, path);
+        request.Headers.Add("Accept", accept);
+        var client = factory.CreateClient();
+        context.Response = await client.SendAsync(request);
+        context.Body = await context.Response.Content.ReadAsStringAsync();
+    }
+
     [When(@"I send a GET request to ""([^""]*)"" from origin ""([^""]*)""")]
     public async Task WhenISendAGetRequestFromOrigin(string path, string origin)
     {
