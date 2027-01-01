@@ -113,7 +113,7 @@
 
 每一件都照這樣做：改 `stacks/` → 靜態檢查和實機驗證通過 → 派 subagent 審查 → commit、push。照這個順序：
 
-1. F9、F12、F22、F74、F75、F76：輸入的檢查和錯誤訊息，和兩個 core 對 `pattern` 的讀法不同。F75、F76 先把修法列給使用者選。
+1. F9、F12、F22、F74、F75、F76：輸入的檢查和錯誤訊息，和兩個 core 對 `pattern` 的讀法不同。F75、F76 照 `decisions.md`「規格」的「輸入由 `core` 照契約檢查」做。
 2. 照契約的亂數測試（`decisions.md`「驗證關卡」）：用 Docker 跑寫死版本的 Schemathesis。先只驗模板：對兩個 core 的 `probe/` 跑，接進 `scripts/real-run.ts`。記下誤報多不多、要多久：誤報少又跑得快，才也放進產品專案的 `just check`。限流照 F5 的修法調高。把 F22 的錯放回去，要抓得到。
 3. F21、F46：web 裝套件時太常停，和圖表套件裝不起來。
 4. 登入預留：照 `decisions.md`「架構與技術」的登入，只做 core 的部分。.NET 加 `Microsoft.AspNetCore.Authentication.JwtBearer`。endpoint 預設要登入，所以實機驗證、通用測試碼和亂數測試送的請求也要帶測試用的 token。`stacks/` 裡寫著 no auth 的 4 個檔案，一起改成只預留驗 token、還沒有登入，`/discuss-requirements` 才會繼續把登入當成缺的技術。`techstack.template.md` 的 BFF 那一行也只留 web。
@@ -139,7 +139,7 @@
 - **`just check` 加上 `next build`**：有些錯只有正式建置才會出現，例如讀網址參數的元件沒包 Suspense。輸出放自己的目錄，不和 `just dev`、測試互搶。
 - **錯誤解析**：ProblemDetails 轉成固定的種類：欄位錯誤、401、403、404、409、429、5xx 或斷線。有 `errors` 就是欄位錯誤，不管是 400 還是 409。畫面的文字一律用 core 給的 `detail`，斷線時用固定的字。401／403 先有固定的出口，之後做登入只改那一處。
 - **表單**：用 TanStack Form，它直接接受 Zod schema，欄位路徑也和錯誤的 key 一樣。
-  - 送出前去掉前後空白，再用契約產生的 Zod schema 檢查；去掉後是空的選填欄位不送。送出中停用按鈕。Zod 用內建的繁中訊息（`zhTW`）。
+  - 送出前用契約產生的 Zod schema 檢查，它會去掉前後空白，提示也是契約寫的那一句；沒寫提示的用 Zod 內建的繁中訊息（`zhTW`）。一個欄位只顯示第一個錯誤。去掉空白後是空的選填欄位不送。送出中停用按鈕。
   - 欄位錯誤顯示在那個欄位；其他錯誤顯示在表單上一個共用的位置，附錯誤編號。
   - 更新時帶著讀到的 `version` 送出，成功後用回應的整筆重設表單，連存兩次才不會撞到自己。
 - **時間**：共用元件用業務時區和 `zh-TW` 顯示，兩個都寫死。跟著瀏覽器或伺服器的話，兩邊印出的時間不同，React 會報 hydration 錯誤，而且部署後才壞。只有日期的值維持字串、不換算。也提供依業務時區算的「今天」，和把輸入的時間轉成 UTC 的函式。

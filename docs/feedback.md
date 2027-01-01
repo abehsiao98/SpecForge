@@ -21,7 +21,7 @@
 
 ### F22 .NET 收下契約沒有的欄位，文字帶 NUL 字元時回 500
 
-- 問題：契約寫了不收多的欄位，.NET 還是收下並悄悄丟掉，打錯欄位名稱的人不會知道。文字裡有 `\u0000` 時回 500，不是 400。Hono 還沒查。
+- 問題：契約寫了不收多的欄位，兩個 core 還是收下並悄悄丟掉，打錯欄位名稱的人不會知道。文字裡有 `\u0000` 時，.NET 回 500，不是 400；Hono 的檢查也沒有擋。
 - 位置：`stacks/core/dotnet/skeleton/Api/Infrastructure/Http/ContractJson.cs`。
 - 修法：兩種都擋下，回 400。
 
@@ -35,13 +35,13 @@
 
 - 問題：2027-01-01 試跑（Hono），規格是「去掉前後空白後最多 100 字」。契約的 `maxLength` 只能算整串，AI 就把長度塞進 `pattern`（`^\s*\S(.{0,98}\S)?\s*$`），而它把一個表情符號算成 2 個字：51 個就被拒絕，網頁也跟著這樣算。一般文字沒事，所以測試全綠。
 - 位置：`stacks/shared/project/techstack.template.md` 的「字串長度」只說不收前後空白，沒說規格要去掉空白時由誰去掉。
-- 修法：先定由哪一端去掉空白，長度只用 `maxLength` 寫，契約的 lint 擋下在 `pattern` 裡寫長度的。和 F9 一起修。
+- 修法：使用者選了由 `core` 去掉（`decisions.md`「規格」）。長度只用 `maxLength` 寫，契約的 lint 擋下在 `pattern` 裡寫長度的。和 F9 一起修。
 
 ### F76 輸入不合契約時，core 回的是通用文字，不是規格寫的
 
 - 問題：規格寫「看到錯誤提示 "標題最多 100 字"」，core 的 `detail` 和 `errors` 只有自動檢查的通用文字。試跑時 web 自己又寫了一次同樣的檢查和提示，和「畫面的文字一律用 core 給的」（`plan.md`「web 的固定做法」）矛盾。以後的手機 App 還要再寫一次。綁定只驗狀態碼和欄位，所以測試看不出來。
 - 位置：Hono 是 `stacks/core/hono/skeleton/src/infrastructure/http/validate.ts`，.NET 見 F9。
-- 修法：先定規格寫的提示由哪一端負責，再改兩個 core、綁定的檢查或 web。
+- 修法：使用者選了由 `core` 回，提示寫在契約（`decisions.md`「規格」）。改兩個 core、契約的 lint 和綁定的檢查。
 
 ### F21 裝模板已經寫死版本的套件，還要使用者按同意
 
