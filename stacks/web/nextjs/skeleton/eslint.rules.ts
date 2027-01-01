@@ -153,8 +153,18 @@ const FOLDER_MESSAGE =
 // Written by shadcn.
 const GENERATED_UI = ['components/ui/**', 'hooks/use-mobile.ts']
 
-const EFFECT_MESSAGE =
-  'Data comes from useQuery, a computed value is computed while rendering, and what a click does goes in its handler.'
+const MEMO_BAN = {
+  name: 'react',
+  importNames: ['useMemo', 'useCallback', 'memo'],
+  message:
+    'The React Compiler does it (next.config.ts): write the plain value, function or component.',
+}
+const EFFECT_BAN = {
+  name: 'react',
+  importNames: ['useEffect', 'useLayoutEffect', 'useInsertionEffect'],
+  message:
+    'Data comes from useQuery, a computed value is computed while rendering, and what a click does goes in its handler.',
+}
 
 export default [
   ...shared.default,
@@ -246,20 +256,15 @@ export default [
   },
   {
     files: ['**/*.{ts,tsx}'],
+    ignores: GENERATED_UI,
+    rules: { 'no-restricted-imports': ['error', { paths: [MEMO_BAN] }] },
+  },
+  {
+    // A later block replaces the rule's list, so each one repeats what still holds.
+    files: ['**/*.{ts,tsx}'],
     ignores: [...GENERATED_UI, 'hooks/**', 'e2e/**'],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: 'react',
-              importNames: ['useEffect', 'useLayoutEffect', 'useInsertionEffect'],
-              message: EFFECT_MESSAGE,
-            },
-          ],
-        },
-      ],
+      'no-restricted-imports': ['error', { paths: [EFFECT_BAN, MEMO_BAN] }],
     },
   },
   {
@@ -268,6 +273,7 @@ export default [
       'no-restricted-imports': [
         'error',
         {
+          paths: [EFFECT_BAN, MEMO_BAN],
           patterns: [
             {
               regex: '/lib/api$',

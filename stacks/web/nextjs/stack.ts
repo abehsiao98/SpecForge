@@ -24,7 +24,8 @@ cn: 0.5.2
 lucide-react: 1.98.0
 tw-animate-css: 1.5.0
 recharts: 3.11.3
-"@tanstack/react-form": 1.33.6`,
+"@tanstack/react-form": 1.33.6
+babel-plugin-react-compiler: 1.0.0`,
     ALLOW_BUILDS: 'sharp: true',
   },
   // The security headers, the settings, the one way to call the backend, the baseline steps and the page they call

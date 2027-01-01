@@ -38,6 +38,7 @@
     "@types/react-dom": "catalog:",
     "@{{PROJECT_NAME}}/eslint-config": "workspace:*",
     "@{{PROJECT_NAME}}/tsconfig": "workspace:*",
+    "babel-plugin-react-compiler": "catalog:",
     "eslint": "catalog:",
     "eslint-import-resolver-typescript": "catalog:",
     "eslint-plugin-boundaries": "catalog:",

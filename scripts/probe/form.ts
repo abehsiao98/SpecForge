@@ -83,15 +83,16 @@ export const runFormProbe = async (dir: string, { id, name }: Item, database: Da
     await save(7)
     expect('再存一次就存下來', [(await saved()).name, (await saved()).note], ['改過的', '儲存中打的'])
 
-    database(`UPDATE probe_items SET name = '別人改的', version = version + 1 WHERE id = '${id}';`)
+    database(`UPDATE probe_items SET name = '別人改的', lines = '[{"name":"甲"},{"name":"乙"},{"name":"丙"}]', version = version + 1 WHERE id = '${id}';`)
     await field('備註').fill('晚了一步')
     await button('儲存').click()
     await button('載入最新的內容').click()
     await shown('第 8 版')
     await page.waitForFunction(`[...document.querySelectorAll('input')].some((one) => one.value === '別人改的')`)
+    await field('第 3 行').waitFor()
     await field('備註').fill('再改一次')
     await save(9)
-    expect('和別人衝突後救得回來', [(await saved()).name, (await saved()).note], ['別人改的', '再改一次'])
+    expect('和別人衝突後救得回來', [(await saved()).name, (await saved()).note, (await saved()).lines.length], ['別人改的', '再改一次', 3])
 
     await page.goto(`${WEB}/probe`)
     const { total } = await ask<Listed>('/probe-items')

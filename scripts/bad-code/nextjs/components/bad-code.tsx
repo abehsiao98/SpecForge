@@ -2,6 +2,7 @@
 
 import React from 'react' // ✗ no-restricted-syntax
 import { useEffect } from 'react' // ✗ no-restricted-imports
+import { memo } from 'react' // ✗ no-restricted-imports
 
 export const Outside = () => {
   useEffect(() => {
@@ -15,3 +16,5 @@ export const Outside = () => {
 
 export const today = () => new Date() // ✗ no-restricted-syntax
 export const now = () => Date.now() // ✗ no-restricted-syntax
+
+export const Kept = memo(Outside)

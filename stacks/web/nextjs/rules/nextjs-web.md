@@ -97,6 +97,7 @@ apps/web/
 - **`'use client'` 只放在需要互動的最小元件**：頁面和版面維持 Server Component，要傳給瀏覽器的 JavaScript 才少。
 - 換一筆資料就要重設的元件，給它不同的 `key`，不用 effect 清狀態。
 - 真的要接 React 以外的東西（例如瀏覽器的 API），在 `hooks/` 寫一個 hook。
+- 不寫 `useMemo`、`useCallback`、`memo`：React Compiler（`next.config.ts`）會自己判斷哪些不用重算、重畫，手寫的由 lint 擋。
 - 元件只負責顯示與操作。要算的寫成 `lib/` 的純函式；業務規則由 core 判斷。
 
 ---
@@ -137,6 +138,7 @@ apps/web/
 - **UI 元件**：Tailwind 和 shadcn 都設好了，`components/ui/` 已經有常用的元件，先用這些。沒有的才用 `yes n | pnpm --filter web exec shadcn add <元件>` 加，不用 `npx shadcn@latest`：它用到已經有的元件時會問要不要蓋掉，沒人回答就什麼都不加，卻還是回成功，所以一律答不要，加完確認檔案真的在；加完跑 `pnpm --filter web exec biome check --write .` 排版，把給人看的英文改成中文，再改到 lint 通過。它會順便用 pnpm 裝元件的依賴，沒列的也會直接加進 catalog：裝完看 `pnpm-workspace.yaml`，多了沒列過的套件就先問使用者要不要留。
 - **已經有的元件不重新產生**：`components/ui/` 裡的都改過，不用 `shadcn add --overwrite`。圖表的顏色和名稱寫在 `<ChartContainer config>`，顏色用 `var(--chart-1)` 到 `var(--chart-5)`，資料列用 `var(--color-<key>)`；圓餅圖的 key 是每一塊的名稱。圖表本身要有 `aria-label`，例如 `<BarChart aria-label="每月數量">`；`<FieldError errors>` 只顯示第一個錯誤；`<Button>` 預設不送出表單，送出的那一個寫 `type="submit"`。
 - **一個畫面有兩個以上的清單**：每個 `<ul>`、`<table>` 都加 `aria-label`，和雛形同名，測試靠它分辨。
+- **圖片用 `next/image`**：它會縮成需要的大小、捲到才載入，並先留好位置，畫面才不會跳；`<img>` 由 lint 擋。寫 `width`、`height`，或用 `fill` 加 `sizes`（外層要有 `relative`）；一打開就看得到的最大那一張加 `preload`。
 - **字型用系統內建的**：`next/font/google` 在建置時要連到 Google，它的西文字型也沒有中文。
 - **設定只在 `lib/config.ts` 讀**：它用 Zod 驗證，值不合法時 `next dev` 一啟動就停下（`instrumentation.ts` 在伺服器啟動時載入它），`next build` 在產生頁面時停下，都說明原因；其他檔案讀 `process.env` 由 lint 擋（根目錄的工具設定檔除外）。不從 `next.config.ts` 載入：`just check` 的 `next typegen` 也載入它，卻不讀 `.env.development`。要加設定就加在 `lib/config.ts`（受保護）。`NEXT_PUBLIC_` 的值在 `next build` 時就寫進程式：部署時在 build 的環境設好，`next start` 時才改沒有用。它要寫全名、用 bracket notation（`process.env['NEXT_PUBLIC_API_BASE_URL']`）：Next 只替換寫出全名的地方，`noPropertyAccessFromIndexSignature` 擋 dot access。
 - **基線測試打真的 core**：`playwright.config.ts` 起兩個伺服器：`just core-for-tests`（core 在 port 5100，資料庫是每次重建的 `db-test`）與 port 3100 的 `next dev`（`NEXT_PUBLIC_API_BASE_URL` 指向 5100；輸出目錄 `.next/e2e`，因為 Next 不讓同一個輸出目錄跑兩個 dev server，`just dev` 可能開著）。瀏覽器與 Next 伺服器的時區都是 UTC，刻意和業務時區不同：用錯時區的程式在這裡就紅。`e2e/hooks.ts` 在每個 scenario 前清空所有表（migration 歷史除外），所以只用一個 worker；跑完由 `e2e/teardown.ts` 移除 `db-test`，因為每個專案的測試資料庫都用 port 5433。`typecheck` 先跑 `next typegen`：`next-env.d.ts` 由 Next 產生、不進版控。

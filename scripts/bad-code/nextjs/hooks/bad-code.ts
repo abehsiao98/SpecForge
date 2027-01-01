@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useCallback } from 'react' // ✗ no-restricted-imports
 import { Outside } from '../components/bad-code' // ✗ boundaries/dependencies
 import { getHealth } from '../lib/api'
 
@@ -13,3 +14,5 @@ export const useFetchInEffect = () => {
   }, [])
   return { status, Outside }
 }
+
+export const useSave = (save: () => void) => useCallback(() => save(), [save])

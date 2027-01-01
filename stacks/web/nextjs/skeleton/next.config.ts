@@ -20,6 +20,8 @@ const nextConfig: NextConfig = {
   distDir: process.env['NEXT_DIST_DIR'] ?? '.next',
   // Only TypeScript becomes a page or route: the lint and the type checks read nothing else.
   pageExtensions: ['tsx', 'ts'],
+  // Remembers what need not be computed or drawn again, so nobody writes useMemo or useCallback.
+  reactCompiler: true,
   poweredByHeader: false,
   // Its badge would cover the page in the pictures the acceptance tests take.
   devIndicators: false,
