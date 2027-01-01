@@ -5,6 +5,7 @@ import { type Fields, fieldsOf, isFields, listOf, textOf, type Value } from './b
 import { red } from './red.ts'
 import { type Change, type Reference, referenceOf } from './reference.ts'
 import type { Tables } from './sources.ts'
+import { withMoments } from './time.ts'
 
 // The test database: what an example starts with, and what a deed changed in it.
 
@@ -29,10 +30,11 @@ type Row = {
   readonly values: Fields
 }
 export type Snapshot = ReadonlyMap<string, Row>
-export type Allowed =
+export type Allowed = { readonly mayStay: boolean } & (
   | { readonly kind: 'add'; readonly table: string }
   | { readonly kind: 'delete'; readonly key: string }
   | { readonly kind: 'change'; readonly key: string; readonly column: string }
+)
 
 export type Database = {
   readonly empty: () => Promise<void>
@@ -41,7 +43,7 @@ export type Database = {
   readonly remove: (table: string, where: Fields) => Promise<void>
   readonly snapshot: () => Promise<Snapshot>
   readonly resolve: (node: Value) => Value
-  readonly allow: (change: Change) => Allowed
+  readonly allow: (change: Change, before: Snapshot) => readonly Allowed[]
   readonly checkChanges: (before: Snapshot, after: Snapshot, allowed: readonly Allowed[]) => void
   readonly checkData: (wanted: Fields) => Promise<void>
   readonly together: (
@@ -69,9 +71,11 @@ const quoted = (name: string): string => `"${name.replaceAll('"', '""')}"`
 const camel = (name: string): string =>
   name.replace(/_(\w)/g, (_, letter: string) => letter.toUpperCase())
 
+export const isSame = (one: unknown, other: unknown): boolean =>
+  isDeepStrictEqual(withMoments(one), withMoments(other))
 export const has = (row: Fields | undefined, wanted: Fields): boolean =>
   row !== undefined &&
-  Object.entries(wanted).every(([name, value]) => isDeepStrictEqual(row[name] ?? null, value))
+  Object.entries(wanted).every(([name, value]) => isSame(row[name] ?? null, value))
 
 export const openDatabase = async (
   url: string,
@@ -113,7 +117,7 @@ export const openDatabase = async (
     const wanted = where.map(([column, value]) => [column, textOf(resolve(value))] as const)
     return (row) =>
       row.table === table &&
-      wanted.every(([column, value]) => textOf(row.values[column] ?? null) === value)
+      wanted.every(([column, value]) => isSame(textOf(row.values[column] ?? null), value))
   }
 
   const find = (reference: Reference): Row => {
@@ -226,22 +230,29 @@ export const openDatabase = async (
     },
     snapshot,
     resolve,
-    allow: (change) => {
-      if (change.kind === 'add') return change
-      const { key } = find(change.row)
+    allow: (change, before) => {
+      if (change.kind === 'add') return [change]
+      const { mayStay, row } = change
+      const key = [...before.values()].findLast(matching(row))?.key
+      if (key === undefined) {
+        if (mayStay) return []
+        throw new Error(`動作之前就沒有 changes 說的那一筆 ${row.table}，可能不會發生的後面加 ?`)
+      }
       return change.kind === 'delete'
-        ? { kind: 'delete', key }
-        : { kind: 'change', key, column: change.row.column ?? '' }
+        ? [{ kind: 'delete', key, mayStay }]
+        : [{ kind: 'change', key, column: row.column ?? '', mayStay }]
     },
+    // Nothing changed that the example does not tell of, and all it tells of did.
     checkChanges: (before, after, allowed) => {
       for (const table of tables) {
         const added = [...after.values()].filter(
           (row) => row.table === table && !before.has(row.key),
         )
-        const may = allowed.filter((one) => one.kind === 'add' && one.table === table).length
-        if (added.length > may)
+        const told = allowed.filter((one) => one.kind === 'add' && one.table === table)
+        const least = told.filter((one) => !one.mayStay).length
+        if (added.length > told.length || added.length < least)
           red(
-            `${table} 多了 ${added.length} 筆，例子只說到 ${may} 筆：${JSON.stringify(added.map((row) => row.values))}`,
+            `${table} 多了 ${added.length} 筆，例子說的是 ${told.length} 筆：${JSON.stringify(added.map((row) => row.values))}`,
           )
       }
       for (const [key, old] of before) {
@@ -250,6 +261,17 @@ export const openDatabase = async (
         if (row === undefined) {
           if (!own.some((one) => one.kind === 'delete')) red(`例子沒說會刪掉 ${nameOf(key)}`)
         } else {
+          if (own.some((one) => one.kind === 'delete' && !one.mayStay))
+            red(`例子說會刪掉，還在：${nameOf(key)}`)
+          const still = own.flatMap((one) =>
+            one.kind === 'change' &&
+            !one.mayStay &&
+            isDeepStrictEqual(row.values[one.column], old.values[one.column])
+              ? [one.column]
+              : [],
+          )
+          if (still.length > 0)
+            red(`例子說會改到 ${nameOf(key)} 的 ${still.join('、')}，值還是一樣`)
           const may = own.flatMap((one) => (one.kind === 'change' ? [one.column, ...STAMPS] : []))
           const wrong = Object.keys(row.values).filter(
             (name) => !may.includes(name) && !isDeepStrictEqual(row.values[name], old.values[name]),

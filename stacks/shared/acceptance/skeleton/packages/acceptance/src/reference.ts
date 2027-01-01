@@ -32,16 +32,24 @@ export const referenceOf = (text: string): Reference | undefined => {
   return { table, where, ...(column === undefined ? {} : { column }) }
 }
 
-export type Change =
+// With a ? after it, it may also not happen: the row is there already, or the value is the same.
+export type Change = { readonly mayStay: boolean } & (
   | { readonly kind: 'add'; readonly table: string }
-  | { readonly kind: 'delete' | 'change'; readonly row: Reference }
+  | { readonly kind: 'delete'; readonly row: Reference }
+  | { readonly kind: 'change'; readonly row: Reference }
+)
 
 export const changeOf = (text: string): Change => {
-  const added = /^\+(\w+)$/.exec(text)?.[1]
-  if (added !== undefined) return { kind: 'add', table: added }
-  const row = referenceOf(text.replace(/^-/, ''))
-  if (row === undefined || text.startsWith('-') === (row.column !== undefined)) {
-    throw new Error(`changes 的「${text}」寫成 +表、-表[欄=值] 或 表[欄=值].欄`)
+  const mayStay = text.endsWith('?')
+  const told = mayStay ? text.slice(0, -1) : text
+  const added = /^\+(\w+)$/.exec(told)?.[1]
+  if (added !== undefined) return { kind: 'add', table: added, mayStay }
+  const isGone = told.startsWith('-')
+  const row = referenceOf(told.replace(/^-/, ''))
+  if (row === undefined || isGone === (row.column !== undefined)) {
+    throw new Error(
+      `changes 的「${text}」寫成 +表、-表[欄=值] 或 表[欄=值].欄，可能不會發生的後面加 ?`,
+    )
   }
-  return { kind: text.startsWith('-') ? 'delete' : 'change', row }
+  return { kind: isGone ? 'delete' : 'change', row, mayStay }
 }

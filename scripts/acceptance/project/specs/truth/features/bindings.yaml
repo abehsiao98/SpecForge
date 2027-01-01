@@ -10,6 +10,8 @@ steps:
     empty: [probe_items]
   - step: 清單有{state}的項目 "{name}"
     data: { probe_items: { name: '{name}', status: '{state:state}', details: null, lines: [{ name: 第一行 }] } }
+  - step: 清單有 {day} 18:00 提醒的項目 "{name}"
+    data: { probe_items: { name: '{name}', status: active, details: null, remind_at: 'local({day} 18:00)' } }
   - step: 清單有這些項目
     data: { probe_items: { name: '{名稱}', status: '{狀態:state}', details: null } }
 
@@ -27,7 +29,7 @@ steps:
         remindAt: null
         nextStatus: null
         lines: [{ name: 第一行 }]
-    web: { do: [{ fill: { 名稱: '{name}', 數量: '{quantity}' } }, { click: 新增 }] }
+    web: { do: [{ fill: { 名稱: '{name}', 數量: '{quantity}', 狀態: 啟用中 } }, { click: 新增 }] }
     changes: [+probe_items]
   - step: '{who}只看{state}的項目'
     core: { call: listProbeItems, query: { status: '{state:state}' } }
@@ -49,7 +51,7 @@ steps:
         lines: 'probe_items[name={name}].lines'
         version: 'probe_items[name={name}].version'
     web: { do: [{ within: '{name}', click: '封存「{name}」' }] }
-    changes: ['probe_items[name={name}].status']
+    changes: ['probe_items[name={name}].status', 'probe_items[name={name}].updated_at?']
   - step: 小明和小美同時封存項目 "{name}"
     core: { together: [*archive, *archive] }
     web: { skip: 同時送出只在 core 測 }
@@ -63,7 +65,7 @@ steps:
 
   # Then
   - step: 清單出現項目 "{name}"，數量 {quantity}
-    core: { status: 201, response: { name: '{name}', quantity: '{quantity}', status: active } }
+    core: { status: 201, response: { id: 'probe_items[name={name}].id', name: '{name}', quantity: '{quantity}', status: active } }
     web: { within: '{name}', see: '數量 {quantity}' }
     data:
       probe_items[name={name}]:
@@ -82,6 +84,15 @@ steps:
   - step: '{who}看不到項目 "{name}"'
     core: { call: listProbeItems, query: { status: active }, noRow: { name: '{name}' } }
     web: { notSee: '{name}' }
+  - step: 清單由上到下是 "{first}"、"{second}"
+    core: { list: { name: ['{first}', '{second}'] } }
+    web: { list: { 項目: ['{first}', '{second}'] } }
+  - step: 表單的狀態還是{state}，說明還開著，清單只有數量 {quantity} 的那一筆
+    core: { skip: 只有畫面有表單 }
+    web: { value: { 狀態: '{state}', 顯示說明: true }, list: { 項目: ['數量 {quantity}'] } }
+  - step: 項目 "{name}" 的提醒時間是 {day} 18:00
+    core: { response: { name: '{name}', remindAt: 'local({day} 18:00)' } }
+    web: { skip: 畫面沒有提醒時間 }
   - step: 只有一個人成功
     core: { statuses: [200, 409] }
     web: { skip: 同時送出只在 core 測 }

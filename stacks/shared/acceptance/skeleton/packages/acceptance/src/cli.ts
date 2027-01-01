@@ -291,7 +291,7 @@ const main = async (): Promise<number> => {
     return 0
   }
   const bindings = readBindings(at(`${FEATURES}/bindings.yaml`))
-  const { scenarios, problems } = planOf(bindings, readExamples(at(FEATURES)))
+  const { scenarios, problems } = planOf(bindings, readExamples(at(FEATURES)), TIME_ZONE)
   const wrong = [
     ...problems,
     ...problemsIn(scenarios, { ...readSources(), actions: new Set(Object.keys(actions)) }, ENDS),

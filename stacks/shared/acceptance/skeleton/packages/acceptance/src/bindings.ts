@@ -89,7 +89,15 @@ const webCheck = z.strictObject({
   alert: words.exactOptional(),
   noAlert: z.literal(true).exactOptional(),
   checked: z.union([z.boolean(), z.string()]).exactOptional(),
-  list: z.array(z.string()).exactOptional(),
+  // The rows from first to last, as { the list's name: rows } on a page with several lists.
+  list: z
+    .union([
+      z.array(z.string()),
+      z
+        .record(z.string(), z.array(z.string()))
+        .refine((lists) => Object.keys(lists).length === 1, '一次只檢查一個清單'),
+    ])
+    .exactOptional(),
   value: some(z.record(z.string(), scalar)).exactOptional(),
   enabled: words.exactOptional(),
   disabled: words.exactOptional(),
@@ -103,7 +111,8 @@ const step = z.strictObject({
   times: z.string().exactOptional(),
   delete: z.record(z.string(), fields).exactOptional(),
   rejected: z.literal(true).exactOptional(),
-  // +todos adds one, -todos[title=…] deletes it, todos[title=…].completed changes that column.
+  // +todos adds one, -todos[title=…] deletes it, todos[title=…].completed changes that column. With a ?
+  // after it, it may also not happen.
   changes: z.array(z.string()).exactOptional(),
   core: z.union([skip, coreAction, coreCheck]).exactOptional(),
   web: z.union([skip, webAction, webCheck]).exactOptional(),

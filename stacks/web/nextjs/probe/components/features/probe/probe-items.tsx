@@ -14,6 +14,9 @@ import {
 import { Button } from '../../ui/button'
 import { Field, FieldLabel } from '../../ui/field'
 import { Input } from '../../ui/input'
+import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '../../ui/pagination'
+import { RadioGroup, RadioGroupItem } from '../../ui/radio-group'
+import { Switch } from '../../ui/switch'
 import { ProbeChart } from './probe-chart'
 
 const SHOWN: Readonly<Record<ProbeStatus, string>> = { active: '啟用中', archived: '已封存' }
@@ -50,10 +53,57 @@ const ProbeRow = ({
   </li>
 )
 
+const StatusField = ({
+  status,
+  onChange,
+}: {
+  readonly status: string
+  readonly onChange: (status: string) => void
+}) => (
+  <div>
+    <span id="status">狀態</span>
+    <RadioGroup aria-labelledby="status" value={status} onValueChange={onChange}>
+      {Object.values(SHOWN).map((label) => (
+        <FieldLabel key={label} htmlFor={label}>
+          <RadioGroupItem id={label} value={label} />
+          {label}
+        </FieldLabel>
+      ))}
+    </RadioGroup>
+  </div>
+)
+
+const Notes = () => {
+  const [isOpen, setIsOpen] = useState(true)
+  return (
+    <section>
+      <Switch aria-label="顯示說明" checked={isOpen} onCheckedChange={setIsOpen} />
+      {isOpen && (
+        <ul aria-label="說明">
+          <li>封存的不會刪除</li>
+        </ul>
+      )}
+    </section>
+  )
+}
+
+const Pages = () => (
+  <Pagination>
+    <PaginationContent>
+      <PaginationItem>
+        <PaginationLink href="#1" isActive>
+          1
+        </PaginationLink>
+      </PaginationItem>
+    </PaginationContent>
+  </Pagination>
+)
+
 export const ProbeItems = () => {
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
   const [quantity, setQuantity] = useState('')
+  const [initial, setInitial] = useState(SHOWN.active)
   const [shown, setShown] = useState('全部')
   const [problem, setProblem] = useState<string>()
   const settled = {
@@ -70,7 +120,7 @@ export const ProbeItems = () => {
     create.mutate({
       body: {
         name,
-        status: 'active',
+        status: statusOf(initial) ?? 'active',
         quantity: Number(quantity),
         points: 1,
         ratio: 1,
@@ -101,6 +151,7 @@ export const ProbeItems = () => {
             onChange={(event) => setQuantity(event.target.value)}
           />
         </Field>
+        <StatusField status={initial} onChange={setInitial} />
         <Button type="submit">新增</Button>
       </form>
       <label>
@@ -112,11 +163,16 @@ export const ProbeItems = () => {
         </select>
       </label>
       {message !== undefined && <p role="alert">{message}</p>}
-      <ul>
+      <Notes />
+      <Button onClick={() => void queryClient.invalidateQueries()}>
+        重新整理（{list.data?.total ?? 0}）
+      </Button>
+      <ul aria-label="項目">
         {list.data?.items.map((item) => (
           <ProbeRow key={item.id} item={item} onArchive={() => archive(item)} />
         ))}
       </ul>
+      <Pages />
       <ProbeChart items={list.data?.items ?? []} />
     </main>
   )

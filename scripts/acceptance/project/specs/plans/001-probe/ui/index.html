@@ -6,15 +6,23 @@
     <form>
       <label>名稱 <input /></label>
       <label>數量 <input type="number" /></label>
+      <fieldset>
+        <legend>狀態</legend>
+        <label><input type="radio" name="status" checked />啟用中</label>
+        <label><input type="radio" name="status" />已封存</label>
+      </fieldset>
       <button>新增</button>
     </form>
     <label>顯示 <select><option>全部</option><option>啟用中</option><option>已封存</option></select></label>
-    <ul></ul>
+    <label><input type="checkbox" checked />顯示說明</label>
+    <ul aria-label="說明"><li>封存的不會刪除</li></ul>
+    <button>重新整理（1）</button>
+    <ul aria-label="項目"></ul>
   </main>
   <script>
     var samples = [{ name: '買牛奶', quantity: 3 }]
     for (const { name, quantity } of samples) {
-      document.querySelector('ul').innerHTML +=
+      document.querySelector('ul[aria-label=項目]').innerHTML +=
         `<li><span>${name}</span> <span>數量 ${quantity}</span> <span>啟用中</span> <button aria-label="封存「${name}」">封存</button></li>`
     }
     // 數量最多 1000

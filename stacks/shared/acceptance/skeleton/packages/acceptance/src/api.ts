@@ -10,7 +10,7 @@ import {
   textOf,
   type Value,
 } from './bindings.ts'
-import { type Database, has } from './database.ts'
+import { type Database, has, isSame } from './database.ts'
 import type { Driver } from './driver.ts'
 import { isSkip } from './plan.ts'
 import { red } from './red.ts'
@@ -158,7 +158,7 @@ export const openApi = (base: string, contract: Contract, database: Database): D
         noRow: () => !rowsOf(only()).some((row) => has(row, fieldsOf(wanted))),
         list: () =>
           Object.entries(fieldsOf(wanted)).every(([field, values]) =>
-            isDeepStrictEqual(
+            isSame(
               rowsOf(only()).map((row) => row[field] ?? null),
               values,
             ),

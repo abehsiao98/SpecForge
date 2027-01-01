@@ -5,6 +5,7 @@ import { type End, expectedChecks } from './expected.ts'
 import { type Given, isSkip, type Scenario, type Then, type When } from './plan.ts'
 import { ProductRed } from './red.ts'
 import { changeOf } from './reference.ts'
+import { momentOf } from './time.ts'
 
 export type Kind = '產品沒做到' | '環境沒起來' | '測試漏做檢查' | '測試或綁定有錯'
 export type Failure = { readonly name: string; readonly kind: Kind; readonly message: string }
@@ -97,9 +98,10 @@ export const runExamples = async (options: Options): Promise<Result> => {
       i: number,
       step: Then,
       name: string,
-      wanted: Value,
+      written: Value,
       at: (value: Value, isRetry: boolean) => Promise<void>,
     ): Promise<void> => {
+      const wanted = database.resolve(written)
       await at(wanted, true)
       const there = ABSENT.has(name) ? await driver.present(step, name) : undefined
       const own = there === undefined ? [] : [there]
@@ -115,10 +117,7 @@ export const runExamples = async (options: Options): Promise<Result> => {
 
     const prepareData = async (step: Given): Promise<void> => {
       if (step.clock !== undefined) {
-        const at = Temporal.PlainDateTime.from(step.clock.replace(' ', 'T')).toZonedDateTime(
-          options.timeZone,
-        )
-        await setNow(at.toInstant().toString())
+        await setNow(momentOf(step.clock, options.timeZone))
         await driver.setNow(now)
       }
       for (const table of step.empty) await database.clear(table)
@@ -137,7 +136,7 @@ export const runExamples = async (options: Options): Promise<Result> => {
       // Which rows it may change is settled before it runs: it may change what they are found by.
       const allowed: readonly Allowed[] = rejected
         ? []
-        : step.changes.map((change) => database.allow(changeOf(change)))
+        : step.changes.flatMap((change) => database.allow(changeOf(change), before))
       await driver.act(step)
       await driver.checkOutcome(step, rejected)
       record(i, 'outcome')

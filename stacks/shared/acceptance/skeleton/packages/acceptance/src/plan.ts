@@ -15,13 +15,15 @@ import {
   type WebCheck,
 } from './bindings.ts'
 import type { Example, Sentence } from './features.ts'
+import { momentOf } from './time.ts'
 
 // Puts each sentence and its one binding together, with the sentence's words in the binding's {…}.
 
 export type Skip = { readonly skip: string }
 export type CoreAction = Request | { readonly together: readonly Request[] }
 export type WebAction = { readonly do: readonly Deed[] }
-type Common = { readonly text: string; readonly who: string }
+// The first of the people when the sentence starts with nobody's name.
+type Common = { readonly text: string; readonly who: string; readonly isNamed: boolean }
 export type Given = Common & {
   readonly kind: 'Given'
   readonly clock?: string
@@ -123,11 +125,22 @@ const meaningOf = (
   return meaning
 }
 
-const filler = (bindings: Bindings, words: Words) => {
-  const text = (node: string): string =>
+type Book = Bindings & { readonly timeZone: string }
+
+const filler = (bindings: Book, words: Words) => {
+  const filled = (node: string): string =>
     node.replace(/\{([^{}]+)\}/g, (_, expression: string) =>
       String(meaningOf(bindings, words, expression)),
     )
+  // local(…) is the binding's own: in the sentence's words it is only text.
+  const text = (node: string): string =>
+    node
+      .split(/(local\([^()]*\))/)
+      .map((part) => {
+        const local = /^local\((.*)\)$/.exec(part)?.[1]
+        return local === undefined ? filled(part) : momentOf(filled(local), bindings.timeZone)
+      })
+      .join('')
   const fill = (node: Value): Value => {
     if (typeof node === 'string') {
       const whole = /^\{([^{}]+)\}$/.exec(node)
@@ -144,7 +157,7 @@ const filler = (bindings: Bindings, words: Words) => {
 }
 
 const rowsOf = (
-  bindings: Bindings,
+  bindings: Book,
   binding: Binding,
   words: Words,
   sentence: Sentence,
@@ -170,12 +183,22 @@ const rowsOf = (
   )
 }
 
-const stepOf = (bindings: Bindings, binding: Binding, words: Words, sentence: Sentence): Step => {
+const stepOf = (bindings: Book, binding: Binding, words: Words, sentence: Sentence): Step => {
   const { text } = sentence
   const { fill } = filler(bindings, words)
   const filled = (part: Binding['core'] | Binding['web']): unknown =>
     Object.fromEntries(Object.entries<Value>({ ...part }).map(([name, node]) => [name, fill(node)]))
-  const common = { text, who: String(words['who'] ?? bindings.people[0]) }
+  // Also a name the binding writes out instead of {who}.
+  const named =
+    words['who'] ??
+    bindings.people
+      .toSorted((a, b) => b.length - a.length)
+      .find((person) => text.startsWith(person))
+  const common = {
+    text,
+    who: String(named ?? bindings.people[0]),
+    isNamed: named !== undefined,
+  }
   const refuse = (keys: readonly (keyof Binding)[]): void => {
     const extra = keys.filter((key) => binding[key] !== undefined)
     if (extra.length > 0)
@@ -231,7 +254,12 @@ const stepOf = (bindings: Bindings, binding: Binding, words: Words, sentence: Se
 
 export type Plan = { readonly scenarios: readonly Scenario[]; readonly problems: readonly string[] }
 
-export const planOf = (bindings: Bindings, examples: readonly Example[]): Plan => {
+export const planOf = (
+  bindings: Bindings,
+  examples: readonly Example[],
+  timeZone: string,
+): Plan => {
+  const book = { ...bindings, timeZone }
   const matchers = bindings.steps.map((binding) => matcherOf(bindings, binding))
   const used = new Set<Matcher>()
   const problems = new Set<string>()
@@ -253,7 +281,7 @@ export const planOf = (bindings: Bindings, examples: readonly Example[]): Plan =
         return []
       }
       try {
-        return [stepOf(bindings, hit.matcher.binding, hit.words, sentence)]
+        return [stepOf(book, hit.matcher.binding, hit.words, sentence)]
       } catch (error) {
         problems.add(
           error instanceof Error

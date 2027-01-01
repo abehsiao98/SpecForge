@@ -10,7 +10,7 @@ import {
   type Request as PageRequest,
 } from '@playwright/test'
 import { actions } from '../actions.ts'
-import { type Deed, fieldsOf, listOf, textOf, type Value } from './bindings.ts'
+import { type Deed, fieldsOf, isFields, listOf, textOf, type Value } from './bindings.ts'
 import type { Driver } from './driver.ts'
 import { isSkip, type Scenario, type Then } from './plan.ts'
 import { ProductRed, red } from './red.ts'
@@ -41,10 +41,20 @@ type SessionState = {
 const ACT = 5000
 const SHOW = 3000
 const UNREACHABLE = 15_000
-const ROW = 'li, tr, article, [role=listitem], [role=row]'
+// Not a page number, nor a table's head or foot.
+const ROW = ':is(li, tr, article, [role=listitem], [role=row]):not(nav *, thead *, tfoot *)'
+const LIST = ':is(ul, ol, table, [role=list], [role=table], [role=grid]):not(nav *)'
 const ALERT = '[role=alert]:not(#__next-route-announcer__)'
 const CONTROL =
   /^\s*- (button|checkbox|textbox|combobox|link|radio|spinbutton|switch|searchbox)(?: "((?:[^"\\]|\\.)*)")?/gm
+// Which control asks for the same thing is the product's choice.
+const KINDS: Readonly<Record<string, string>> = {
+  textbox: '輸入欄位',
+  spinbutton: '輸入欄位',
+  searchbox: '輸入欄位',
+  checkbox: '勾選框',
+  switch: '勾選框',
+}
 
 // Not setChecked(): it wants the box to change at once, and a product may wait for the core.
 const toggle = async (box: Locator, isOn: boolean): Promise<void> => {
@@ -271,13 +281,12 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
     const words = data.filter((word) => word.length > 1).toSorted((a, b) => b.length - a.length)
     // Quoted, it is data however short: a name of one letter would be found inside other words.
     const without = (name: string): string =>
-      words.reduce(
-        (text, word) => text.replaceAll(word, '…'),
-        name.replaceAll(/「[^」]*」/g, '「…」'),
-      )
+      words
+        .reduce((text, word) => text.replaceAll(word, '…'), name.replaceAll(/「[^」]*」/g, '「…」'))
+        .replaceAll(/\p{Nd}+(?:[.,]\p{Nd}+)*/gu, '…')
     const snapshot = await page.locator('body').ariaSnapshot()
     return [...snapshot.matchAll(CONTROL)].map(
-      ([, role = '', name = '']) => `${role} ${squeezed(without(name))}`,
+      ([, role = '', name = '']) => `${KINDS[role] ?? role} ${squeezed(without(name))}`,
     )
   }
   const wordsOf = (scenario: Scenario): readonly string[] =>
@@ -294,6 +303,85 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
         : []),
     ])
 
+  // The texts of each row: of the whole of it and of every part. A row inside a row is part of it.
+  const rowsIn = (
+    list: Locator,
+  ): Promise<{
+    readonly lists: number
+    // Rows in no list that has a name.
+    readonly loose: number
+    readonly rows: readonly (readonly string[])[]
+  }> =>
+    list.evaluate(
+      (root, { row, listed }) => {
+        // An element with display: contents has no box, but what is in it is drawn.
+        const isSeen = (node: Element | null): boolean =>
+          node !== null &&
+          (getComputedStyle(node).display === 'contents'
+            ? isSeen(node.parentElement)
+            : node.checkVisibility({ visibilityProperty: true }))
+        const within = (selector: string): readonly Element[] => {
+          const all = [...root.querySelectorAll(selector)].filter(isSeen)
+          return all.filter((one) => !all.some((other) => other !== one && other.contains(one)))
+        }
+        const textsOf = (one: Element): readonly string[] => {
+          const walker = document.createTreeWalker(one, NodeFilter.SHOW_TEXT)
+          const pieces: Node[] = []
+          while (walker.nextNode() !== null)
+            if (isSeen(walker.currentNode.parentElement)) pieces.push(walker.currentNode)
+          const textIn = (part: Node): string =>
+            pieces
+              .filter((piece) => part.contains(piece))
+              .map((piece) => piece.textContent ?? '')
+              .join('')
+          return [one, ...one.querySelectorAll('*'), ...pieces].map(textIn)
+        }
+        const rows = within(row)
+        const lists = within(listed)
+        const named = lists.filter((one) =>
+          one.matches('[aria-label], [aria-labelledby], :has(> caption)'),
+        )
+        const loose = rows.filter((each) => !named.some((one) => one.contains(each)))
+        return { lists: lists.length, loose: loose.length, rows: rows.map(textsOf) }
+      },
+      { row: ROW, listed: LIST },
+    )
+  const isListed = async (page: Page, wanted: Value): Promise<boolean> => {
+    const main = page.locator('main')
+    if ((await main.count()) !== 1) return false
+    const [[name, rows] = [undefined, wanted]] = isFields(wanted) ? Object.entries(wanted) : []
+    const all = await rowsIn(main)
+    if (name === undefined && all.lists > 1)
+      throw new Error(`畫面上有 ${all.lists} 個清單，list 寫成 { 清單的名稱: [字, 字] }`)
+    const named = { name: name ?? '', exact: true }
+    const list = main
+      .getByRole('list', named)
+      .or(main.getByRole('table', named))
+      .or(main.getByRole('grid', named))
+    const names = listOf(rows).map((one) => squeezed(textOf(one)))
+    // An empty list may not be drawn at all; rows in a list without a name may be its own.
+    if (name !== undefined && (await list.count()) === 0)
+      return names.length === 0 && all.loose === 0
+    const found = name === undefined ? all.rows : (await rowsIn(list)).rows
+    return (
+      found.length === names.length &&
+      found.every((texts, i) => texts.some((text) => squeezed(text) === names[i]))
+    )
+  }
+  const isHeld = async (field: Locator, wanted: string): Promise<boolean> => {
+    if ((await field.getByRole('radio').count()) > 0) {
+      const chosen = { checked: true, ...(wanted === '' ? {} : { name: wanted, exact: true }) }
+      return (await field.getByRole('radio', chosen).count()) === (wanted === '' ? 0 : 1)
+    }
+    const held = await field.evaluate((node) => {
+      if (node instanceof HTMLSelectElement) return node.selectedOptions[0]?.label ?? ''
+      if (node instanceof HTMLInputElement && node.type === 'checkbox') return String(node.checked)
+      if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) return node.value
+      return node.getAttribute('aria-checked') ?? node.textContent
+    })
+    return held.trim() === wanted
+  }
+
   const lookFor = (
     step: Then,
     name: string,
@@ -308,7 +396,10 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
     const looks: Readonly<Record<string, () => Promise<boolean>>> = {
       see: async () =>
         (await scope.getByText(text, { exact: true }).filter({ visible: true }).count()) > 0,
-      notSee: async () => (await scope.getByText(text).filter({ visible: true }).count()) === 0,
+      // A row that is gone hides everything: of that, the example says so without `within`.
+      notSee: async () =>
+        (web.within === undefined || (await rowOf(page, web.within).count()) > 0) &&
+        (await scope.getByText(text).filter({ visible: true }).count()) === 0,
       alert: () =>
         isShown(
           alertsOf(page)
@@ -323,36 +414,11 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
         ),
       noAlert: async () => (await alertsOf(page).count()) === 0,
       checked: async () => (await box.count()) === 1 && (await box.isChecked()) === wanted,
-      list: async () => {
-        const lines = (
-          await page.locator('main').locator(ROW).filter({ visible: true }).allInnerTexts()
-        ).map(squeezed)
-        const names = listOf(wanted).map((one) => squeezed(textOf(one)))
-        // A table's head is a row too, but none of the list's.
-        const rows =
-          lines.length === names.length + 1 && (await page.locator('main thead').count()) > 0
-            ? lines.slice(1)
-            : lines
-        return (
-          rows.length === names.length && rows.every((line, i) => line.includes(names[i] ?? '✗'))
-        )
-      },
+      list: () => isListed(page, wanted),
       value: async () => {
         for (const [label, value] of Object.entries(fieldsOf(wanted))) {
           const field = fieldOf(scope, label)
-          if ((await field.count()) === 0) return false
-          const shown = await field.evaluate((node) => {
-            if (node instanceof HTMLSelectElement) return node.selectedOptions[0]?.label ?? ''
-            if (node instanceof HTMLInputElement && node.type === 'checkbox') return node.checked
-            if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement)
-              return node.value
-            const chosen = node.querySelector('input:checked, [aria-checked=true]')
-            return (
-              (chosen instanceof HTMLInputElement ? chosen.labels?.[0]?.textContent : null) ??
-              node.textContent
-            )
-          })
-          if (String(shown).trim() !== textOf(value)) return false
+          if ((await field.count()) === 0 || !(await isHeld(field, textOf(value)))) return false
         }
         return true
       },
@@ -368,6 +434,7 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
     for (const { context } of sessions.values()) await context.close()
     sessions.clear()
   }
+  const screenOf = ({ isNamed, who }: Then): string => (isNamed || last === '' ? who : last)
   const ready = async (who: string): Promise<Session> => {
     const session = await sessionOf(who)
     if (session.state.opened.size === 0) await goto(session, options.start)
@@ -427,19 +494,17 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
     },
     prepare: async (step) => {
       if (isSkip(step.web)) return
-      const who = sessions.has(step.who) || step.web.do !== undefined ? step.who : last
-      if (step.web.do === undefined) return
-      last = who
-      await performAll(who, step.web.do)
+      last = screenOf(step)
+      await performAll(last, step.web.do ?? [])
     },
     check: async (step, name, wanted, isRetry) => {
-      const { page } = await sessionOf(sessions.has(step.who) ? step.who : last)
+      const { page } = await sessionOf(screenOf(step))
       if (await poll(lookFor(step, name, wanted, page), isRetry ? SHOW : 0)) return
       red(`${name} 應該是 ${JSON.stringify(wanted)}，畫面是：${await visibleText(page)}`)
     },
     present: async (step, name) => {
       if (name !== 'notSee' || isSkip(step.web)) return undefined
-      const { page } = await sessionOf(sessions.has(step.who) ? step.who : last)
+      const { page } = await sessionOf(screenOf(step))
       const { within } = step.web
       const scope = within === undefined ? page.locator('body') : rowOf(page, within)
       const shown = await scope.allInnerTexts()

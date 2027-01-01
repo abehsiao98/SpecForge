@@ -51,9 +51,10 @@ export const problemsIn = (
   const valueProblems = (node: unknown): readonly string[] =>
     stringsIn(node).flatMap((text) => {
       const reference = referenceOf(text)
-      return reference !== undefined && tables.has(reference.table)
-        ? referenceProblems(reference)
-        : []
+      if (reference === undefined || !tables.has(reference.table)) return []
+      return reference.column === undefined
+        ? [`「${text}」少了欄位，寫成 表[欄=值].欄`]
+        : referenceProblems(reference)
     })
 
   const requestProblems = (request: Request): readonly string[] => {
@@ -70,7 +71,7 @@ export const problemsIn = (
     ]
     return [
       ...wrong.map((name) => `契約的 ${request.call} 沒有參數或欄位 ${name}`),
-      ...valueProblems([request.path, request.body]),
+      ...valueProblems([request.path, request.query, request.body]),
     ]
   }
 
@@ -99,6 +100,7 @@ export const problemsIn = (
     if (operation === undefined) return ['前面沒有呼叫 API，沒有回應可以檢查']
     const { response, row, noRow, list } = step.core
     return [
+      ...valueProblems([response, row, noRow, list]),
       ...unknown(response, operation.answerFields).map(
         (name) => `${operation.id} 的回應沒有欄位 ${name}`,
       ),
@@ -139,9 +141,14 @@ export const problemsIn = (
     if (web === undefined || isSkip(web)) return []
     const deeds = (web.do ?? []).flatMap((deed) => deedProblems(deed, text))
     if (step.kind !== 'Then' || isSkip(step.web)) return deeds
-    const { see, notSee, alert, enabled, disabled, value } = step.web
-    const names = [see, notSee, alert, enabled, disabled, ...Object.keys(value ?? {})]
-    return [...deeds, ...names.flatMap((name) => shownProblems(name ?? '', text))]
+    const { see, notSee, alert, enabled, disabled, value, list } = step.web
+    const lists = Array.isArray(list) ? [] : Object.keys(list ?? {})
+    const names = [see, notSee, alert, enabled, disabled, ...Object.keys(value ?? {}), ...lists]
+    return [
+      ...deeds,
+      ...valueProblems([see, notSee, value, list]),
+      ...names.flatMap((name) => shownProblems(name ?? '', text)),
+    ]
   }
 
   const stepProblems = (step: Step, before: Operation | undefined): readonly string[] => {
@@ -189,15 +196,53 @@ export const problemsIn = (
     ]
   }
 
+  // An end runs an example only when it does every When of it.
+  const unseenProblems = ({ steps }: Scenario): readonly string[] => {
+    const running = ends.filter(
+      (end) => !steps.some((step) => step.kind === 'When' && isSkip(step[end])),
+    )
+    return steps.flatMap((step) => {
+      const isSeen =
+        step.kind === 'Then'
+          ? running.some((end) => checksOf(step, end).length > 0)
+          : step.kind === 'Given' || running.length > 0
+      if (isSeen) return []
+      return [
+        step.kind === 'When'
+          ? `「${step.text}」：沒有一端從頭做到尾，這個例子不會跑`
+          : `「${step.text}」：沒有一端驗這一句`,
+      ]
+    })
+  }
+  // Whose screen a Then reads: a person's own, or the last one looked at when it names nobody.
+  const screenProblems = ({ steps }: Scenario): readonly string[] => {
+    if (steps.some((step) => step.kind === 'When' && isSkip(step.web))) return []
+    const open = new Set<string>()
+    return steps.flatMap((step) => {
+      if (step.web === undefined || isSkip(step.web)) return []
+      const isLost =
+        step.kind === 'Then' &&
+        !(step.isNamed ? open.has(step.who) : open.size > 0) &&
+        step.web.do?.[0]?.open === undefined
+      if (step.kind !== 'Then' || step.isNamed || open.size === 0) open.add(step.who)
+      return isLost
+        ? [
+            `「${step.text}」：${step.isNamed ? step.who : ''}還沒有畫面，web 要先寫 do: [{ open: 網址 }]`,
+          ]
+        : []
+    })
+  }
+
   const found = scenarios.flatMap((scenario) => {
     let last: Operation | undefined
-    return scenario.steps.flatMap((step) => {
+    const own = scenario.steps.flatMap((step) => {
       if (step.kind !== 'Then' && step.core !== undefined && !isSkip(step.core)) {
         const [first] = requestsOf(step.core)
         last = contract.operations.get(first?.call ?? '')
       }
       return stepProblems(step, last).map((problem) => `「${step.text}」：${problem}`)
     })
+    return [...own, ...unseenProblems(scenario), ...screenProblems(scenario)]
   })
   // The template's own health checks are specs/baseline/'s.
   const unused = [...contract.operations.values()]
