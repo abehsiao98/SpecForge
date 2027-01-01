@@ -5,7 +5,8 @@
 // clean, the code written wrong on purpose (scripts/bad-code/) must be caught, the sample feature got
 // wrong on purpose (scripts/acceptance/) must be red, and the core that
 // `just core-for-tests` starts must answer each of the probe's cases, and random requests made from
-// the contract (scripts/probe/fuzz.ts), as the contract says. Docker is
+// the contract (scripts/probe/fuzz.ts), as the contract says, and refuse the attacks
+// (scripts/probe/attack.ts). Docker is
 // cleared after each project, and only each core's newest project is kept. The templates are sound
 // when this is all green.
 //
@@ -23,6 +24,7 @@ import { wrongMissed } from './acceptance/acceptance.ts'
 import { badCodeMissed } from './bad-code/bad-code.ts'
 import { fuzz } from './probe/fuzz.ts'
 import { tokenFor } from './probe/token.ts'
+import { runAttacks } from './probe/attack.ts'
 import { addProbe, type Database, limitOf, runProbe } from './probe/probe.ts'
 import { runWebProbe } from './probe/web.ts'
 
@@ -153,8 +155,8 @@ const probeCore = async (dir: string, log: string): Promise<string | undefined> 
   if (!bundle.ok) return failure('契約打包失敗', readFileSync(log, 'utf8'))
   const contract: unknown = JSON.parse(bundle.stdout)
   const limit = limitOf(contract)
-  const { name } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { readonly name: string }
-  const token = tokenFor(name)
+  const { name: project } = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { readonly name: string }
+  const token = tokenFor(project)
   appendFileSync(log, '\n$ just core-for-tests\n')
   const server = spawn('just core-for-tests', { cwd: dir, shell: true, detached: process.platform !== 'win32' })
   server.stdout?.on('data', (chunk: Buffer) => appendFileSync(log, chunk))
@@ -174,6 +176,9 @@ const probeCore = async (dir: string, log: string): Promise<string | undefined> 
     const failures = await runProbe({ url: CORE, token }, limit, database)
     if (failures.length > 0) return failure(`探測有 ${failures.length} 項不對`, failures.join('\n'))
     console.log('  ✔ 探測：每一項都照契約回應')
+    const broken = await runAttacks({ url: CORE, project })
+    if (broken.length > 0) return failure(`攻擊有 ${broken.length} 項沒擋住`, broken.join('\n'))
+    console.log('  ✔ 攻擊：偽造的登入、注入、怪的和太大的請求、別的網站，全部擋住')
     const found = await fuzz(contract, new URL(CORE).port, token, (text) => appendFileSync(log, `\n${text}`))
     if (found.length > 0) return failure('照契約的亂數測試有問題', found.join('\n'))
     console.log('  ✔ 照契約的亂數測試：沒有問題')

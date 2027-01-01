@@ -251,7 +251,7 @@ internal sealed class AppValidationException(IReadOnlyDictionary<string, string[
 - 唯一鍵、外鍵與並行衝突回 409：`Infrastructure/ErrorHandling/`。
 - 追蹤編號、`X-Request-Id`、每個請求一行 log：`Infrastructure/Observability/`。
 - `/health`、`/health/ready`：`Program.cs`、`Infrastructure/Observability/ReadinessCheck.cs`。
-- CORS 白名單（`CORS_ORIGIN`）、body 上限 1MB（`BODY_LIMIT_BYTES`）、全域限流每秒 100（`RATE_LIMIT_PER_SECOND`）、每個請求逾時 30 秒（`REQUEST_TIMEOUT_SECONDS`）：`Program.cs`。資料庫的逾時與連線池在部署時從連線字串調（`Timeout`、`Command Timeout`、`Maximum Pool Size`）。
+- CORS 白名單（`CORS_ORIGIN`）、body 上限 1MB（`BODY_LIMIT_BYTES`）、全域限流每秒 100（`RATE_LIMIT_PER_SECOND`）、每個請求逾時 30 秒（`REQUEST_TIMEOUT_SECONDS`）：`Program.cs`。資料庫連線池上限 10（`DATABASE_POOL_MAX`），逾時在部署時從連線字串調（`Timeout`、`Command Timeout`）。
 
 ### `/build-product` 產出時必須遵守
 

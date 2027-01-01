@@ -22,7 +22,7 @@ ProbePlace:
   type: object
   description: 探測項目的地點。
   additionalProperties: false
-  required: [name, status]
+  required: [name]
   properties:
     name:
       type: string

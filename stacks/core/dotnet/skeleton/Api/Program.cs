@@ -42,7 +42,7 @@ builder.Services.AddOptions<RequestTimeoutOptions>().Configure<IOptions<AppSetti
 
 builder.Services.AddSingleton<RowStamps>();
 builder.Services.AddDbContext<AppDbContext>((sp, options) =>
-    options.UseNpgsql(sp.GetRequiredService<IOptions<AppSettings>>().Value.ConnectionString)
+    options.UseNpgsql(sp.GetRequiredService<IOptions<AppSettings>>().Value.PooledConnectionString)
         .UseSnakeCaseNamingConvention()
         .AddInterceptors(sp.GetRequiredService<RowStamps>()));
 
@@ -65,7 +65,10 @@ builder.Services.AddOptions<CorsOptions>().Configure<IOptions<AppSettings>>((cor
             .SetPreflightMaxAge(TimeSpan.FromHours(24))));
 
 builder.Services.AddOptions<KestrelServerOptions>().Configure<IOptions<AppSettings>>((kestrel, settings) =>
-    kestrel.Limits.MaxRequestBodySize = settings.Value.BodyLimitBytes);
+{
+    kestrel.AddServerHeader = false;
+    kestrel.Limits.MaxRequestBodySize = settings.Value.BodyLimitBytes;
+});
 
 // One window for the whole instance, not per IP: behind a proxy every client shares the proxy's IP.
 builder.Services.AddRateLimiter(options =>

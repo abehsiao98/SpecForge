@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { LEAK, readAnswer } from './probe/attack.ts'
 import { itemProblems, limitOf, refusalProblem, withProbe } from './probe/probe.ts'
+
+test('an attack reads the answer as sent, and knows what gives the inside away', () => {
+  const got = readAnswer('HTTP/1.1 401 Unauthorized\r\nContent-Length: 2\r\nX-A: b:c\r\n\r\n{}', 5)
+  assert.deepEqual([got.status, got.body, got.headers.get('x-a')], [401, '{}', 'b:c'])
+  assert.equal(readAnswer('', 5).status, 0)
+  assert.match('at Foo.Bar() in /app/Program.cs:line 12', LEAK)
+  assert.match('insert into "probe_items"', LEAK)
+  assert.doesNotMatch('{"title":"Not Found","detail":"找不到要求的資源。"}', LEAK)
+})
 
 const OPENAPI = `openapi: 3.0.3
 paths:

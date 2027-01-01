@@ -12,9 +12,19 @@ const { db, close } = createDatabase(config)
 if (config.nodeEnv === 'development') await applyMigrations(db)
 const app = await createApp({ config, db, clock: systemClock })
 
-const server = serve({ fetch: app.fetch, hostname: config.host, port: config.port }, (info) => {
-  log('info', { message: `core listening on http://localhost:${info.port}` })
-})
+const server = serve(
+  {
+    fetch: app.fetch,
+    hostname: config.host,
+    port: config.port,
+    // Node's own is a minute, and looks only every half a minute: a client that never ends its headers
+    // holds a connection that long.
+    serverOptions: { headersTimeout: 30_000, connectionsCheckingInterval: 5000 },
+  },
+  (info) => {
+    log('info', { message: `core listening on http://localhost:${info.port}` })
+  },
+)
 
 const closeServer = (): Promise<Error | undefined> =>
   new Promise((resolve) => {

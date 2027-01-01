@@ -15,6 +15,9 @@ namespace {{PROJECT_NAMESPACE}}.Infrastructure.Http;
 // the contract's default for a parameter left out.
 internal sealed partial class ContractRequests(RequestDelegate next)
 {
+    // More than anyone reads, and an answer larger than the request.
+    private const int MostErrors = 100;
+
     private static readonly ConcurrentDictionary<(RouteEndpoint Endpoint, string Method), Operation> Found = new();
 
     public async Task InvokeAsync(HttpContext context)
@@ -41,7 +44,7 @@ internal sealed partial class ContractRequests(RequestDelegate next)
     {
         if (errors.Count > 0)
         {
-            throw new AppValidationException(errors);
+            throw new AppValidationException(errors.Take(MostErrors).ToDictionary(StringComparer.Ordinal));
         }
     }
 
@@ -106,6 +109,8 @@ internal sealed partial class ContractRequests(RequestDelegate next)
         }
 
         request.ContentLength = request.Body.Length;
+        // JSON is UTF-8, whatever the caller calls it: minimal API would look the name up, and some it refuses.
+        request.ContentType = "application/json";
     }
 
     private static void ReadParameters(HttpContext context, IReadOnlyList<Parameter> parameters, Dictionary<string, string[]> errors)

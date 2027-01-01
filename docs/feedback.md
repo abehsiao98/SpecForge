@@ -5,13 +5,6 @@
 - 修完就刪掉那一個。編號不重用，所以會跳號。
 - 決定不修的移到最後一節，寫一句說明，之後不再提。
 
-## 攻擊和效能測試時一起修
-
-### F113 存成 `jsonb` 的東西裡有選填欄位時，Hono 的型別檢查過不了
-
-- 問題：契約裡一個物件有選填的欄位，整個存進 `jsonb` 時，`zod` 檢查後的型別是「可能是 `undefined`」，契約產生的型別是「可能沒有」，`tsc` 說不能指定。2027-01-02 在探測的契約重現。
-- 位置：`stacks/shared/contract/skeleton/packages/contracts/openapi-ts.config.ts`。
-
 ## 第二輪試跑前修
 
 ### F77 `/build-product` 途中停下來問太多次

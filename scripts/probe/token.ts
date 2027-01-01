@@ -2,7 +2,7 @@
 
 import { createHmac } from 'node:crypto'
 
-const KEY = 'dev-only-jwt-key-never-in-production'
+export const KEY = 'dev-only-jwt-key-never-in-production'
 
 const encoded = (value: unknown): string => Buffer.from(JSON.stringify(value)).toString('base64url')
 

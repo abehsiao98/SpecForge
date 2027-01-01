@@ -25,10 +25,14 @@ const fieldKey = (path: Issue['path']): string =>
     return key === '' ? String(part) : `${key}.${String(part)}`
   }, '')
 
+// More than anyone reads, and an answer larger than the request.
+const MOST_ERRORS = 100
+
 // A field's first error only: a blank name is too short, and then also fails its pattern.
 const toFieldErrors = (issues: readonly Issue[]): Record<string, string[]> => {
   const errors = new Map<string, string[]>()
   for (const { path, message } of issues) {
+    if (errors.size === MOST_ERRORS) break
     const key = fieldKey(path)
     if (!errors.has(key)) errors.set(key, [message])
   }
@@ -139,9 +143,17 @@ export const readParameters = (
   return issues.length === 0 ? ok(found) : err(refusal(c, issues))
 }
 
+// As deep as .NET reads JSON. What goes through a value calls itself once a level, and the stack ends.
+const DEEPEST = 64
+const isTooDeep = (value: unknown, level = 1): boolean =>
+  typeof value === 'object' &&
+  value !== null &&
+  (level > DEEPEST || Object.values(value).some((item) => isTooDeep(item, level + 1)))
+
 const parsed = (text: string): Result<unknown, undefined> => {
   try {
-    return ok(JSON.parse(text))
+    const value: unknown = JSON.parse(text)
+    return isTooDeep(value) ? err(undefined) : ok(value)
   } catch {
     return err(undefined)
   }
