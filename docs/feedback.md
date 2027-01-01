@@ -56,6 +56,66 @@ F98 到 F102 是審查通用測試碼時找到的，2027-01-01 記下，檔案�
 - 問題：`nextjs-web.md` 說 web 的測試調不到 core 的時鐘，`hono-api.md`、`dotnet-api.md` 叫人用「現在時間是」，那只剩基線在用。
 - 修法：改成功能的測試用綁定的 `clock`。
 
+F103 到 F112 是 2027-01-02 第三次審查找到的，用產生的 Hono 和 .NET 專案加真的 PostgreSQL 重現，沒重現的寫在那一項。檔案沒寫全的都在 `stacks/shared/acceptance/skeleton/packages/acceptance/src/`。每修一個，加一個會紅（或要綠）的例子。
+
+### F103 專案名稱太短或太長，Hono 專案一建好 lint 就紅
+
+- 問題：名稱 11 個字以內時，Biome 要把 `DATABASE_URL` 併成一行；約 49 個字以上時，`validate.ts` 的 import 超過一行。`new-project` 的驗證因此不過。實機驗證的名稱剛好 13 個字，所以一直是綠的。
+- 位置：`stacks/core/hono/skeleton/tests/support/hooks.ts`、`src/infrastructure/http/validate.ts`。
+- 修法：資料庫名稱獨立一行；太長的名稱由 `deriveNames` 擋；加一個測試，用很短和最長的名稱產生骨架檢查排版。
+
+### F104 `When`、`Then` 的表格沒有人讀，寫了也不會驗
+
+- 問題：只有 `Given` 的 `data` 會用到表格。`Then` 的表格寫不存在的資料，照樣通過；綁定用 `{欄名}` 則報「句子裡沒有」。
+- 位置：`plan.ts` 的 `stepOf`、`planOf`。
+- 修法：三種句子都能用表格的欄，`Then` 一列一列驗；同一句話可以分別寫 `Given` 和 `Then` 的綁定；沒用到的欄和多行文字（DocString），執行前報錯。`bindings.md`、`checks.md` 一起改。
+
+### F105 「同時送出」有一個請求出錯，測試程式直接中斷
+
+- 問題：請求在還沒有人接錯誤時就失敗，Node 整個結束：沒有報告，`core` 的程序和測試資料庫都留著。
+- 位置：`database.ts` 的 `together`，和 F99 同一個函式。
+- 修法：每個請求的錯誤都先接住，放開鎖之後才丟出第一個。
+
+### F106 被拒絕的原因不對，測試也通過
+
+- 問題：`rejected` 只驗 `status: 400` 就過，例如要測名稱太長，其實是漏了必填欄位。
+- 位置：`precheck.ts`。
+- 修法：執行前檢查，400 一定要寫 `field`，其他狀態碼要寫 `response.detail`，或寫明為什麼沒有原文可以驗。
+
+### F107 列表不理 `limit`、`offset`，測試也通過
+
+- 問題：每次都全部讀出又全部回時，「多讀回幾筆」相減是 0。
+- 位置：`api.ts` 的 `checkGrowth`。
+- 修法：`limit=1` 那次直接驗最多 1 筆，再用 `offset=1` 驗拿到的是下一筆。
+
+### F108 .NET 收下 Hono 不收的時間
+
+- 問題：.NET 收下 `2026-01-01T24:00:00Z`（存成隔天）和 `00:00:00.Z`，Hono 回 400。
+- 位置：`stacks/core/dotnet/skeleton/Api/Infrastructure/Http/ContractTime.cs`。
+- 修法：解析前先用和 `openapi-ts.config.ts` 的 `STORABLE` 一樣的格式檢查，小時限 00 到 23。
+
+### F109 數字太小或太大，Hono 說錯原因
+
+- 問題：契約寫了 `type` 的提示、沒寫 `minimum` 的時，`quantity: -1` 回「數量要是整數」。
+- 位置：`openapi-ts.config.ts` 的 `noValue`，和 F87 一起修。
+
+### F110 `Given` 可以寫呼叫 API，被拒絕也沒人知道
+
+- 問題：定案是 `Given` 直接把資料放進資料庫，`bindings.ts` 卻收 `core: { call }`，而且不驗有沒有成功。
+- 修法：`Given` 不收 `core` 的呼叫。
+
+### F111 只改到明細時，主檔的 `version`、`updated_at` 會誤紅
+
+- 問題：測試說「例子沒說會改到」，`bindings.md` 卻說這兩欄不用寫。讀程式判斷的，沒有重現。
+- 位置：`database.ts` 的 `checkChanges`。
+- 修法：例子說會動到的那一筆，它的主檔也可以變這兩欄。
+
+### F112 契約元件的名稱撞到操作的名稱，那個操作的檢查會被換掉
+
+- 問題：元件取名 `<operationId>Body`、`<operationId>Response` 這類時，產生的檢查會拿錯。
+- 位置：`stacks/shared/contract/skeleton/packages/contracts/operations.ts`。
+- 修法：契約 lint 擋撞名。
+
 ## 第二輪試跑前修
 
 ### F77 `/build-product` 途中停下來問太多次
