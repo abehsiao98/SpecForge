@@ -12,6 +12,9 @@ steps:
     data: { probe_items: { name: '{name}', status: '{state:state}', details: null, lines: [{ name: 第一行 }] } }
   - step: 清單有 {day} 18:00 提醒的項目 "{name}"
     data: { probe_items: { name: '{name}', status: active, details: null, remind_at: 'local({day} 18:00)' } }
+  - step: 清單有 {n} 個啟用中的項目
+    data: { probe_items: { name: '項目{#}', status: active, details: null } }
+    times: '{n}'
   - step: 清單有這些項目
     data: { probe_items: { name: '{名稱}', status: '{狀態:state}', details: null } }
 
@@ -73,7 +76,28 @@ steps:
     changes: ['probe_items[name={name}].status']
   - step: '{who}打開項目 "{name}"'
     core: { call: getProbeItem, path: { id: 'probe_items[name={name}].id' } }
-    web: { skip: 沒有單獨一筆的畫面 }
+    web: { do: [{ open: /probe }, { click: '{name}' }] }
+  - step: '{who}把項目 "{name}" 改名成 "{new}"'
+    core:
+      call: updateProbeItem
+      path: { id: 'probe_items[name={name}].id' }
+      body:
+        name: '{new}'
+        note: 'probe_items[name={name}].note'
+        status: 'probe_items[name={name}].status'
+        quantity: 'probe_items[name={name}].quantity'
+        points: 'probe_items[name={name}].points'
+        ratio: 'probe_items[name={name}].ratio'
+        dueDate: 'probe_items[name={name}].due_date'
+        remindAt: 'probe_items[name={name}].remind_at'
+        nextStatus: 'probe_items[name={name}].next_status'
+        lines: 'probe_items[name={name}].lines'
+        version: 'probe_items[name={name}].version'
+    web: { do: [{ fill: { 名稱: '{new}' } }, { click: 儲存 }] }
+    changes: ['probe_items[name={name}].name']
+  - step: '{who}翻到第 2 頁'
+    core: { call: listProbeItems, query: { limit: 20, offset: 20 } }
+    web: { do: [{ click: 第 2 頁 }] }
   - step: '{who}看一共有幾筆'
     core: { call: totalProbeItems }
     web: { skip: 沒有總數的畫面 }
@@ -107,7 +131,7 @@ steps:
     web: { value: { 狀態: '{state}', 顯示說明: true }, list: { 項目: ['數量 {quantity}'] } }
   - step: 項目 "{name}" 的提醒時間是 {day} 18:00
     core: { response: { name: '{name}', remindAt: 'local({day} 18:00)' } }
-    web: { skip: 畫面沒有提醒時間 }
+    web: { value: { 提醒時間: '{day}T18:00' } }
   - step: 項目 "{name}" 有三行
     core: { status: 201, response: { name: '{name}', lineNames: [第一行, 第二行, 第三行] } }
     web: { skip: 畫面沒有每一行 }
@@ -116,7 +140,14 @@ steps:
     web: { skip: 同時送出只在 core 測 }
   - step: 打開的是項目 "{name}"
     core: { status: 200, response: { name: '{name}' } }
-    web: { skip: 沒有單獨一筆的畫面 }
+    web: { value: { 名稱: '{name}' } }
+  - step: 項目改名成 "{name}" 存下來了
+    core: { status: 200, response: { name: '{name}', status: active } }
+    web: { value: { 名稱: '{name}' } }
+    data: { 'probe_items[name={name}]': { status: active } }
+  - step: 清單只有 "{name}"
+    core: { list: { name: ['{name}'] } }
+    web: { list: { 項目: ['{name}'] } }
   - step: 一共有 {count} 筆
     core: { status: 200, response: { total: '{count}' } }
     web: { skip: 沒有總數的畫面 }

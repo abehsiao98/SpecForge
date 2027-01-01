@@ -228,6 +228,14 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
 - 資料夾 `services/core`、`apps/web`、`apps/mobile`、`packages/*`、`specs/truth/` 不隨技術改變。
 - 契約 `specs/truth/contracts/openapi.yaml` 是端和端之間唯一的約定。傳的資料形狀一律從它產生，不手寫，也不放進 `packages/shared`。前端呼叫 core 只用產生的 client，lint 擋自己發請求的寫法。
 - 做 BFF 之前，web 沒有自己的 API：瀏覽器和 web 伺服器都直接呼叫 core，不寫 Server Actions 和 route handler。做了之後，route handler 只給 BFF 用，Server Actions 一樣不寫。
+- 網頁每個功能都一樣的事做在模板，AI 只寫畫面：
+  - 取資料一律經 TanStack Query，設定由契約產生。不用登入就看得到的頁面由伺服器先取一次，HTML 帶著內容送出；之後做 SEO，只要由 `/build-product` 補各頁的 `title`、描述和 `sitemap`。這種頁面在請求時才產生，`next build` 才不會去打 core。
+  - 伺服器先取時，找不到的回真的 404，其他失敗由瀏覽器再取一次：Next 在正式環境會藏起伺服器端的錯誤細節。
+  - 只有查詢會自動重試，而且只在 5xx 和斷線時。新增、修改、刪除不自動重送：可能已經寫進資料庫。
+  - 失敗一律丟例外，只在一處分成固定的種類，畫面的字用 core 給的。401、403 的畫面也只有一處，之後做登入只改那裡。
+  - 表單用 TanStack Form：欄位路徑和 core 回的錯誤一樣。送出前用契約的 Zod schema 檢查，提示才會和 core 同一句。
+  - 時間用業務時區和 `zh-TW` 顯示，兩個都寫死：跟著瀏覽器或伺服器的話，兩邊印出的不同，部署後才壞。
+  - `just check` 會做一次 `next build`：有些錯只有正式建置才出現。
 - 網頁的狀態只放在一個地方，不複製：
 
   | 狀態 | 放哪裡 |

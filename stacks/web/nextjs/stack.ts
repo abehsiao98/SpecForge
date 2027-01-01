@@ -23,7 +23,8 @@ class-variance-authority: 0.7.1
 cn: 0.5.2
 lucide-react: 1.98.0
 tw-animate-css: 1.5.0
-recharts: 3.11.3`,
+recharts: 3.11.3
+"@tanstack/react-form": 1.33.6`,
     ALLOW_BUILDS: 'sharp: true',
   },
   // The security headers, the settings, the one way to call the backend, the baseline steps and the page they call
@@ -36,6 +37,7 @@ recharts: 3.11.3`,
     'e2e/steps/smoke.steps.ts',
     'app/backend-status/**',
     'e2e/acceptance-host.ts',
+    'e2e/check-build.ts',
     'e2e/hooks.ts',
     'e2e/teardown.ts',
     'playwright.config.ts',
@@ -51,6 +53,7 @@ recharts: 3.11.3`,
   verify: [
     { run: 'pnpm --filter web lint' },
     { run: 'pnpm --filter web typecheck' },
+    { run: 'pnpm --filter web check:build' },
     { run: 'pnpm --filter web test:bdd', count: { pattern: /(\d+) passed/, sample: '  3 passed (4.1s)' } },
     { run: 'just accept web' },
   ],
@@ -64,7 +67,8 @@ recharts: 3.11.3`,
 | UI | \`Tailwind CSS\` + \`shadcn/ui\` | 樣式與元件，常用的元件已經在專案裡 |
 | 圖表 | \`Recharts\` | 畫圖表，經 \`shadcn/ui\` 的圖表元件用 |
 | Client 狀態 | \`Zustand\` | client 端 UI 狀態 |
-| 伺服器資料 | \`TanStack Query\` | Client Component 的資料抓取與快取 |
+| 伺服器資料 | \`TanStack Query\` | 取資料與快取；公開的頁面由伺服器先取一次 |
+| 表單 | \`TanStack Form\` | 欄位的值和錯誤，用契約的 Zod schema 檢查 |
 | API client | \`@hey-api/openapi-ts\`（client plugin：\`@hey-api/client-fetch\`，內建） | 消費 \`packages/contracts\` 由 \`specs/truth/contracts/openapi.yaml\` 生成的型別安全 client（web／mobile 共用） |
 | 呼叫後端 | \`lib/api.ts\`（契約生成的 client） | 禁止原生 \`fetch()\`；後端位址只在這裡由 \`NEXT_PUBLIC_API_BASE_URL\` 設定 |`,
     data: [],

@@ -12,6 +12,7 @@ const ROOTS: readonly (readonly [prefix: string, folder: string])[] = [
   ['services/core/Api/', 'stacks/core/dotnet/probe/Api/'],
   ['specs/', 'scripts/acceptance/project/specs/'],
   ['packages/', 'stacks/shared/acceptance/skeleton/packages/'],
+  ['apps/web/components/ui/', 'stacks/web/nextjs/skeleton/components/ui/'],
   ['apps/web/', 'stacks/web/nextjs/probe/'],
 ]
 

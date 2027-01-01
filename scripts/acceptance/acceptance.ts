@@ -16,6 +16,8 @@ const MORE = 'specs/truth/features/probe-items.ai.feature'
 const HONO = 'services/core/src/features/ProbeItems'
 const DOTNET = 'services/core/Api/Features/ProbeItems'
 const PAGE = 'apps/web/components/features/probe/probe-items.tsx'
+const FIELD = 'apps/web/components/ui/field.tsx'
+const QUERY = 'apps/web/lib/probe-list.ts'
 
 type Edit = { readonly path: string; readonly from: string; readonly to: string }
 type Group = {
@@ -115,7 +117,7 @@ export const GROUPS: readonly Group[] = [
   {
     what: '綁定沒有檢查句子說的名稱',
     run: 'accept check',
-    edits: [{ path: BINDINGS, from: "core: { status: 200, response: { name: '{name}' } }", to: 'core: { status: 200 }' }],
+    edits: [{ path: BINDINGS, from: "core: { status: 200, response: { name: '{name}' } }", to: 'core: { status: 200 }' }, { path: BINDINGS, from: "web: { value: { 名稱: '{name}' } }\n  - step: 項目改名成", to: "web: { value: { 名稱: 甲 } }\n  - step: 項目改名成" }],
     says: [/「打開的是項目 "\{name\}"」的 \{name\} 沒有用到/],
   },
   {
@@ -148,7 +150,7 @@ export const GROUPS: readonly Group[] = [
     edits: [
       { path: BINDINGS, from: "web: { notSee: '{name}' }", to: "web: { within: '{name}', notSee: '{name}' }" },
       { path: MORE, from: '清單由上到下是 "甲 2 瓶"、"甲"', to: '清單由上到下是 "甲"、"甲"' },
-      { path: PAGE, from: 'create.mutate({', to: 'setInitial(SHOWN.archived)\n    create.mutate({' },
+      { path: PAGE, from: 'next: () => EMPTY', to: "next: () => ({ ...EMPTY, status: 'archived' })" },
     ],
     says: [/產品沒做到］\S*只看啟用中的\n\s+notSee/, /產品沒做到］\S*名稱像的項目照順序排\n\s+list 應該是/, /產品沒做到］\S*新增之後表單不變\n\s+value 應該是/],
   },
@@ -174,8 +176,8 @@ export const GROUPS: readonly Group[] = [
     what: '提示在畫面外；篩選沒有作用；網頁自己出錯',
     run: 'accept web',
     edits: [
-      { path: PAGE, from: '<p role="alert">', to: "<p role=\"alert\" style={{ position: 'absolute', top: 5000 }}>" },
-      { path: PAGE, from: 'status === undefined ? {} : { status }', to: '{}' },
+      { path: FIELD, from: 'role="alert"', to: "role=\"alert\"\n      style={{ position: 'absolute', top: 5000 }}" },
+      { path: QUERY, from: 'status === undefined ? {} : { status }', to: '{}' },
       { path: PAGE, from: 'onClick={onArchive}', to: "onClick={() => {\n        onArchive()\n        throw new Error('網頁自己出錯')\n      }}" },
     ],
     says: [/產品沒做到］\S*數量是 1001/, /產品沒做到］\S*只看啟用中的/, /產品沒做到］\S*封存一筆\n.*網頁自己出錯/],
@@ -183,7 +185,7 @@ export const GROUPS: readonly Group[] = [
   {
     what: '連不上 core 時，畫面上沒有提示；少了雛形有的按鈕',
     run: 'accept web',
-    edits: [{ path: PAGE, from: "?? (list.isError ? '讀不到清單，請稍後再試' : undefined)", to: '' }, { path: PAGE, from: '重新整理（', to: '更新（' }],
+    edits: [{ path: PAGE, from: 'query={list}', to: 'query={{ ...list, error: null }}' }, { path: PAGE, from: '重新整理（', to: '更新（' }],
     says: [/產品沒做到］每一端都做的檢查\n.*listProbeItems/, /雛形有「button 重新整理（…）」，成品沒有/],
   },
   {

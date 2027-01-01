@@ -1,7 +1,13 @@
 {
   "$schema": "./node_modules/knip/schema.json",
   "include": ["files", "exports", "types", "duplicates"],
-  "entry": ["lib/{api,config}.ts", "e2e/**/*.ts", "components/ui/**", "hooks/use-mobile.ts"],
+  "entry": [
+    "lib/*.ts",
+    "e2e/**/*.ts",
+    "components/*.tsx",
+    "components/{ui,form}/**",
+    "hooks/use-mobile.ts"
+  ],
   "project": ["{app,components,hooks,lib,store}/**/*.{ts,tsx}"],
   "playwright": false
 }

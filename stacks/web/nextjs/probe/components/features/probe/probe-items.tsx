@@ -1,33 +1,41 @@
 'use client'
 
+import { zCreateProbeItemBody } from '@{{PROJECT_NAME}}/contracts/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { type SyntheticEvent, useState } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { useState } from 'react'
 import {
   createProbeItemMutation,
-  listProbeItemsOptions,
+  listProbeItemsQueryKey,
   type ProbeItem,
   type ProbeItemChange,
   type ProbeStatus,
-  type ProblemDetails,
   updateProbeItemMutation,
 } from '../../../lib/api'
+import { queryOf } from '../../../lib/paging'
+import { type Chosen, listOptions } from '../../../lib/probe-list'
+import { SaveForm } from '../../form/save-form'
+import { useSaveForm } from '../../form/use-save-form'
+import { PageLinks } from '../../page-links'
+import { ProblemAlert } from '../../problem-alert'
+import { QueryView } from '../../query-view'
 import { Button } from '../../ui/button'
-import { Field, FieldLabel } from '../../ui/field'
-import { Input } from '../../ui/input'
-import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '../../ui/pagination'
-import { RadioGroup, RadioGroupItem } from '../../ui/radio-group'
 import { Switch } from '../../ui/switch'
 import { ProbeChart } from './probe-chart'
 
 const SHOWN: Readonly<Record<ProbeStatus, string>> = { active: '啟用中', archived: '已封存' }
 
-// What the core says of a field, or of the request; a request that never reached it has neither.
-const toldBy = (error: Partial<ProblemDetails>): string =>
-  Object.values(error.errors ?? {})[0]?.[0] ?? error.detail ?? '操作失敗，請稍後再試'
-
-const statusOf = (label: string): ProbeStatus | undefined => {
-  if (label === SHOWN.active) return 'active'
-  return label === SHOWN.archived ? 'archived' : undefined
+const EMPTY = {
+  name: '',
+  status: 'active',
+  quantity: undefined as number | undefined,
+  points: 1,
+  ratio: 1,
+  dueDate: '2026-03-31',
+  remindAt: null,
+  nextStatus: null,
+  lines: [{ name: '第一行' }],
 }
 
 // The whole item is sent, without what the core writes itself.
@@ -46,31 +54,12 @@ const ProbeRow = ({
   readonly onArchive: () => void
 }) => (
   <li>
-    <span>{item.name}</span> <span>數量 {item.quantity}</span> <span>{SHOWN[item.status]}</span>{' '}
+    <Link href={`/probe/${item.id}`}>{item.name}</Link> <span>數量 {item.quantity}</span>{' '}
+    <span>{SHOWN[item.status]}</span>{' '}
     <Button variant="outline" aria-label={`封存「${item.name}」`} onClick={onArchive}>
       封存
     </Button>
   </li>
-)
-
-const StatusField = ({
-  status,
-  onChange,
-}: {
-  readonly status: string
-  readonly onChange: (status: string) => void
-}) => (
-  <div>
-    <span id="status">狀態</span>
-    <RadioGroup aria-labelledby="status" value={status} onValueChange={onChange}>
-      {Object.values(SHOWN).map((label) => (
-        <FieldLabel key={label} htmlFor={label}>
-          <RadioGroupItem id={label} value={label} />
-          {label}
-        </FieldLabel>
-      ))}
-    </RadioGroup>
-  </div>
 )
 
 const Notes = () => {
@@ -87,93 +76,84 @@ const Notes = () => {
   )
 }
 
-const Pages = () => (
-  <Pagination>
-    <PaginationContent>
-      <PaginationItem>
-        <PaginationLink href="#1" isActive>
-          1
-        </PaginationLink>
-      </PaginationItem>
-    </PaginationContent>
-  </Pagination>
-)
+const NewItem = () => {
+  const save = useSaveForm({
+    values: EMPTY,
+    schema: zCreateProbeItemBody,
+    mutation: createProbeItemMutation(),
+    request: (body) => ({ body }),
+    stale: [listProbeItemsQueryKey()],
+    next: () => EMPTY,
+  })
+  return (
+    <SaveForm of={save} button="新增">
+      <save.form.AppField name="name">
+        {(field) => <field.TextField label="名稱" />}
+      </save.form.AppField>
+      <save.form.AppField name="quantity">
+        {(field) => <field.NumberField label="數量" />}
+      </save.form.AppField>
+      <save.form.AppField name="status">
+        {(field) => <field.RadioField label="狀態" options={SHOWN} />}
+      </save.form.AppField>
+    </SaveForm>
+  )
+}
 
-export const ProbeItems = () => {
+const Filter = ({ status }: { readonly status: ProbeStatus | undefined }) => {
+  const router = useRouter()
+  return (
+    <label>
+      顯示{' '}
+      <select
+        value={status ?? ''}
+        onChange={({ target }) => router.push(`/probe${queryOf({ status: target.value })}`)}
+      >
+        <option value="">全部</option>
+        {Object.entries(SHOWN).map(([value, label]) => (
+          <option key={value} value={value}>
+            {label}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+export const ProbeItems = ({ chosen }: { readonly chosen: Chosen }) => {
   const queryClient = useQueryClient()
-  const [name, setName] = useState('')
-  const [quantity, setQuantity] = useState('')
-  const [initial, setInitial] = useState(SHOWN.active)
-  const [shown, setShown] = useState('全部')
-  const [problem, setProblem] = useState<string>()
-  const settled = {
-    onError: (error: Partial<ProblemDetails>) => setProblem(toldBy(error)),
-    onSettled: () => queryClient.invalidateQueries(),
-  }
-  const status = statusOf(shown)
-  const list = useQuery(listProbeItemsOptions({ query: status === undefined ? {} : { status } }))
-  const create = useMutation({ ...createProbeItemMutation(), ...settled })
-  const update = useMutation({ ...updateProbeItemMutation(), ...settled })
-  const submit = (event: SyntheticEvent): void => {
-    event.preventDefault()
-    setProblem(undefined)
-    create.mutate({
-      body: {
-        name,
-        status: statusOf(initial) ?? 'active',
-        quantity: Number(quantity),
-        points: 1,
-        ratio: 1,
-        dueDate: '2026-03-31',
-        remindAt: null,
-        nextStatus: null,
-        lines: [{ name: '第一行' }],
-      },
-    })
-  }
-  const archive = (item: ProbeItem): void =>
-    update.mutate({ path: { id: item.id }, body: archived(item) })
-  const message = problem ?? (list.isError ? '讀不到清單，請稍後再試' : undefined)
+  const list = useQuery(listOptions(chosen))
+  const refresh = () => queryClient.invalidateQueries({ queryKey: listProbeItemsQueryKey() })
+  const update = useMutation({ ...updateProbeItemMutation(), onSettled: refresh })
   return (
     <main>
       <h1>探測項目</h1>
-      <form onSubmit={submit} noValidate>
-        <Field>
-          <FieldLabel htmlFor="name">名稱</FieldLabel>
-          <Input id="name" value={name} onChange={(event) => setName(event.target.value)} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="quantity">數量</FieldLabel>
-          <Input
-            id="quantity"
-            type="number"
-            value={quantity}
-            onChange={(event) => setQuantity(event.target.value)}
-          />
-        </Field>
-        <StatusField status={initial} onChange={setInitial} />
-        <Button type="submit">新增</Button>
-      </form>
-      <label>
-        顯示{' '}
-        <select value={shown} onChange={(event) => setShown(event.target.value)}>
-          {['全部', SHOWN.active, SHOWN.archived].map((label) => (
-            <option key={label}>{label}</option>
-          ))}
-        </select>
-      </label>
-      {message !== undefined && <p role="alert">{message}</p>}
+      <NewItem />
+      <Filter status={chosen.status} />
+      {update.error !== null && <ProblemAlert error={update.error} />}
       <Notes />
-      <Button onClick={() => void queryClient.invalidateQueries()}>
-        重新整理（{list.data?.total ?? 0}）
-      </Button>
-      <ul aria-label="項目">
-        {list.data?.items.map((item) => (
-          <ProbeRow key={item.id} item={item} onArchive={() => archive(item)} />
-        ))}
-      </ul>
-      <Pages />
-      <ProbeChart items={list.data?.items ?? []} />
+      <Button onClick={() => void refresh()}>重新整理（{list.data?.total ?? 0}）</Button>
+      <QueryView query={list}>
+        {({ items, total }) => (
+          <>
+            <ul aria-label="項目">
+              {items.map((item) => (
+                <ProbeRow
+                  key={item.id}
+                  item={item}
+                  onArchive={() => update.mutate({ path: { id: item.id }, body: archived(item) })}
+                />
+              ))}
+            </ul>
+            <PageLinks
+              page={chosen.page}
+              total={total}
+              hrefOf={(page) => `/probe${queryOf({ ...chosen, page })}`}
+            />
+            <ProbeChart items={items} />
+          </>
+        )}
+      </QueryView>
     </main>
   )
 }

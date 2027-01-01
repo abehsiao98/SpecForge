@@ -41,6 +41,9 @@ type SessionState = {
 const ACT = 5000
 const SHOW = 3000
 const UNREACHABLE = 15_000
+// The web builds a page when it is first opened, which takes a busy computer a while.
+const BUILD = 60_000
+const PAGE_PARTS = ['document', 'fetch', 'script', 'xhr']
 // Not a page number, nor a table's head or foot.
 const ROW = ':is(li, tr, article, [role=listitem], [role=row]):not(nav *, thead *, tfoot *)'
 const LIST = ':is(ul, ol, table, [role=list], [role=table], [role=grid]):not(nav *)'
@@ -109,6 +112,10 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
       ?.operation.id
   }
   const isApi = (url: string): boolean => url.startsWith(options.api)
+  // A link clicked brings another page, whose parts come from the web itself.
+  const isAwaited = (request: PageRequest): boolean =>
+    isApi(request.url()) ||
+    (request.url().startsWith(options.web) && PAGE_PARTS.includes(request.resourceType()))
 
   const sessionOf = async (who: string): Promise<Session> => {
     const known = sessions.get(who)
@@ -124,10 +131,10 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
     }
     await page.clock.setFixedTime(new Date(now))
     page.on('request', (request) => {
-      if (isApi(request.url())) state.flying.add(request)
+      if (isAwaited(request)) state.flying.add(request)
     })
     const landed = (request: PageRequest): void => {
-      if (isApi(request.url())) state.flying.delete(request)
+      state.flying.delete(request)
     }
     page.on('requestfinished', landed)
     page.on('requestfailed', landed)
@@ -163,7 +170,7 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
   // Until every request the deed made is back and the page has drawn it: "not there" would pass on a
   // page that is not finished.
   const settle = async ({ page, state }: Session): Promise<void> => {
-    const end = Date.now() + UNREACHABLE
+    const end = Date.now() + BUILD
     for (let quiet = 0; quiet < 3; quiet = state.flying.size === 0 ? quiet + 1 : 0) {
       if (Date.now() > end) red('請求一直沒有回來')
       await page.evaluate(

@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "check:build": "node e2e/check-build.ts",
     "start": "next start",
     "acceptance": "node e2e/acceptance-host.ts",
     "lint": "eslint . && biome check . && knip --no-config-hints",
@@ -12,6 +13,7 @@
     "test:bdd": "bddgen && playwright test"
   },
   "dependencies": {
+    "@tanstack/react-form": "catalog:",
     "@tanstack/react-query": "catalog:",
     "@{{PROJECT_NAME}}/contracts": "workspace:*",
     "@{{PROJECT_NAME}}/shared": "workspace:*",

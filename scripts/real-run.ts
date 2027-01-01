@@ -12,6 +12,7 @@
 //   node scripts/real-run.ts [--core <id>]
 
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
@@ -23,6 +24,7 @@ import { badCodeMissed } from './bad-code/bad-code.ts'
 import { fuzz } from './probe/fuzz.ts'
 import { tokenFor } from './probe/token.ts'
 import { addProbe, type Database, limitOf, runProbe } from './probe/probe.ts'
+import { runWebProbe } from './probe/web.ts'
 
 const NEW_PROJECT = fileURLToPath(new URL('../skills/new-project/scripts/new-project.ts', import.meta.url))
 // Windows stops at 260 characters, and the deepest file in node_modules is already over 200 inside
@@ -157,6 +159,12 @@ const probeCore = async (dir: string, log: string): Promise<string | undefined> 
     const found = await fuzz(contract, new URL(CORE).port, token, (text) => appendFileSync(log, `\n${text}`))
     if (found.length > 0) return failure('照契約的亂數測試有問題', found.join('\n'))
     console.log('  ✔ 照契約的亂數測試：沒有問題')
+    const id = randomUUID()
+    const name = '伺服器先取的項目'
+    database(`TRUNCATE probe_items; INSERT INTO probe_items (id, name, status, quantity, points, ratio, due_date, lines, internal_note, version, created_at, updated_at) VALUES ('${id}', '${name}', 'active', 1, 1, 1, '2026-03-31', '[]', '', 1, now(), now());`)
+    const wrong = await runWebProbe(dir, { id, name }, database, () => stop(server), (text) => appendFileSync(log, text))
+    if (wrong.length > 0) return failure('正式建置的網頁有問題', wrong.join('\n'))
+    console.log('  ✔ 正式建置的網頁：伺服器先取得到資料，找不到的回 404，表單不會弄丟或重複存，core 沒開也打得開')
     return undefined
   } finally {
     stop(server)

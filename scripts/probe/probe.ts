@@ -275,8 +275,8 @@ export const runProbe = async (core: Core, limit: Limit, database: Database): Pr
   expect('契約沒有的動作', statusOf(await send(core, 'DELETE', ITEMS), 405))
   expect('讀取時格式錯的 id', refusalProblem(await send(core, 'GET', `${ITEMS}/not-a-uuid`), 'id'))
   const stranger: Core = { ...core, token: undefined }
-  expect('沒有登入就讀要登入的', statusOf(await send(stranger, 'GET', `${ITEMS}/${UNKNOWN_ID}`), 401))
-  expect('沒有登入時不先說輸入哪裡錯', statusOf(await send(stranger, 'GET', `${ITEMS}/not-a-uuid`), 401))
+  expect('沒有登入就讀要登入的', statusOf(await send(stranger, 'GET', `${ITEMS}/total`), 401))
+  expect('沒有登入時不先說輸入哪裡錯', statusOf(await send(stranger, 'GET', `${ITEMS}/total?x=1`), 401))
   expect('沒有登入就新增公開的', refusalProblem(await send(stranger, 'POST', ITEMS, without(VALID, 'name')), 'name'))
   expect('沒有登入就讀公開的', statusOf(await send(stranger, 'GET', ITEMS), 200))
   const counted = await send(core, 'GET', `${ITEMS}/total`)

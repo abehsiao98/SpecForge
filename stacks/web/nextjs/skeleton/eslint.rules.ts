@@ -172,7 +172,7 @@ export default [
   },
   {
     // A later block replaces the rule's list, so this one repeats the others.
-    files: ['lib/config.ts', '*.config.ts', 'e2e/acceptance-host.ts'],
+    files: ['lib/config.ts', '*.config.ts', 'e2e/{acceptance-host,check-build}.ts'],
     rules: { 'no-restricted-properties': ['error', ...fetchPropertyBans] },
   },
   {

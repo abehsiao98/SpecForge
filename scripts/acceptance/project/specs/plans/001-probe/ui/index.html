@@ -18,6 +18,19 @@
     <ul aria-label="說明"><li>封存的不會刪除</li></ul>
     <button>重新整理（1）</button>
     <ul aria-label="項目"></ul>
+    <!-- 超過一頁才出現 -->
+    <nav aria-label="分頁" hidden><a href="#1">第 1 頁</a> <a href="#2">第 2 頁</a></nav>
+  </main>
+  <!-- 點名稱打開的單筆畫面 -->
+  <main hidden>
+    <h1>買牛奶</h1>
+    <form>
+      <label>名稱 <input /></label>
+      <label>數量 <input type="number" /></label>
+      <label>提醒時間 <input type="datetime-local" /></label>
+      <label>備註 <textarea></textarea></label>
+      <button>儲存</button>
+    </form>
   </main>
   <script>
     var samples = [{ name: '買牛奶', quantity: 3 }]

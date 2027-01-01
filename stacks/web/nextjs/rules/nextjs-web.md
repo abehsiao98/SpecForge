@@ -12,7 +12,8 @@
 | Framework | **Next.js (App Router)** |
 | UI / Styling | **TailwindCSS + Shadcn UI** |
 | State Management | **Zustand**——只放好幾個頁面共用的畫面狀態（見「狀態放哪裡」） |
-| Validation | **Zod**——表單等契約以外的輸入；型別以 `z.infer` 推導 |
+| 表單 | **TanStack Form**——經 `components/form/` 用，照契約的 Zod schema 檢查（見「表單」） |
+| Validation | **Zod**——契約產生的 schema，和契約以外的輸入；型別以 `z.infer` 推導 |
 | Client-Side Fetching | **TanStack Query**——查詢的設定由契約產生（`xxxOptions()`），經 `lib/api.ts` 使用 |
 | API Client | **`@{{PROJECT_NAME}}/contracts`**（共用套件）——由 `@hey-api/openapi-ts` + `plugins: ['@hey-api/client-fetch']` 從契約生成；client 已內建打包不需另裝；web 只消費、不自生，一律經 `lib/api.ts` 使用 |
 | Linter / Formatter | **Biome + ESLint**——Biome 排版、ESLint 架構糾察 |
@@ -34,17 +35,31 @@ apps/web/
 │   ├── globals.css                 # Tailwind 與 shadcn 的顏色、圓角，淺色深色各一組
 │   ├── providers.tsx               # TanStack Query 的 QueryClient
 │   ├── page.tsx
+│   ├── error.tsx、global-error.tsx  # 頁面出錯時；後者連 layout 都壞了才用
+│   ├── not-found.tsx              # 找不到的頁面
 │   └── backend-status/page.tsx     # 從瀏覽器呼叫 core：web smoke 用它驗整條路
 ├── components/
 │   ├── ui/                         # shadcn 的元件，常用的都在：lint 只放過它宣告函式和型別的寫法，其他紅的改到過
+│   ├── form/                       # 表單：useSaveForm、<SaveForm> 和每一種欄位
+│   ├── prefetch.tsx                # 公開的頁面由伺服器先取資料
+│   ├── query-view.tsx              # 顯示取回的資料、載入中和失敗
+│   ├── problem-alert.tsx           # 失敗的提示和錯誤編號；401、403 也在這裡
+│   ├── page-links.tsx              # 分頁的連結
+│   ├── loading.tsx、error-page.tsx
 │   └── features/                   # 功能性組件
 ├── hooks/                          # 自己的 hook；shadcn 產生的 use-mobile.ts 同 components/ui/
 ├── lib/
 │   ├── api.ts                      # 呼叫後端的唯一入口：設定契約 client 的後端位址，再匯出全部
+│   ├── problem.ts                  # 呼叫失敗的種類和給使用者看的字
+│   ├── query-client.ts             # 快取多久、什麼時候重試
+│   ├── paging.ts                   # 網址裡的分頁和篩選
+│   ├── time.ts                     # 依業務時區顯示、輸入時間，和今天的日期
+│   ├── form-body.ts                # 把表單的值變成契約要的 body 並檢查
 │   └── config.ts                   # 設定：後端位址（Zod 驗證）與業務時區；唯一讀環境變數的檔案
 ├── store/                          # Zustand stores
 ├── e2e/
 │   ├── steps/                      # 基線的步驟
+│   ├── check-build.ts              # just check 用它做一次正式建置，輸出在 .next/check
 │   ├── acceptance-host.ts          # 通用測試碼用它啟動 web
 │   ├── fixtures.ts                 # createBdd 的 test fixtures；契約 client 指向測試 core
 │   ├── hooks.ts                    # 每個 scenario 前清空測試資料庫
@@ -86,6 +101,32 @@ apps/web/
 
 ---
 
+### 取資料
+
+- 頁面（`page.tsx`）是 Server Component：讀網址，用 `<Prefetch load={(client) => [client.query(listItemsOptions(...))]}>` 包住顯示的元件。元件裡用同一組 options 呼叫 `useQuery`，就不會再取一次。
+- `<Prefetch>` 只用在不用登入就看得到的資料：伺服器沒有使用者的 token。要登入的只在元件裡 `useQuery`。
+- 單筆不存在時 `<Prefetch>` 會回真的 404。網址裡的 id 先用 `choiceIn(z<OperationId>Path, await params)` 檢查，不合就 `notFound()`。
+- 顯示用 `<QueryView query={...}>`：載入中、失敗和「再試一次」都由它顯示，裡面只寫有資料時的樣子。清單是空的要顯示什麼，照雛形自己寫。
+- 改資料用 `useMutation(xxxMutation())`，失敗用 `<ProblemAlert error={...}>` 顯示；成功後用 `listItemsQueryKey()` 讓快取失效，不帶參數，每一頁和每一種篩選才會一起更新。
+- 契約的函式失敗時會丟 `ApiError`，直接呼叫的也一樣。要分辨種類用 `problemOf(error).kind`（`lib/problem.ts`），不看狀態碼。
+- 不加 `app/loading.tsx`：加了之後 Next 會先送出 200，找不到的頁面就不再是 404。
+
+### 列表頁
+
+- 分頁和篩選只放網址：`page.tsx` 用 `pageIn(page)` 和 `choiceIn(z<Enum>, status)` 讀出來，當成 props 傳給元件。元件不用 `useSearchParams`。
+- 頁碼用 `<PageLinks>`，網址寫成 `` `/items${queryOf({ status, page })}` ``，`router.push` 也一樣。換篩選就回到第一頁。
+
+### 表單
+
+- 一律用 `components/form/`：`useSaveForm` 負責檢查、送出、顯示錯誤和重設，`<SaveForm>` 放送出的按鈕和整張表單的錯誤，欄位用 `<save.form.AppField name="...">` 加上 `field.TextField`、`LongTextField`、`NumberField`、`CheckField`、`RadioField`、`SelectField`。缺的種類加進 `fields.tsx`，每張表單共用。
+- `values` 是欄位一開始的值，文字沒有值寫 `''`，數字寫 `undefined`；送出時，選填的空欄位不送，可以是 null 的送 null。
+- 更新的表單：`values` 放整筆要送的欄位，連同讀到的 `version`；`next` 用回應的整筆算出新的值，接著再存才不會撞到自己剛存的版本。
+- 時間的欄位用 `type="datetime-local"`：值用 `toLocalTime()` 轉出來，在 `convert` 用 `toMoment(values.at, item.at)` 轉回去，沒改過的才會原樣送回。只有日期的不換算。
+- 存好之後要換頁或關對話框，寫在 `onSaved`，不用 effect。一頁有兩張表單時，`<SaveForm>` 各給一個 `label`。
+- 可以不選的列舉：欄位加 `none="不指定"`，`values` 寫 `item.kind ?? ''`。
+- 可以增減的多行：外層用 `<save.form.AppField name="lines" mode="array">`，加減用它的 `pushValue`、`removeValue`，每一行的欄位名稱是 `` `lines[${i}].name` ``。每一行在 `values` 加一個 `key` 當 React 的 key，送出時會自動去掉：原有的用序號，`values` 每次算出來才會一樣；`pushValue` 新加的用 `crypto.randomUUID()`。
+- 畫面上沒有的欄位、或清單本身有錯時，顯示在整張表單的錯誤那裡。更新時遇到 409，`<SaveForm>` 會多一個「載入最新的內容」。
+
 ### 重要設定與地雷
 
 以下都已在骨架實作。設定值以 `apps/web` 內的實際檔案為準；本文只記原則與地雷，不重抄程式碼。
@@ -122,7 +163,7 @@ apps/web/
 
 - 呼叫後端只用 `lib/api.ts` 匯出的函式，Server、Client Component 都一樣（security.md G-1）
 - 後端位址只在 `lib/api.ts` 設定（取自 `lib/config.ts`）：呼叫時不另帶 `baseUrl`，也不拼接 user input；送往其他主機的呼叫會被 `lib/api.ts` 拒絕（security.md G-3）
-- 送出被拒絕時，畫面的提示照 core 回的顯示：有 `errors` 的，在那個欄位顯示它的第一句；沒有的顯示 `detail`。送出前要先檢查的，用 `@{{PROJECT_NAME}}/contracts/zod` 的 `z<OperationId>Body`：它會去掉單行文字的前後空白，契約有寫 `x-messages` 的，提示和 core 同一句。不自己再寫一次檢查或提示
+- 提示不自己寫：送出前的檢查用 `@{{PROJECT_NAME}}/contracts/zod` 的 `z<OperationId>Body`，提示和 core 同一句；被拒絕時顯示 core 回的。表單和 `<ProblemAlert>` 已經照這樣做
 - 只寫 TypeScript：`next.config.ts` 的 `pageExtensions` 只認 `.tsx`／`.ts`，lint 與型別檢查也只讀它們
-- 時間依業務時區（`lib/config.ts` 的 `BUSINESS_TIME_ZONE`，techstack.md）顯示與解讀，不用瀏覽器或伺服器的時區。跟時間有關的業務規則（到期、營業時段等）由 core 判斷：web 的測試調不到 core 的時鐘
+- 時間一律用 `lib/time.ts` 依業務時區顯示與解讀（`showTime`、`toMoment`、`today`；畫面會印今天的頁面，`page.tsx` 先 `await connection()`，不然印的是建置那天），不用瀏覽器或伺服器的時區。跟時間有關的業務規則（到期、營業時段等）由 core 判斷：web 的測試調不到 core 的時鐘
 - `page.tsx`、`layout.tsx` 這類 Next.js 規定要 default export 的檔案用 `export default`；其他檔案用 named export

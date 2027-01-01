@@ -9,3 +9,7 @@ Feature: App Smoke Test
     Given the app is running
     When I navigate to "/backend-status"
     Then I should see the backend status "ok"
+
+  Scenario: 首頁的回應帶有資安標頭
+    Given the app is running
+    Then the response of "/" has the security headers
