@@ -8,6 +8,7 @@ using Npgsql;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.ErrorHandling;
 
+// An unexpected exception's 500 does not say why: the reason is the log's, and can hold what is not the caller's.
 internal sealed partial class AppExceptionHandler(
     IProblemDetailsService problemDetailsService,
     ILogger<AppExceptionHandler> logger) : IExceptionHandler

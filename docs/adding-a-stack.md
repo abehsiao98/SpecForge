@@ -44,7 +44,7 @@
    - 傳的資料形狀從 `specs/truth/contracts/openapi.yaml` 產生，不手寫。契約改了會跑 `just generate`：自己產生程式的 stack 要接在這裡，或像 .NET 在建置時重產。讀不了拆檔契約的產生器，改讀 `redocly bundle` 打包的單一檔。
    - 請求照契約檢查型別、範圍、長度和格式。path、query 沒送的照契約給預設值；不合的回 400，`errors` 的 key 是契約的欄位路徑，例如 `lines[0]`。
    - 列舉只收契約的字串，時間只收 `Z` 結尾。回應只送契約列出的欄位，選填沒值就不送。錯誤一律是契約的 `ProblemDetails`。
-2. **通過資安基線**：feature 只有 `stacks/baseline/` 那一份，stack 自己寫步驟，不另外放 feature。條文在 `stacks/baseline/rules/security.md`。core 有四份要注意：
+2. **通過資安基線**：feature 只有 `stacks/baseline/` 那一份，stack 自己寫步驟，不另外放 feature。基線沒有例子、但每個 core 都要一樣的，照現有 stack 做：限流回 429 帶 `Retry-After`、每個請求 30 秒逾時回 504、HSTS 一年含子網域（只在正式環境）、CORS 只准 `GET`、`POST`、`PUT`、`DELETE`、每個請求一行 JSON log（不記網址參數、內容和登入資訊）。core 有四份要注意：
    - `clock.feature`：業務程式只從注入的時鐘拿時間。跑測試的環境用和業務時區不同的時區，換不了的就擋掉讀本機時區的 API。
    - `data-conventions.feature`：查套完 migration 的測試資料庫。測試自己建的 schema 名稱用 `_probe` 結尾，它不查。
    - `row-stamps.feature`：用測試在 `row_probe` schema 建的表。表名、欄位名和 ORM 的設定都用 app 自己的，app 的自動填值被拿掉時這裡才會紅。

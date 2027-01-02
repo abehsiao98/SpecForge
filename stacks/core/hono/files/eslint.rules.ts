@@ -300,6 +300,12 @@ const UUID_MESSAGE = 'Keys are UUID v7: use randomUUIDv7() from node:crypto.'
 const uuidImportBan = { name: 'node:crypto', importNames: ['randomUUID'], message: UUID_MESSAGE }
 const uuidPropertyBan = { object: 'crypto', property: 'randomUUID', message: UUID_MESSAGE }
 
+const uuidByDatabaseBan = {
+  selector: 'CallExpression[callee.property.name="defaultRandom"]',
+  message:
+    'Keys are UUID v7, which the app makes: give it with randomUUIDv7() when adding the row.',
+}
+
 const shellBan = {
   name: 'node:child_process',
   message: 'No system commands in product code: a value from a request could run as one.',
@@ -331,6 +337,8 @@ const frameworkBan = {
   message:
     'A business rule outlives the web framework and the database: take what it needs as values.',
 }
+
+const RULE_ASKS = 'A business rule asks no other service: take the answer as a value.'
 
 const FOLDER_MESSAGE =
   'Put it in src/features/, src/domain/ or src/infrastructure/: the rules are set by folder.'
@@ -368,6 +376,7 @@ export default [
         ...transactionBans,
         ...rowColumnBans,
         timeZoneBan,
+        uuidByDatabaseBan,
         ...schemaClockBans.syntax,
       ],
       'no-restricted-properties': ['error', sqlRawBan, envBan, ...schemaClockBans.properties],
@@ -403,6 +412,7 @@ export default [
         uuidPropertyBan,
       ],
       'no-restricted-imports': ['error', { paths: [uuidImportBan], patterns: [frameworkBan] }],
+      'no-restricted-globals': ['error', { name: 'fetch', message: RULE_ASKS }],
     },
   },
   {

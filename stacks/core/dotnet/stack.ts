@@ -48,6 +48,8 @@ export default {
     '/global.json',
     '/.config/dotnet-tools.json',
     'Api/nswag.json',
+    // Built again only when the contract changes: until then an edit would stay, and stay green.
+    '**/Generated/**',
     // At any depth: build settings (SuppressionTests also checks the folders above the slot) and the
     // version list.
     '**/*.csproj',

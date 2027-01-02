@@ -51,6 +51,7 @@ export const createApp = async (deps: AppDeps): Promise<Hono> => {
       log('info', { traceId: traceIdOf(c), message: 'Version conflict' })
       return versionConflictResponse(c, stale.told)
     }
+    // The 500 does not say why: the reason is the log's, and can hold what is not the caller's.
     log('error', {
       traceId: traceIdOf(c),
       message: 'Unhandled error',

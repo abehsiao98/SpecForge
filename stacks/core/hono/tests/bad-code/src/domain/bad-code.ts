@@ -7,3 +7,4 @@ export const wrongEnding = ok
 export const database = sql
 export const fromDomain = emptyCatch
 export const settings = loadConfig
+export const asked = async () => await fetch('https://example.com/rates') // ✗ no-restricted-globals

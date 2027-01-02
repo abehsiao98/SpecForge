@@ -271,7 +271,7 @@ export default [
     },
   },
   {
-    files: ['app/**/loading.tsx'],
+    files: ['app/**/loading.{ts,tsx}'],
     rules: {
       'no-restricted-syntax': [
         'error',

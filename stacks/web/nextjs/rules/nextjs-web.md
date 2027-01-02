@@ -37,7 +37,7 @@ lint、型別檢查、正式建置和通用測試會擋的不寫在這裡，紅�
 | 伺服器先取資料 | `<Prefetch load={(client) => [client.query(listItemsOptions(…))]}>` 包住元件，元件用同一組 options 呼叫 `useQuery`。找不到會回真的 404。只用在不用登入的資料 |
 | 顯示取回的資料 | `<QueryView query={…}>`，載入中、失敗和再試一次都有。清單是空的自己照雛形寫 |
 | 顯示失敗 | `<ProblemAlert error={…}>`；要分辨種類用 `problemOf(error).kind` |
-| 讀網址 | `pageIn(page)`、`choiceIn(zStatus, status)`（`lib/paging.ts`），當成 props 傳下去。網址裡的 id 也用 `choiceIn` 檢查，不合就 `notFound()` |
+| 讀網址 | `pageIn(page)`、`choiceIn(zStatus, status)`（`lib/paging.ts`），當成 props 傳下去。網址裡的 id 用 `choiceIn(z<OperationId>Path, await params)` 檢查，不合就 `notFound()` |
 | 換頁、換篩選 | `<PageLinks>`，網址寫成 `` `/items${queryOf({ status, page })}` ``。換篩選就回到第一頁 |
 | 時間 | `showTime`、`toLocalTime`、`toMoment`、`today`（`lib/time.ts`）。會印今天的 `page.tsx` 先 `await connection()` |
 | 元件 | `components/ui/` 先找，沒有才加（見「加元件」） |

@@ -19,6 +19,8 @@ export const route: RouteFactory = ({ db, clock }) =>
 
 ## 現成的，先用這些
 
+沒寫 `src/` 的都在 `src/infrastructure/`。
+
 | 要做什麼 | 用什麼 |
 | --- | --- |
 | 列表的一頁和總筆數 | `readPage(db, table, query, { where, orderBy })`（`db/paging.ts`）。要 join 的自己寫查詢，排序最後加主鍵 |
@@ -26,7 +28,7 @@ export const route: RouteFactory = ({ db, clock }) =>
 | 改一筆有版本的資料 | `updateVersioned(db, table, id, version, values)`（`db/rows.ts`） |
 | 好幾次寫入要一起成功 | `inTransaction(db, async (tx) => …)`（`db/transaction.ts`），回傳 `err(…)` 就全部還原 |
 | 唯一鍵衝突要指出欄位 | `reportConflictsOn(users, { users_email_unique: 'email' })`（`db/conflicts.ts`），寫在表的旁邊，索引要取名 |
-| 拒絕使用者 | `notFound`、`forbidden`、`conflict`、`validationError`（`src/domain/errors.ts`），用 `Result` 回傳，路由用 `appErrorResponse(c, error)` |
+| 拒絕使用者 | `notFound`、`forbidden`、`conflict`、`validationError`（`src/domain/errors.ts`），用 `Result` 回傳，路由用 `appErrorResponse(c, error)`（`http/problem.ts`） |
 | 現在的時間 | `clock.now()`；業務上的今天用 `clock.today()` |
 | 誰在操作 | `userIdOf(c)`（`http/login.ts`）。公開的 API 不讀是誰 |
 | 記 log | `log(level, { traceId: traceIdOf(c), … })`（`http/trace.ts`） |
@@ -44,5 +46,5 @@ export const route: RouteFactory = ({ db, clock }) =>
 
 ## 回應
 
-- 預設不快取。可以快取的先 `c.header('Cache-Control', …)` 再 `answer`。
+- 預設不快取。可以快取的先 `c.header('Cache-Control', …)` 再 `answer`；拒絕時要帶標頭的也一樣先寫標頭。
 - 改了契約先跑 `just generate`，不然型別和檢查還是舊的。

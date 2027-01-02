@@ -20,7 +20,7 @@
    - 只有部分系統需要的，等第一個需要的功能出現，才由使用者用 `upgrade-stacks` 加進來。現在刻意不放的：背景工作、OpenTelemetry 匯出、冪等鍵、API 版本、功能旗標、多租戶、操作紀錄、多語系、軟刪除、金額、cursor 分頁的程式。
    - 每個系統都要、但得先由使用者決定的（例如部署），先問使用者。
    - 隨業務增加的東西（endpoint、服務註冊、資料表）靠資料夾結構自動掛上，不在骨架的檔案裡留給 AI 填的插槽或 placeholder（專案名稱這類由 `new-project` 填的變數不算）：每加一個功能就要改同一批檔案，那些檔案就不能整份保護。
-8. **stack 規範不重複模板和工具。** lint 或骨架已經擋下的不再寫；骨架做好的事只寫一行「已做 X（在哪個檔案），功能裡不要再做」。骨架的註解只在不寫會被改壞的地方留一行原因。
+8. **stack 規範不重複模板和工具。** lint 或骨架已經擋下、已經做好的不再寫，只列有哪些現成的可以用。骨架的註解只在不寫會被改壞的地方留一行原因。
 9. **可以調整的參數只有一個地方管。** API 的限制寫在契約，程式照契約讀。執行環境的設定走環境變數，有預設值，不合法就拒絕啟動。
 10. **模板用平台原生的現代寫法。** 不自造機制，選之前先查 Context7。
 11. **寫法靠 lint 管，不靠規範提醒。** 產出的程式要像嚴謹的工程師手寫的，用語言現在的寫法，不用過時的。
@@ -164,12 +164,12 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
 
 ## skill
 
-- 一共 11 個，一個只負責一件事，要改那件事只動那一個：
+- 一共 12 個，一個只負責一件事，要改那件事只動那一個：
   - `new-project`、`discuss-requirements`、`build-product`：使用者直接用的，在主對話執行，只有它們跟使用者說話。
   - `discuss-requirements` 叫的：`write-acceptance-rules`、`draw-prototype`。
-  - `build-product` 叫的：`design-database`、`design-api`、`write-bindings`、`review-bindings`、`write-product-code`、`refactor-product-code`。
-- 被叫的 8 個各在自己的新對話執行，看不到主對話，只靠檔案交接。發現沒說清楚的，標在檔案裡或寫進回報，由 `discuss-requirements`、`build-product` 去問使用者。
-- 被叫的 8 個不出現在選單，description 也寫明只給別的 skill 叫：Claude 直接叫到它們，就會跳過使用者的審查。`new-project` 只能由使用者打指令；`discuss-requirements`、`build-product` 可以由 Claude 自己啟用。
+  - `build-product` 叫的：`design-database`、`design-api`、`write-bindings`、`review-bindings`、`write-product-code`、`refactor-product-code`、`judge-mutants`。
+- 被叫的 9 個各在自己的新對話執行，看不到主對話，只靠檔案交接。發現沒說清楚的，標在檔案裡或寫進回報，由 `discuss-requirements`、`build-product` 去問使用者。
+- 被叫的 9 個不出現在選單，description 也寫明只給別的 skill 叫：Claude 直接叫到它們，就會跳過使用者的審查。`new-project` 只能由使用者打指令；`discuss-requirements`、`build-product` 可以由 Claude 自己啟用。
 - 寫法一律照 `write-skill/`：主檔只寫步驟，規定做到那一步才載入。
 - 憲法是每個 skill 都要守的規定，只改 `.claude/skills/write-skill/rules/shared/constitution.md`，再原樣複製到 `shared-rules/` 和 `upgrade-stacks`。它和產品專案的 `.claude/constitution/` 是兩回事，那裡放的是專案規範。
 - `SKILL.md` 開頭的「摘要不算讀過檔案，從第一個 Phase 重新開始」不能拿掉：對話壓縮後，AI 會把摘要提到的檔案當成讀過了。
@@ -195,7 +195,7 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
 
    重構發現會做錯的，例如多次寫入沒包交易、先讀出數量再寫回，不在重構時修：當成那個 feature 沒做完，退回去先補測試再修，因為改了行為就要有測試保護。
 6. `core` 的每個 feature 重構完做突變測試：只改壞這一輪寫的程式，一次一小處。每個 feature 最多 5 分鐘，先改壞條件判斷、大小比較和存資料的地方，最後才改文字；沒跑完的寫進完成報告。web 先不做，要不要做還沒決定（`plan.md`「待決定」）。改壞了卻沒有測試變紅的，由沒寫過這段程式的另一個 Claude（`judge-mutants`）判斷是哪一種：
-   - 驗收 Gherkin、契約、雛形、stack 規範和專案規範都沒要的程式：刪掉。
+   - 驗收 Gherkin、契約、雛形、stack 規範、專案規範、lint 和架構測試都沒要的程式：刪掉。
    - 只有規範要的（例如請求取消時就停止查詢），和改了結果也一樣的：留著，不用補例子。
    - 真的漏洞：退回去補例子或綁定，補完馬上由另一個 Claude 審，過了才重跑。超出審過的規則就不加，需要新規則才問使用者。
 7. 最後 `just check` 全綠。
@@ -258,7 +258,6 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
   | 好幾個頁面共用的畫面狀態 | Zustand |
   | 從別的狀態算得出來的 | 不存，用的時候算 |
 
-- 元件依職責拆，能拆就拆：一個元件只負責一塊畫面或一種操作。清單和它的一列、篩選、表單、對話框各自一個；只有一小塊會變的狀態，和那一塊一起拆出去，旁邊的不用跟著重畫。同一塊畫面用到兩次就共用一個。不看行數，硬拆會讓一件事散在好幾個地方。
 - 頁面和功能元件不直接用 `useEffect`：抓資料、算數值和回應操作都有更好的做法，由 lint 擋。
 - 每個系統都一樣的設計慣例（PostgreSQL、UUID v7、ProblemDetails、分頁、時間等），寫在 `stacks/project/techstack.template.md`。
 - 測試打真的環境：core 用真的 PostgreSQL，web 打真的 core，不假造回應。只有試「連不上 core」時，才擋掉瀏覽器和網頁的伺服器送給 core 的請求。網頁的伺服器也用例子的時間，所以畫面可以印今天。
