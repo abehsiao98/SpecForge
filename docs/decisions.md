@@ -290,14 +290,23 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
 ## stack 與版本
 
 - `stacks/` 就是選項的清單：照固定的格式加一個資料夾，`new-project` 就多一種可以選。只加進這個 repo，做法見 `docs/adding-a-stack.md`；不讀外部的資料夾，使用者也不在產品專案裡擴充。
-- `stacks/` 一個領域一個資料夾，那個領域的模板、規定和測試放在一起。每個專案都適用的是 `acceptance/`、`contract/`、`database/`、`baseline/`（含資安）和 `project/`，語言的寫法放 `languages/<語言>/`，其他的放 stack 自己的資料夾。格式固定，由程式檢查。兩個 stack 的規則很像也各寫各的，不硬抽成共用。
+- `stacks/` 要讓人打開就看得懂、知道去哪裡改。第一層看誰會拿到：
+  - `shared/`：每個專案都有的 `project/`、`contract/`、`database/`、`acceptance/`、`baseline/`（含資安）。
+  - `languages/<語言>/`：選的技術用到才有的檢查設定和共用小工具。語言的寫法靠檢查擋，不寫規範。
+  - `frameworks/<端>/<id>/`：選了才有。同一端都要守的寫在 `core/core.md`、`web/web.md`、`mobile/mobile.md`，各個 framework 只寫自己怎麼做。裝置的限制照端分，不照裝置分：網頁在電腦和手機上都會開。`web.md`、`mobile.md` 不寫技術名稱，畫雛形時也要讀。
+- `stacks/` 第二層都用同樣的名稱，沒有用到的就沒有，由靜態檢查擋：
+  - `scaffold/`：複製進產品專案的骨架。一定要放在專案最外層的放 `scaffold-root/`。
+  - `rules/`：規範。`templates/`：範例。`checks/`：確認骨架沒壞，不進產品專案。
+  - `stack.ts`、`module.ts`：版本、指令和受保護的檔案。
+- `stacks/README.md` 是給人看的地圖：每個資料夾做什麼、想改什麼去哪裡，和寫程式的每一步會讀哪一份。
+- 骨架鎖起來，AI 只新增檔案，不在骨架留 placeholder（「原則」）。刻意開放 AI 改的骨架檔要寫明原因。
 - 同一端的不同 stack 不必行為一樣，只要都照契約和資安基線。前端會依賴的 core 行為，一律寫進契約或基線；不逐項比對兩個 core。
 - 通用測試碼有錯，每個產品專案都會假綠。所以實機驗證固定跑幾個故意做錯的例子，每一個都要紅。
 - 模板寫精確的版號，就是上次實機驗證過的，`new-project` 照抄、不上網查。電腦要裝的工具只寫下限和允許的範圍。
-- stack 規範用 skill 的格式，但不做成 skill：讀到那一端的程式就要自動載入，做成 skill 就得靠 AI 記得叫。
-  - `rules/`：規定，一個檔案一件事，一行一條「對象：規定」，不放表格和大段程式。
+- stack 規範用 skill 的格式，但不做成 skill：步驟只有一份，在 `write-product-code`，每個 framework 各寫一份會越來越不一樣。哪個 framework 的步驟真的不同，再替它做 skill。
+  - `rules/`：規定，一個檔案一件事，一行一條「對象：規定」，不放表格和大段程式。同一端的 framework 用同樣的檔名，步驟才指得到，又不用知道是哪一種技術。
   - `templates/`：範例程式，要寫新的才讀，也要過 lint 和型別檢查。
-  - 固定的工作寫成指令。步驟不寫在 stack：在 `write-product-code`，每個 stack 共用。
+  - 固定的工作寫成指令。
 - stack 規範不寫版本差異和語法：寫程式時用 Context7 查專案鎖定的版本。
 - `/build-product` 不改任何版本。只有新版才解決得了的問題，停下來提出。
 - 更新或加入技術只在使用者要求時做，由使用者在這個 repo 用 `upgrade-stacks`：小更新合成一題，可能不相容、換掉和加入的各自一題；只改 `stacks/`，再做實機驗證。其他時候 AI 不查、也不提新版本。

@@ -22,7 +22,7 @@
 | 1 | 收緊綁定的寫法，加畫面的檢查，再補齊通用測試的樣本 | AI | `feedback.md`「收緊綁定時修」修好；每一類都指得出是哪個例子或測試；靜態檢查和兩個 core 的實機驗證都通過 |
 | 2 | 精簡資安規範 | AI，實機驗證排在「收緊綁定」之後 | 只剩檢查擋不完的；拿掉的每一條都說得出由什麼擋，或移到了哪裡；靜態檢查和兩個 core 的實機驗證都通過 |
 | 3 | 整理流程的腳本，專案規範換位置 | AI。和「收緊綁定」改的檔案不同，可以同時做，只有實機驗證不能同時跑 | 腳本的測試全過，做的事除了寫明要改的都不變；改到的 skill 測試每一句連過 3 次；兩個 core 的實機驗證都通過 |
-| 4 | stack 規範改成 skill 的格式 | AI，先改 Hono 一份給使用者看，同意了才改其他的 | 原本的每一條都還在，或說得出由什麼擋；格式由靜態檢查擋；範例過得了 lint 和型別檢查；兩個 core 的實機驗證都通過 |
+| 4 | `stacks/` 重新分類，規範改成 skill 的格式 | AI，第一份規範先給使用者看，同意了才改其他的 | 使用者看 `stacks/README.md` 就找得到要改的地方；原本的每一條規範都還在，或說得出由什麼擋；格式由靜態檢查擋；範例過得了 lint 和型別檢查；改到的 skill 測試每一句連過 3 次；兩個 core 的實機驗證都通過 |
 | 5 | 重構時合併和別的 feature 重複的規則 | AI | `snapshot.ts` 的測試通過；`build-product` 裡重構的測試，每一句連過 3 次 |
 | 6 | 雛形和產品共用一套樣式 | AI，先給使用者看過樣子再做 | 樣式的來源只有一份；`draw-prototype` 和 `write-product-code` 的測試，每一句連過 3 次；兩個 core 的實機驗證都通過 |
 | 7 | 流程的數字和業務時區由使用者調 | AI | 每個數字只寫在設定檔和它的預設值；改了設定，skill 和腳本真的照做；改到的 skill 測試每一句連過 3 次；兩個 core 的實機驗證都通過，其中一個用有日光節約時間的時區 |
@@ -110,17 +110,24 @@
 - 要登入時先問使用者，縮成一句留著：不經過 skill、直接叫 Claude 加登入時，會自動載入的規範只有這一份。
 - 移走：cookie 的設定移到「待決定」的登入，兩個以上的 core 和依 IP 限流移到「部署要一起定的」。
 
-## stack 規範改成 skill 的格式
+## `stacks/` 重新分類，規範改成 skill 的格式
 
-格式在 `decisions.md`「stack 與版本」，使用者 2027-01-02 選的。
+分類和名稱在 `decisions.md`「stack 與版本」，使用者 2027-01-02 選的。「收緊綁定」和「整理流程的腳本」併進 `main` 之後才開始：三件事都會改到同樣的路徑。
 
-1. 先改 `stacks/core/hono/rules/`，給使用者看好不好讀。同意了才往下做。
-2. 再改 .NET、Next.js 和 TypeScript。Next.js「加元件」的 3 步改成一個指令。
-3. `stacks/registry.ts` 認得 `templates/`，`new-project` 複製進產品專案。實機驗證時把範例放進專案，跑 lint 和型別檢查。
-4. 格式由 `scripts/check-registry.ts` 檢查，用 `write-skill` 的 `check.ts` 已經有的規則，不抄第二份。
-5. `docs/adding-a-stack.md` 的「其他資料夾」跟著改。
-
-排在「整理流程的腳本」之後：兩件事都會改到 `new-project` 的腳本。
+1. 搬位置、改名稱，寫 `stacks/README.md`，程式的內容不動：
+   - 現在的 `files/` 改成 `scaffold/`，`root/` 改成 `scaffold-root/`，`tests/` 和 `probe/` 放進 `checks/`。
+   - `stacks/registry.ts`、`scripts/`、`new-project`、`upgrade-stacks`、`docs/adding-a-stack.md` 和 `CLAUDE.md` 跟著改。
+   - 「模板」容易和 `templates/` 混淆，文件一律改寫成骨架、規範或範例。
+   - 搬完就跑兩個 core 的實機驗證，過了先推。
+2. 寫 `core.md` 和 Hono 的 `rules/`、`templates/`，給使用者看好不好讀，同意了才往下做。
+   - Hono 和 .NET 重複的寫進 `core.md`：不先查再新增、數量不讀出來算好再寫回、交易裡只放資料庫的變更、篩選條件不在欄位上包函式、預設不快取。
+   - `stack-format` 分支的草稿可以參考，使用者說不好讀：只有規定，看不出什麼時候用哪一條。
+3. 再改 .NET 和 Next.js，寫 `web.md`。Next.js「加元件」的 3 步改成一個指令。`mobile.md` 做 mobile 時才寫。
+4. 刪掉 `typescript.md`：檢查擋不到的搬進用得到的 framework。
+5. `write-product-code` 的步驟寫明做到哪一步讀哪一份，`draw-prototype` 畫之前讀 `web.md`。
+6. 範例由 `new-project` 複製進產品專案。實機驗證時放進專案，跑 lint 和型別檢查。
+7. 規範的格式由 `scripts/check-registry.ts` 檢查，用 `write-skill` 的 `check.ts` 已經有的規則，不抄第二份。
+8. 網頁的共用元件（例如 `components/form/`）現在沒有鎖，逐一看過：AI 不用改的鎖起來。
 
 ## 雛形和產品共用一套樣式
 
@@ -202,6 +209,7 @@
 ## mobile
 
 - 照 `docs/adding-a-stack.md` 加 Expo／React Native。先選測試工具（「待決定」）。
+- 寫 `mobile.md`：螢幕安全範圍、權限被拒絕、斷線、切到背景、返回鍵，和下面的資安。
 - 自動測試要模擬器，真的手機由使用者手動試。
 - 資安規範要加上手機的：App 裡不放密鑰（打包後拆得開）；token 存系統的安全儲存；只走 HTTPS；deep link、WebView 和原生橋接送進來的都要檢查；線上更新要簽章；log 和當機報告不帶敏感資料。
 - `new-project` 加一題「要哪幾個前端」，可以複選。現在是每一端都建出來。
