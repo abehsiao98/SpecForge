@@ -41,7 +41,6 @@ internal static class ContractJson
                 property.CustomConverter = null;
             }
 
-            // An optional field without a value is left out, not sent as null.
             if (!property.IsRequired)
             {
                 property.ShouldSerialize = static (_, value) => value is not null;

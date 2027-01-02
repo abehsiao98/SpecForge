@@ -15,7 +15,6 @@ export type ProblemKind =
 
 export type Problem = {
   readonly kind: ProblemKind
-  // What the user is told.
   readonly message: string
   // What to search the logs for. Without an answer there is none.
   readonly traceId?: string

@@ -7,7 +7,6 @@ export type Kind = 'Given' | 'When' | 'Then'
 export type Sentence = {
   readonly text: string
   readonly kind: Kind
-  // The step's table, one record per row under the header.
   readonly table: readonly Readonly<Record<string, string>>[]
   readonly columns: readonly string[]
   readonly hasDocString: boolean

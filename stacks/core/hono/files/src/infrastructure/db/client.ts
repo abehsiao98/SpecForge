@@ -24,6 +24,5 @@ export const createDatabase = (
   pool.on('error', (error) => {
     log('warn', { message: 'An idle database connection dropped', error: error.stack })
   })
-  // snake_case, as drizzle.config.ts writes the migrations.
   return { db: drizzle({ client: pool, schema, casing: 'snake_case' }), close: () => pool.end() }
 }

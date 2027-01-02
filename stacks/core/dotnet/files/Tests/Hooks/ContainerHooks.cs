@@ -3,7 +3,6 @@ using Reqnroll;
 
 namespace {{PROJECT_NAMESPACE}}.Tests.Hooks;
 
-/// <summary>The project's own test database, new and empty for every run.</summary>
 [Binding]
 public static class ContainerHooks
 {

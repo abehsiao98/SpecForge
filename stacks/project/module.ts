@@ -43,9 +43,7 @@ export default {
   packages: [npm],
   // pnpm-workspace.yaml's catalog, allowBuilds and overrides: each module and stack adds its own packages.
   placeholders: ['CATALOG', 'ALLOW_BUILDS', 'OVERRIDES'],
-  // pnpm install also generates the contract's code: the root package.json's postinstall.
   install: ['pnpm install'],
-  // Every end's npm packages, the whole workspace's lockfile.
   audit: ['pnpm audit'],
   // Claude Code's own settings and rules, the checks themselves (the justfile and the scripts of
   // tools/, whichever module brings them) and the version list. Every manifest: a dependency written

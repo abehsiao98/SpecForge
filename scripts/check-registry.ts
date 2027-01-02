@@ -16,7 +16,6 @@ import { assemble, deriveNames, filesUnder, sourcesOf } from '../skills/new-proj
 // - norms carry no links to other norms, the modules' say where they load and the stacks' leave
 //   that to new-project; every language and every stack has some.
 
-// Every choice of one stack per end.
 const everyProject = (stacks: readonly Stack[]): Stack[][] => {
   const ends = [...new Set(stacks.map((s) => s.end))]
   return ends.reduce<Stack[][]>(
@@ -42,7 +41,6 @@ export const validateStacks = async (stacksDir: string): Promise<string[]> => {
   const slotFiles = new Map([...modules, ...stacks].map((x) => [x, filesUnder(x.files, [...ignore, ...('end' in x ? (x.ignore ?? []) : [])])]))
   const rootFiles = new Map([...modules, ...stacks].map((x) => [x, filesUnder(x.root, ignore)]))
 
-  // Baseline features: one directory per end in the baseline area, none in the stacks.
   const baseline = modules.filter((m) => m.slot === 'specs/baseline').flatMap((m) => slotFiles.get(m) ?? [])
   for (const end of new Set(stacks.map((s) => s.end))) {
     if (!baseline.some((p) => p.startsWith(`${end}/`) && p.endsWith('.feature'))) {
@@ -55,7 +53,6 @@ export const validateStacks = async (stacksDir: string): Promise<string[]> => {
     }
   }
 
-  // npm: versions only in the CATALOG fills, each name once.
   const fills = new Map<Module | Stack, string[]>(
     [...modules, ...stacks].map((x) => [x, catalogNames(x.fills?.['CATALOG'] ?? '')]),
   )
@@ -98,7 +95,6 @@ export const validateStacks = async (stacksDir: string): Promise<string[]> => {
     }
   }
 
-  // Versions are written exact; only the upgrade-stacks skill changes them.
   const sources = sourcesOf(modules, stacks)
   const note = 'write an exact version (ranges change only through the upgrade-stacks skill)'
   const rangeProblems = (owner: string, root: string, paths: readonly string[]): string[] =>
@@ -122,7 +118,6 @@ export const validateStacks = async (stacksDir: string): Promise<string[]> => {
     }
   }
 
-  // Every project builds; what they hold is what the modules' protected globs are matched against.
   const projectFiles = new Set<string>()
   let unbuilt = 0
   for (const chosen of everyProject(stacks)) {
@@ -154,7 +149,6 @@ export const validateStacks = async (stacksDir: string): Promise<string[]> => {
     for (const glob of missing) problems.push(`${ownerOf(stack)}: protected ${glob} matches no file`)
   }
 
-  // Norms are copied into the project's .claude/rules/, where links between them would break.
   const norms = [
     ...modules.map((m) => ({ owner: ownerOf(m), dir: m.rules, frontmatter: true, required: false })),
     ...stacks.map((s) => ({ owner: ownerOf(s), dir: s.rules, frontmatter: false, required: true })),

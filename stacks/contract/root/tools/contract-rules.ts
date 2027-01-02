@@ -48,7 +48,6 @@ const resolverOf =
       : { node: found.node, from }
   }
 
-// An integer parameter's schema with this minimum, a maximum, and a default between them.
 const isBounded = (schema: unknown, minimum: number): boolean =>
   isNode(schema) &&
   schema.type === 'integer' &&
@@ -59,7 +58,6 @@ const isBounded = (schema: unknown, minimum: number): boolean =>
   minimum <= schema.default &&
   schema.default <= schema.maximum
 
-// The page's items, when the schema is exactly { items: an array, total: an integer }, both required.
 const itemsOfPage = (schema: Found, resolve: Resolve): Node | undefined => {
   const page = schema.node
   const properties = childOf(schema, ['properties'], resolve)
@@ -176,7 +174,6 @@ const INSTEAD: Readonly<Record<string, string>> = {
   writeOnly: 'write one schema for the request and another for the response',
 }
 
-// A problem, and the path of the keyword to report it at.
 type Problem = { readonly at: readonly string[]; readonly message: string }
 
 // A value a default fills in, also through a $ref that may be null, or in a list.

@@ -12,7 +12,6 @@ import { deriveNames, filesUnder, fill, projectValues, STACKS } from '../skills/
 const FOLDER = 'packages/acceptance/src'
 const FROM = join(STACKS, 'acceptance', 'files', 'src')
 
-// The paths it wrote or deleted.
 export const updateAcceptance = (project: string): readonly string[] => {
   const to = join(project, FOLDER)
   if (!existsSync(to)) throw new Error(`${project} 沒有 ${FOLDER}：不是有通用測試碼的產品專案`)

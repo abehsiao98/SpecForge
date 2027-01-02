@@ -18,8 +18,6 @@ drizzle-kit: 0.31.11
       'esbuild: false # 來自 drizzle-kit（含其 @esbuild-kit/esm-loader）：平台 binary 由 optional 依賴提供',
     OVERRIDES: '"esbuild@<0.25.0": 0.25.12 # 來自 drizzle-kit 的 @esbuild-kit/core-utils',
   },
-  // The security pipeline, the row stamps, the migrations, the baseline steps, the test harness and the
-  // lint, type and test settings.
   protected: [
     'src/app.ts',
     'src/server.ts',
@@ -32,7 +30,6 @@ drizzle-kit: 0.31.11
     'src/infrastructure/db/transaction.ts',
     // Written by `just migration`; a hand edit (a value for the rows already there) is the user's call.
     'drizzle/**',
-    // Where migrations go and how names are cased: the migration check reads it too.
     'drizzle.config.ts',
     'src/infrastructure/http/**',
     'src/infrastructure/routing/**',
@@ -85,12 +82,10 @@ drizzle-kit: 0.31.11
   testServer: {
     run: 'pnpm --filter core start',
     env: {
-      // In development the core applies the migrations when it starts.
       NODE_ENV: 'development',
       PORT: '5100',
       DATABASE_URL: 'postgres://postgres:dev-only-postgres-password@localhost:5433/{{PROJECT_DB_NAME}}',
       CORS_ORIGIN: 'http://localhost:3100',
-      // The tests send far more in a second than a person does.
       RATE_LIMIT_PER_SECOND: '1000000',
     },
   },

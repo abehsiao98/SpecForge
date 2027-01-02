@@ -10,8 +10,6 @@ import { appErrorResponse } from '../../src/infrastructure/http/problem.ts'
 import { loggedIn } from '../support/login.ts'
 import type { AppWorld } from '../support/world.ts'
 
-// Never edit this file or specs/baseline/ to make a test pass.
-
 const SCHEMA = 'row_probe'
 const PROBE_ROW = '00000000-0000-7000-8000-000000004721'
 

@@ -8,7 +8,6 @@ import { validateStacks } from './check-registry.ts'
 
 const STACKS = join(import.meta.dirname, '..', 'stacks')
 
-// Runs the checks on a copy of the real stacks/ tree after `change` edits it.
 const run = async (change: (root: string) => void): Promise<string[]> => {
   const root = mkdtempSync(join(tmpdir(), 'check-registry-'))
   try {

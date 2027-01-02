@@ -7,8 +7,6 @@ import { loggedIn } from '../support/login.ts'
 import { problemOf } from '../support/problem.ts'
 import type { AppWorld } from '../support/world.ts'
 
-// Never edit this file or specs/baseline/ to make a test pass.
-
 const SCHEMA = 'conflict_probe'
 const REPEATED = 'repeated-value-4711'
 const MISSING_PARENT = '00000000-0000-7000-8000-000000004711'

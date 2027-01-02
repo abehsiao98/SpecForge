@@ -43,7 +43,6 @@ export const showTime = (iso: string, parts?: Intl.DateTimeFormatOptions): strin
     // Node and the browsers put different spaces in it.
     .replaceAll(/\s/g, ' ')
 
-// 2026-03-10, the business's day.
 export const today = (): string => {
   // Every visitor would be shown the day of the build.
   if (IS_BUILDING) throw new Error('A page that prints today starts with: await connection()')

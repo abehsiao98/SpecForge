@@ -377,7 +377,6 @@ const loadModule = async (stacksDir: string, id: string, language: boolean): Pro
   return { ...definition, ...folders, id, language, ...(existsSync(techstack) ? { techstack } : {}) }
 }
 
-// Every area, then every language, each in name order.
 export const loadModules = async (stacksDir: string): Promise<readonly Module[]> => {
   // An end holds only folders, one per stack: a file, or a folder of an area, says it was meant as an area.
   const unnamed = subdirs(stacksDir).filter((name) => {

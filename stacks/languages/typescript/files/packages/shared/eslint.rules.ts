@@ -37,7 +37,6 @@ export default [
     },
   },
   {
-    // tryCatchAsync itself.
     files: ['result.ts'],
     rules: { 'no-restricted-syntax': ['error', ...productBans] },
   },

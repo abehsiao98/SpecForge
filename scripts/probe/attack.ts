@@ -162,7 +162,6 @@ export const runAttacks = async ({ url, project }: Target): Promise<readonly str
   for (const method of METHODS) refused(`沒登入，用 ${method}`, await send(method, LOCKED), [400, 401, 404, 405, 501])
   refused('沒登入，用標頭換方法和網址', await send('POST', LOCKED, { 'X-HTTP-Method-Override': 'GET', 'X-Original-URL': '/health' }, '{}'), [401, 404, 405])
 
-  // SQL: taken as text, or refused.
   for (const payload of SQL) {
     for (const name of PARAMETERS) {
       const got = await send('GET', `${ITEMS}?${name}=${encodeURIComponent(payload)}`)
@@ -175,7 +174,6 @@ export const runAttacks = async ({ url, project }: Target): Promise<readonly str
   }
   expect('SQL 之後資料的筆數', (await total()) === before + SQL.length, await total())
 
-  // Requests nobody's browser sends.
   for (const [what, body] of Object.entries(BODIES)) refused(`body：${what}`, await send('POST', ITEMS, {}, body), [400])
   for (const type of TYPES) refused(`Content-Type ${type}`, await send('POST', ITEMS, { 'Content-Type': type }, text), [400, 415])
   refused('Content-Type 寫很怪的編碼', await send('POST', ITEMS, { 'Content-Type': 'application/json; charset=utf-7' }, text), [201, 400, 415])
@@ -194,7 +192,6 @@ export const runAttacks = async ({ url, project }: Target): Promise<readonly str
   const elsewhere = await send('GET', ITEMS, { Host: 'evil.example', 'X-Forwarded-Host': 'evil.example' })
   expect('回應用了別人給的主機名稱', elsewhere.status > 0 && ![...elsewhere.headers.values(), elsewhere.body].join().includes('evil.example'), [...elsewhere.headers])
 
-  // Other sites.
   for (const origin of STRANGERS) {
     for (const [method, asked] of [['GET', {}], ['OPTIONS', { 'Access-Control-Request-Method': 'POST' }]] as const) {
       const got = await send(method, ITEMS, { Origin: origin, ...asked })

@@ -19,7 +19,6 @@ const config = loadConfig({
   PORT: required('ACCEPTANCE_PORT'),
   DATABASE_URL: required('ACCEPTANCE_DATABASE'),
   CORS_ORIGIN: required('ACCEPTANCE_WEB_ORIGIN'),
-  // The tests send far more in a second than a person does.
   RATE_LIMIT_PER_SECOND: '1000000',
 })
 const { db } = createDatabase(config)

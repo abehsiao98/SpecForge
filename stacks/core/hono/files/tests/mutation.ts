@@ -36,7 +36,6 @@ const files = z
 const test = z.array(z.string()).parse(JSON.parse(required('MUTATION_TEST')))
 
 process.chdir(core)
-// Each run starts the copy of the core it is in.
 process.env['ACCEPTANCE_CORE'] = 'node tests/acceptance-host.ts'
 await new Stryker({
   testRunner: 'command',

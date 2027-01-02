@@ -375,7 +375,6 @@ export default [
     },
   },
   {
-    // The one place that calls Drizzle's own transaction().
     files: ['src/infrastructure/db/transaction.ts'],
     rules: { 'no-restricted-syntax': ['error', ...productBans, rawSqlExecuteBan] },
   },
@@ -464,12 +463,10 @@ export default [
     },
   },
   {
-    // One query for the many: a query per item is slower with every row.
     files: ['src/**/*.ts'],
     rules: { 'no-await-in-loop': 'error' },
   },
   {
-    // Not even with void: a write nobody waits for fails after the answer said it worked.
     files: ['src/{features,domain,infrastructure}/**/*.ts'],
     ignores: TEMPLATE_INFRASTRUCTURE,
     rules: { '@typescript-eslint/no-floating-promises': ['error', { ignoreVoid: false }] },
@@ -480,7 +477,6 @@ export default [
     rules: { '@typescript-eslint/no-generated-empty-object-type': 'off' },
   },
   {
-    // The log itself.
     files: ['src/infrastructure/http/trace.ts'],
     rules: { 'no-console': 'off' },
   },
@@ -505,7 +501,6 @@ export default [
         { type: 'tests', pattern: 'tests', partialMatch: false },
         { type: 'entry', pattern: 'src', partialMatch: false },
       ],
-      // Without the TS resolver, boundaries cannot resolve the imports and silently checks nothing.
       'import/resolver': {
         typescript: { project: './tsconfig.json' },
       },

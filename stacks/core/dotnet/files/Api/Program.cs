@@ -67,7 +67,6 @@ builder.Services.AddOptions<CorsOptions>().Configure<IOptions<AppSettings>>((cor
 builder.Services.AddOptions<KestrelServerOptions>().Configure<IOptions<AppSettings>>((kestrel, settings) =>
 {
     kestrel.AddServerHeader = false;
-    // BodyLimit answers first.
     kestrel.Limits.MaxRequestBodySize = settings.Value.BodyLimitBytes + BodyLimit.MaxLeftBytes;
 });
 
@@ -115,7 +114,6 @@ if (!app.Environment.IsDevelopment() && settings.JwtKey == AppSettings.Developme
     throw new InvalidOperationException("JWT_KEY must not be the development key outside Development.");
 }
 
-// So `just dev` and the tests (Development too) run the current schema.
 if (app.Environment.IsDevelopment())
 {
     await using var scope = app.Services.CreateAsyncScope();
@@ -130,7 +128,6 @@ if (app.Environment.IsDevelopment())
 // Outermost, so its log line has the final status, the exception handler's 500 included.
 app.UseMiddleware<RequestLog>();
 
-// Every answer is JSON. Asked for anything else, ASP.NET Core writes no ProblemDetails, and a 404 ends as a 500.
 app.Use((context, next) =>
 {
     context.Request.Headers.Accept = default;
@@ -165,7 +162,6 @@ app.Use(async (context, next) =>
         headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
         headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()";
         headers["X-Permitted-Cross-Domain-Policies"] = "none";
-        // A pure JSON API: an endpoint that serves HTML needs its own CSP.
         headers["Content-Security-Policy"] = "default-src 'none'; frame-ancestors 'none'";
         if (headers.CacheControl.Count == 0)
         {

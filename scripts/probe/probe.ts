@@ -190,7 +190,6 @@ export const limitOf = (contract: unknown): Limit => {
 // Where the core is, and the token sent with every request.
 export type Core = { readonly url: string; readonly token: string | undefined }
 
-// Runs SQL on the database the core uses.
 export type Database = (sql: string) => void
 
 const send = async (core: Core, method: string, path: string, body?: unknown): Promise<Answer> => {

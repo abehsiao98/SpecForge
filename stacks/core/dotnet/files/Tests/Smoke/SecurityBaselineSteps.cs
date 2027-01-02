@@ -7,7 +7,6 @@ using Xunit;
 
 namespace {{PROJECT_NAMESPACE}}.Tests.Smoke;
 
-// Never edit this class or specs/baseline/ to make a test pass.
 [Binding]
 public sealed partial class SecurityBaselineSteps(AppFactory factory, ResponseContext context)
 {

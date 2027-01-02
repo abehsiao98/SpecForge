@@ -52,7 +52,6 @@ export const nextName = (entries: readonly string[], prefix: string): string => 
 export const sharedLetters = (ids: readonly string[]): readonly string[] =>
   ids.filter((id, i) => ids.findIndex((other) => other.slice(0, 1).toLowerCase() === id.slice(0, 1).toLowerCase()) !== i)
 
-// A core's earlier projects and their logs, all but the one to keep.
 export const olderRuns = (entries: readonly string[], prefix: string, keep: string): readonly string[] => {
   const pattern = new RegExp(`^${prefix}\\d+(\\.log)?$`, 'i')
   const kept = [keep, `${keep}.log`].map((name) => name.toLowerCase())
@@ -118,8 +117,6 @@ const misformatted = (shared: readonly Module[], all: readonly Stack[], core: St
   })
 }
 
-// The probe's files: each end's own (stacks/<end>/<id>/probe/, laid out as its slot), filled in as
-// new-project fills a stack's files, and the sample feature the acceptance tests run on it.
 const probeFiles = (stacks: readonly Stack[], title: string): readonly (readonly [string, string])[] => {
   const values = projectValues(deriveNames(title))
   const sample = join(STACKS, 'acceptance', 'tests', 'project')
@@ -139,14 +136,12 @@ const answers = async (url: string): Promise<boolean> => {
   }
 }
 
-// Stops the server and everything it started (just, then dotnet or node).
 const stop = (server: ChildProcess): void => {
   if (server.pid === undefined || server.exitCode !== null) return
   if (process.platform === 'win32') spawnSync(`taskkill /pid ${server.pid} /t /f`, { shell: true, stdio: 'ignore' })
   else process.kill(-server.pid, 'SIGTERM')
 }
 
-// Starts the core as the web tests do, sends the probe's cases and the random requests, and stops it.
 const probeCore = async (dir: string, log: string): Promise<string | undefined> => {
   if (await answers(`${CORE}/health`)) return failure(`${CORE} 已經有服務在跑，先停掉它`, '')
   // The page sizes the lists answer with, as the project's contract sets them; printed, not written,
@@ -194,7 +189,6 @@ const probeCore = async (dir: string, log: string): Promise<string | undefined> 
   }
 }
 
-// The step that failed, or undefined when all passed.
 const checks = async (shared: readonly Module[], all: readonly Stack[], core: Stack, dir: string, log: string): Promise<string | undefined> => {
   const title = `Real Run ${core.id}`
   const created = run(`"${process.execPath}" "${NEW_PROJECT}" create "${title}" --core ${core.id} --dir "${dir}" 2>&1`, ROOT, log)

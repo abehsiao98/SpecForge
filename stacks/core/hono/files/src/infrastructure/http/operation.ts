@@ -7,7 +7,6 @@ import { type Replacement, readBody, readParameters, replacement } from './valid
 type Operations = typeof operations
 type OperationId = keyof Operations
 
-// An operation as the contract writes it.
 type Written = {
   readonly method: 'get' | 'post' | 'put' | 'delete'
   readonly path: string
@@ -44,7 +43,6 @@ export type Operation = {
 
 const WRITTEN: Readonly<Record<OperationId, Written>> = operations
 
-// The contract's /items/{id} is Hono's /items/:id.
 const placeOf = ({
   method,
   path,
@@ -53,11 +51,9 @@ const placeOf = ({
   path: path.replaceAll(/\{(\w+)\}/g, ':$1'),
 })
 
-// Where Hono serves an operation.
 export const routeOf = (id: OperationId): { readonly method: string; readonly path: string } =>
   placeOf(WRITTEN[id])
 
-// The operations open to everyone (security: []), as Hono names their routes.
 export const PUBLIC_ROUTES: ReadonlySet<string> = new Set(
   Object.values(WRITTEN)
     .filter(({ isPublic }) => isPublic)

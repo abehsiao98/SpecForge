@@ -92,7 +92,6 @@ public sealed class EndpointContractTests
         }
     }
 
-    // Every result the handler can return declares its answer, as each TypedResults type does.
     private static IEnumerable<string> ReturnProblems(string? name, Type? returned)
     {
         if (returned is null)
@@ -154,7 +153,6 @@ public sealed class EndpointContractTests
             : Matches(body, schema) ? [] : [$"{where} reads a {NameOf(body)}: the contract's body is {Named(schema)}"];
     }
 
-    // A success is one the contract writes for the operation, with the contract's body.
     private static IEnumerable<string> StatusProblems(string where, IProducesResponseTypeMetadata answer, JsonElement operation)
     {
         var status = answer.StatusCode.ToString(CultureInfo.InvariantCulture);
@@ -174,7 +172,6 @@ public sealed class EndpointContractTests
         };
     }
 
-    // The JSON schema of a request body or a response, its $ref kept; null when it has none.
     private static JsonElement? JsonSchemaOf(JsonElement holder) =>
         Contract.Resolve(holder).TryGetProperty("content", out var content)
         && content.TryGetProperty("application/json", out var media)
@@ -343,7 +340,6 @@ public sealed class EndpointContractTests
                 : TypeOf(schema)?.Name ?? "a value minimal API does not read from text";
     }
 
-    // The type NSwag gives the contract's schema.
     private static Type? TypeOf(JsonElement schema) => (StringOf(schema, "type"), StringOf(schema, "format")) switch
     {
         ("integer", "int64") => typeof(long),

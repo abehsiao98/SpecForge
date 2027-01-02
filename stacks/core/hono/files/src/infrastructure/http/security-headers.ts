@@ -7,7 +7,6 @@ const HEADERS: Readonly<Record<string, string>> = {
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
   'X-Permitted-Cross-Domain-Policies': 'none',
-  // A pure JSON API: an endpoint that serves HTML needs its own CSP.
   'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
 }
 const HSTS = 'max-age=31536000; includeSubDomains'

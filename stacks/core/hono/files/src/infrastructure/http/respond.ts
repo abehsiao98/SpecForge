@@ -28,7 +28,6 @@ export const fit = (schema: z.core.$ZodType, value: unknown): unknown => {
   for (const [key, field] of Object.entries<z.core.$ZodType>(inner.shape)) {
     const item: unknown = Reflect.get(value, key)
     if (item === undefined || (item === null && !z.safeParse(field, null).success)) {
-      // An optional field without a value is left out, not sent as null.
       if (z.safeParse(field, undefined).success) continue
       throw new Error(`The answer has no value for ${key}, which the contract requires`)
     }

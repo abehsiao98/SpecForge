@@ -15,7 +15,6 @@ internal static class Host
             {
                 ["ConnectionStrings:DefaultConnection"] = ConnectionString(new Uri(Required("ACCEPTANCE_DATABASE"))),
                 ["CORS_ORIGIN"] = Required("ACCEPTANCE_WEB_ORIGIN"),
-                // The tests send far more in a second than a person does.
                 ["RATE_LIMIT_PER_SECOND"] = "1000000",
             },
             clock);

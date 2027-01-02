@@ -42,7 +42,6 @@ const toFieldErrors = (issues: readonly Issue[]): Record<string, string[]> => {
 const UNLISTED = '沒有這個欄位。'
 const UNSTORABLE = '文字裡有不能存的字元。'
 
-// The schema under .optional(), .nullable() and .default().
 export const innerSchema = (schema: z.core.$ZodType): z.core.$ZodType =>
   schema instanceof z.ZodOptional ||
   schema instanceof z.ZodNullable ||

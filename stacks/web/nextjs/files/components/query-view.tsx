@@ -3,7 +3,6 @@ import type { ReactNode } from 'react'
 import { Loading } from './loading'
 import { ProblemAlert } from './problem-alert'
 
-// Shows what a query brought, and what the user needs to know while it has not or when it cannot.
 export const QueryView = <T,>({
   query,
   children,

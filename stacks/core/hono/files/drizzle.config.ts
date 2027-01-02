@@ -1,6 +1,5 @@
 import { defineConfig } from 'drizzle-kit'
 
-// snake_case, as db/client.ts reads the tables.
 export default defineConfig({
   dialect: 'postgresql',
   casing: 'snake_case',

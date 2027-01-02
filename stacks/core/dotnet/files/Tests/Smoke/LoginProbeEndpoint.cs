@@ -17,7 +17,6 @@ public sealed class LoginProbeEndpoint : IStartupFilter
     {
         next(app);
 
-        // Mapped as the features' endpoints are.
         app.UseEndpoints(endpoints =>
         {
             var routes = endpoints.MapWithLogin();

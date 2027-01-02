@@ -52,7 +52,6 @@ export type Database = {
     tables: readonly string[],
     sends: readonly (() => Promise<unknown>)[],
   ) => Promise<void>
-  // Parents first.
   readonly tables: readonly string[]
   // So many more of each row the table has, of the same parents where it can. False when it has rows and
   // none could be added.

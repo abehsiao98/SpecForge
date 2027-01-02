@@ -67,7 +67,6 @@ const start = (command: string, env: Readonly<Record<string, string>>, cwd = ROO
   return { process: child, output: () => output }
 }
 
-// It and everything it started.
 const stop = ({ process: child }: Server): void => {
   if (child.pid === undefined || child.exitCode !== null) return
   if (process.platform === 'win32')

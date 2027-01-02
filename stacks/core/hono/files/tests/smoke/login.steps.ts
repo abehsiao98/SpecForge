@@ -8,8 +8,6 @@ import { appErrorResponse } from '../../src/infrastructure/http/problem.ts'
 import { inAnHour, justNow, tokenOf } from '../support/login.ts'
 import type { AppWorld } from '../support/world.ts'
 
-// Never edit this file or specs/baseline/ to make a test pass.
-
 const PATH = '/login-probe'
 const USER = { sub: 'user-4711' }
 const CLAIMS = { ...USER, iss: JWT_PARTY, aud: JWT_PARTY }
@@ -21,7 +19,6 @@ const changed = async (): Promise<string> => {
   return [header, encoded({ ...CLAIMS, sub: 'someone-else', exp: inAnHour() }), signature].join('.')
 }
 
-// Each token that must be refused, by its name in the feature.
 const REFUSED: Readonly<Record<string, () => Promise<string | undefined>>> = {
   'no token': () => Promise.resolve(undefined),
   'a token signed with another key': () =>

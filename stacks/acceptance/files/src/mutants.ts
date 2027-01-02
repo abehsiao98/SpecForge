@@ -23,13 +23,10 @@ export type Found = {
   readonly caught: number
   readonly survivors: readonly Survivor[]
   readonly notRun: readonly Survivor[]
-  // Broken so that it no longer builds: nothing was learned there.
   readonly unbuilt: readonly string[]
-  // The files with a place to break.
   readonly files: readonly string[]
 }
 
-// The lines a `git diff` shows, by file.
 export const changedLines = (diff: string): Ranges => {
   const files: Record<string, Range[]> = {}
   let path = ''

@@ -27,14 +27,12 @@ type Options = {
   readonly prototype: Prototype | undefined
   readonly shots: string
 }
-// One person's browser: what they see is theirs alone.
 type Session = {
   readonly context: BrowserContext
   readonly page: Page
   readonly state: SessionState
 }
 type SessionState = {
-  // The pages it opened, and the requests that are not back yet.
   readonly opened: Set<string>
   readonly flying: Set<object>
   readonly refused: Set<string>

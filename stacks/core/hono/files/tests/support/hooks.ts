@@ -24,7 +24,6 @@ BeforeAll({ timeout: 120_000 }, async () => {
     schemaIsMigrated(),
     'The schema changed without a migration: run just migration <name>.',
   )
-  // The project's own test database, new and empty for every run.
   execSync('just db-test')
   config = loadConfig({ NODE_ENV: 'test', DATABASE_URL })
   database = createDatabase(config)

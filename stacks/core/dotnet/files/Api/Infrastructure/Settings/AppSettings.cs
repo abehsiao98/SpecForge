@@ -8,7 +8,6 @@ internal sealed class AppSettings : IValidatableObject
     // A project constant, not a setting: the web's is the same one.
     public const string BusinessTimeZone = "{{BUSINESS_TIME_ZONE}}";
 
-    // Signs the tests' tokens. Anyone can read it here, so production refuses it.
     public const string DevelopmentJwtKey = "dev-only-jwt-key-never-in-production";
 
     // Who issues the tokens, and for whom. The real login brings its own.

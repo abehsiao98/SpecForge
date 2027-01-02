@@ -32,7 +32,6 @@ const zReport = z.object({
 
 // How long one feature may take. What the code does is broken first, its texts only in the time left.
 const LIMIT = 5 * 60 * 1000
-// What a tool may need before it breaks anything.
 const READY = 90 * 1000
 const KINDS = ['code', 'text'] as const
 const WORKERS = Math.min(6, Math.max(1, Math.floor(availableParallelism() / 2)))

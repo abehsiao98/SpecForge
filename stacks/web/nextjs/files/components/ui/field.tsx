@@ -162,7 +162,6 @@ function FieldSeparator({
   )
 }
 
-// A field shows its first error only.
 function FieldError({
   className,
   children,

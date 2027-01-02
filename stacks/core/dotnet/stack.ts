@@ -21,9 +21,6 @@ export default {
   // The namespace `Program` would clash with Api's Program class.
   reservedNames: ['program'],
   packages: nuget,
-  // The security pipeline, the settings, the clock and the banned APIs, the data access, the migrations,
-  // the baseline steps, the test harness, the architecture tests and the build, warning and package
-  // settings. The analyzers' .editorconfig and .globalconfig are the C# module's.
   protected: [
     'Api/Program.cs',
     'Api/BannedSymbols.txt',
@@ -33,7 +30,6 @@ export default {
     'Api/Infrastructure/Http/**',
     'Api/Infrastructure/Observability/**',
     'Api/Infrastructure/Routing/**',
-    // The data conventions, the row stamps and the shared writes; the tables' configurations are not.
     'Api/Infrastructure/Data/*.cs',
     // Written by `just migration`; a hand edit (a value for the rows already there) is the user's call.
     '**/Infrastructure/Data/Migrations/**',
@@ -51,7 +47,6 @@ export default {
     'Core.slnx',
     '/global.json',
     '/.config/dotnet-tools.json',
-    // How the contract becomes the C# types the endpoints read and answer.
     'Api/nswag.json',
     // At any depth: build settings (SuppressionTests also checks the folders above the slot) and the
     // version list.
@@ -99,18 +94,15 @@ export default {
   testServer: {
     run: 'dotnet run --project services/core/Api --no-launch-profile',
     env: {
-      // In Development the core applies the migrations when it starts.
       ASPNETCORE_ENVIRONMENT: 'Development',
       ASPNETCORE_URLS: 'http://localhost:5100',
       ConnectionStrings__DefaultConnection:
         'Host=localhost;Port=5433;Database={{PROJECT_DB_NAME}};Username=postgres;Password=dev-only-postgres-password',
       CORS_ORIGIN: 'http://localhost:3100',
-      // The tests send far more in a second than a person does.
       RATE_LIMIT_PER_SECOND: '1000000',
     },
   },
   install: ['dotnet restore services/core', 'dotnet tool restore'],
-  // The NuGet packages, the ones they bring in included.
   audit: ['dotnet package list --project services/core --vulnerable --include-transitive'],
   // Counted apart, so the architecture tests cannot stand in for zero scenarios. They need no Docker.
   verify: [

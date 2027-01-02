@@ -47,7 +47,6 @@ export const expected = (samples: readonly Sample[]): readonly Finding[] =>
     }),
   )
 
-// What the checks stopped on the lines marked ✓.
 export const wronglyStopped = (samples: readonly Sample[], found: readonly Finding[]): readonly Finding[] => {
   const right = samples.flatMap(({ path, text }) => text.split('\n').flatMap((line, i) => (RIGHT.test(line) ? [`${path}:${i + 1} `] : [])))
   return found.filter((finding) => right.some((place) => finding.startsWith(place))).map((finding) => `${finding}（不該擋）`)
@@ -92,7 +91,6 @@ const bansOf = async (slot: string, paths: readonly string[]): Promise<readonly 
     })
   })
 
-// The bans no sample sets off.
 export const untried = (bans: readonly Ban[], messages: readonly Pick<EslintMessage, 'ruleId' | 'message'>[]): readonly string[] =>
   bans
     .filter((ban) => !messages.some(({ ruleId, message }) => ruleId === ban.rule && message.includes(ban.message)))
@@ -221,7 +219,6 @@ const dotnet = async (slot: string): Promise<readonly string[]> => {
   ]
 }
 
-// Every mistake the project's checks let through; none is a pass.
 export const badCodeMissed = async (dir: string, core: string): Promise<readonly string[]> => {
   // The tools print the long form of a Windows path such as C:\PROGRA~1.
   const root = realpathSync.native(dir)

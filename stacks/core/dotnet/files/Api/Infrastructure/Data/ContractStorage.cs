@@ -8,8 +8,6 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Data;
 
-// What is stored reads as the contract spells it: an enum as its string, in a column of its own, a list or a
-// JSON column, and a JSON column's fields in camelCase. EF Core alone stores the C# names.
 internal sealed class ContractStorage : IModelFinalizingConvention
 {
     public void ProcessModelFinalizing(IConventionModelBuilder modelBuilder, IConventionContext<IConventionModelBuilder> context)

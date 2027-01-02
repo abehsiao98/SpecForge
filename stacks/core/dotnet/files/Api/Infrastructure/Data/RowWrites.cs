@@ -31,7 +31,6 @@ internal static class RowWrites
         }
     }
 
-    // The condition is asked for, so that no call deletes or changes a whole table by leaving it out.
     public static Task<int> DeleteWhereAsync<TEntity>(
         this IQueryable<TEntity> rows,
         Expression<Func<TEntity, bool>> condition,

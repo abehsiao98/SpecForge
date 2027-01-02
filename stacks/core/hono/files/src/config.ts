@@ -4,7 +4,6 @@ import { z } from 'zod'
 const DEV_DATABASE_NAME = '{{PROJECT_DB_NAME}}'
 const DEV_DATABASE_URL = `postgres://postgres:dev-only-postgres-password@localhost:5432/${DEV_DATABASE_NAME}`
 
-// Signs the tests' tokens. Anyone can read it here, so production refuses it.
 export const DEV_JWT_KEY = 'dev-only-jwt-key-never-in-production'
 
 // Who issues the tokens, and for whom. The real login brings its own.
@@ -33,7 +32,6 @@ export type AppConfig = {
 const timeoutSeconds = z.coerce.number().int().min(1).max(86_400)
 
 const envSchema = z.object({
-  // Left out, it is production: a deployment that forgets it must not take the development key.
   NODE_ENV: z.enum(['development', 'test', 'production']).default('production'),
   // Not `localhost`: Node may bind it to ::1 alone, which the Android emulator cannot reach.
   HOST: z.string().min(1).default('127.0.0.1'),

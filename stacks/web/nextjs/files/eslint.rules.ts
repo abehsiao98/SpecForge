@@ -348,7 +348,6 @@ export default [
         { type: 'lib', pattern: 'lib', partialMatch: false },
         { type: 'store', pattern: 'store', partialMatch: false },
       ],
-      // Without the TS resolver, boundaries cannot resolve the imports and silently checks nothing.
       'import/resolver': {
         typescript: {
           alwaysTryTypes: true,
