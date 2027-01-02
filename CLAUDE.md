@@ -12,7 +12,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `new-pro
 
 一律先改文件，再改程式：
 
-1. **找衝突**：把新的要求和 `docs/intent.md`、`docs/decisions.md` 的定案、`docs/plan.md` 的每一項待辦和「待決定」、`docs/feedback.md` 的問題比對。
+1. **找衝突**：所有文件要一致。把新的要求和這一份 `CLAUDE.md`、`docs/intent.md`、`README.md` 的「決定」、`docs/decisions.md` 的定案、`docs/plan.md` 的每一項待辦和「待決定」、`docs/feedback.md` 的問題比對。
 2. **有衝突就先問**：用選擇題寫明和哪一條衝突，每個選項得到什麼、放棄什麼，由使用者取捨。使用者選好之前，文件和程式都不動。
 3. **改文件**：受影響的每一份一次改到一致，再搜尋舊的說法，確定沒有留在別的地方。
 4. **排順序**：程式要改的寫進 `docs/plan.md` 的「順序」，因為這次變更而不用做的待辦直接刪掉。不確定哪一項先做就問使用者。
@@ -27,11 +27,11 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `new-pro
 | `docs/feedback.md` | 發現了還沒修的問題（F 加編號） | 要修那一個時；有變更時找相關的 |
 | `docs/intent.md` | 使用者要的是什麼：目標、流程、分工和不做的事 | 每次開工 |
 | `docs/adding-a-stack.md` | 怎麼新增一個 stack | 做那件事時 |
-| `README.md` | 給第一次看的人：環境、設計、流程、每個 skill 和產物，「🚧」是還沒做好的 | 改到那些，或做好標「🚧」的時，一起改 |
+| `README.md` | 給第一次看的人：環境、設計、流程、每個 skill 和產物，「🚧」是還沒做好的；「決定」是使用者做過的決定，一條一句 | 有變更時讀「決定」；改到那些，或做好標「🚧」的時，一起改 |
 
 說法不一樣時：
-- 要做成什麼樣子，以 `docs/intent.md` 為準；怎麼做，以 `docs/decisions.md` 為準。兩份互相矛盾就問使用者。
-- skill 或程式和 `docs/decisions.md` 不一樣，`docs/plan.md` 又沒列，就問使用者哪個才對。
+- 要做成什麼樣子，以 `docs/intent.md` 為準；怎麼做，以 `docs/decisions.md` 和 `README.md` 的「決定」為準。互相矛盾就問使用者。
+- skill 或程式和這些決定不一樣，`docs/plan.md` 又沒列，就問使用者哪個才對。
 
 寫文件的規則：
 - 寫給沒看過之前對話的人看：寫明是什麼、在哪裡、誰做、做到怎樣算完，不寫「上面的」、「之前那個」。
