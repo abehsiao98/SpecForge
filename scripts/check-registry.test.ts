@@ -131,12 +131,12 @@ describe('check-registry.ts', { concurrency: 8 }, () => {
 
   test("norms do not link to each other; only the modules' carry paths:", async () => {
     const problems = await run((root) => {
-      replace(join(root, 'security', 'rules', 'security.md'), '---\npaths:\n', '---\nglobs:\n')
+      replace(join(root, 'baseline', 'rules', 'security.md'), '---\npaths:\n', '---\nglobs:\n')
       rmSync(join(root, 'core', 'dotnet', 'rules'), { recursive: true })
       write(join(root, 'core', 'hono', 'rules', 'extra.md'), '---\npaths: x\n---\n\nSee [the norm](./hono-api.md).\n')
     })
     assert.deepEqual(problems, [
-      'security: rules/security.md needs a paths: frontmatter',
+      'baseline: rules/security.md needs a paths: frontmatter',
       'core/dotnet: no norms in rules/',
       'core/hono: rules/extra.md links to another file; name it instead',
       'core/hono: rules/extra.md has frontmatter; new-project adds paths: from the slot',

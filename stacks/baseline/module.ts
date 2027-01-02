@@ -1,6 +1,7 @@
 import type { ModuleDefinition } from '../registry.ts'
 
-// The acceptance every stack of an end passes: the features live here once, and each stack writes the
+// What every system keeps, whatever it is about: the security norms (rules/), and the acceptance every
+// stack of an end passes. The features live here once, and each stack writes the
 // steps that run them.
 export default {
   slot: 'specs/baseline',
