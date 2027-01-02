@@ -1,6 +1,6 @@
 Feature: Security baseline
 
-  Every core answers with the same Tier 1 protections (security.md §0): the security headers and
+  Every core answers with the same protections: the security headers and
   `Cache-Control: no-store` on success and error responses, a trace id of its own in `X-Request-Id`,
   an RFC 9457 ProblemDetails body (with a `detail` and the same trace id) for an unknown route, CORS
   for the allowed origin only, a 413 for a body declared larger than 1 MiB, and a 409 that names no

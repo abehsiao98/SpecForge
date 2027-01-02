@@ -13,7 +13,7 @@ using Xunit;
 
 namespace {{PROJECT_NAMESPACE}}.Tests.Smoke;
 
-// security.md G-8: never edit this class or specs/baseline/ to make a test pass.
+// Never edit this class or specs/baseline/ to make a test pass.
 [Binding]
 public sealed class ConflictSteps(AppFactory factory, ResponseContext context)
 {

@@ -13,7 +13,7 @@ const productBans = [...syntaxBans, ...mutableTypeBans, defaultExportBan, classB
 const rawSqlExecuteBan = {
   selector:
     'CallExpression[callee.property.name="execute"][arguments.length>0][arguments.0.type!=/^(TaggedTemplate|Object)Expression$/]',
-  message: 'Give db.execute() a sql`…` template; a string runs as raw SQL (security.md G-7).',
+  message: 'Give db.execute() a sql`…` template; a string runs as raw SQL.',
 }
 
 const transactionBans = [
@@ -70,7 +70,7 @@ const pgEnumBan = {
 
 const INPUT_READ = '/^(json|text|parseBody|formData|arrayBuffer|blob|param|query|queries|header)$/'
 const inputMessage =
-  'Take params, query and body from operation(), which has checked them (security.md §5).'
+  'Take params, query and body from operation(), which has checked them.'
 const rawInputBans = [
   {
     selector: `CallExpression[callee.property.name=${INPUT_READ}][callee.object.property.name=/^(req|raw)$/]`,
@@ -91,7 +91,7 @@ const rawInputBans = [
 const sqlRawBan = {
   object: 'sql',
   property: 'raw',
-  message: 'No raw SQL in product code (security.md G-7).',
+  message: 'No raw SQL in product code.',
 }
 
 const ENV_MESSAGE = 'Read settings from deps.config: config.ts checks them when the app starts.'
@@ -219,17 +219,17 @@ const securityBans = [
   {
     selector:
       'CallExpression[callee.name="log"] Property[key.name=/(password|secret|token|authorization|cookie|email|phone)$/i]',
-    message: 'No secret or personal data in the log (security.md G-5).',
+    message: 'No secret or personal data in the log.',
   },
   {
     selector:
       'CallExpression[callee.name=/^set(Signed)?Cookie$/]:not(:has(Property[key.name="httpOnly"]):has(Property[key.name="secure"]):has(Property[key.name="sameSite"]))',
-    message: 'Give httpOnly, secure and sameSite (security.md §2).',
+    message: 'Give httpOnly, secure and sameSite.',
   },
   {
     selector:
       'CallExpression[callee.property.name="header"][arguments.0.value=/^(set-cookie|access-control-.*)$/i]',
-    message: 'A cookie goes through setCookie(); CORS is set once, in app.ts (security.md §2, §4).',
+    message: 'A cookie goes through setCookie(); CORS is set once, in app.ts.',
   },
   {
     selector: 'CallExpression[callee.property.name="redirect"][arguments.0.type!="Literal"]',
@@ -257,12 +257,12 @@ const FILE_CALL =
   '/^(readFile|writeFile|appendFile|copyFile|unlink|rm|rmdir|readdir|createReadStream|createWriteStream)$/'
 const FILE_CALLS = `CallExpression:matches([callee.name=${FILE_CALL}], [callee.object.name="fs"][callee.property.name=${FILE_CALL}])`
 const FILE_MESSAGE =
-  'A name from a request can reach any file: join(config.xxx, basename(name)), or a name written here (security.md G-9).'
+  'A name from a request can reach any file: join(config.xxx, basename(name)), or a name written here.'
 const requestChoosesBans = [
   {
     selector: `CallExpression[callee.name="fetch"]:not(:matches(${OUR_ADDRESS}))`,
     message:
-      'A computed address can reach a server inside: in the call, write config.xxxUrl and then the path (security.md G-3).',
+      'A computed address can reach a server inside: in the call, write config.xxxUrl and then the path.',
   },
   {
     selector: `${FILE_CALLS}:not(:matches([arguments.0.type="Literal"], [arguments.0.callee.name="join"]))`,

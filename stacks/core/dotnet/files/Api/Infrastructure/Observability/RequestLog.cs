@@ -2,7 +2,7 @@ using System.Diagnostics;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.Observability;
 
-// One JSON line per request, never with the query string, the body or credentials (security.md §6).
+// One JSON line per request, never with the query string, the body or credentials.
 internal sealed partial class RequestLog(RequestDelegate next, ILogger<RequestLog> logger)
 {
     public async Task InvokeAsync(HttpContext context)

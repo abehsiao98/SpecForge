@@ -3,7 +3,7 @@ import { Then } from '@cucumber/cucumber'
 import { type SQL, sql } from 'drizzle-orm'
 import type { AppWorld } from '../support/world.ts'
 
-// security.md G-8: never edit this file or specs/baseline/ to make a test pass.
+// Never edit this file or specs/baseline/ to make a test pass.
 
 const DATA_TABLES = sql`
   with data as (

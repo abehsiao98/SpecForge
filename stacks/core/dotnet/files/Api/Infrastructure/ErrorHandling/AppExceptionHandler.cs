@@ -8,7 +8,7 @@ using Npgsql;
 
 namespace {{PROJECT_NAMESPACE}}.Infrastructure.ErrorHandling;
 
-// An unexpected exception becomes a logged 500 that leaks nothing (security.md §6).
+// An unexpected exception becomes a logged 500 that leaks nothing.
 internal sealed partial class AppExceptionHandler(
     IProblemDetailsService problemDetailsService,
     ILogger<AppExceptionHandler> logger) : IExceptionHandler

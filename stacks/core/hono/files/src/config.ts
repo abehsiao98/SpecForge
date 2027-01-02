@@ -57,13 +57,13 @@ export const loadConfig = (env: Readonly<Record<string, string | undefined>>): A
   }
   const values = parsed.data
   if (values.NODE_ENV === 'production' && values.DATABASE_URL === undefined) {
-    throw new Error('DATABASE_URL must be set in production (security.md §1).')
+    throw new Error('DATABASE_URL must be set in production.')
   }
   if (values.NODE_ENV === 'production' && values.JWT_KEY === DEV_JWT_KEY) {
-    throw new Error('JWT_KEY must not be the development key in production (security.md §1).')
+    throw new Error('JWT_KEY must not be the development key in production.')
   }
   if (values.CORS_ORIGIN.includes('*')) {
-    throw new Error('CORS_ORIGIN must name an origin; `*` is not allowed (security.md §4).')
+    throw new Error('CORS_ORIGIN must name an origin; `*` is not allowed.')
   }
   return {
     nodeEnv: values.NODE_ENV,

@@ -54,15 +54,16 @@ background: false
    - [LOAD] `rules/screens.md`
    - [READ] 最新的雛形：這個 feature 的那一頁和樣式
 9. [FIND] 產品還沒做到的：每一題要的是哪一件事
-10. [EDIT] `{{product_code}}`：讓紅的變綠，刪掉的規則連程式一起刪
-11. [RUN] `{{feature_test_command}}`
-12. [CHECK] 產品的程式：對照還紅的每一題
-13. [CHECK] 產品的程式：對照 `.claude/rules/` 和每一條規定
-14. [RUN] `{{end_check_commands}}`
-15. [RUN] `{{feature_test_command}}`
-16. [CHECK] 產品的程式：對照檢查和測試列出的每一個問題
-17. [SHOW] 回報：照規定寫
-18. [END]
+10. [FIND] 現成的做法：`.claude/rules/` 那一端列的，和專案裡已經有的元件和函式，這個 feature 用得到哪幾個
+11. [EDIT] `{{product_code}}`：讓紅的變綠，刪掉的規則連程式一起刪
+12. [RUN] `{{feature_test_command}}`
+13. [CHECK] 產品的程式：對照還紅的每一題
+14. [CHECK] 產品的程式：對照 `.claude/rules/`、找到的現成做法和每一條規定
+15. [RUN] `{{end_check_commands}}`
+16. [RUN] `{{feature_test_command}}`
+17. [CHECK] 產品的程式：對照檢查和測試列出的每一個問題
+18. [SHOW] 回報：照規定寫
+19. [END]
 
 ## Phase 4 照雛形改畫面
 

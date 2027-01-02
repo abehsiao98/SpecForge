@@ -15,11 +15,11 @@ internal sealed class AppSettings : IValidatableObject
     public const string JwtParty = "{{PROJECT_NAME}}";
 
     private const string CorsOriginMessage =
-        "CORS_ORIGIN must name an origin; empty and \"*\" are not allowed (security.md §4).";
+        "CORS_ORIGIN must name an origin; empty and \"*\" are not allowed.";
 
-    // Development's is in appsettings.Development.json; elsewhere it comes from the environment (security.md §1).
+    // Development's is in appsettings.Development.json; elsewhere it comes from the environment.
     [ConfigurationKeyName("ConnectionStrings:DefaultConnection")]
-    [Required(ErrorMessage = "ConnectionStrings__DefaultConnection must be set (security.md §1).")]
+    [Required(ErrorMessage = "ConnectionStrings__DefaultConnection must be set.")]
     public string ConnectionString { get; init; } = "";
 
     // Npgsql's own is 100, all that PostgreSQL takes by default: one core would leave none for anything else, and

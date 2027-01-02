@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { Then } from '@cucumber/cucumber'
 import type { AppWorld } from '../support/world.ts'
 
-// security.md G-8: never edit this file or specs/baseline/ to make a test pass.
+// Never edit this file or specs/baseline/ to make a test pass.
 
 Then(
   "today's date in the business time zone should be {string}",

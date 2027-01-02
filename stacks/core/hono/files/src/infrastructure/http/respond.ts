@@ -11,7 +11,7 @@ export type Answer<T> = T extends string
       ? { readonly [K in keyof T]: Answer<T[K]> | (undefined extends T[K] ? null : never) }
       : T
 
-// The value as the contract writes it, with only the fields the schema lists (security.md §5): a row
+// The value as the contract writes it, with only the fields the schema lists: a row
 // carries columns the contract leaves out. Its limits are for what is sent in: a row saved before one
 // was made tighter is still read.
 export const fit = (schema: z.core.$ZodType, value: unknown): unknown => {

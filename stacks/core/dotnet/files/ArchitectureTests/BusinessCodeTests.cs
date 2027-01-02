@@ -181,7 +181,7 @@ public sealed partial class BusinessCodeTests
     [Fact]
     public void SecretsShouldStayOutOfTheLog() => Assert.Empty(BusinessLines(SecretLogged()));
 
-    // A request that chooses the host reaches the servers behind ours (security.md G-3). The name lets the
+    // A request that chooses the host reaches the servers behind ours. The name lets the
     // pattern find the calls.
     [Fact]
     public void RequestsShouldGoToOurAddresses()
@@ -194,7 +194,7 @@ public sealed partial class BusinessCodeTests
         Assert.Empty(BusinessPlaces(AddressComputed()).Concat(misnamed));
     }
 
-    // A name such as ../../appsettings.json reaches any file (security.md G-9).
+    // A name such as ../../appsettings.json reaches any file.
     [Fact]
     public void FilesShouldBeNamedByUs() => Assert.Empty(BusinessPlaces(FileNameComputed()));
 

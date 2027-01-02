@@ -3,7 +3,7 @@ import { type DataTable, Then, When } from '@cucumber/cucumber'
 import { problemOf } from '../support/problem.ts'
 import type { AppWorld } from '../support/world.ts'
 
-// security.md G-8: never edit this file or specs/baseline/ to make a test pass.
+// Never edit this file or specs/baseline/ to make a test pass.
 
 const TRACE_ID = /^(?!0{32})[0-9a-f]{32}$/
 

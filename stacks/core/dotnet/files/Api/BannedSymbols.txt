@@ -51,18 +51,18 @@ M:System.TimeZoneInfo.ConvertTime(System.DateTime,System.TimeZoneInfo);It reads 
 M:System.TimeZoneInfo.ConvertTimeBySystemTimeZoneId(System.DateTime,System.String);It reads a time without a zone in the server's time zone: convert a DateTimeOffset
 M:System.DateTimeOffset.#ctor(System.DateTime);It reads a time without a zone in the server's time zone: give the offset
 M:System.DateTimeOffset.op_Implicit(System.DateTime)~System.DateTimeOffset;It reads a time without a zone in the server's time zone: give the offset
-M:Microsoft.EntityFrameworkCore.RelationalQueryableExtensions.FromSqlRaw``1(Microsoft.EntityFrameworkCore.DbSet{``0},System.String,System.Object[]);Use FromSql with an interpolated string: it sends the values as parameters (security.md G-7)
-M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.SqlQueryRaw``1(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);Use SqlQuery with an interpolated string: it sends the values as parameters (security.md G-7)
-M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRaw(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);Use ExecuteSql with an interpolated string: it sends the values as parameters (security.md G-7)
-M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRaw(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Collections.Generic.IEnumerable{System.Object});Use ExecuteSql with an interpolated string: it sends the values as parameters (security.md G-7)
-M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);Use ExecuteSqlAsync with an interpolated string: it sends the values as parameters (security.md G-7)
-M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Collections.Generic.IEnumerable{System.Object},System.Threading.CancellationToken);Use ExecuteSqlAsync with an interpolated string: it sends the values as parameters (security.md G-7)
-M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Threading.CancellationToken);Use ExecuteSqlAsync with an interpolated string: it sends the values as parameters (security.md G-7)
-T:Npgsql.NpgsqlConnection;Use AppDbContext: SQL put together by hand can run what a request sent (security.md G-7)
-T:Npgsql.NpgsqlCommand;Use AppDbContext: SQL put together by hand can run what a request sent (security.md G-7)
-T:Npgsql.NpgsqlBatch;Use AppDbContext: SQL put together by hand can run what a request sent (security.md G-7)
-T:Npgsql.NpgsqlDataSource;Use AppDbContext: SQL put together by hand can run what a request sent (security.md G-7)
-M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetDbConnection(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade);Use AppDbContext: SQL put together by hand can run what a request sent (security.md G-7)
+M:Microsoft.EntityFrameworkCore.RelationalQueryableExtensions.FromSqlRaw``1(Microsoft.EntityFrameworkCore.DbSet{``0},System.String,System.Object[]);Use FromSql with an interpolated string: it sends the values as parameters
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.SqlQueryRaw``1(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);Use SqlQuery with an interpolated string: it sends the values as parameters
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRaw(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);Use ExecuteSql with an interpolated string: it sends the values as parameters
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRaw(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Collections.Generic.IEnumerable{System.Object});Use ExecuteSql with an interpolated string: it sends the values as parameters
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Object[]);Use ExecuteSqlAsync with an interpolated string: it sends the values as parameters
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Collections.Generic.IEnumerable{System.Object},System.Threading.CancellationToken);Use ExecuteSqlAsync with an interpolated string: it sends the values as parameters
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.ExecuteSqlRawAsync(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.String,System.Threading.CancellationToken);Use ExecuteSqlAsync with an interpolated string: it sends the values as parameters
+T:Npgsql.NpgsqlConnection;Use AppDbContext: SQL put together by hand can run what a request sent
+T:Npgsql.NpgsqlCommand;Use AppDbContext: SQL put together by hand can run what a request sent
+T:Npgsql.NpgsqlBatch;Use AppDbContext: SQL put together by hand can run what a request sent
+T:Npgsql.NpgsqlDataSource;Use AppDbContext: SQL put together by hand can run what a request sent
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetDbConnection(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade);Use AppDbContext: SQL put together by hand can run what a request sent
 M:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ExecuteUpdate``1(System.Linq.IQueryable{``0},System.Action{Microsoft.EntityFrameworkCore.Query.UpdateSettersBuilder{``0}});Use UpdateWhereAsync (RowWrites): it also moves updated_at and version
 M:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ExecuteUpdateAsync``1(System.Linq.IQueryable{``0},System.Action{Microsoft.EntityFrameworkCore.Query.UpdateSettersBuilder{``0}},System.Threading.CancellationToken);Use UpdateWhereAsync (RowWrites): it also moves updated_at and version
 M:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.ExecuteDelete``1(System.Linq.IQueryable{``0});Use DeleteWhereAsync (RowWrites): it asks for the condition
@@ -137,6 +137,6 @@ M:System.IO.File.ReadAllLines(System.String);Use the Async one: this blocks the 
 M:System.IO.File.WriteAllText(System.String,System.String);Use the Async one: this blocks the thread
 M:System.IO.File.WriteAllBytes(System.String,System.Byte[]);Use the Async one: this blocks the thread
 M:System.IO.File.AppendAllText(System.String,System.String);Use the Async one: this blocks the thread
-M:Microsoft.AspNetCore.Http.IResponseCookies.Append(System.String,System.String);Give CookieOptions with HttpOnly, Secure and SameSite (security.md §2)
-P:Microsoft.AspNetCore.Http.IHeaderDictionary.AccessControlAllowOrigin;CORS is set once, in Program.cs (security.md §4)
+M:Microsoft.AspNetCore.Http.IResponseCookies.Append(System.String,System.String);Give CookieOptions with HttpOnly, Secure and SameSite
+P:Microsoft.AspNetCore.Http.IHeaderDictionary.AccessControlAllowOrigin;CORS is set once, in Program.cs
 M:Microsoft.AspNetCore.Http.TypedResults.Redirect(System.String,System.Boolean,System.Boolean);A computed address can send the user to another site: use TypedResults.LocalRedirect

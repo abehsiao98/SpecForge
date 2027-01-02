@@ -21,7 +21,7 @@ export default {
   // The namespace `Program` would clash with Api's Program class.
   reservedNames: ['program'],
   packages: nuget,
-  // The Tier 1 pipeline, the settings, the clock and the banned APIs, the data access, the migrations,
+  // The security pipeline, the settings, the clock and the banned APIs, the data access, the migrations,
   // the baseline steps, the test harness, the architecture tests and the build, warning and package
   // settings. The analyzers' .editorconfig and .globalconfig are the C# module's.
   protected: [

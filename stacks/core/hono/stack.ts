@@ -18,7 +18,7 @@ drizzle-kit: 0.31.11
       'esbuild: false # 來自 drizzle-kit（含其 @esbuild-kit/esm-loader）：平台 binary 由 optional 依賴提供',
     OVERRIDES: '"esbuild@<0.25.0": 0.25.12 # 來自 drizzle-kit 的 @esbuild-kit/core-utils',
   },
-  // The Tier 1 pipeline, the row stamps, the migrations, the baseline steps, the test harness and the
+  // The security pipeline, the row stamps, the migrations, the baseline steps, the test harness and the
   // lint, type and test settings.
   protected: [
     'src/app.ts',

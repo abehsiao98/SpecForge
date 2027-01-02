@@ -11,7 +11,7 @@ client.setConfig({ baseUrl: API_BASE_URL, throwOnError: true })
 // A call may still name another host (its own baseUrl, setConfig): it is refused before it is sent.
 client.interceptors.request.use((request) => {
   if (new URL(request.url).origin !== backend) {
-    throw new Error(`Only ${backend} may be called (G-3)`)
+    throw new Error(`Only ${backend} may be called`)
   }
   if (typeof window !== 'undefined') return request
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(SERVER_PATIENCE)])

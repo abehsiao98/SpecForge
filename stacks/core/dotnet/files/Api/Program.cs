@@ -49,7 +49,7 @@ builder.Services.AddDbContext<AppDbContext>((sp, options) =>
 builder.Services.AddSingleton<TimeProvider, SystemClock>();
 builder.Services.AddSingleton<ReadinessCheck>();
 
-// security.md §3: the default HSTS (30 days, no subdomains) is weaker.
+// The default HSTS (30 days, no subdomains) is weaker.
 builder.Services.AddHsts(options =>
 {
     options.MaxAge = TimeSpan.FromDays(365);
@@ -112,7 +112,7 @@ var settings = app.Services.GetRequiredService<IOptions<AppSettings>>().Value;
 
 if (!app.Environment.IsDevelopment() && settings.JwtKey == AppSettings.DevelopmentJwtKey)
 {
-    throw new InvalidOperationException("JWT_KEY must not be the development key outside Development (security.md §1).");
+    throw new InvalidOperationException("JWT_KEY must not be the development key outside Development.");
 }
 
 // So `just dev` and the tests (Development too) run the current schema.

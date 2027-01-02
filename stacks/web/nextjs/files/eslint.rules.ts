@@ -4,8 +4,8 @@ import reactHooks from 'eslint-plugin-react-hooks'
 
 const { CATCH, defaultExportBan, mutableTypeBans, syntaxBans } = shared
 
-const NO_FETCH = 'Call the backend through lib/api.ts, not fetch (security.md G-1).'
-const OWN_REQUEST = 'Call the backend through lib/api.ts (security.md G-1).'
+const NO_FETCH = 'Call the backend through lib/api.ts, not fetch.'
+const OWN_REQUEST = 'Call the backend through lib/api.ts.'
 const NODE_HTTP = ['http', 'https', 'http2'].flatMap((name) => [name, `node:${name}`])
 
 const fetchPropertyBans = [
@@ -104,7 +104,7 @@ const webBans = [
   {
     selector: 'MemberExpression[object.name="document"][property.name="cookie"]',
     message:
-      'Any script on the page can read it: the core sets cookies, HttpOnly (security.md §2).',
+      'Any script on the page can read it: the core sets cookies, HttpOnly.',
   },
   {
     selector:
@@ -166,6 +166,17 @@ const EFFECT_BAN = {
     'Data comes from useQuery, a computed value is computed while rendering, and what a click does goes in its handler.',
 }
 
+const SEARCH_BAN = {
+  name: 'next/navigation',
+  importNames: ['useSearchParams'],
+  message:
+    'page.tsx reads the address (lib/paging.ts) and passes it down: here the server cannot render it.',
+}
+const FONT_BAN = {
+  name: 'next/font/google',
+  message: 'The build would need the network, and its Latin fonts have no Chinese: use the system fonts.',
+}
+
 export default [
   ...shared.default,
   // The fixtures of Playwright take a function called use, which is no hook.
@@ -201,12 +212,12 @@ export default [
             {
               name: '@{{PROJECT_NAME}}/contracts',
               allowTypeImports: true,
-              message: 'Import it from lib/api.ts, which sets the address (security.md G-1).',
+              message: 'Import it from lib/api.ts, which sets the address.',
             },
             {
               name: '@{{PROJECT_NAME}}/contracts/react-query',
               allowTypeImports: true,
-              message: 'Import it from lib/api.ts, which sets the address (security.md G-1).',
+              message: 'Import it from lib/api.ts, which sets the address.',
             },
             { name: 'pg', message: 'The core keeps the data: call it through lib/api.ts.' },
             ...NODE_HTTP.map((name) => ({ name, allowTypeImports: true, message: OWN_REQUEST })),
@@ -260,16 +271,29 @@ export default [
     },
   },
   {
+    files: ['app/**/loading.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'Program',
+          message:
+            'Next would answer 200 before it knows the page is not there: <QueryView> shows the loading.',
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.{ts,tsx}'],
     ignores: GENERATED_UI,
-    rules: { 'no-restricted-imports': ['error', { paths: [MEMO_BAN] }] },
+    rules: { 'no-restricted-imports': ['error', { paths: [MEMO_BAN, SEARCH_BAN, FONT_BAN] }] },
   },
   {
     // A later block replaces the rule's list, so each one repeats what still holds.
     files: ['**/*.{ts,tsx}'],
     ignores: [...GENERATED_UI, 'hooks/**', 'e2e/**'],
     rules: {
-      'no-restricted-imports': ['error', { paths: [EFFECT_BAN, MEMO_BAN] }],
+      'no-restricted-imports': ['error', { paths: [EFFECT_BAN, MEMO_BAN, SEARCH_BAN, FONT_BAN] }],
     },
   },
   {
@@ -278,7 +302,7 @@ export default [
       'no-restricted-imports': [
         'error',
         {
-          paths: [EFFECT_BAN, MEMO_BAN],
+          paths: [EFFECT_BAN, MEMO_BAN, SEARCH_BAN, FONT_BAN],
           patterns: [
             {
               regex: '/lib/api$',
