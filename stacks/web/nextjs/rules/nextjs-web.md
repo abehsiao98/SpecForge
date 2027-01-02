@@ -56,7 +56,7 @@ lint、型別檢查、正式建置和通用測試會擋的不寫在這裡，紅�
 ## 畫面
 
 - 一個畫面有兩個以上的清單：每個 `<ul>`、`<table>` 都加 `aria-label`，和雛形同名，測試靠它分辨。圖表也要，例如 `<BarChart aria-label="每月數量">`。
-- 圖表：顏色和名稱寫在 `<ChartContainer config>`，顏色用 `var(--chart-1)` 到 `var(--chart-5)`，資料列用 `var(--color-<key>)`。
+- 圖表：顏色和名稱寫在 `<ChartContainer config>`，顏色用 `var(--chart-1)` 到 `var(--chart-5)`，資料列用 `var(--color-<key>)`。圓餅圖的 key 是每一塊的名稱。
 - 圖片：用 `next/image`，寫 `width`、`height`，或用 `fill` 加 `sizes`（外層要 `relative`）。一打開就看得到的最大那一張加 `preload`。
 - `<Button>` 預設不送出表單，送出的那一個寫 `type="submit"`。
 

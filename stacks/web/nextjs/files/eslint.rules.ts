@@ -103,8 +103,7 @@ const webBans = [
   },
   {
     selector: 'MemberExpression[object.name="document"][property.name="cookie"]',
-    message:
-      'Any script on the page can read it: the core sets cookies, HttpOnly.',
+    message: 'Any script on the page can read it: the core sets cookies, HttpOnly.',
   },
   {
     selector:
@@ -174,7 +173,8 @@ const SEARCH_BAN = {
 }
 const FONT_BAN = {
   name: 'next/font/google',
-  message: 'The build would need the network, and its Latin fonts have no Chinese: use the system fonts.',
+  message:
+    'The build would need the network, and its Latin fonts have no Chinese: use the system fonts.',
 }
 
 export default [

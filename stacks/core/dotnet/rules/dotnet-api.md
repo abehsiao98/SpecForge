@@ -11,6 +11,7 @@ NuGet 的版本只寫在 `Directory.Packages.props`，列了的直接引用。�
 - 要判斷或計算的業務規則不碰資料庫：關於一筆資料自己的，寫成 entity 的方法；其他的寫成純函式，只有這個 Slice 用的放旁邊，兩個以上用的放 `Domain/`。
 - Entity 放 `Api/Infrastructure/Data/Entities/`，名稱以 `Row` 結尾，才不會和契約產生的型別撞名。設定類別放 `Configurations/`，會自動登記，用 `builder.ToTable("…")` 寫 DBML 的表名，欄位名會自動轉成 snake_case。
 - 新的設定加在 `AppSettings`（受保護）。
+- 註解只寫為什麼：只在不寫原因就容易被改壞的地方留一行。
 
 ```csharp
 internal sealed class CreateItemEndpoint : IEndpointModule

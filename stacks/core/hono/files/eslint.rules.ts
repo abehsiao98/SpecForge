@@ -69,8 +69,7 @@ const pgEnumBan = {
 }
 
 const INPUT_READ = '/^(json|text|parseBody|formData|arrayBuffer|blob|param|query|queries|header)$/'
-const inputMessage =
-  'Take params, query and body from operation(), which has checked them.'
+const inputMessage = 'Take params, query and body from operation(), which has checked them.'
 const rawInputBans = [
   {
     selector: `CallExpression[callee.property.name=${INPUT_READ}][callee.object.property.name=/^(req|raw)$/]`,
