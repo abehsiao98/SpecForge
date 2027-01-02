@@ -74,6 +74,11 @@
 
 先收緊，要拿掉的寫法使用者選好了，寫在 `decisions.md`「規格」。要改的是 `stacks/acceptance/`、`write-bindings`、`review-bindings`、雛形和網頁的規範；產品專案的 `packages/acceptance/actions.ts` 拿掉。同一個意思用同一種句子，只留 `shared-rules/gherkin.md` 的文字規定，不做成檢查：只差一個字、意思卻相反的句子很難不誤報。
 
+再加兩個檢查，做法在 `decisions.md`「驗證關卡」，使用者 2027-01-02 選的：
+
+- `Then` 前後資料庫不能變，送請求和打開畫面也包在裡面。`wrong.ts` 補兩組會紅的：網頁的 `Then` 點了會存檔的按鈕、`core` 的 `Then` 呼叫會改資料的操作。量一下變慢多少。
+- 第一句 `Then` 前面一定有 `When`，最後一句是 `Then`。沒有 `When`、`Then` 寫在 `When` 前面、最後一句不是 `Then` 的，各補一個會被擋下的測試。
+
 再加畫面的檢查，由通用測試做，模板自己要先過：
 
 - 手機和電腦的寬度都不能左右捲動。
