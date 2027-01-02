@@ -68,7 +68,7 @@
 - 畫面的契約就是雛形，不另外寫一份畫面的規格。
 - 改資料結構一律先改 DBML 再改程式，做到一半發現要改也一樣。不比對 DBML 和資料庫：會影響行為的資料規則，測試已經會驗。真的常常不一致，就改成從 DBML 產生資料表的程式。
 - 設計資料和 API 時，技術的限制只看 `techstack.md`（不寫版號），不看 stack 規範，不遷就某一個 stack。
-- 產品專案自己的規範（專案規範）寫在 `.claude/constitution/`，不改 `.claude/rules/` 的 stack 規範。兩者不一樣時照專案規範。
+- 產品專案自己的規範（專案規範）寫在 `.claude/rules/project/`，Claude Code 會自動載入，被叫的 skill 也會。不改 `.claude/rules/` 其他的 stack 規範。兩者不一樣時照專案規範。
 - 不畫 activity、sequence、state、class 這類行為圖。
 
 ### 要管的事寫在哪裡
@@ -168,10 +168,15 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
   - `new-project`、`discuss-requirements`、`build-product`：使用者直接用的，在主對話執行，只有它們跟使用者說話。
   - `discuss-requirements` 叫的：`write-acceptance-rules`、`draw-prototype`。
   - `build-product` 叫的：`design-database`、`design-api`、`write-bindings`、`review-bindings`、`write-product-code`、`refactor-product-code`、`judge-mutants`。
+- 為什麼這樣分：一件事會因為不同的原因改，才分成兩個 skill。
+  - 跟使用者說話的和動手做的分開：動手做的在新的對話跑，不受前面的對話影響，也不會塞滿主對話。
+  - 寫的和審的分開，例如 `write-bindings` 和 `review-bindings`、`write-product-code` 和 `refactor-product-code`：自己看不出自己的盲點。
+  - `build-product` 最大，但它只指揮和跟使用者說話，拆開要多交接，所以不拆。
+  - `write-product-code` 做三件事：接上資料和契約、做 feature、照雛形改畫面。要拆就先拆它；但做 feature 也要用畫面的規定，拆了就得共用，所以等有數字再決定（`plan.md`「依領域整理 skill」）。
 - 被叫的 9 個各在自己的新對話執行，看不到主對話，只靠檔案交接。發現沒說清楚的，標在檔案裡或寫進回報，由 `discuss-requirements`、`build-product` 去問使用者。
 - 被叫的 9 個不出現在選單，description 也寫明只給別的 skill 叫：Claude 直接叫到它們，就會跳過使用者的審查。`new-project` 只能由使用者打指令；`discuss-requirements`、`build-product` 可以由 Claude 自己啟用。
 - 寫法一律照 `write-skill/`：主檔只寫步驟，規定做到那一步才載入。
-- 憲法是每個 skill 都要守的規定，只改 `.claude/skills/write-skill/rules/shared/constitution.md`，再原樣複製到 `shared-rules/` 和 `upgrade-stacks`。它和產品專案的 `.claude/constitution/` 是兩回事，那裡放的是專案規範。
+- 憲法是每個 skill 都要守的規定，只改 `.claude/skills/write-skill/rules/shared/constitution.md`，再原樣複製到 `shared-rules/` 和 `upgrade-stacks`。它和產品專案的專案規範是兩回事。
 - `SKILL.md` 開頭的「摘要不算讀過檔案，從第一個 Phase 重新開始」不能拿掉：對話壓縮後，AI 會把摘要提到的檔案當成讀過了。
 - `tasks.md` 只由 `skills/build-product/scripts/tasks.ts` 改，AI 只判斷做好了沒、哪裡要重做：AI 自己改會漏掉要重做的測試。要做哪幾行、什麼順序，寫在 `skills/build-product/templates/tasks.md`。
 - 每一行只告訴被叫的 skill 還沒做的，和使用者決定過的：連做完的也寫，它會再做一次。
@@ -187,10 +192,11 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
    - AI 加的例子，有沒有超出審過的規則。超出的拿掉，覺得該有的就問使用者。
 3. 測試先紅，而且是因為產品還沒做到才紅，才能寫程式。由程式判斷，準備資料失敗和環境沒起來都不算。每一端開始前看一次就好；每個 feature 動手前不再跑，因為那時什麼題目都會紅，抓不到假綠。
 4. 程式要做出規則本身，不是讓例子剛好通過：不寫死、不放寬測試、不假造自己的程式或資料庫。
-5. 每個 feature 變綠之後就重構：由另一個 Claude（`refactor-product-code`）對照 stack 規範和 SOLID 整理，寫程式的那個看不出自己的盲點。只看 lint 擋不到的，只改這個 feature 的程式；只改寫法，不改做的事、測試、契約和資料表。改完測試和 lint 都要維持全綠：改 3 次還紅，或要改測試才會過，就整組還原，程式本來就是綠的，所以接著往下做。和別的 feature 重複的程式只回報，留到那一端的 feature 都做完再一起合併：
-   - 每一端多一步，只處理這一輪回報的重複，以前幾輪的 feature 也算；沒有回報就跳過。
+5. 每個 feature 變綠之後就重構：由另一個 Claude（`refactor-product-code`）對照 stack 規範和 SOLID 整理，寫程式的那個看不出自己的盲點。只看 lint 擋不到的；只改寫法，不改做的事、測試、契約和資料表。改完測試和 lint 都要維持全綠：改 3 次還紅，或要改測試才會過，就整組還原，程式本來就是綠的，所以接著往下做。分兩步，各自存檔、各自還原，合併失敗才不會丟掉已經整理好的：
+   - 先整理這個 feature 自己的程式，別的 feature 不動。
+   - 再合併它和同一端已經做好的 feature 重複的規則，以前幾輪的也算，只動重複的那幾處。feature 是一個做完才做下一個，所以不用另外加一步。
    - 只合併同一條業務規則，搬到 stack 規範寫的共用位置（`core` 是 `domain`）。只是長得像、以後會因為不同的原因改的，和拿不準的都留著：合錯會把不相干的功能綁在一起。
-   - 改完跑那一端的全部 feature，還原的規定和單一 feature 的重構一樣。不重跑突變測試，因為做的事和測試都沒變。
+   - 每一步改完都跑那一端的全部 feature。別的 feature 不重跑突變測試，因為做的事和測試都沒變。
    - 合併了什麼、留著什麼和原因寫進完成報告。
 
    重構發現會做錯的，例如多次寫入沒包交易、先讀出數量再寫回，不在重構時修：當成那個 feature 沒做完，退回去先補測試再修，因為改了行為就要有測試保護。
