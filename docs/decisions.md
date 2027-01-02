@@ -293,7 +293,11 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
 - `stacks/` 要讓人打開就看得懂、知道去哪裡改。第一層看誰會拿到：
   - `shared/`：每個專案都有的 `project/`、`contract/`、`database/`、`acceptance/`、`baseline/`（含資安）。
   - `languages/<語言>/`：選的技術用到才有的檢查設定和共用小工具。語言的寫法靠檢查擋，不寫規範。
-  - `frameworks/<端>/<id>/`：選了才有。同一端都要守的寫在 `core/core.md`、`web/web.md`、`mobile/mobile.md`，各個 framework 只寫自己怎麼做。裝置的限制照端分，不照裝置分：網頁在電腦和手機上都會開。`web.md`、`mobile.md` 不寫技術名稱，畫雛形時也要讀。
+  - `frameworks/<端>/<id>/`：選了才有，一層管一層：
+    - `core/core.md`、`web/web.md`、`mobile/mobile.md`：大方向，這一端在專案裡該怎麼做和為什麼。不寫技術名稱，換 framework 也不用改。
+    - `<id>/rules/`：在這個 framework 裡要遵守什麼、用什麼做到。不重複也不違反上一層。上一層的每個方向，都要在這裡找得到做法，或說得出由骨架、檢查擋。
+    - `<id>/templates/`：照做出來長什麼樣子。
+    - 裝置的限制寫在 `web.md`、`mobile.md`，照端分，不照裝置分：網頁在電腦和手機上都會開。畫雛形時也要讀。
 - `stacks/` 第二層都用同樣的名稱，沒有用到的就沒有，由靜態檢查擋：
   - `scaffold/`：複製進產品專案的骨架。一定要放在專案最外層的放 `scaffold-root/`。
   - `rules/`：規範。`templates/`：範例。`checks/`：確認骨架沒壞，不進產品專案。
