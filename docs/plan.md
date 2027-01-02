@@ -23,12 +23,13 @@
 | 2 | 整理流程的腳本，專案規範換位置 | AI。和「收緊綁定」改的檔案不同，可以同時做，只有實機驗證不能同時跑 | 腳本的測試全過，做的事除了寫明要改的都不變；改到的 skill 測試每一句連過 3 次；兩個 core 的實機驗證都通過 |
 | 3 | 重構時合併和別的 feature 重複的規則 | AI | `snapshot.ts` 的測試通過；`build-product` 裡重構的測試，每一句連過 3 次 |
 | 4 | 雛形和產品共用一套樣式 | AI，先給使用者看過樣子再做 | 樣式的來源只有一份；`draw-prototype` 和 `write-product-code` 的測試，每一句連過 3 次；兩個 core 的實機驗證都通過 |
-| 5 | 突變測試，先只做 `core` | AI，使用者 2027-01-02 同意了計畫 | 第一輪的需求用新做法重做到全綠 |
-| 6 | 驗收規則加狀態轉移和條件組合 | AI | `write-acceptance-rules` 的測試，每一句連過 3 次 |
-| 7 | 依領域整理 skill | AI，先列拆法給使用者選 | 想改某個領域時只要改一個 skill，並看得出會影響誰；改到的 skill 測試每一句都連過 3 次 |
-| 8 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-trial` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
-| 9 | mobile，和在原專案加一端 | AI | 符合 `docs/adding-a-stack.md` 的「合格條件」；只有一種前端的專案加得上另一種，後端和原本的前端沒有被改到，全部檢查都過 |
-| 10 | 刪掉 `docs/` | AI，動手前再和使用者確認一次 | 沒有東西指到 `docs/`；靜態檢查通過 |
+| 5 | 流程的數字和業務時區由使用者調 | AI | 每個數字只寫在設定檔和它的預設值；改了設定，skill 和腳本真的照做；改到的 skill 測試每一句連過 3 次；兩個 core 的實機驗證都通過，其中一個用有日光節約時間的時區 |
+| 6 | 突變測試，先只做 `core` | AI，使用者 2027-01-02 同意了計畫 | 第一輪的需求用新做法重做到全綠 |
+| 7 | 驗收規則加狀態轉移和條件組合 | AI | `write-acceptance-rules` 的測試，每一句連過 3 次 |
+| 8 | 依領域整理 skill | AI，先列拆法給使用者選 | 想改某個領域時只要改一個 skill，並看得出會影響誰；改到的 skill 測試每一句都連過 3 次 |
+| 9 | 第二輪試跑（E） | 使用者，在有 `C:\specforge-trial` 的那台電腦 | 發現的都記進 `feedback.md`，使用者選好要修哪些 |
+| 10 | mobile，和在原專案加一端 | AI | 符合 `docs/adding-a-stack.md` 的「合格條件」；只有一種前端的專案加得上另一種，後端和原本的前端沒有被改到，全部檢查都過 |
+| 11 | 刪掉 `docs/` | AI，動手前再和使用者確認一次 | 沒有東西指到 `docs/`；靜態檢查通過 |
 
 為什麼這樣排：
 - 會改到模板的都排在從頭做一次（「突變測試」）之前：`C:\specforge-trial` 那時就把模板複製進去，之後才改的試跑用不到。代價是試跑會晚很多，使用者 2027-01-02 同意。
@@ -116,6 +117,15 @@
    - 兩種各一個測試。
 3. `skills/new-project/scripts/new-project.ts` 照現有的段落拆檔。引用它的地方直接改成引用新的檔案，不留只轉一手的。指令的路徑不變，註解維持英文。
 4. 專案規範從 `.claude/constitution/` 改放 `.claude/rules/project/`，讓 Claude Code 自動載入，每個 skill 拿掉去讀它的那一步。2027-01-02 用 Claude Code 2.1.358 試過，`context: fork` 的 skill 會自動載入，指定只能讀檔案的 `agent` 也會，放在子資料夾也會。
+
+## 流程的數字和業務時區由使用者調
+
+可以調哪些、哪些不能調，在 `decisions.md`「原則」的「可以調整的參數只有一個地方管」。使用者 2027-01-02 選的。
+
+1. `new-project` 產生設定檔，每一項寫上預設值和白話說明，列進受保護的檔案。格式和檔名由 AI 定，讀取和檢查只寫一份。
+2. 把寫死的數字改成讀設定：`shared-rules/places.md`、`shared-rules/ask.md`、`build-product`、`write-product-code`、`refactor-product-code`、`judge-mutants`，和 `stacks/acceptance/files/src/mutate.ts` 的 `LIMIT`。先搜尋一次，確定沒有漏。
+3. 業務時區：`new-project` 確認時列出，使用者可以改，不合法的擋下。現在寫死在 `new-project.ts` 的 `BUSINESS_TIME_ZONE`。
+4. 加測試：調過的數字有照做、不合法的設定會停下來、數字低於下限會擋。
 
 ## 重構時合併和別的 feature 重複的規則
 
