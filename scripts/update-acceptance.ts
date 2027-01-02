@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path'
 import { deriveNames, filesUnder, fill, projectValues, STACKS } from '../skills/new-project/scripts/new-project.ts'
 
 const FOLDER = 'packages/acceptance/src'
-const FROM = join(STACKS, 'shared', 'acceptance', 'skeleton', FOLDER)
+const FROM = join(STACKS, 'acceptance', 'files', 'src')
 
 // The paths it wrote or deleted.
 export const updateAcceptance = (project: string): readonly string[] => {

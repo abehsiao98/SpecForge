@@ -4,8 +4,8 @@
 //   node new-project.ts names <title> [--name <kebab-name>]  the names derived from the project title
 //   node new-project.ts create <title> --<end> <id> … [--name <kebab-name>] [--dir <path>]
 //
-// `create` copies the shared modules (every area of stacks/shared/ and the languages the project
-// uses), the chosen skeletons and their norms, fills in the project names and the exact versions the
+// `create` copies the modules (every area of stacks/ and the languages the project uses), the chosen
+// stacks and their norms, fills in the project names and the exact versions the
 // modules and the stacks pin, writes the justfile recipes, techstack.md, PREREQUISITES.md,
 // .claude/settings.json and the migration report's rules (tools/migrations.json), installs, runs
 // every check and, in a directory that was not a git repository yet, makes the first commit. A
@@ -21,7 +21,7 @@ import { fileURLToPath } from 'node:url'
 import {
   type Check,
   isIgnored,
-  loadShared,
+  loadModules,
   loadStacks,
   type Module,
   modulesFor,
@@ -357,18 +357,16 @@ const filesUnder = (dir: string, ignore: readonly string[] = [], rel = ''): read
 
 type Copy = { readonly from: string; readonly to: string }
 
-// Where each file of the modules, the stacks' skeletons and their root/ goes.
+// Where each file of the modules and the stacks goes: files/ to the slot, root/ to the project root.
 const copiesOf = (modules: readonly Module[], stacks: readonly Stack[], target: string): readonly Copy[] => {
   const ignore = modules.flatMap((m) => m.ignore ?? [])
   return [
-    ...modules.flatMap((m) =>
-      filesUnder(m.skeleton, ignore).map((p) => ({ from: join(m.skeleton, p), to: join(target, p) })),
-    ),
-    ...stacks.flatMap((s) => [
-      ...filesUnder(s.skeleton, [...ignore, ...(s.ignore ?? [])]).map((p) => ({ from: join(s.skeleton, p), to: join(target, s.slot, p) })),
-      ...filesUnder(s.root, ignore).map((p) => ({ from: join(s.root, p), to: join(target, p) })),
-    ]),
-  ]
+    ...modules.map((m) => ({ folders: m, slot: m.slot ?? '', own: [] })),
+    ...stacks.map((s) => ({ folders: s, slot: s.slot, own: s.ignore ?? [] })),
+  ].flatMap(({ folders: { files, root }, slot, own }) => [
+    ...filesUnder(files, [...ignore, ...own]).map((p) => ({ from: join(files, p), to: join(target, slot, p) })),
+    ...filesUnder(root, ignore).map((p) => ({ from: join(root, p), to: join(target, p) })),
+  ])
 }
 
 // ── Commands ───────────────────────────────────────────────────────────────────────────────────
@@ -635,7 +633,7 @@ const main = async (): Promise<void> => {
   const [command, ...rest] = process.argv.slice(2)
   const { positional, options } = parseOptions(rest)
   try {
-    const shared = await loadShared(STACKS)
+    const shared = await loadModules(STACKS)
     const stacks = await loadStacks(STACKS, shared)
     if (command === 'names') {
       console.log(JSON.stringify(deriveNames(positional[0] ?? '', options.get('name'), reservedNames(stacks)), null, 2))

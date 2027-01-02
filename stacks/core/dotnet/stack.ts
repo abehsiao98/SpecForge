@@ -18,7 +18,7 @@ export default {
   ],
   // dotnet translates its test summary into the UI language; the count pattern reads the English one.
   env: { DOTNET_CLI_UI_LANGUAGE: 'en' },
-  // The namespace `Program` would clash with the skeleton's Program class.
+  // The namespace `Program` would clash with Api's Program class.
   reservedNames: ['program'],
   packages: nuget,
   // The Tier 1 pipeline, the settings, the clock and the banned APIs, the data access, the migrations,

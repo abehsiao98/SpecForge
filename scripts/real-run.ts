@@ -2,8 +2,8 @@
 // fresh project (each other end takes its only stack) and runs every check, and its first commit
 // must hold exactly the files new-project wrote plus the lockfile. Then the probe (scripts/probe/)
 // goes in with its migration and a commit, the project's own `just check` must pass and leave git
-// clean, the code written wrong on purpose (scripts/bad-code/) must be caught, the sample feature got
-// wrong on purpose (scripts/acceptance/) must be red, `just mutate` must tell where a looser test no
+// clean, the code written wrong on purpose (each folder's tests/bad-code/) must be caught, the sample feature got
+// wrong on purpose (stacks/acceptance/tests/) must be red, `just mutate` must tell where a looser test no
 // longer sees the core broken, and the core that
 // `just core-for-tests` starts must answer each of the probe's cases, and random requests made from
 // the contract (scripts/probe/fuzz.ts), as the contract says, and refuse the attacks
@@ -20,9 +20,9 @@ import { tmpdir } from 'node:os'
 import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assemble, deriveNames, filesUnder, fill, LONGEST_NAME, projectValues, STACKS, sourcesOf } from '../skills/new-project/scripts/new-project.ts'
-import { loadShared, loadStacks, type Module, type Stack } from '../stacks/registry.ts'
-import { mutationMissed, wrongMissed } from './acceptance/acceptance.ts'
-import { badCodeMissed } from './bad-code/bad-code.ts'
+import { loadModules, loadStacks, type Module, type Stack } from '../stacks/registry.ts'
+import { mutationMissed, wrongMissed } from '../stacks/acceptance/tests/wrong.ts'
+import { badCodeMissed } from './bad-code.ts'
 import { fuzz } from './probe/fuzz.ts'
 import { tokenFor } from './probe/token.ts'
 import { runAttacks } from './probe/attack.ts'
@@ -119,14 +119,13 @@ const misformatted = (shared: readonly Module[], all: readonly Stack[], core: St
 }
 
 // The probe's files: each end's own (stacks/<end>/<id>/probe/, laid out as its slot), filled in as
-// new-project fills a skeleton, and the sample feature the acceptance tests run on it.
+// new-project fills a stack's files, and the sample feature the acceptance tests run on it.
 const probeFiles = (stacks: readonly Stack[], title: string): readonly (readonly [string, string])[] => {
   const values = projectValues(deriveNames(title))
-  const sample = join(import.meta.dirname, 'acceptance', 'project')
+  const sample = join(STACKS, 'acceptance', 'tests', 'project')
   return [
     ...stacks.flatMap((stack) => {
-      const from = join(dirname(stack.skeleton), 'probe')
-      return filesUnder(from).map((path): readonly [string, string] => [`${stack.slot}/${path}`, fill(readFileSync(join(from, path), 'utf8'), values)])
+      return filesUnder(stack.probe).map((path): readonly [string, string] => [`${stack.slot}/${path}`, fill(readFileSync(join(stack.probe, path), 'utf8'), values)])
     }),
     ...filesUnder(sample).map((path): readonly [string, string] => [path, readFileSync(join(sample, path), 'utf8')]),
   ]
@@ -288,7 +287,7 @@ const summary = (o: Outcome): string =>
 
 const main = async (): Promise<void> => {
   const [flag, only, ...rest] = process.argv.slice(2)
-  const modules = await loadShared(STACKS)
+  const modules = await loadModules(STACKS)
   const all = await loadStacks(STACKS, modules)
   const cores = all.filter((s) => s.end === 'core')
   const chosen = flag === undefined ? cores : cores.filter((s) => s.id === only)

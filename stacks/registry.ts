@@ -1,12 +1,15 @@
 // The stack registry is this directory tree.
-// - shared/ is what every project gets, whichever stacks it takes: one folder per area (project,
-//   contract, security, …), and under languages/ one per language, which a project gets only when one
-//   of its stacks or areas declares it. Each has an optional module.ts (a default-exported
-//   ModuleDefinition), skeleton/ (copied to the project root) and rules/ (norms that carry their own
-//   `paths:`).
-// - Every other <end>/<id>/ is a stack: stack.ts (a default-exported StackDefinition), skeleton/
-//   (copied to the stack's slot), an optional root/ (copied to the project root, for files a tool
-//   looks for there) and rules/ (norms that load for files in the slot).
+// - A folder with a module.ts is an area (project, contract, …), which every project gets; each folder
+//   of languages/ is a language, which a project gets when one of its stacks or areas declares it.
+//   module.ts is a default-exported ModuleDefinition.
+// - Every other <end>/<id>/ is a stack. stack.ts is a default-exported StackDefinition.
+// They all hold the same folders, and no other (strayEntries):
+//   files/   copied to the slot (an area or a language without a slot: to the project root)
+//   root/    copied to the project root, for what does not belong in the slot
+//   rules/   norms: a stack's load for files in its slot, the others carry their own `paths:`
+//   tests/   what checks it here: its *.test.ts, bad-code/ (code written wrong on purpose, laid out as
+//            the slot), and the samples; no project gets them
+//   probe/   a stack's own part of the real run's probe (scripts/probe/), laid out as its slot
 // Adding a stack, an area or a language adds a directory; nothing here, in new-project.ts or in the
 // skills changes.
 
@@ -43,7 +46,7 @@ export type Spec = readonly [name: string, spec: string]
 
 // What in a migration loses data or needs the rows already there seen to first, and in plain words
 // (the interface language) what it does. A change the user agreed to is fine: `just migration` and
-// `just migration-report` only list these (shared/database/skeleton/tools/migration-report.ts).
+// `just migration-report` only list these (database/files/tools/migration-report.ts).
 export type MigrationRisk = { readonly pattern: RegExp; readonly means: string }
 
 export type Migration = {
@@ -67,8 +70,10 @@ export type PackageSource = {
   readonly ranges: (path: string, text: string) => readonly Spec[]
 }
 
-// What one area or language of shared/ brings; it leaves out what it has none of.
+// What one area or language brings; it leaves out what it has none of.
 export type ModuleDefinition = {
+  // Where files/ goes, from the project root; the root itself when left out.
+  readonly slot?: string
   readonly tools?: readonly ToolSpec[]
   // The version files of an ecosystem this module brings.
   readonly packages?: readonly PackageSource[]
@@ -92,10 +97,10 @@ export type ModuleDefinition = {
   // Commands that write a protected file themselves, which no Edit rule covers: Claude Code asks the
   // user before it runs one too. Written as packageCommands are.
   readonly protectedCommands?: readonly string[]
-  // Build and test output any skeleton may hold locally, which new-project does not copy (see
+  // Build and test output any files/ may hold locally, which new-project does not copy (see
   // isIgnored).
   readonly ignore?: readonly string[]
-  // The languages this module's own files are written in (folders of shared/languages/).
+  // The languages this module's own files are written in (folders of languages/).
   readonly languages?: readonly string[]
   // Rows of techstack.md's toolchain table.
   readonly toolchain?: readonly string[]
@@ -117,7 +122,7 @@ export type StackDefinition = {
   readonly title: string
   readonly summary: string
   readonly slot: string
-  // The languages of this stack's code (folders of shared/languages/), whose norms and settings the
+  // The languages of this stack's code (folders of languages/), whose norms and settings the
   // project gets.
   readonly languages: readonly string[]
   // Tools beyond the shared modules'. new-project checks every stack's at the start and stops if one is
@@ -125,7 +130,7 @@ export type StackDefinition = {
   readonly tools: readonly ToolSpec[]
   // Environment for the commands new-project runs for this stack.
   readonly env?: Readonly<Record<string, string>>
-  // Kebab-case project names this skeleton cannot take, beyond the ends' own package names.
+  // Kebab-case project names this stack cannot take, beyond the ends' own package names.
   readonly reservedNames?: readonly string[]
   // The ecosystem of this stack's version files, when no shared module reads them.
   readonly packages?: PackageSource
@@ -137,7 +142,7 @@ export type StackDefinition = {
   readonly protected: readonly string[]
   // Like ModuleDefinition.packageCommands, for this stack's own package tools.
   readonly packageCommands?: readonly string[]
-  // Build and test output this skeleton may hold locally, beyond the shared modules' (see isIgnored).
+  // Build and test output this stack's files/ may hold locally, beyond the shared modules' (see isIgnored).
   readonly ignore?: readonly string[]
   readonly test: string
   // Starts this end for the shared acceptance tests (packages/acceptance), from the project root. A core
@@ -158,7 +163,7 @@ export type StackDefinition = {
   readonly verify: readonly Check[]
   // Like ModuleDefinition.audit, for the packages the shared modules' commands do not reach.
   readonly audit?: readonly string[]
-  // Pieces of specs/truth/techstack.md (shared/project/techstack.template.md).
+  // Pieces of specs/truth/techstack.md (project/techstack.template.md).
   readonly techstack: {
     readonly end: string
     readonly section: string
@@ -168,25 +173,33 @@ export type StackDefinition = {
   }
 }
 
-export type Module = ModuleDefinition & {
-  // Its folder under shared/: contract, languages/typescript.
+// The folders of an area, a language or a stack, as full paths; one it does not have is not there.
+type Folders = Readonly<Record<'files' | 'root' | 'rules' | 'tests', string>>
+
+export type Module = ModuleDefinition & Folders & {
+  // Its folder under stacks/: contract, languages/typescript.
   readonly id: string
   readonly language: boolean
-  readonly skeleton: string
-  readonly rules: string
   // techstack.template.md, which one area holds: new-project fills it in as specs/truth/techstack.md.
   readonly techstack?: string
 }
 
-export type Stack = StackDefinition & {
+export type Stack = StackDefinition & Folders & {
   readonly end: string
   readonly id: string
-  readonly skeleton: string
-  readonly root: string
-  readonly rules: string
+  readonly probe: string
 }
 
-const SHARED = 'shared'
+const foldersOf = (dir: string): Folders => ({
+  files: join(dir, 'files'),
+  root: join(dir, 'root'),
+  rules: join(dir, 'rules'),
+  tests: join(dir, 'tests'),
+})
+
+const MODULE = 'module.ts'
+const STACK = 'stack.ts'
+const TECHSTACK = 'techstack.template.md'
 const LANGUAGES = 'languages'
 
 const subdirs = (dir: string): readonly string[] =>
@@ -224,6 +237,7 @@ const optional = (value: unknown, check: (v: unknown) => boolean): boolean => va
 // checked here.
 const moduleProblems = (module: Partial<ModuleDefinition> | undefined): readonly string[] =>
   failed({
+    slot: optional(module?.slot, isText),
     tools: optional(module?.tools, Array.isArray),
     packages: optional(module?.packages, (v) => Array.isArray(v) && v.every(isPackageSource)),
     placeholders: optional(module?.placeholders, isTextList),
@@ -318,7 +332,7 @@ const stackProblems = (
   })
 }
 
-// Whether a skeleton path ('/'-separated, from the skeleton root) is output by these patterns: one
+// Whether a path of files/ ('/'-separated, from files/) is output by these patterns: one
 // without '/' matches a name at any depth, one with '/' the path from the root. Case does not
 // matter, as on Windows.
 export const isIgnored = (path: string, patterns: readonly string[]): boolean => {
@@ -340,40 +354,39 @@ export const languageOf = (module: Module): string => module.id.slice(LANGUAGES.
 
 const placeholdersOf = (modules: readonly Module[]): readonly string[] => modules.flatMap((m) => m.placeholders ?? [])
 
-const loadModule = async (shared: string, id: string, language: boolean): Promise<Module> => {
-  const dir = join(shared, ...id.split('/'))
-  const file = join(dir, 'module.ts')
-  const definition = (existsSync(file) ? await definitionOf(file) : {}) as ModuleDefinition
-  if (definition === null || typeof definition !== 'object') throw new Error(`stacks/shared/${id}/module.ts 沒有 default export`)
+// What is in this folder but has no place in the layout above: nothing would copy it, load it or run it.
+// A *.ts beside the definition is a part of it.
+const strayEntries = (dir: string, folders: readonly string[], files: readonly string[]): readonly string[] =>
+  readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => (entry.isDirectory() ? !folders.includes(entry.name) : !files.includes(entry.name) && !entry.name.endsWith('.ts')))
+    .map((entry) => entry.name)
+
+const loadModule = async (stacksDir: string, id: string, language: boolean): Promise<Module> => {
+  const dir = join(stacksDir, ...id.split('/'))
+  const definition = (await definitionOf(join(dir, MODULE))) as ModuleDefinition
+  if (definition === null || typeof definition !== 'object') throw new Error(`stacks/${id}/${MODULE} 沒有 default export`)
   const problems = moduleProblems(definition)
-  if (problems.length > 0) throw new Error(`stacks/shared/${id}/module.ts 的欄位缺少或寫錯：${problems.join('、')}`)
-  if (![file, join(dir, 'skeleton'), join(dir, 'rules')].some(existsSync)) {
-    throw new Error(`stacks/shared/${id} 沒有 module.ts、skeleton/ 或 rules/`)
-  }
-  const techstack = join(dir, 'techstack.template.md')
-  return {
-    ...definition,
-    id,
-    language,
-    skeleton: join(dir, 'skeleton'),
-    rules: join(dir, 'rules'),
-    ...(existsSync(techstack) ? { techstack } : {}),
-  }
+  if (problems.length > 0) throw new Error(`stacks/${id}/${MODULE} 的欄位缺少或寫錯：${problems.join('、')}`)
+  const folders = foldersOf(dir)
+  const stray = strayEntries(dir, Object.keys(folders), [TECHSTACK])
+  if (stray.length > 0) throw new Error(`stacks/${id}/ 不該有 ${stray.join('、')}`)
+  if (definition.slot === undefined && existsSync(folders.root)) throw new Error(`stacks/${id}/ 沒有寫 slot，root/ 的檔案放進 files/`)
+  const techstack = join(dir, TECHSTACK)
+  return { ...definition, ...folders, id, language, ...(existsSync(techstack) ? { techstack } : {}) }
 }
 
-// Every area of shared/, then every language, each in name order.
-export const loadShared = async (stacksDir: string): Promise<readonly Module[]> => {
-  const shared = join(stacksDir, SHARED)
-  const areas = subdirs(shared).filter((name) => name !== LANGUAGES)
-  const languages = existsSync(join(shared, LANGUAGES)) ? subdirs(join(shared, LANGUAGES)) : []
+// Every area, then every language, each in name order.
+export const loadModules = async (stacksDir: string): Promise<readonly Module[]> => {
+  const areas = subdirs(stacksDir).filter((name) => existsSync(join(stacksDir, name, MODULE)))
+  const languages = subdirs(join(stacksDir, LANGUAGES))
   const modules = await Promise.all([
-    ...areas.map((name) => loadModule(shared, name, false)),
-    ...languages.map((name) => loadModule(shared, `${LANGUAGES}/${name}`, true)),
+    ...areas.map((name) => loadModule(stacksDir, name, false)),
+    ...languages.map((name) => loadModule(stacksDir, `${LANGUAGES}/${name}`, true)),
   ])
   const placeholders = placeholdersOf(modules)
   const problems = [
     ...modules.flatMap((m) =>
-      (m.languages ?? []).filter((l) => !languages.includes(l)).map((l) => `${m.id} 用的語言 ${l} 不在 shared/languages/`),
+      (m.languages ?? []).filter((l) => !languages.includes(l)).map((l) => `${m.id} 用的語言 ${l} 不在 stacks/languages/`),
     ),
     ...placeholders.filter((p, i) => placeholders.indexOf(p) !== i).map((p) => `placeholder ${p} 有兩個模組宣告`),
     ...modules.flatMap((m) =>
@@ -381,13 +394,13 @@ export const loadShared = async (stacksDir: string): Promise<readonly Module[]> 
         .filter((key) => !placeholders.includes(key))
         .map((key) => `${m.id} 的 fills 有沒人宣告的 placeholder ${key}`),
     ),
-    ...(modules.filter((m) => m.techstack !== undefined).length === 1 ? [] : ['techstack.template.md 要恰好有一份']),
+    ...(modules.filter((m) => m.techstack !== undefined).length === 1 ? [] : [`${TECHSTACK} 要恰好有一份`]),
   ]
-  if (problems.length > 0) throw new Error(`stacks/shared/：${problems.join('；')}`)
+  if (problems.length > 0) throw new Error(`stacks/：${problems.join('；')}`)
   return modules
 }
 
-// What a project with these stacks gets from shared/: every area, and the languages the areas and the
+// What a project with these stacks gets beside them: every area, and the languages the areas and the
 // stacks are written in.
 export const modulesFor = (
   modules: readonly Module[],
@@ -399,18 +412,21 @@ export const modulesFor = (
 }
 
 export const loadStacks = async (stacksDir: string, modules: readonly Module[]): Promise<readonly Stack[]> => {
-  const ends = subdirs(stacksDir).filter((end) => end !== SHARED)
+  const ends = subdirs(stacksDir).filter((name) => name !== LANGUAGES && !existsSync(join(stacksDir, name, MODULE)))
   const dirs = ends.flatMap((end) => subdirs(join(stacksDir, end)).map((id) => ({ end, id })))
   const languages = modules.filter((m) => m.language).map(languageOf)
   return Promise.all(
     dirs.map(async ({ end, id }) => {
       const dir = join(stacksDir, end, id)
-      const stack = (await definitionOf(join(dir, 'stack.ts'))) as StackDefinition
+      const stack = (await definitionOf(join(dir, STACK))) as StackDefinition
       const problems = stackProblems(stack, placeholdersOf(modules), languages, end)
       if (problems.length > 0) {
-        throw new Error(`stacks/${end}/${id}/stack.ts 的欄位缺少或寫錯：${problems.join('、')}`)
+        throw new Error(`stacks/${end}/${id}/${STACK} 的欄位缺少或寫錯：${problems.join('、')}`)
       }
-      return { ...stack, end, id, skeleton: join(dir, 'skeleton'), root: join(dir, 'root'), rules: join(dir, 'rules') }
+      const folders = { ...foldersOf(dir), probe: join(dir, 'probe') }
+      const stray = strayEntries(dir, Object.keys(folders), [])
+      if (stray.length > 0) throw new Error(`stacks/${end}/${id}/ 不該有 ${stray.join('、')}`)
+      return { ...stack, ...folders, end, id }
     }),
   )
 }

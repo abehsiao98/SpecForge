@@ -33,7 +33,7 @@ const write = (path: string, text: string): void => {
 }
 
 // Adds the probe to a project new-project made: the contract's parts, and the core's files (filled
-// in as new-project fills a skeleton) under its slot.
+// in as new-project fills a stack's files) under its slot.
 export const addProbe = (dir: string, files: readonly (readonly [path: string, text: string])[]): void => {
   const schemas = readFileSync(join(import.meta.dirname, SCHEMAS), 'utf8')
   write(join(dir, CONTRACTS, GROUP), readFileSync(join(import.meta.dirname, GROUP), 'utf8'))

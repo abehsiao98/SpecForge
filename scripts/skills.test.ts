@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 
 const ROOT = join(import.meta.dirname, '..')
-const SOP = join(ROOT, 'write-skill')
+const SOP = join(ROOT, '.claude', 'skills', 'write-skill')
 const SHARED = join(ROOT, 'shared-rules')
 const UPGRADE = join(ROOT, '.claude', 'skills', 'upgrade-stacks')
 const MENU = ['build-product', 'discuss-requirements', 'new-project']

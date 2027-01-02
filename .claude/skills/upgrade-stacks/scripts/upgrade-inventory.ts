@@ -12,8 +12,8 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { IMAGE as FUZZ_IMAGE } from '../../../../scripts/probe/fuzz.ts'
 import { filesUnder, STACKS } from '../../../../skills/new-project/scripts/new-project.ts'
-import { loadShared, loadStacks, type Module, type Spec, type Stack } from '../../../../stacks/registry.ts'
-import { catalogSpecs } from '../../../../stacks/shared/project/npm.ts'
+import { loadModules, loadStacks, type Module, type Spec, type Stack } from '../../../../stacks/registry.ts'
+import { catalogSpecs } from '../../../../stacks/project/npm.ts'
 
 export type Pin = { readonly ecosystem: string; readonly name: string; readonly version: string }
 // What is newest, where that is not the version in use, and what the registry says of one it no longer keeps up.
@@ -44,7 +44,7 @@ const VERSION_FILES: Readonly<Record<string, VersionFile>> = {
 const projectFiles = (modules: readonly Module[], stacks: readonly Stack[]): readonly string[] => {
   const ignore = modules.flatMap((m) => m.ignore ?? [])
   const under = (dir: string, more: readonly string[] = []): readonly string[] => filesUnder(dir, [...ignore, ...more]).map((path) => join(dir, path))
-  return [...modules.flatMap((m) => under(m.skeleton)), ...stacks.flatMap((s) => [...under(s.skeleton, s.ignore), ...under(s.root)])]
+  return [...modules, ...stacks].flatMap((x) => [...under(x.files, 'end' in x ? x.ignore : []), ...under(x.root)])
 }
 
 export const pinned = (modules: readonly Module[], stacks: readonly Stack[]): readonly Pin[] => {
@@ -178,11 +178,11 @@ export const formatReport = (pins: readonly Pin[], found: readonly Found[], tool
 }
 
 const main = async (): Promise<void> => {
-  const modules = await loadShared(STACKS)
+  const modules = await loadModules(STACKS)
   const stacks = await loadStacks(STACKS, modules)
   const [fuzz = '', fuzzTag = ''] = FUZZ_IMAGE.split(':')
   const pins = [...pinned(modules, stacks), { ecosystem: 'docker', name: fuzz, version: fuzzTag }]
-  const framework = /<TargetFramework>([^<]+)</.exec(readFileSync(join(STACKS, 'core/dotnet/skeleton/Api/Api.csproj'), 'utf8'))?.[1] ?? ''
+  const framework = /<TargetFramework>([^<]+)</.exec(readFileSync(join(STACKS, 'core/dotnet/files/Api/Api.csproj'), 'utf8'))?.[1] ?? ''
   const dir = mkdtempSync(join(tmpdir(), 'specforge-inventory-'))
   try {
     const [npm, net] = [join(dir, 'npm'), join(dir, 'net')]

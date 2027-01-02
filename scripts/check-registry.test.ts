@@ -39,51 +39,51 @@ describe('check-registry.ts', { concurrency: 8 }, () => {
     assert.deepEqual(await validateStacks(STACKS), [])
   })
 
-  test('features live only in the shared baseline, which every end has', async () => {
+  test('features live only in the baseline, which every end has', async () => {
     const problems = await run((root) => {
-      write(join(root, 'core', 'hono', 'skeleton', 'tests', 'smoke', 'extra.feature'), 'Feature: x\n')
-      rmSync(join(root, 'shared', 'baseline', 'skeleton', 'specs', 'baseline', 'web'), { recursive: true })
+      write(join(root, 'core', 'hono', 'files', 'tests', 'smoke', 'extra.feature'), 'Feature: x\n')
+      rmSync(join(root, 'baseline', 'files', 'web'), { recursive: true })
     })
     assert.deepEqual(problems, [
-      'shared: no baseline features for the web end (skeleton/specs/baseline/web/)',
-      'core/hono: tests/smoke/extra.feature is a feature; baseline features live in shared/',
+      'baseline: no features for the web end (files/web/)',
+      'core/hono: tests/smoke/extra.feature is a feature; they live in baseline/',
     ])
   })
 
   test('npm versions live only in the CATALOG fills, each name once', async () => {
     const problems = await run((root) => {
-      const manifest = join(root, 'web', 'nextjs', 'skeleton', 'package.json')
+      const manifest = join(root, 'web', 'nextjs', 'files', 'package.json')
       replace(manifest, '"next": "catalog:"', '"next": "^16.0.0"')
       replace(manifest, '"zustand": "catalog:"', '"zustand": "catalog:",\n    "left-pad": "catalog:"')
-      // A shared package cannot use what only one stack lists.
-      const contracts = join(root, 'shared', 'contract', 'skeleton', 'packages', 'contracts', 'package.json')
+      // A module's package cannot use what only one stack lists.
+      const contracts = join(root, 'contract', 'files', 'package.json')
       replace(contracts, '"zod": "catalog:"', '"zod": "catalog:",\n    "hono": "catalog:"')
-      replace(join(root, 'shared', 'database', 'module.ts'), 'CATALOG: `', 'CATALOG: `zod: 1.0.0\n')
+      replace(join(root, 'database', 'module.ts'), 'CATALOG: `', 'CATALOG: `zod: 1.0.0\n')
       replace(join(root, 'core', 'hono', 'stack.ts'), 'CATALOG: `', 'CATALOG: `zod: 1.0.0\nzustand: 1.0.0\n')
     })
     assert.deepEqual(problems, [
-      'shared/contract: packages/contracts/package.json: hono is in no CATALOG fill that comes with this file',
+      'contract: package.json: hono is in no CATALOG fill that comes with this file',
       'web/nextjs: package.json: next is "^16.0.0"; write "catalog:" and put the version in a CATALOG fill',
       'web/nextjs: package.json: left-pad is in no CATALOG fill that comes with this file',
-      'shared/contract and shared/database both list zod',
-      "core/hono: zod is in a shared module's CATALOG fill already",
-      'core/hono and web/nextjs both list zustand; move it to the shared module it belongs to',
+      'contract and database both list zod',
+      "core/hono: zod is in a module's CATALOG fill already",
+      'core/hono and web/nextjs both list zustand; move it to the module it belongs to',
     ])
   })
 
   test('every version is written exact; a range anywhere is caught', async () => {
     const problems = await run((root) => {
-      replace(join(root, 'shared', 'database', 'module.ts'), /\bpg: [\d.]+/, 'pg: ^8.0.0')
+      replace(join(root, 'database', 'module.ts'), /\bpg: [\d.]+/, 'pg: ^8.0.0')
       replace(join(root, 'core', 'hono', 'stack.ts'), /\bhono: [\d.]+/, 'hono: ^5.0.0')
-      replace(join(root, 'core', 'dotnet', 'skeleton', 'Directory.Packages.props'), /Include="xunit.v3" Version="[\d.]+"/, 'Include="xunit" Version="2.*"')
-      replace(join(root, 'shared', 'database', 'skeleton', 'compose.yaml'), /image: postgres:[\d.]+/, 'image: postgres:17')
+      replace(join(root, 'core', 'dotnet', 'files', 'Directory.Packages.props'), /Include="xunit.v3" Version="[\d.]+"/, 'Include="xunit" Version="2.*"')
+      replace(join(root, 'database', 'files', 'compose.yaml'), /image: postgres:[\d.]+/, 'image: postgres:17')
     })
     const note = 'write an exact version (ranges change only through the upgrade-stacks skill)'
     assert.deepEqual([...problems].sort(), [
       `core/dotnet: Directory.Packages.props: xunit is "2.*"; ${note}`,
       `core/hono: CATALOG fill: hono is "^5.0.0"; ${note}`,
-      `shared/database: CATALOG fill: pg is "^8.0.0"; ${note}`,
-      `shared/database: compose.yaml: postgres is "17"; ${note}`,
+      `database: CATALOG fill: pg is "^8.0.0"; ${note}`,
+      `database: compose.yaml: postgres is "17"; ${note}`,
     ].sort())
   })
 
@@ -109,10 +109,10 @@ describe('check-registry.ts', { concurrency: 8 }, () => {
     const problems = await run((root) => {
       replace(join(root, 'core', 'dotnet', 'stack.ts'), "'Api/Program.cs',", "'Api/Programs.cs',")
       replace(join(root, 'core', 'dotnet', 'stack.ts'), "'/global.json',", "'/globals.json',")
-      replace(join(root, 'shared', 'project', 'module.ts'), "'justfile',", "'Justfile',")
+      replace(join(root, 'project', 'module.ts'), "'justfile',", "'Justfile',")
     })
     assert.deepEqual(problems, [
-      'shared/project: protected Justfile matches no file',
+      'project: protected Justfile matches no file',
       'core/dotnet: protected Api/Programs.cs matches no file',
       'core/dotnet: protected /globals.json matches no file',
     ])
@@ -129,31 +129,39 @@ describe('check-registry.ts', { concurrency: 8 }, () => {
     ])
   })
 
-  test("norms do not link to each other; only the shared modules' carry paths:", async () => {
+  test("norms do not link to each other; only the modules' carry paths:", async () => {
     const problems = await run((root) => {
-      replace(join(root, 'shared', 'security', 'rules', 'security.md'), '---\npaths:\n', '---\nglobs:\n')
+      replace(join(root, 'security', 'rules', 'security.md'), '---\npaths:\n', '---\nglobs:\n')
       rmSync(join(root, 'core', 'dotnet', 'rules'), { recursive: true })
       write(join(root, 'core', 'hono', 'rules', 'extra.md'), '---\npaths: x\n---\n\nSee [the norm](./hono-api.md).\n')
     })
     assert.deepEqual(problems, [
-      'shared/security: rules/security.md needs a paths: frontmatter',
+      'security: rules/security.md needs a paths: frontmatter',
       'core/dotnet: no norms in rules/',
       'core/hono: rules/extra.md links to another file; name it instead',
       'core/hono: rules/extra.md has frontmatter; new-project adds paths: from the slot',
     ])
   })
 
-  test('stacks and shared modules name languages and placeholders that exist', async () => {
+  test('a folder holds only what the layout has a place for', async () => {
+    await assert.rejects(run((root) => write(join(root, 'core', 'hono', 'skeleton', 'a.ts'), '')), /stacks\/core\/hono\/ 不該有 skeleton/)
+    await assert.rejects(run((root) => write(join(root, 'baseline', 'notes.md'), '')), /stacks\/baseline\/ 不該有 notes\.md/)
+    await assert.rejects(run((root) => rmSync(join(root, 'languages', 'csharp', 'module.ts'))), /沒有 .*module\.ts/)
+    await assert.rejects(run((root) => rmSync(join(root, 'database', 'module.ts'))), /沒有 .*stack\.ts/)
+    await assert.rejects(run((root) => write(join(root, 'project', 'root', 'a.txt'), '')), /stacks\/project\/ 沒有寫 slot/)
+  })
+
+  test('stacks and modules name languages and placeholders that exist', async () => {
     await assert.rejects(
       run((root) => replace(join(root, 'core', 'dotnet', 'stack.ts'), "languages: ['csharp']", "languages: ['cs']")),
       /stacks\/core\/dotnet\/stack\.ts 的欄位缺少或寫錯：languages/,
     )
     await assert.rejects(
-      run((root) => replace(join(root, 'shared', 'contract', 'module.ts'), "languages: ['typescript']", "languages: ['ts']")),
-      /contract 用的語言 ts 不在 shared\/languages\//,
+      run((root) => replace(join(root, 'contract', 'module.ts'), "languages: ['typescript']", "languages: ['ts']")),
+      /contract 用的語言 ts 不在 stacks\/languages\//,
     )
     await assert.rejects(
-      run((root) => replace(join(root, 'shared', 'database', 'module.ts'), 'CATALOG: `pg', 'CATALOGUE: `pg')),
+      run((root) => replace(join(root, 'database', 'module.ts'), 'CATALOG: `pg', 'CATALOGUE: `pg')),
       /database 的 fills 有沒人宣告的 placeholder CATALOGUE/,
     )
   })

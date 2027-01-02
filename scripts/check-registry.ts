@@ -1,17 +1,17 @@
 import { readFileSync } from 'node:fs'
 import { join, matchesGlob, relative } from 'node:path'
-import { loadShared, loadStacks, type Module, modulesFor, type Stack } from '../stacks/registry.ts'
-import { catalogSpecs, manifestSpecs, npm } from '../stacks/shared/project/npm.ts'
+import { loadModules, loadStacks, type Module, modulesFor, type Stack } from '../stacks/registry.ts'
+import { catalogSpecs, manifestSpecs, npm } from '../stacks/project/npm.ts'
 import { assemble, deriveNames, filesUnder, sourcesOf } from '../skills/new-project/scripts/new-project.ts'
 
 // What new-project cannot see when it builds one project from the stacks/ tree:
-// - the baseline features live only in shared/, one directory per end, and no stack ships its own;
+// - the baseline features live only in the baseline area, one directory per end, and no stack ships its own;
 // - every npm dependency is written "catalog:" or "workspace:", and each catalog name has one entry,
-//   in the CATALOG fill of the shared module or the stack that uses it; a manifest names only what
+//   in the CATALOG fill of the module or the stack that uses it; a manifest names only what
 //   every project it lands in has;
 // - every protected glob names at least one file, but one that starts with **/ and so also guards
-//   files that do not exist yet: a module's a file of some project new-project builds, a stack's a
-//   skeleton file (one that starts with / a file of the stack's root/);
+//   files that do not exist yet: a module's a file of some project new-project builds, a stack's one
+//   of its files/ (one that starts with / a file of the stack's root/);
 // - no project, whichever stack it takes for each end, gets two files on one path;
 // - norms carry no links to other norms, the modules' say where they load and the stacks' leave
 //   that to new-project; every language and every stack has some.
@@ -30,29 +30,28 @@ const readText = (path: string): string => readFileSync(path, 'utf8').replace(/\
 const catalogNames = (text: string): string[] =>
   catalogSpecs(`catalog:\n${text.replace(/^/gm, '  ')}\n`).map(([name]) => name)
 
-const ownerOf = (x: Module | Stack): string => ('end' in x ? `${x.end}/${x.id}` : `shared/${x.id}`)
+const ownerOf = (x: Module | Stack): string => ('end' in x ? `${x.end}/${x.id}` : x.id)
 
 const TARGET = '/p'
 
 export const validateStacks = async (stacksDir: string): Promise<string[]> => {
-  const modules = await loadShared(stacksDir)
+  const modules = await loadModules(stacksDir)
   const stacks = await loadStacks(stacksDir, modules)
   const problems: string[] = []
   const ignore = modules.flatMap((m) => m.ignore ?? [])
-  const moduleFiles = new Map(modules.map((m) => [m, filesUnder(m.skeleton, ignore)]))
-  const skeletonFiles = new Map(stacks.map((s) => [s, filesUnder(s.skeleton, [...ignore, ...(s.ignore ?? [])])]))
-  const rootFiles = new Map(stacks.map((s) => [s, filesUnder(s.root, ignore)]))
+  const slotFiles = new Map([...modules, ...stacks].map((x) => [x, filesUnder(x.files, [...ignore, ...('end' in x ? (x.ignore ?? []) : [])])]))
+  const rootFiles = new Map([...modules, ...stacks].map((x) => [x, filesUnder(x.root, ignore)]))
 
-  // Baseline features: one directory per end in shared/, none in the stacks.
-  const sharedFiles = [...moduleFiles.values()].flat()
+  // Baseline features: one directory per end in the baseline area, none in the stacks.
+  const baseline = modules.filter((m) => m.slot === 'specs/baseline').flatMap((m) => slotFiles.get(m) ?? [])
   for (const end of new Set(stacks.map((s) => s.end))) {
-    if (!sharedFiles.some((p) => p.startsWith(`specs/baseline/${end}/`) && p.endsWith('.feature'))) {
-      problems.push(`shared: no baseline features for the ${end} end (skeleton/specs/baseline/${end}/)`)
+    if (!baseline.some((p) => p.startsWith(`${end}/`) && p.endsWith('.feature'))) {
+      problems.push(`baseline: no features for the ${end} end (files/${end}/)`)
     }
   }
   for (const stack of stacks) {
-    for (const path of (skeletonFiles.get(stack) ?? []).filter((p) => p.endsWith('.feature'))) {
-      problems.push(`${ownerOf(stack)}: ${path} is a feature; baseline features live in shared/`)
+    for (const path of (slotFiles.get(stack) ?? []).filter((p) => p.endsWith('.feature'))) {
+      problems.push(`${ownerOf(stack)}: ${path} is a feature; they live in baseline/`)
     }
   }
 
@@ -64,17 +63,12 @@ export const validateStacks = async (stacksDir: string): Promise<string[]> => {
   // What every project has: the areas and their languages; a language module's files also come with it.
   const always = modulesFor(modules, [])
   const manifests = [
-    ...modules.map((m) => ({ owner: m, root: m.skeleton, files: moduleFiles.get(m) ?? [], known: namesOf([...always, m]) })),
-    ...stacks.map((s) => ({
-      owner: s,
-      root: s.skeleton,
-      files: skeletonFiles.get(s) ?? [],
-      known: namesOf([...modulesFor(modules, [s]), s]),
-    })),
+    ...modules.map((m) => ({ owner: m, known: namesOf([...always, m]) })),
+    ...stacks.map((s) => ({ owner: s, known: namesOf([...modulesFor(modules, [s]), s]) })),
   ]
-  for (const { owner, root, files, known } of manifests) {
-    for (const path of files.filter((p) => p.split('/').pop() === 'package.json')) {
-      for (const [name, spec] of manifestSpecs(readText(join(root, path)))) {
+  for (const { owner, known } of manifests) {
+    for (const path of (slotFiles.get(owner) ?? []).filter((p) => p.split('/').pop() === 'package.json')) {
+      for (const [name, spec] of manifestSpecs(readText(join(owner.files, path)))) {
         if (spec.startsWith('workspace:')) continue
         if (spec !== 'catalog:') {
           problems.push(`${ownerOf(owner)}: ${path}: ${name} is "${spec}"; write "catalog:" and put the version in a CATALOG fill`)
@@ -91,15 +85,15 @@ export const validateStacks = async (stacksDir: string): Promise<string[]> => {
       }
     }
   }
-  const shared = namesOf(modules)
+  const common = namesOf(modules)
   for (const stack of stacks) {
     const names = fills.get(stack) ?? []
-    for (const name of names.filter((n) => shared.includes(n))) {
-      problems.push(`${ownerOf(stack)}: ${name} is in a shared module's CATALOG fill already`)
+    for (const name of names.filter((n) => common.includes(n))) {
+      problems.push(`${ownerOf(stack)}: ${name} is in a module's CATALOG fill already`)
     }
     for (const other of stacks.filter((s) => s.end > stack.end)) {
       for (const name of names.filter((n) => (fills.get(other) ?? []).includes(n))) {
-        problems.push(`${ownerOf(stack)} and ${ownerOf(other)} both list ${name}; move it to the shared module it belongs to`)
+        problems.push(`${ownerOf(stack)} and ${ownerOf(other)} both list ${name}; move it to the module it belongs to`)
       }
     }
   }
@@ -116,10 +110,9 @@ export const validateStacks = async (stacksDir: string): Promise<string[]> => {
       const text = readText(full)
       return held.flatMap((s) => s.ranges(full, text)).map(([name, spec]) => `${owner}: ${path}: ${name} is "${spec}"; ${note}`)
     })
-  for (const module of modules) problems.push(...rangeProblems(ownerOf(module), module.skeleton, moduleFiles.get(module) ?? []))
-  for (const stack of stacks) {
-    problems.push(...rangeProblems(ownerOf(stack), stack.skeleton, skeletonFiles.get(stack) ?? []))
-    problems.push(...rangeProblems(ownerOf(stack), stack.root, rootFiles.get(stack) ?? []))
+  for (const owner of [...modules, ...stacks]) {
+    problems.push(...rangeProblems(ownerOf(owner), owner.files, slotFiles.get(owner) ?? []))
+    problems.push(...rangeProblems(ownerOf(owner), owner.root, rootFiles.get(owner) ?? []))
   }
   // The CATALOG fills are merged into the project's catalog, so check them where they live.
   for (const owner of [...modules, ...stacks]) {
@@ -155,7 +148,7 @@ export const validateStacks = async (stacksDir: string): Promise<string[]> => {
     const fromRoot = stack.protected.filter((glob) => glob.startsWith('/')).map((glob) => glob.slice(1))
     const fromSlot = stack.protected.filter((glob) => !glob.startsWith('/'))
     const missing = [
-      ...unmatched(fromSlot, skeletonFiles.get(stack) ?? []),
+      ...unmatched(fromSlot, slotFiles.get(stack) ?? []),
       ...unmatched(fromRoot, rootFiles.get(stack) ?? []).map((glob) => `/${glob}`),
     ]
     for (const glob of missing) problems.push(`${ownerOf(stack)}: protected ${glob} matches no file`)
