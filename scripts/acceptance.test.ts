@@ -3,10 +3,11 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { askedAgain, askedForEach, comparedIn, readInVain } from '../stacks/shared/acceptance/skeleton/packages/acceptance/src/growth.ts'
+import { changedLines, readReport } from '../stacks/shared/acceptance/skeleton/packages/acceptance/src/mutants.ts'
 import { parentsOf, referenceOf } from '../stacks/shared/acceptance/skeleton/packages/acceptance/src/reference.ts'
 import { shotOf } from '../stacks/shared/acceptance/skeleton/packages/acceptance/src/shot.ts'
 import { filesUnder } from '../skills/new-project/scripts/new-project.ts'
-import { GROUPS } from './acceptance/acceptance.ts'
+import { GROUPS, LOOSER } from './acceptance/acceptance.ts'
 
 // Where an edit's file comes from in this repo. Placeholders do not matter: no edit touches one.
 const ROOTS: readonly (readonly [prefix: string, folder: string])[] = [
@@ -15,11 +16,12 @@ const ROOTS: readonly (readonly [prefix: string, folder: string])[] = [
   ['specs/', 'scripts/acceptance/project/specs/'],
   ['packages/', 'stacks/shared/acceptance/skeleton/packages/'],
   ['apps/web/components/ui/', 'stacks/web/nextjs/skeleton/components/ui/'],
+  ['apps/web/e2e/', 'stacks/web/nextjs/skeleton/e2e/'],
   ['apps/web/', 'stacks/web/nextjs/probe/'],
 ]
 
 test('every edit that gets the sample wrong finds its place, exactly once', () => {
-  for (const { what, edits } of GROUPS) {
+  for (const { what, edits } of [...GROUPS, { what: '放鬆的測試', edits: LOOSER }]) {
     for (const { path, from } of edits) {
       const [prefix, folder] = ROOTS.find(([start]) => path.startsWith(start)) ?? ['', '']
       const file = join(import.meta.dirname, '..', folder, path.slice(prefix.length))
@@ -96,4 +98,20 @@ test('an index is asked only for a column compared with a value', () => {
     ['(deleted_at IS NULL)', []],
   ]
   for (const [filter, names] of filters) assert.deepEqual(comparedIn(filter), names, filter)
+})
+
+test('only the lines a diff shows are broken, never a file it takes away', () => {
+  const diff = ['--- a/x.ts', '+++ b/x.ts', '@@ -3 +3 @@ f', '-a', '+b', '@@ -9,2 +8,0 @@', '-c', '-d', '@@ -20,0 +18,3 @@', '+e', '--- a/gone.ts', '+++ /dev/null', '@@ -1,4 +0,0 @@', '-g']
+  assert.deepEqual(changedLines(diff.join('\n')), { 'x.ts': [[3, 3], [18, 20]] })
+})
+
+test('a broken place no test saw is told apart from one caught, one never run and one that did not build', () => {
+  const at = (line: number) => ({ start: { line, column: 5 }, end: { line, column: 10 } })
+  const mutants = ['Killed', 'Survived', 'Survived', 'CompileError', 'Timeout', 'Ignored'].map((status, i) => ({ id: String(i), mutatorName: 'Equality', replacement: 'a < b', status, location: at(2) }))
+  const report = { files: { 'src\\a.ts': { source: 'x\nif (a > b) y', mutants }, 'src/other.ts': { source: '', mutants } } }
+  const whole = { files: { 'C:\\p\\core\\src\\a.ts': report.files['src\\a.ts'] } }
+  const found = readReport(report, new Set(['2']), ['core/src/a.ts'])
+  assert.deepEqual(readReport(whole, new Set(['2']), ['core/src/a.ts']), found)
+  const one = { place: 'core/src/a.ts:2', from: 'a > b', to: 'a < b' }
+  assert.deepEqual(found, { caught: 2, survivors: [one], notRun: [one], unbuilt: [one.place], files: ['core/src/a.ts'] })
 })

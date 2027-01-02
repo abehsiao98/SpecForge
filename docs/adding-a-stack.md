@@ -10,6 +10,7 @@
 
 - `verify`：lint、型別檢查、架構測試、資安基線和 `just accept <端>`。`new-project` 和 `just check` 都跑這些。
 - `acceptance`：怎麼啟動這一端給通用測試碼測，一行指令。功能的測試只有 `stacks/shared/acceptance/` 那一支，新的 stack 不用自己接，也不寫功能的測試步驟。
+- `mutation`（只有 core）：怎麼叫這個語言的突變測試工具，和哪些是產品的程式。用現成的工具，改壞之後跑的還是通用測試碼。寫法照現有的 stack。
 - `techstack`：不寫版號。npm 以外的套件，寫版本清單在哪個檔案。
 - `dev`：不和 `test`、`verify`、`testServer` 共用建置輸出，`just dev` 開著時 `just check` 也要能跑。
 - `migration`（只有 core）：
@@ -51,8 +52,9 @@
    - 其他生態系：stack 自己提供 `packages`，例如 .NET 的 `nuget.ts`。
    - PostgreSQL：core 的測試用 `compose.yaml` 的 `db-test`，不另外寫版本。
    - `/build-product` 之後才會裝的套件也先列進來。跟框架綁死的套件，主版號要和框架一樣，例如 net11.0 配 `11.0.x`。
-5. **通用測試測得到**：`scripts/acceptance/project/` 的例子全過，`scripts/acceptance/acceptance.ts` 故意做錯的每一組都紅。這一端要做到：
+5. **通用測試測得到**：`scripts/acceptance/project/` 的例子全過，`scripts/acceptance/acceptance.ts` 故意做錯的每一組都紅，core 的測試放鬆之後 `just mutate` 抓得到（同一個檔案的 `MUTATED`）。這一端要做到：
    - 啟動檔讀 `ACCEPTANCE_` 開頭的環境變數，用測試碼給的連接埠和資料庫。寫法照現有的 stack。
+   - 網頁有自己的伺服器時：它打 core 的請求改送到 `ACCEPTANCE_GATE`，測試才看得到、切得斷；時間用 cookie `acceptance-now` 的。
    - core 能從外面設定現在的時間，可以往回調。限流調高，測試送得很快。
    - 不是網頁的前端：通用測試碼還不會操作，要先加上操作它的方法。
 6. **前端的測試打真的 core**：基線的測試測試自己起 `just core-for-tests`（port 5100）和前端（web 用 port 3100），不假造回應。每一題之前清空測試資料庫，一次只跑一題，跑完用 `just db-test-stop` 移除：每個專案都用 port 5433。`just dev` 開著時也要能跑。

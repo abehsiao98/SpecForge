@@ -1,4 +1,4 @@
-import { BUSINESS_TIME_ZONE } from './config'
+import { BUSINESS_TIME_ZONE, IS_BUILDING } from './config'
 
 // Times are shown and read in the business's time zone, never the browser's or the server's: the two
 // would print different ones, and React would report it only once deployed. A date alone stays the
@@ -44,7 +44,11 @@ export const showTime = (iso: string, parts?: Intl.DateTimeFormatOptions): strin
     .replaceAll(/\s/g, ' ')
 
 // 2026-03-10, the business's day.
-export const today = (): string => toLocalTime(new Date().toISOString()).slice(0, 10)
+export const today = (): string => {
+  // Every visitor would be shown the day of the build.
+  if (IS_BUILDING) throw new Error('A page that prints today starts with: await connection()')
+  return toLocalTime(new Date().toISOString()).slice(0, 10)
+}
 
 const wallClock = (moment: number): number => {
   const { year, month, day, hour, minute, second } = partsOf(new Date(moment))

@@ -10,7 +10,8 @@ export const globalRateLimit = (opts: {
   let windowStart = Number.NEGATIVE_INFINITY
   let count = 0
   return async (c, next) => {
-    if (!HEALTH_PATHS.has(c.req.path)) {
+    // A probe sends no body: one that does could hold memory without limit.
+    if (!HEALTH_PATHS.has(c.req.path) || c.req.raw.body !== null) {
       // Monotonic, unlike Date.now(): a wall-clock step back (NTP, VM resume) cannot freeze a window.
       const now = performance.now()
       if (now - windowStart >= opts.windowMs) {

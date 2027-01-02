@@ -101,6 +101,18 @@ export type ModuleDefinition = {
   readonly toolchain?: readonly string[]
 }
 
+// How a core's own tool breaks its code (packages/acceptance/src/mutate.ts). `run` is started from the
+// project root and breaks the lines of MUTATION_FILES ({"<path>": [[first, last], …]}) one place at a
+// time, MUTATION_WORKERS at once: the code itself, or its texts when MUTATION_KIND is "text". On each it
+// runs node with MUTATION_TEST's arguments, where ACCEPTANCE_CORE starts the broken core from the
+// current folder and MUTANT is the mutant's id; exit 0 means no test saw it. It writes the
+// mutation-testing-report-schema JSON to MUTATION_REPORT.
+type Mutation = {
+  readonly run: string
+  // The core's own code, as git pathspecs from the project root without spaces: not what is generated.
+  readonly code: readonly string[]
+}
+
 export type StackDefinition = {
   readonly title: string
   readonly summary: string
@@ -134,6 +146,8 @@ export type StackDefinition = {
   // POST /?now=<ISO time> to ACCEPTANCE_CLOCK_PORT brings. The web listens on ACCEPTANCE_PORT and calls
   // the core at ACCEPTANCE_API.
   readonly acceptance: string
+  // Every core has one, for `just mutate`.
+  readonly mutation?: Mutation
   // This end's dev server, for `just dev`, which starts the development database first.
   readonly dev: string
   // Every core has one: the core holds the database.
@@ -254,6 +268,18 @@ const isTestServer = (value: unknown): boolean => {
   )
 }
 
+// Each is exported from the justfile in single quotes.
+const isMutation = (value: unknown): boolean => {
+  const mutation = value as Partial<Mutation> | undefined
+  return (
+    isText(mutation?.run) &&
+    !/['\r\n]/.test(mutation.run) &&
+    isTextList(mutation.code) &&
+    (mutation.code?.length ?? 0) > 0 &&
+    (mutation.code ?? []).every((path) => !/['\s]/.test(path))
+  )
+}
+
 const stackProblems = (
   stack: Partial<StackDefinition> | undefined,
   placeholders: readonly string[],
@@ -278,6 +304,7 @@ const stackProblems = (
     dev: isText(stack?.dev),
     // One line of the justfile, in single quotes.
     acceptance: isText(stack?.acceptance) && !/['\r\n]/.test(stack.acceptance),
+    mutation: end === 'core' ? isMutation(stack?.mutation) : stack?.mutation === undefined,
     migration: end === 'core' ? isMigration(stack?.migration) : stack?.migration === undefined || isMigration(stack.migration),
     testServer: end === 'core' ? isTestServer(stack?.testServer) : stack?.testServer === undefined,
     install: isTextList(stack?.install),

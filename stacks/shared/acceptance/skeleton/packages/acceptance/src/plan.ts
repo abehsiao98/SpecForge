@@ -267,7 +267,7 @@ const stepOf = (
     return {
       ...common,
       kind: 'When',
-      changes: (binding.changes ?? []).map((change) => textOf(fill(change))),
+      changes: listOf(fill(binding.changes ?? [])).map(textOf),
       core: CORE_ACTION.parse(filled(ends.core)),
       web: WEB_ACTION.parse(filled(ends.web)),
     }

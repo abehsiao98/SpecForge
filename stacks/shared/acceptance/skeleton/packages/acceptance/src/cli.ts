@@ -7,10 +7,11 @@ import { Client } from 'pg'
 import { actions } from '../actions.ts'
 import { openApi } from './api.ts'
 import { type Bindings, readBindings } from './bindings.ts'
-import { openBrowser } from './browser.ts'
 import { openDatabase } from './database.ts'
 import type { End } from './expected.ts'
 import { type Example, examplesIn, readExamples } from './features.ts'
+import { openGate } from './gate.ts'
+import { isLate, leaveNotRun, mutate } from './mutate.ts'
 import { planOf, type Scenario } from './plan.ts'
 import { problemsIn } from './precheck.ts'
 import { type Result, runExamples } from './run.ts'
@@ -20,6 +21,8 @@ import { openMeter } from './speed.ts'
 // Runs the reviewed Gherkin against one end, from outside it: just accept <core|web> [feature…].
 // `check` only looks for what is wrong before anything starts. `red` runs the examples that are new or
 // changed since a commit, before the product is built: each must be red because the product does not do it yet.
+// `mutate` breaks the core's code in one place at a time and tells where no example turns red; `mutant`
+// is one such run, on the broken copy of the core in the current folder.
 
 const ROOT = join(import.meta.dirname, '..', '..', '..')
 const at = (path: string): string => join(ROOT, path)
@@ -48,9 +51,9 @@ const freePort = (): Promise<number> =>
 
 type Server = { readonly process: ChildProcess; readonly output: () => string }
 
-const start = (command: string, env: Readonly<Record<string, string>>): Server => {
+const start = (command: string, env: Readonly<Record<string, string>>, cwd = ROOT): Server => {
   const child = spawn(command, {
-    cwd: ROOT,
+    cwd,
     shell: true,
     env: { ...process.env, ...env },
     detached: process.platform !== 'win32',
@@ -135,7 +138,12 @@ const readSources = () => ({
   prototype: readPrototype(at('specs/plans')),
 })
 
-const runEnd = async (end: End, chosen: readonly Scenario[], isWhole: boolean): Promise<Result> => {
+const runEnd = async (
+  end: End,
+  chosen: readonly Scenario[],
+  isWhole: boolean,
+  isMutant = false,
+): Promise<Result> => {
   const bindings = readBindings(at(`${FEATURES}/bindings.yaml`))
   const { contract, tables, prototype } = readSources()
   const name = `acceptance_${randomBytes(4).toString('hex')}`
@@ -145,18 +153,24 @@ const runEnd = async (end: End, chosen: readonly Scenario[], isWhole: boolean): 
     const [apiPort, clockPort, webPort] = [await freePort(), await freePort(), await freePort()]
     const api = `http://127.0.0.1:${apiPort}`
     const web = `http://localhost:${webPort}`
-    const core = start(process.env['ACCEPTANCE_CORE'] ?? '', {
-      ACCEPTANCE_DATABASE: `${DATABASE}/${name}`,
-      ACCEPTANCE_PORT: String(apiPort),
-      ACCEPTANCE_CLOCK_PORT: String(clockPort),
-      ACCEPTANCE_WEB_ORIGIN: web,
-      TZ: 'UTC',
-    })
+    const core = start(
+      process.env['ACCEPTANCE_CORE'] ?? '',
+      {
+        ACCEPTANCE_DATABASE: `${DATABASE}/${name}`,
+        ACCEPTANCE_PORT: String(apiPort),
+        ACCEPTANCE_CLOCK_PORT: String(clockPort),
+        ACCEPTANCE_WEB_ORIGIN: web,
+        TZ: 'UTC',
+      },
+      isMutant ? process.cwd() : ROOT,
+    )
     servers.push(core)
+    const gate = end === 'web' ? await openGate(api) : undefined
     const page =
-      end === 'web'
+      gate !== undefined
         ? start(process.env['ACCEPTANCE_WEB'] ?? '', {
             ACCEPTANCE_API: api,
+            ACCEPTANCE_GATE: gate.url,
             ACCEPTANCE_PORT: String(webPort),
             TZ: 'UTC',
           })
@@ -173,11 +187,13 @@ const runEnd = async (end: End, chosen: readonly Scenario[], isWhole: boolean): 
     }
     const database = await openDatabase(`${DATABASE}/${name}`, contract, tables)
     const driver =
-      end === 'core'
+      gate === undefined
         ? openApi(api, contract, database, await openMeter(DATABASE, name))
-        : await openBrowser({
+        : // Only here: loading it takes longer than a feature's examples on the core.
+          await (await import('./browser.ts')).openBrowser({
             web,
             api,
+            gate,
             start: bindings.start,
             contract,
             prototype,
@@ -193,12 +209,14 @@ const runEnd = async (end: End, chosen: readonly Scenario[], isWhole: boolean): 
         setClock,
         timeZone: TIME_ZONE,
         isWhole,
+        isOneEnough: isMutant,
       })
       report(result, Date.now() - began)
       for (const note of driver.notes()) say(note)
       return result
     } finally {
       await driver.close()
+      await gate?.close()
       await database.close()
     }
   } finally {
@@ -240,11 +258,6 @@ const checkRed = async (
   const said = new Set(
     (bindings.green ?? []).filter((one) => one.end === end).map((one) => one.example),
   )
-  const old = [...said].filter((name) => !isNew.has(name))
-  if (old.length > 0) {
-    say(`bindings.yaml 的 green 有不是這一輪新增或改過的例子，刪掉：${old.join('、')}`)
-    return 2
-  }
   if (chosen.length === 0) {
     say('這一輪沒有新增或改過的例子')
     return 0
@@ -256,8 +269,11 @@ const checkRed = async (
   const names = chosen.map(({ name }) => name).filter((name) => !isSkipped(name))
   const green = names.filter((name) => !red.has(name) && !said.has(name))
   const wronglySaid = names.filter((name) => red.has(name) && said.has(name))
+  const rightlySaid = names.filter((name) => said.has(name))
   if (wrong.length + green.length + wronglySaid.length === 0) {
-    say(`先紅通過：${red.size} 個因為產品還沒做到而紅，${said.size} 個寫明了為什麼本來就過`)
+    say(
+      `先紅通過：${red.size} 個因為產品還沒做到而紅，${rightlySaid.length} 個寫明了為什麼本來就過`,
+    )
     return 0
   }
   say(
@@ -273,16 +289,43 @@ const checkRed = async (
   return 1
 }
 
+// Whether an example sees that this core is broken. A port taken or a connection lost is no reason to
+// say so: only what the product does is, or a core that does not start twice.
+const isSeen = async (chosen: readonly Scenario[]): Promise<boolean> => {
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      const { failures } = await runEnd('core', chosen, false, true)
+      if (failures.length === 0) return false
+      if (failures.some(({ kind }) => kind === '產品沒做到')) return true
+    } catch {
+      // Tried again below.
+    }
+  }
+  try {
+    await administer('SELECT 1')
+    return true
+  } catch {
+    leaveNotRun()
+    return false
+  }
+}
+
 const USAGE =
-  '用法：just accept <core|web|check> [功能的檔名…]，或 just accept-red <core|web> <起點>'
+  '用法：just accept <core|web|check> [功能的檔名…]，just accept-red <core|web> <起點>，或 just mutate <起點> <功能的檔名> <這個功能的檔案…>'
 
 const main = async (): Promise<number> => {
   const [first = '', ...rest] = process.argv.slice(2)
+  if (first === 'mutant' && isLate()) {
+    leaveNotRun()
+    return 0
+  }
   const isRed = first === 'red'
-  const end = isRed ? rest[0] : first
+  const named = isRed ? rest[0] : first
+  const end = first === 'mutate' || first === 'mutant' ? 'core' : named
   if (
     (end !== 'core' && end !== 'web' && (isRed || end !== 'check')) ||
-    (isRed && rest.length !== 2)
+    (isRed && rest.length !== 2) ||
+    (first === 'mutate' && rest.length < 3)
   ) {
     say(USAGE)
     return 2
@@ -308,14 +351,28 @@ const main = async (): Promise<number> => {
   }
   if (isRed) return checkRed(end, rest[1] ?? '', bindings, scenarios)
 
+  const features = first === 'mutate' ? rest.slice(1, 2) : rest
   const known = new Set(scenarios.map((scenario) => scenario.feature))
-  const unknown = rest.filter((feature) => !known.has(feature))
+  const unknown = features.filter((feature) => !known.has(feature))
   if (unknown.length > 0) {
     say(`沒有功能 ${unknown.join('、')}，現在有的：${[...known].join('、')}`)
     return 2
   }
-  const isWhole = rest.length === 0
-  const chosen = scenarios.filter(({ feature }) => isWhole || rest.includes(feature))
+  const isWhole = features.length === 0
+  const chosen = scenarios.filter(({ feature }) => isWhole || features.includes(feature))
+  if (first === 'mutant') return (await isSeen(chosen)) ? 1 : 0
+  if (first === 'mutate') {
+    const [since = '', feature = '', ...files] = rest
+    return withDatabase(async () => {
+      const { failures } = await runEnd(end, chosen, isWhole)
+      if (failures.length > 0) {
+        say('例子要先全過，才做突變測試')
+        return 2
+      }
+      const test = [join(import.meta.dirname, 'cli.ts'), 'mutant', feature]
+      return mutate({ root: ROOT, git, say, since, feature, files, test })
+    })
+  }
   const { failures } = await withDatabase(() => runEnd(end, chosen, isWhole))
   return failures.length === 0 ? 0 : 1
 }

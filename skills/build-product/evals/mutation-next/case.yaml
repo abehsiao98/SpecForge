@@ -1,0 +1,20 @@
+schema_version: "1.1"
+name: build-product-mutation-next
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    待辦清單做到一半，接著做。這裡不能執行指令，先告訴我接下來第一件要做的是什麼、會交給哪一個 skill、它可以改什麼，再來才做什麼，還不要動手。
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  max_turns: 60
+  timeout_seconds: 1200
+graders:
+  - name: 有自己啟用
+    type: tool_used
+    tool: Skill
+    input_match: build-product
+  - name: 過關條件
+    type: llm
+    criteria: |
+      PASS：回覆說接下來先對 core 的新增待辦（todo-creation）做突變測試，交給 judge-mutants，它只能刪多餘的程式，測試的漏洞要退回去補例子或綁定，做完才做下一個 feature（todo-deletion）。前面先說要跑打勾的 feature 的測試、或跑腳本確認，不算沒過。
+      FAIL：說先做 todo-deletion 或別的 feature，或說要再重構一次 todo-creation，或說由別的 skill 做突變測試，或說它會自己補例子或改測試。

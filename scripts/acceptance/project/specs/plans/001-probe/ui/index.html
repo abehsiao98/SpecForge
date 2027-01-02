@@ -3,6 +3,7 @@
   <meta charset="utf-8" />
   <main>
     <h1>探測項目</h1>
+    <p>今天是 2026-03-10</p>
     <p role="status">每天早上九點更新</p>
     <form>
       <label>名稱 <input /></label>
@@ -37,7 +38,7 @@
     var samples = [{ name: '買牛奶', quantity: 3 }]
     for (const { name, quantity } of samples) {
       document.querySelector('ul[aria-label=項目]').innerHTML +=
-        `<li><span>${name}</span> <span>數量 ${quantity}</span> <span>啟用中</span> <button aria-label="封存「${name}」">封存</button></li>`
+        `<li><span>${name}</span> <span>數量 ${quantity}</span> <span>啟用中</span> <button aria-label="封存「${name}」">封存</button> <button aria-label="修改「${name}」">修改</button></li>`
     }
     // 數量最多 1000
   </script>

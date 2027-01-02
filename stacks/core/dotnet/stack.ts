@@ -41,6 +41,7 @@ export default {
     'Api/*settings*.json',
     'ArchitectureTests/**',
     'AcceptanceHost/**',
+    'MutationTests/**',
     'Tests/Smoke/**',
     'Tests/Hooks/ContainerHooks.cs',
     'Tests/Hooks/ScenarioHooks.cs',
@@ -64,6 +65,10 @@ export default {
   ignore: ['bin', 'obj', '/Api/Generated', 'TestResults', '*.feature.cs'],
   test: 'dotnet test --solution services/core/Core.slnx',
   acceptance: 'dotnet run --project services/core/AcceptanceHost',
+  mutation: {
+    run: 'node services/core/MutationTests/mutation.ts',
+    code: ['services/core/Api/*.cs', ':(exclude)services/core/Api/Infrastructure/Data/Migrations'],
+  },
   // Its own build output: the running app locks its files, and `just check` may build beside it.
   dev: 'dotnet watch --non-interactive --project services/core/Api --artifacts-path services/core/Api/bin/watch',
   migration: {

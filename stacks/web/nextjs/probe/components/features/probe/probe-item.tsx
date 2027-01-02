@@ -32,7 +32,7 @@ const valuesOf = (item: ProbeItem) => {
   }
 }
 
-const ProbeItemForm = ({ item }: { readonly item: ProbeItem }) => {
+export const ProbeItemForm = ({ item }: { readonly item: ProbeItem }) => {
   const { id } = item
   const save = useSaveForm({
     values: valuesOf(item),

@@ -17,5 +17,6 @@ yaml: 2.9.1`,
   languages: ['typescript'],
   toolchain: [
     '| 通用測試 | `packages/acceptance`（`@cucumber/gherkin` + `Playwright` + `pg`） | 照 `specs/truth/features/` 的 Gherkin 與 `bindings.yaml`，從外面測每一端：`just accept <端> [功能]` |',
+    '| 突變測試（後端） | `Stryker`（.NET 是 `dotnet-stryker`） | 故意改壞程式的一小處，看通用測試會不會紅：`just mutate <起點> <功能>` |',
   ],
 } satisfies ModuleDefinition

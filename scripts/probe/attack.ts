@@ -184,7 +184,11 @@ export const runAttacks = async ({ url, project }: Target): Promise<readonly str
   const post = `POST ${ITEMS} HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\n`
   refused('兩種長度，後面夾另一個請求', await raw(`${post}Content-Length: 4\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\nGET ${LOCKED} HTTP/1.1\r\nHost: x\r\n\r\n`), [400])
   refused('兩個不一樣的長度', await raw(`${post}Content-Length: 0\r\nContent-Length: 5\r\n\r\nabcde`), [400])
-  refused('沒說長度的 2.5 MB', await raw(`${post}Transfer-Encoding: chunked\r\n\r\n${`10000\r\n${' '.repeat(65_536)}\r\n`.repeat(40)}0\r\n\r\n`), [413])
+  // Many times: an answer lost because the connection closes too early is lost only now and then.
+  for (let i = 0; i < 10; i += 1) {
+    refused('沒說長度的 2.5 MB', await raw(`${post}Transfer-Encoding: chunked\r\n\r\n${`10000\r\n${' '.repeat(65_536)}\r\n`.repeat(40)}0\r\n\r\n`), [413])
+    refused('說了長度的 2.5 MB', await raw(`${post}Content-Length: 2621440\r\n\r\n${' '.repeat(2_621_440)}`), [413])
+  }
   const injected = await send('GET', `${ITEMS}?name=a%0d%0aSet-Cookie:%20x=1`)
   expect('網址裡的換行變成了標頭', injected.status > 0 && !injected.headers.has('set-cookie'), [...injected.headers])
   const elsewhere = await send('GET', ITEMS, { Host: 'evil.example', 'X-Forwarded-Host': 'evil.example' })

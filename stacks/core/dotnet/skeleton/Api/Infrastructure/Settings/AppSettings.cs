@@ -42,7 +42,7 @@ internal sealed class AppSettings : IValidatableObject
     public string CorsOrigin { get; init; } = "http://localhost:3000";
 
     [ConfigurationKeyName("BODY_LIMIT_BYTES")]
-    [Range(1, long.MaxValue, ErrorMessage = "BODY_LIMIT_BYTES must be a whole number above 0.")]
+    [Range(1, 1_073_741_824, ErrorMessage = "BODY_LIMIT_BYTES must be a whole number from 1 to 1073741824 (1 GB).")]
     public long BodyLimitBytes { get; init; } = 1_048_576;
 
     [ConfigurationKeyName("RATE_LIMIT_PER_SECOND")]

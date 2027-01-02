@@ -38,6 +38,7 @@ const DESIGN = ["資料模型", "API 契約", "確認結構變更", BINDINGS];
 const CONNECT = "接上資料模型和契約";
 const LAST = "全部檢查和 commit";
 const REFACTOR = "重構 "; // 後面接 feature 的那一行
+const MUTATION = "突變測試 "; // 也是，只有 core 有
 const WHOLE = "整行都要做";
 const TELL = "要告訴使用者的";
 const NO_PAGE = "沒有";
@@ -159,6 +160,7 @@ function finish(name: string, order: string[]): void {
     reopen(one, own.length ? own.map((file) => whatChanged(`${path.basename(file)} 改了`, textAt("", file, SEEN_ENV), textNow(file))) : one.endsWith(RED) ? [] : reasons);
   }
   if (/^[\w-]+\/[\w-]+$/.test(name)) reopen(REFACTOR + name, []); // 為什麼重做和怎麼整理無關，不寫
+  if (name.startsWith(`${REFACTOR}core/`) && fs.existsSync(`${FEATURES}/${name.split("/")[1]}.feature`)) reopen(MUTATION + name.slice(REFACTOR.length), []);
   save();
   if (changed.length) seen("add", "--all", "--", ...changed);
   if (name.endsWith(RED)) fs.writeFileSync(redFile(name), seen("write-tree"));
@@ -223,8 +225,8 @@ function reopen(name: string, reasons: string[]): void {
   if (!row || row.done) reopened.add(name);
   if (!row) {
     row = { name, done: false, items: [] };
-    const feature = name.startsWith(REFACTOR) ? rows.findIndex((one) => one.name === name.slice(REFACTOR.length)) : -1;
-    const after = feature < 0 ? rows.findIndex((one) => orderOf(one.name) > key) : feature + 1;
+    const before = featureOf(name) === name ? -1 : rows.findLastIndex((one) => featureOf(one.name) === featureOf(name));
+    const after = before < 0 ? rows.findIndex((one) => orderOf(one.name) > key) : before + 1;
     rows.splice(after < 0 ? rows.length : after, 0, row);
   }
   if (!isFresh(row)) add(row, " ", reasons);
@@ -260,15 +262,20 @@ function ends(): string[] {
 }
 
 // 照範本的順序；分好幾端的那幾行一端排完才排下一端，core 最前面。同一種的先加的在前面。
-// 重構的和它的 feature 算同一種：做完一個 feature 就重構，才做下一個
+// 重構、突變測試的和它的 feature 算同一種：做完一個 feature 就重構、突變測試，才做下一個
 function orderOf(line: string): string {
-  const name = line.startsWith(REFACTOR) ? line.slice(REFACTOR.length) : line;
+  const name = featureOf(line);
   const { form, pattern } = kindOf(name);
   const place = (index: number): string => String(index).padStart(2, "0");
   const index = kinds.findIndex((kind) => kind.form === form);
   const end = name.match(pattern)?.[1];
   if (!end) return place(index);
   return [place(kinds.findIndex((kind) => kind.form.includes("{{end}}"))), end === "core" ? "" : end, place(index)].join(" ");
+}
+
+function featureOf(name: string): string {
+  const before = [REFACTOR, MUTATION].find((one) => name.startsWith(one)) ?? "";
+  return name.slice(before.length);
 }
 
 function kindOf(name: string): (typeof kinds)[number] {

@@ -59,6 +59,7 @@ services/core/
 │   │   │   ├── request-log.ts            # 每個請求：追蹤編號、X-Request-Id、一行 log
 │   │   │   ├── security-headers.ts       # security.md §3 標頭＋CSP；HSTS；預設 no-store
 │   │   │   ├── rate-limit.ts             # 全域粗上限＋429 ProblemDetails＋Retry-After
+│   │   │   ├── too-large.ts              # 送來的資料太大：收完剩下的才回 413
 │   │   │   ├── trace.ts                  # traceIdOf(c)：這個請求的追蹤編號；log(level, fields)：一行 JSON
 │   │   │   └── validate.ts               # 照契約讀、檢查 path／query／body（operation() 用）
 │   │   ├── routing/
@@ -77,7 +78,8 @@ services/core/
 │   │   ├── login.ts                      # 測試用的 token
 │   │   └── database.ts                   # schemaIsMigrated、truncateAllTables
 │   ├── smoke/                            # 基線（specs/baseline/core）的步驟：資安、時鐘、資料慣例、時間與版本
-│   └── acceptance-host.ts                # 通用測試碼用它啟動 core、換資料庫和設定時間
+│   ├── acceptance-host.ts                # 通用測試碼用它啟動 core、換資料庫和設定時間
+│   └── mutation.ts                       # `just mutate` 用它改壞 core 的程式
 ├── drizzle/                              # migration（`just migration <名稱>` 產生；手改要使用者同意）
 ├── cucumber.json                         # 只跑基線 specs/baseline/core/
 ├── drizzle.config.ts

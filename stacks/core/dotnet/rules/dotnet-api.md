@@ -75,6 +75,7 @@ services/core/
 │   │   ├── Http/                        # 請求與回應照契約
 │   │   │   ├── ContractJson.cs          # body 的 JSON：列舉只收契約的字串、時間只收 Z、選填沒值不送；Options 給測試收送用
 │   │   │   ├── ContractEnums.cs         # 列舉與契約字串（NSwag 的 [EnumMember]）的對照
+│   │   │   ├── BodyLimit.cs             # 送來的資料太大：收完剩下的才回 413
 │   │   │   ├── ContractTime.cs          # 時間只收 Z 結尾的 UTC，送出到微秒
 │   │   │   ├── Login.cs                 # MapWithLogin：契約沒寫 security: [] 的 endpoint 都要 token
 │   │   │   ├── Contract.cs              # build 時打包、嵌進組件的契約：一個操作的 path／query 參數與 body
@@ -164,6 +165,7 @@ internal sealed class CreateItemEndpoint : IEndpointModule
 - **不設 `applicationUrl`**（`Api/Properties/launchSettings.json`）：設了會蓋掉呼叫端的 `ASPNETCORE_URLS`。讓區網上的實體手機連 dev server 時設 `ASPNETCORE_URLS`（例如 `http://0.0.0.0:5000`）。
 - **基線的 feature（Reqnroll）**：`Tests/Tests.csproj` 用 `<ReqnrollFeatureFiles>` 連入 `specs/baseline/core/**/*.feature`。用 `<SpecFlowFeature>` 會 build 成功但跑出 0 個測試。code-behind 產生在 `obj/`（`ReqnrollUseIntermediateOutputPathForCodeBehind`）：專案目錄外的 feature 只有這樣才支援，`specs/` 裡也不會多出 `.feature.cs`。
 - **`AcceptanceHost/`**：通用測試碼用它啟動 core、換資料庫和設定時間。受保護。
+- **`MutationTests/`**：`just mutate` 用它改壞 core 的程式。不在 `Core.slnx` 裡，受保護。
 - **NSwag 只產 DTO**（`nswag.json`）：來源是 `specs/truth/contracts/`（先打包成一個檔：`obj/contract.json`，也嵌進組件給 `Contract.cs` 讀），輸出 `Api/Generated/Contracts.g.cs`（namespace `<RootNamespace>.Generated`）。只開 `generateDtoTypes`，不產 client、介面與例外類別。JSON 屬性用 System.Text.Json（`jsonLibrary: SystemTextJson`）：ASP.NET Core 用它序列化，Newtonsoft 的屬性它不看。必填欄位是 `required`（`useRequiredKeyword`：沒送就是 400，回應也要填齊），選填與 `nullable` 的型別帶 `?`，`format: date` 是 `DateOnly`。
 - **契約 codegen 接進 build**（`Api/Api.csproj`）：`NSwag.MSBuild`（`PrivateAssets=all`、build-time only）提供 `$(NSwagExe_Net110)`；`NSwagGenerateContracts` target 在 `CoreCompile` 前打包契約、跑 `nswag run nswag.json`。`Inputs` 是 `nswag.json` 與整個 `specs/truth/contracts/`（含 `components/`），`Outputs` 是 `Generated/Contracts.g.cs` 與 `obj/contract.json`：契約一改，`dotnet build`／`dotnet test` 自動重產 DTO，沒改就略過。`Generated/` 不進版控、禁止手改；新 clone 還沒有這個檔案，csproj 先把它列進編譯，第一次 build 就能用。`just generate` 只重產 TS 端 client（`pnpm -r generate`），.NET DTO 走 build-time、不在 `just generate` 內。
 - **測試 DB**：`Tests/Hooks/ContainerHooks.cs` 在 `[BeforeTestRun]` 用 `just db-test` 重建並啟動 `compose.yaml` 的 `db-test`，整個 test run 共用，跑完關掉。通用測試和 web 的基線也用它，所以同一台電腦一次只跑一種測試。`Tests/Fixtures/AppFactory.cs` 以 `ConfigureAppConfiguration` 注入 `ConnectionStrings:DefaultConnection`（in-memory collection），讓上面的 lambda 讀到 `db-test` 的連線字串。

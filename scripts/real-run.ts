@@ -3,7 +3,8 @@
 // must hold exactly the files new-project wrote plus the lockfile. Then the probe (scripts/probe/)
 // goes in with its migration and a commit, the project's own `just check` must pass and leave git
 // clean, the code written wrong on purpose (scripts/bad-code/) must be caught, the sample feature got
-// wrong on purpose (scripts/acceptance/) must be red, and the core that
+// wrong on purpose (scripts/acceptance/) must be red, `just mutate` must tell where a looser test no
+// longer sees the core broken, and the core that
 // `just core-for-tests` starts must answer each of the probe's cases, and random requests made from
 // the contract (scripts/probe/fuzz.ts), as the contract says, and refuse the attacks
 // (scripts/probe/attack.ts). Docker is
@@ -20,7 +21,7 @@ import { dirname, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { assemble, deriveNames, filesUnder, fill, LONGEST_NAME, projectValues, STACKS, sourcesOf } from '../skills/new-project/scripts/new-project.ts'
 import { loadShared, loadStacks, type Module, type Stack } from '../stacks/registry.ts'
-import { wrongMissed } from './acceptance/acceptance.ts'
+import { mutationMissed, wrongMissed } from './acceptance/acceptance.ts'
 import { badCodeMissed } from './bad-code/bad-code.ts'
 import { fuzz } from './probe/fuzz.ts'
 import { tokenFor } from './probe/token.ts'
@@ -227,6 +228,9 @@ const checks = async (shared: readonly Module[], all: readonly Stack[], core: St
   const passed = await wrongMissed(dir)
   if (passed.length > 0) return failure('故意做錯的例子沒有全部變紅', passed.join('\n'))
   console.log('  ✔ 故意做錯的例子每一種都變紅')
+  const unseen = await mutationMissed(dir)
+  if (unseen.length > 0) return failure('突變測試說的不對', unseen.join('\n'))
+  console.log('  ✔ 突變測試：測試放鬆了就抓得到')
   const status = run('git status --porcelain', dir, log)
   if (!status.ok || status.stdout.trim() !== '') return failure('just check 之後 git 不乾淨', status.stdout)
   console.log('  ✔ git 乾淨')

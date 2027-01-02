@@ -12,6 +12,7 @@ import {
 import { actions } from '../actions.ts'
 import { type Deed, fieldsOf, isFields, listOf, textOf, type Value } from './bindings.ts'
 import type { Driver } from './driver.ts'
+import type { Gate } from './gate.ts'
 import { isSkip, type Scenario, type Then } from './plan.ts'
 import { ProductRed, red } from './red.ts'
 import { shotOf } from './shot.ts'
@@ -20,6 +21,7 @@ import type { Contract, Prototype } from './sources.ts'
 type Options = {
   readonly web: string
   readonly api: string
+  readonly gate: Gate
   readonly start: string
   readonly contract: Contract
   readonly prototype: Prototype | undefined
@@ -45,6 +47,8 @@ const UNREACHABLE = 15_000
 // The web builds a page when it is first opened, which takes a busy computer a while.
 const BUILD = 60_000
 const PAGE_PARTS = ['document', 'fetch', 'script', 'xhr']
+// Not what an open dialog puts out of reach.
+const REACHED = ':not([aria-hidden=true], [aria-hidden=true] *, [inert], [inert] *)'
 // Not a page number, nor a table's head or foot.
 const ROW = ':is(li, tr, article, [role=listitem], [role=row]):not(nav *, thead *, tfoot *)'
 const LIST = ':is(ul, ol, table, [role=list], [role=table], [role=grid]):not(nav *)'
@@ -118,6 +122,20 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
     isApi(request.url()) ||
     (request.url().startsWith(options.web) && PAGE_PARTS.includes(request.resourceType()))
 
+  const use = (id: string | undefined): void => {
+    if (id !== undefined && running !== undefined && !firstUse.has(id)) firstUse.set(id, running)
+  }
+  // The web's server prints the day too, and reads the time from the cookie.
+  const setTime = async (
+    { context, page }: Pick<Session, 'context' | 'page'>,
+    at: string,
+  ): Promise<void> => {
+    await page.clock.setFixedTime(new Date(at))
+    await context.addCookies([
+      { name: 'acceptance-now', value: encodeURIComponent(at), url: options.web },
+    ])
+  }
+
   const sessionOf = async (who: string): Promise<Session> => {
     const known = sessions.get(who)
     if (known !== undefined) return known
@@ -130,7 +148,7 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
       refused: new Set(),
       broken: new Set(),
     }
-    await page.clock.setFixedTime(new Date(now))
+    await setTime({ context, page }, now)
     page.on('request', (request) => {
       if (isAwaited(request)) state.flying.add(request)
     })
@@ -148,7 +166,7 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
       const method = response.request().method()
       if (!isApi(response.url()) || method === 'OPTIONS') return
       const id = operationOf(method, response.url())
-      if (id !== undefined && running !== undefined && !firstUse.has(id)) firstUse.set(id, running)
+      use(id)
       if (response.status() >= 400)
         state.refused.add(`${id ?? response.url()} 回 ${response.status()}`)
     })
@@ -167,6 +185,13 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
     sessions.set(who, session)
     return session
   }
+
+  // What the web's server fetches for the page counts as the page's own.
+  options.gate.watch((method, url) => {
+    const id = operationOf(method, url)
+    use(id)
+    return id === undefined || id !== cut
+  })
 
   // Until every request the deed made is back and the page has drawn it: "not there" would pass on a
   // page that is not finished.
@@ -198,8 +223,9 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
   const scopeOf = (page: Page, within: string | undefined): Page | Locator =>
     within === undefined ? page : rowOf(page, within)
 
-  // The binding says the field's name and its value; which control holds it is the product's choice.
-  const fieldOf = (scope: Page | Locator, label: string): Locator =>
+  // The binding says the field's name and its value; which control holds it is the product's choice. An
+  // open dialog hides the page behind it, where a field may have the same name.
+  const fieldOf = (page: Page, scope: Page | Locator, label: string): Locator =>
     scope
       .getByLabel(label, { exact: true })
       // The text of a label around a select holds its options too: its role has the name alone.
@@ -207,6 +233,8 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
       .or(scope.getByRole('listbox', { name: label, exact: true }))
       .or(scope.getByRole('radiogroup', { name: label, exact: true }))
       .or(scope.getByRole('group', { name: label, exact: true }))
+      // From the page: inside a row the dialog would not show.
+      .and(page.locator(REACHED))
       .filter({ visible: true })
       .first()
 
@@ -216,7 +244,7 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
     label: string,
     wanted: string | number | boolean | null,
   ): Promise<void> => {
-    const field = fieldOf(scope, label)
+    const field = fieldOf(page, scope, label)
     const kind = await field.evaluate(
       (node) => {
         const role = node.getAttribute('role')
@@ -407,7 +435,11 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
       // A row that is gone hides everything: of that, the example says so without `within`.
       notSee: async () =>
         (web.within === undefined || (await rowOf(page, web.within).count()) > 0) &&
-        (await scope.getByText(text).filter({ visible: true }).count()) === 0,
+        !(await scope.getByText(text).filter({ visible: true }).allTextContents()).some((shown) =>
+          longerThan(text)
+            .reduce((left, word) => left.replaceAll(word, '\0'), plain(shown))
+            .includes(plain(text)),
+        ),
       alert: () =>
         isShown(
           alertsOf(page)
@@ -425,7 +457,7 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
       list: () => isListed(page, wanted),
       value: async () => {
         for (const [label, value] of Object.entries(fieldsOf(wanted))) {
-          const field = fieldOf(scope, label)
+          const field = fieldOf(page, scope, label)
           if ((await field.count()) === 0 || !(await isHeld(field, textOf(value)))) return false
         }
         return true
@@ -437,6 +469,14 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
     if (look === undefined) throw new Error(`不認得的檢查 ${name}`)
     return look
   }
+
+  // The example's other words that hold this one: seeing 買牛奶糖 is not seeing 買牛奶.
+  // Compared as getByText finds a text, or what it finds would count as not there.
+  const plain = (text: string): string => squeezed(text).toLowerCase()
+  const longerThan = (text: string): readonly string[] =>
+    (running === undefined ? [] : wordsOf(running).map(plain))
+      .filter((word) => word !== plain(text) && word.includes(plain(text)))
+      .toSorted((a, b) => b.length - a.length)
 
   const closeAll = async (): Promise<void> => {
     for (const { context } of sessions.values()) await context.close()
@@ -474,7 +514,7 @@ export const openBrowser = async (options: Options): Promise<Driver> => {
     },
     setNow: async (at) => {
       now = at
-      for (const { page } of sessions.values()) await page.clock.setFixedTime(new Date(at))
+      for (const session of sessions.values()) await setTime(session, at)
     },
     begin: async (who) => {
       last = who

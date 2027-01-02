@@ -307,7 +307,7 @@ test("a project gets its norms, protected paths, checks, root files and every st
   // The fixed design conventions (G) are static in the shared template, so they reach every project.
   assert.match(text('specs/truth/techstack.md'), /### 設計慣例[^]*業務時區[^]*Asia\/Taipei/)
   // The modules' toolchain rows follow the template's, and the stacks' follow them.
-  assert.match(text('specs/truth/techstack.md'), /\n\| Monorepo \|[^\n]*\n\| 通用測試 \|[^\n]*\n\| 契約 codegen（TS） \|[^\n]*\n\| 共用套件 \|[^\n]*\n\| TypeScript \|[^\n]*\n\n/)
+  assert.match(text('specs/truth/techstack.md'), /\n\| Monorepo \|[^\n]*\n\| 通用測試 \|[^\n]*\n\| 突變測試（後端） \|[^\n]*\n\| 契約 codegen（TS） \|[^\n]*\n\| 共用套件 \|[^\n]*\n\| TypeScript \|[^\n]*\n\n/)
   const dotnetTechstack = dotnet.find((o) => o.path.replaceAll('\\', '/') === '/p/specs/truth/techstack.md')?.text ?? ''
   assert.match(dotnetTechstack, /\n\| TypeScript \|[^\n]*\n\| 契約 codegen（後端） \|/)
   // The business's time zone reaches the core's and the web's settings too.

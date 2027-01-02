@@ -15,6 +15,7 @@
 - [ ] {{end}} 先紅 → 「先紅」
 - [ ] {{end}}/{{feature}} → specforge:write-product-code
 - [ ] 重構 {{end}}/{{feature}} → specforge:refactor-product-code
+- [ ] 突變測試 {{end}}/{{feature}} → specforge:judge-mutants
 - [ ] 畫面：{{page}} → specforge:write-product-code
 - [ ] 全部檢查和 commit → 「全部檢查和 commit」
 

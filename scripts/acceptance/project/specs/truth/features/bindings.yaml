@@ -78,7 +78,7 @@ steps:
     core: { call: getProbeItem, path: { id: 'probe_items[name={name}].id' } }
     web: { do: [{ open: /probe }, { click: '{name}' }] }
   - step: '{who}把項目 "{name}" 改名成 "{new}"'
-    core:
+    core: &rename
       call: updateProbeItem
       path: { id: 'probe_items[name={name}].id' }
       body:
@@ -94,6 +94,10 @@ steps:
         lines: 'probe_items[name={name}].lines'
         version: 'probe_items[name={name}].version'
     web: { do: [{ fill: { 名稱: '{new}' } }, { click: 儲存 }] }
+    changes: ['probe_items[name={name}].name']
+  - step: '{who}在清單把項目 "{name}" 改名成 "{new}"'
+    core: *rename
+    web: { do: [{ within: '{name}', click: '修改「{name}」' }, { fill: { 名稱: '{new}' } }, { click: 儲存 }] }
     changes: ['probe_items[name={name}].name']
   - step: '{who}看全部的項目'
     core: { call: listProbeItems }
@@ -151,6 +155,9 @@ steps:
     core: { status: 200, response: { name: '{name}', status: active } }
     web: { value: { 名稱: '{name}' } }
     data: { 'probe_items[name={name}]': { status: active } }
+  - step: 畫面上的今天是 {day}
+    core: { skip: 只有畫面有今天 }
+    web: { see: '今天是 {day}' }
   - step: 清單只有 "{name}"
     core: { list: { name: ['{name}'] } }
     web: { list: { 項目: ['{name}'] } }

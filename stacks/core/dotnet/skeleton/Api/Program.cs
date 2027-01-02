@@ -67,7 +67,8 @@ builder.Services.AddOptions<CorsOptions>().Configure<IOptions<AppSettings>>((cor
 builder.Services.AddOptions<KestrelServerOptions>().Configure<IOptions<AppSettings>>((kestrel, settings) =>
 {
     kestrel.AddServerHeader = false;
-    kestrel.Limits.MaxRequestBodySize = settings.Value.BodyLimitBytes;
+    // BodyLimit answers first.
+    kestrel.Limits.MaxRequestBodySize = settings.Value.BodyLimitBytes + BodyLimit.MaxLeftBytes;
 });
 
 // One window for the whole instance, not per IP: behind a proxy every client shares the proxy's IP.
@@ -180,20 +181,9 @@ app.UseCors();
 
 app.UseRateLimiter();
 
-app.Use(async (context, next) =>
-{
-    if (context.Request.ContentLength > settings.BodyLimitBytes)
-    {
-        // Close instead of draining the oversized upload.
-        context.Response.Headers.Connection = "close";
-        context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
-        return;
-    }
-
-    await next();
-});
-
 app.UseRequestTimeouts();
+
+app.UseMiddleware<BodyLimit>();
 
 // Before the contract's check, which would tell a stranger what the input lacks.
 app.UseAuthentication();

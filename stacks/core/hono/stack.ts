@@ -12,7 +12,8 @@ export default {
 # drizzle-orm 與 drizzle-kit 沒有宣告彼此的相容範圍，要一起升級：drizzle-kit 寫的 migration 由 drizzle-orm 套用。
 drizzle-orm: 0.45.4
 drizzle-kit: 0.31.11
-"@cucumber/cucumber": 13.3.0`,
+"@cucumber/cucumber": 13.3.0
+"@stryker-mutator/core": 10.3.0`,
     ALLOW_BUILDS:
       'esbuild: false # 來自 drizzle-kit（含其 @esbuild-kit/esm-loader）：平台 binary 由 optional 依賴提供',
     OVERRIDES: '"esbuild@<0.25.0": 0.25.12 # 來自 drizzle-kit 的 @esbuild-kit/core-utils',
@@ -38,6 +39,7 @@ drizzle-kit: 0.31.11
     'src/infrastructure/time/**',
     'tests/smoke/**',
     'tests/acceptance-host.ts',
+    'tests/mutation.ts',
     'tests/support/hooks.ts',
     'tests/support/database.ts',
     'tests/support/clock.steps.ts',
@@ -46,6 +48,7 @@ drizzle-kit: 0.31.11
   ],
   test: 'pnpm --filter core test:bdd',
   acceptance: 'node services/core/tests/acceptance-host.ts',
+  mutation: { run: 'node services/core/tests/mutation.ts', code: ['services/core/src/*.ts'] },
   dev: 'pnpm --filter core dev',
   migration: {
     add: 'pnpm --filter core exec drizzle-kit generate --name {{name}}',

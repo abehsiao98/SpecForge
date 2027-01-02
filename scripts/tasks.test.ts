@@ -157,7 +157,7 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     assert.doesNotMatch(p.read(), /^ {2}/m, 'the first time, every line is done as a whole')
   })
 
-  test('each feature is refactored before the next one is written', async () => {
+  test('each feature is refactored, and the core broken on purpose, before the next one is written', async () => {
     const p = await project({ [`${PLAN}/acceptance/shared-list.feature`]: gherkin('大家看到同一份') })
     await p.tasks('start')
     for (const line of DESIGN.slice(0, 3)) await p.tasks('done', [line])
@@ -166,15 +166,25 @@ describe('tasks.ts', { concurrency: 8 }, () => {
 
     const [first, second] = ['core/add-todo', 'core/shared-list']
     assert.match(await p.tasks('done', [first]), /下一行：重構 core\/add-todo\n叫 specforge:refactor-product-code，/)
-    assert.match(await p.tasks('done', [`重構 ${first}`]), /下一行：core\/shared-list\n/)
+    assert.match(await p.tasks('done', [`重構 ${first}`]), /下一行：突變測試 core\/add-todo\n叫 specforge:judge-mutants，/)
+    assert.match(await p.tasks('done', [`突變測試 ${first}`]), /下一行：core\/shared-list\n/)
     await p.tasks('done', [second])
-    assert.deepEqual(p.rows().slice(6, 10), [`x ${first}`, `x 重構 ${first}`, `x ${second}`, `重構 ${second}`])
+    assert.deepEqual(p.rows().slice(6, 11), [`x ${first}`, `x 重構 ${first}`, `x 突變測試 ${first}`, `x ${second}`, `重構 ${second}`])
 
     await p.tasks('done', [`重構 ${second}`])
+    await p.tasks('done', [`突變測試 ${second}`])
     await p.tasks('redo', [first], '少了一種情況')
     await p.tasks('done', [first])
     assert.equal(p.next(), `重構 ${first}`, 'changed again, so refactored again')
     assert.deepEqual(p.under(`重構 ${first}`), [], 'why it was changed is not something to refactor')
+    await p.tasks('done', [`重構 ${first}`])
+    assert.equal(p.next(), `突變測試 ${first}`)
+
+    const hole = '只看未完成的，改壞了也沒有測試變紅'
+    await p.tasks('redo', ['綁定', '審綁定', `突變測試 ${first}`], hole)
+    for (const line of ['綁定', '審綁定']) await p.tasks('done', [line])
+    assert.equal(p.next(), `突變測試 ${first}`, 'a stricter binding alone needs no new code')
+    assert.deepEqual(p.under(`突變測試 ${first}`), ['[ ] 整行都要做', `[ ] ${hole}`])
   })
 
   test('a product that is wrong gets an example first, and again when the review sends it back', async () => {
@@ -354,7 +364,7 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     const p = await project({ [PAGE]: 'one' })
     await p.tasks('start', ['清單'])
     for (const line of DESIGN) await p.tasks('done', [line])
-    for (const line of ['審綁定', 'core 先紅', 'core/add-todo', '重構 core/add-todo', 'web 先紅', 'web/add-todo', '重構 web/add-todo', '畫面：清單', LAST]) await p.tasks('done', [line])
+    for (const line of ['審綁定', 'core 先紅', 'core/add-todo', '重構 core/add-todo', '突變測試 core/add-todo', 'web 先紅', 'web/add-todo', '重構 web/add-todo', '畫面：清單', LAST]) await p.tasks('done', [line])
     await p.git('add', '--all')
     await p.git('commit', '--quiet', '--message', 'feat: todo')
 
@@ -445,7 +455,7 @@ describe('tasks.ts', { concurrency: 8 }, () => {
   test('a prototype whose pages did not change can say so', async () => {
     const p = await project({ [PAGE]: 'one', [`${PLAN}/ui/data.js`]: 'one' })
     await p.tasks('start', ['清單'])
-    for (const line of [...DESIGN, ...built('add-todo').flatMap((one) => (one.includes('/') ? [one, `重構 ${one}`] : [one])), '畫面：清單']) await p.tasks('done', [line])
+    for (const line of [...DESIGN, ...built('add-todo').flatMap((one) => (one.includes('/') ? [one, `重構 ${one}`, ...(one.startsWith('core/') ? [`突變測試 ${one}`] : [])] : [one])), '畫面：清單']) await p.tasks('done', [line])
     p.write(`${PLAN}/ui/data.js`, 'two')
     assert.match(await p.tasks('start'), /一個都沒有就寫 "沒有"/)
     assert.match(await p.tasks('start', ['沒有']), /下一行：全部檢查和 commit/)
@@ -459,7 +469,13 @@ describe('tasks.ts', { concurrency: 8 }, () => {
     assert.equal((await p.run(['start', '002-less'])).code, 0)
     assert.equal(existsSync(join(p.root, FEATURES, 'add-todo.feature')), false)
     for (const line of ['資料模型', 'API 契約', '確認結構變更', '綁定']) assert.equal((await p.run(['done', '002-less', line])).code, 0)
-    assert.match(readFileSync(join(p.root, 'specs/plans/002-less/tasks.md'), 'utf8'), /- \[ \] core\/add-todo\n/)
+    const rows = (): string => readFileSync(join(p.root, 'specs/plans/002-less/tasks.md'), 'utf8')
+    assert.match(rows(), /- \[ \] core\/add-todo\n/)
+    for (const line of ['審綁定', 'core 先紅', 'core/add-todo', '重構 core/add-todo']) {
+      const { code, output } = await p.run(['done', '002-less', line])
+      assert.equal(code, 0, output)
+    }
+    assert.doesNotMatch(rows(), /突變測試 core\/add-todo/, 'no example is left to see it')
   })
 
   test('a feature is told what changed in its own Gherkin, not in the others', async () => {
@@ -563,7 +579,7 @@ describe('tasks.ts', { concurrency: 8 }, () => {
   test('every line of the template leads to a skill or a Phase that is there', async () => {
     const skill = readFileSync(join(BUILD, 'SKILL.md'), 'utf8')
     const lines = readFileSync(join(BUILD, 'templates', 'tasks.md'), 'utf8').split('\n').filter((line) => line.startsWith('- [ ] '))
-    assert.equal(lines.length, 13)
+    assert.equal(lines.length, 14)
     for (const line of lines) {
       const [, called, phase] = / → (?:specforge:([\w-]+)|「(.+)」)$/.exec(line) ?? []
       if (called) assert.ok(existsSync(join(BUILD, '..', called, 'SKILL.md')), line)

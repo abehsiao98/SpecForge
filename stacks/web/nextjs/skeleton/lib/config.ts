@@ -10,5 +10,8 @@ if (!parsed.success) {
 
 export const API_BASE_URL = parsed.data.NEXT_PUBLIC_API_BASE_URL
 
+// While `next build` runs, the pages that are the same for everyone are made once and kept.
+export const IS_BUILDING = process.env['NEXT_PHASE'] === 'phase-production-build'
+
 // A project constant, not a setting: the core's is the same one, and times are shown and read in it.
 export const BUSINESS_TIME_ZONE = '{{BUSINESS_TIME_ZONE}}'

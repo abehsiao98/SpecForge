@@ -186,6 +186,11 @@ export default [
     rules: { 'no-restricted-properties': ['error', ...fetchPropertyBans] },
   },
   {
+    // Stands between the server under test and the core.
+    files: ['e2e/under-test.ts'],
+    rules: { 'no-restricted-properties': 'off' },
+  },
+  {
     files: ['**/*.ts', '**/*.tsx'],
     ignores: ['lib/api.ts', 'e2e/**'],
     rules: {

@@ -118,8 +118,8 @@ const step = z.strictObject({
   delete: z.record(z.string(), fields).exactOptional(),
   rejected: z.literal(true).exactOptional(),
   // +todos adds one, -todos[title=…] deletes it, todos[title=…].completed changes that column. With a ?
-  // after it, it may also not happen.
-  changes: z.array(z.string()).exactOptional(),
+  // after it, it may also not happen. { each: … } is one for each row of the sentence's table.
+  changes: z.array(z.union([z.string(), z.strictObject({ each: z.string() })])).exactOptional(),
   core: z.union([skip, coreAction, coreCheck]).exactOptional(),
   web: z
     .union([

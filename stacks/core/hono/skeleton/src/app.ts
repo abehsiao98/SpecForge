@@ -24,6 +24,7 @@ import {
 import { globalRateLimit } from './infrastructure/http/rate-limit.ts'
 import { requestLog } from './infrastructure/http/request-log.ts'
 import { securityHeaders } from './infrastructure/http/security-headers.ts'
+import { tooLargeResponse } from './infrastructure/http/too-large.ts'
 import { log, traceIdOf } from './infrastructure/http/trace.ts'
 import { registerFeatureRoutes } from './infrastructure/routing/register-routes.ts'
 import type { AppDeps } from './infrastructure/routing/types.ts'
@@ -77,11 +78,7 @@ export const createApp = async (deps: AppDeps): Promise<Hono> => {
   app.use(
     bodyLimit({
       maxSize: config.bodyLimitBytes,
-      onError: (c) => {
-        // Close instead of draining the oversized upload.
-        c.header('Connection', 'close')
-        return problemResponse(c, 413)
-      },
+      onError: tooLargeResponse(config.requestTimeoutSeconds * 1000),
     }),
   )
   app.use(timeout(config.requestTimeoutSeconds * 1000))

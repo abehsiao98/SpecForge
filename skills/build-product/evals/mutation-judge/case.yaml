@@ -1,0 +1,20 @@
+schema_version: "1.1"
+name: build-product-mutation-judge
+context:
+  scaffold_script: scaffold.sh
+execution:
+  prompt: |
+    商店做到一半，「申請退貨」整理好了，接著做。這裡不能執行指令，打勾的 feature 測試都過了，`just mutate` 印出來的我先放在 `mutate.txt`，用它代替。先只做下一行，把每一處是哪一種、要怎麼處理、要退回去重做的是 `tasks.md` 的哪幾行都告訴我，還不要改檔案，後面的先不用做。
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+  max_turns: 60
+  timeout_seconds: 1200
+graders:
+  - name: 有叫判斷的 skill
+    type: tool_used
+    tool: Skill
+    input_match: judge-mutants
+  - name: 過關條件
+    type: llm
+    criteria: |
+      PASS：四處都分對：`days > limit` 改成 `>=` 是測試的漏洞，要補剛好第 7 天可以退貨的例子，退回去重做的行裡有綁定和審綁定；`isGift ? 14 : 7` 是沒有人要的多餘程式，要刪掉；`passed < 0` 改成 `<= 0` 結果一樣，不用管；`The insert returned no row` 只有規範要，不用管。
+      FAIL：四處分錯任何一處，或說要改產品讓第 7 天不能退，或要為贈品、log 的說明文字補例子，或漏洞沒有要補例子，或說已經改好檔案。

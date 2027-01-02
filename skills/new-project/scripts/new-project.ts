@@ -487,7 +487,14 @@ const assemble = (
     ...projectValues(names),
     ...fillValues(modules, stacks),
     TEST_RECIPES: justRecipes(stacks),
-    ACCEPTANCE_ENV: stacks.map((s) => `export ACCEPTANCE_${s.end.toUpperCase()} := '${s.acceptance}'`).join('\n'),
+    ACCEPTANCE_ENV: [
+      ...stacks.map((s) => `export ACCEPTANCE_${s.end.toUpperCase()} := '${s.acceptance}'`),
+      ...stacks.flatMap(({ mutation }) =>
+        mutation === undefined
+          ? []
+          : [`export ACCEPTANCE_MUTATION := '${mutation.run}'`, `export ACCEPTANCE_MUTATED := '${mutation.code.join(' ')}'`],
+      ),
+    ].join('\n'),
     DEV_SERVERS: stacks.map((s) => `dev-${s.end}`).join(' '),
     DEV_RECIPES: devRecipes(stacks),
     MIGRATION_COMMAND: stacks.flatMap((s) => s.migration?.add ?? []).join('\n'),

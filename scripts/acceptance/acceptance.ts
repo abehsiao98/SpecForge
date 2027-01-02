@@ -18,6 +18,8 @@ const DOTNET = 'services/core/Api/Features/ProbeItems'
 const PAGE = 'apps/web/components/features/probe/probe-items.tsx'
 const FIELD = 'apps/web/components/ui/field.tsx'
 const QUERY = 'apps/web/lib/probe-list.ts'
+const CLOCK = 'apps/web/e2e/under-test.ts'
+const DETAIL = 'apps/web/components/features/probe/probe-item.tsx'
 
 type Edit = { readonly path: string; readonly from: string; readonly to: string }
 type Group = {
@@ -192,21 +194,23 @@ export const GROUPS: readonly Group[] = [
     run: 'accept core',
     edits: [
       { path: BINDINGS, from: '{ click: 新增 }] }\n    changes: [+probe_items]', to: '{ click: 新增 }] }\n    changes: [+probe_items, +probe_items]' },
+      { path: BINDINGS, from: '只能新增一行 }\n    changes: [+probe_items]', to: '只能新增一行 }\n    changes: [{ each: +probe_items }]' },
       { path: BINDINGS, from: "'probe_items[name={name}].updated_at?'", to: "'probe_items[name={name}].note'" },
       { path: BINDINGS, from: "同時送出只在 core 測 }\n    changes: ['probe_items[name={name}].status']", to: "同時送出只在 core 測 }\n    changes: ['-probe_items[name={name}]']" },
       { path: BINDINGS, from: "remindAt: 'local({day} 18:00)'", to: "remindAt: 'local({day} 19:00)'" },
     ],
-    says: [/產品沒做到］.*新增一筆\n.*多了 1 筆，例子說的是 2 筆/, /產品沒做到］.*封存一筆\n.*的 note，值還是一樣/, /產品沒做到］.*兩個人同時封存同一筆\n.*例子說會刪掉，還在/, /產品沒做到］.*提醒時間照業務時區\n\s+response 應該是/],
+    says: [/產品沒做到］.*新增一筆\n.*多了 1 筆，例子說的是 2 筆/, /產品沒做到］.*新增有三行的\n.*多了 1 筆，例子說的是 3 筆/, /產品沒做到］.*封存一筆\n.*的 note，值還是一樣/, /產品沒做到］.*兩個人同時封存同一筆\n.*例子說會刪掉，還在/, /產品沒做到］.*提醒時間照業務時區\n\s+response 應該是/],
   },
   {
-    what: '那一列不在，也說看不到；清單的名稱只有一部分一樣；單選選到別的',
+    what: '那一列不在，也說看不到；清單的名稱只有一部分一樣；單選選到別的；網頁的伺服器印真的今天',
     run: 'accept web',
     edits: [
       { path: BINDINGS, from: "web: { notSee: '{name}' }", to: "web: { within: '{name}', notSee: '{name}' }" },
       { path: MORE, from: '清單由上到下是 "甲 2 瓶"、"甲"', to: '清單由上到下是 "甲"、"甲"' },
       { path: PAGE, from: 'next: () => EMPTY', to: "next: () => ({ ...EMPTY, status: 'archived' })" },
+      { path: CLOCK, from: 'asked.getStore() ?? ', to: '' },
     ],
-    says: [/產品沒做到］.*只看啟用中的\n\s+notSee/, /產品沒做到］.*名稱像的項目照順序排\n\s+list 應該是/, /產品沒做到］.*新增之後表單不變\n\s+value 應該是/],
+    says: [/產品沒做到］.*只看啟用中的\n\s+notSee/, /產品沒做到］.*名稱像的項目照順序排\n\s+list 應該是/, /產品沒做到］.*新增之後表單不變\n\s+value 應該是/, /產品沒做到］.*印得出今天\n.*畫面出錯/],
   },
   {
     what: '改到例子沒說的資料；動作失敗了，例子卻沒說會失敗',
@@ -227,20 +231,22 @@ export const GROUPS: readonly Group[] = [
     says: [/測試漏做檢查］.*封存一筆\n\s+少做了檢查/, /數量是 1001\n.*的 noRow 換成錯的值 .*還是通過/],
   },
   {
-    what: '提示在畫面外；篩選沒有作用；網頁自己出錯',
+    what: '提示在畫面外；篩選沒有作用；網頁自己出錯；說看不到，其實分成兩段印在畫面上',
     run: 'accept web',
     edits: [
       { path: FIELD, from: 'role="alert"', to: "role=\"alert\"\n      style={{ position: 'absolute', top: 5000 }}" },
+      { path: BINDINGS, from: "web: { within: '{name}', see: '數量 {quantity}' }", to: "web: { within: '{name}', notSee: '數量 {quantity}' }" },
+      { path: PAGE, from: '<span>數量 {item.quantity}</span>', to: '<span className="flex"><i>數量 </i><i>{item.quantity}</i></span>' },
       { path: QUERY, from: 'status === undefined ? {} : { status }', to: '{}' },
       { path: PAGE, from: 'onClick={onArchive}', to: "onClick={() => {\n        onArchive()\n        throw new Error('網頁自己出錯')\n      }}" },
     ],
-    says: [/產品沒做到］.*數量是 1001/, /產品沒做到］.*只看啟用中的/, /產品沒做到］.*封存一筆\n.*網頁自己出錯/],
+    says: [/產品沒做到］.*數量是 1001/, /產品沒做到］.*只看啟用中的/, /產品沒做到］.*封存一筆\n.*網頁自己出錯/, /產品沒做到］.*新增一筆\n\s+notSee/],
   },
   {
     what: '連不上 core 時，畫面上沒有提示；少了雛形有的按鈕',
     run: 'accept web',
-    edits: [{ path: PAGE, from: 'query={list}', to: 'query={{ ...list, error: null }}' }, { path: PAGE, from: '重新整理（', to: '更新（' }],
-    says: [/產品沒做到］每一端都做的檢查\n.*listProbeItems/, /雛形有「button 重新整理（…）」，成品沒有/],
+    edits: [{ path: PAGE, from: 'query={list}', to: 'query={{ ...list, error: null }}' }, { path: DETAIL, from: 'query={item}', to: 'query={{ ...item, error: null }}' }, { path: PAGE, from: '重新整理（', to: '更新（' }],
+    says: [/連不上 listProbeItems 時，畫面沒有提示/, /連不上 getProbeItem 時，畫面沒有提示/, /雛形有「button 重新整理（…）」，成品沒有/],
   },
   {
     what: '網頁的「看不到」寫成永遠通過',
@@ -258,6 +264,38 @@ const just = (dir: string, run: string): Promise<{ readonly ok: boolean; readonl
   })
 
 // What the acceptance tests let through, one line for each group that was not red for its reason.
+// Looser bindings, and the place `just mutate` must then say no test sees: the list's order.
+export const LOOSER: readonly Edit[] = [
+  { path: BINDINGS, from: "    core: { list: { name: ['{first}', '{second}'] } }", to: '    core: { skip: 順序只看畫面 }' },
+  { path: BINDINGS, from: "    core: { list: { name: ['{name}'] } }", to: '    core: { skip: 順序只看畫面 }' },
+]
+const MUTATED = {
+  hono: { file: HONO_LIST, seen: /原本：query\.sort === 'oldest'\n\s+改成：true/, unseen: /原本：query\.sort === 'oldest'\n\s+改成：false/ },
+  dotnet: { file: DOTNET_LIST, seen: /原本：rows\.OrderByDescending\n\s+改成：rows\.OrderBy\n/, unseen: /原本：rows\.OrderBy\n\s+改成：rows\.OrderByDescending\n/ },
+}
+
+// What `just mutate` got wrong on the sample, as it is and with the looser test. Nothing asks for the
+// other order, so no test ever sees that one.
+export const mutationMissed = async (dir: string): Promise<readonly string[]> => {
+  const { file, seen, unseen } = MUTATED[existsSync(join(dir, 'services/core/package.json')) ? 'hono' : 'dotnet']
+  const missed: string[] = []
+  const look = async (what: string, isSeen: boolean): Promise<void> => {
+    const { ok, output } = await just(dir, `mutate HEAD~1 probe-items ${file}`)
+    const said = output.replaceAll('\r\n', '\n')
+    if (!ok || !unseen.test(said) || seen.test(said) === isSeen) missed.push(`${what}：\n${output}`)
+  }
+  await look('測試原本的樣子，只有沒人要的那種排序抓不到', true)
+  const path = join(dir, BINDINGS)
+  const kept = readFileSync(path, 'utf8')
+  try {
+    writeFileSync(path, LOOSER.reduce((text, { from, to }) => text.replace(from, () => to), kept))
+    await look('測試放鬆之後，排序反了也抓不到', false)
+  } finally {
+    writeFileSync(path, kept)
+  }
+  return missed
+}
+
 export const wrongMissed = async (dir: string): Promise<readonly string[]> => {
   const missed: string[] = []
   const own = existsSync(join(dir, 'services/core/package.json')) ? 'hono' : 'dotnet'

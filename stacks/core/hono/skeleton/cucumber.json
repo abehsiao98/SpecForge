@@ -1,7 +1,7 @@
 {
   "default": {
     "paths": ["../../specs/baseline/core/**/*.feature"],
-    "import": ["tests/**/!(acceptance-host).ts"],
+    "import": ["tests/*/**/*.ts"],
     "strict": true
   }
 }

@@ -22,6 +22,10 @@ accept end *features:
 accept-red end since:
     node packages/acceptance/src/cli.ts red {{end}} {{since}}
 
+# Break the core's code changed since a commit in one small place at a time, and list where a feature's examples stay green: just mutate HEAD todo-creation <the files of that feature>
+mutate since feature +files:
+    node packages/acceptance/src/cli.ts mutate {{since}} {{feature}} {{files}}
+
 # Regenerate clients / schemas from specs/truth/contracts/openapi.yaml
 generate:
     pnpm -r generate

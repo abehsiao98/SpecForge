@@ -23,6 +23,8 @@ type Options = {
   readonly setClock: (now: string) => Promise<void>
   readonly timeZone: string
   readonly isWhole: boolean
+  // Stops at the first red.
+  readonly isOneEnough?: boolean
 }
 
 class MissedCheck extends Error {}
@@ -188,6 +190,7 @@ export const runExamples = async (options: Options): Promise<Result> => {
   const skipped: string[] = []
   let count = 0
   for (const scenario of options.scenarios) {
+    if (options.isOneEnough === true && failures.length > 0) break
     const reason = scenario.steps.flatMap((step) =>
       step.kind === 'When' && isSkip(step[end]) ? [step[end].skip] : [],
     )[0]

@@ -15,6 +15,7 @@ import {
 } from '../../../lib/api'
 import { queryOf } from '../../../lib/paging'
 import { type Chosen, listOptions } from '../../../lib/probe-list'
+import { today } from '../../../lib/time'
 import { SaveForm } from '../../form/save-form'
 import { useSaveForm } from '../../form/use-save-form'
 import { PageLinks } from '../../page-links'
@@ -22,8 +23,10 @@ import { ProblemAlert } from '../../problem-alert'
 import { QueryView } from '../../query-view'
 import { Alert, AlertDescription } from '../../ui/alert'
 import { Button } from '../../ui/button'
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '../../ui/dialog'
 import { Switch } from '../../ui/switch'
 import { ProbeChart } from './probe-chart'
+import { ProbeItemForm } from './probe-item'
 
 const SHOWN: Readonly<Record<ProbeStatus, string>> = { active: '啟用中', archived: '已封存' }
 
@@ -60,6 +63,17 @@ const ProbeRow = ({
     <Button variant="outline" aria-label={`封存「${item.name}」`} onClick={onArchive}>
       封存
     </Button>
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="outline" aria-label={`修改「${item.name}」`}>
+          修改
+        </Button>
+      </DialogTrigger>
+      <DialogContent aria-describedby={undefined}>
+        <DialogTitle>修改項目</DialogTitle>
+        <ProbeItemForm item={item} />
+      </DialogContent>
+    </Dialog>
   </li>
 )
 
@@ -129,6 +143,7 @@ export const ProbeItems = ({ chosen }: { readonly chosen: Chosen }) => {
   return (
     <main>
       <h1>探測項目</h1>
+      <p>今天是 {today()}</p>
       <Alert>
         <AlertDescription>每天早上九點更新</AlertDescription>
       </Alert>

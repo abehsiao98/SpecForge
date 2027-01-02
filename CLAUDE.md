@@ -51,7 +51,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `new-pro
 - 紅和綠：測試或檢查沒通過和通過。假綠：產品做錯了，測試卻還是通過。
 - 綁定：寫明一句 Gherkin 怎麼做、檢查什麼：要先有哪些資料、契約的哪個操作、雛形上的哪個東西、存下來的資料該是什麼。寫在 `bindings.yaml`。
 - 通用測試碼：照 Gherkin 和綁定，從外面測每一端的 TypeScript 程式。和功能無關，每一端、每個 stack 都用同一支。
-- 突變測試：故意改壞程式的一小處，看測試會不會紅。沒紅就可能是假綠。
+- 突變測試：故意改壞程式的一小處，看測試會不會紅。沒紅就可能是假綠。產品專案用 `just mutate` 跑。
 - 規格結構變更：動手前要先給使用者確認的資料表和 API 改變（`docs/decisions.md`「規格結構變更」）。
 
 ## 程式在哪
@@ -69,7 +69,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `new-pro
 | 改了什麼 | 要通過什麼 |
 | --- | --- |
 | 程式、skill 或模板 | 靜態檢查：`node --test "scripts/*.test.ts"`，不用 Docker |
-| `stacks/` 或 `new-project.ts` | 再加實機驗證：`node scripts/real-run.ts`，每個 core 各建一個全新的產品專案，跑完全部檢查，確認故意寫錯的程式都擋下、通用測試故意做錯的例子都會紅，再送固定的請求、攻擊的請求和照契約產生的亂數請求，最後用瀏覽器試正式建置的網頁。要網路、Docker 和 `just`；`--core <id>` 只跑一個 |
+| `stacks/` 或 `new-project.ts` | 再加實機驗證：`node scripts/real-run.ts`，每個 core 各建一個全新的產品專案，跑完全部檢查，確認故意寫錯的程式都擋下、通用測試故意做錯的例子都會紅、測試放鬆時突變測試抓得到，再送固定的請求、攻擊的請求和照契約產生的亂數請求，最後用瀏覽器試正式建置的網頁。要網路、Docker 和 `just`；`--core <id>` 只跑一個 |
 | skill 的行為 | 再加它的 `evals/`，做法在 `write-skill/SKILL.md`「測試」。不用 Docker |
 | 只有文件 | 不用跑測試，確認指到的檔案和章節都在 |
 
