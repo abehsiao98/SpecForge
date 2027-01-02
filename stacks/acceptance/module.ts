@@ -14,7 +14,7 @@ yaml: 2.9.1`,
   verify: [{ run: 'pnpm -C packages/acceptance lint' }, { run: 'pnpm -C packages/acceptance typecheck' }],
   // actions.ts is the product's: what it adds can only do something, never check.
   protected: ['packages/acceptance/src/**', 'packages/acceptance/eslint.rules.ts'],
-  ignore: ['packages/acceptance/shots'],
+  ignore: ['/shots'],
   languages: ['typescript'],
   toolchain: [
     '| 通用測試 | `packages/acceptance`（`@cucumber/gherkin` + `Playwright` + `pg`） | 照 `specs/truth/features/` 的 Gherkin 與 `bindings.yaml`，從外面測每一端：`just accept <端> [功能]` |',

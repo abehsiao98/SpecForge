@@ -333,7 +333,7 @@ const stackProblems = (
 }
 
 // Whether a path of files/ ('/'-separated, from files/) is output by these patterns: one
-// without '/' matches a name at any depth, one with '/' the path from the root. Case does not
+// without '/' matches a name at any depth, one with '/' the path from files/, such as /dist. Case does not
 // matter, as on Windows.
 export const isIgnored = (path: string, patterns: readonly string[]): boolean => {
   const lower = path.toLowerCase()
@@ -355,9 +355,11 @@ export const languageOf = (module: Module): string => module.id.slice(LANGUAGES.
 const placeholdersOf = (modules: readonly Module[]): readonly string[] => modules.flatMap((m) => m.placeholders ?? [])
 
 // What is in this folder but has no place in the layout above: nothing would copy it, load it or run it.
-// A *.ts beside the definition is a part of it.
+// A *.ts beside the definition is a part of it. What an editor or a tool leaves (.DS_Store, .vs,
+// node_modules) is no one's mistake.
 const strayEntries = (dir: string, folders: readonly string[], files: readonly string[]): readonly string[] =>
   readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => !entry.name.startsWith('.') && entry.name !== 'node_modules')
     .filter((entry) => (entry.isDirectory() ? !folders.includes(entry.name) : !files.includes(entry.name) && !entry.name.endsWith('.ts')))
     .map((entry) => entry.name)
 
@@ -377,6 +379,13 @@ const loadModule = async (stacksDir: string, id: string, language: boolean): Pro
 
 // Every area, then every language, each in name order.
 export const loadModules = async (stacksDir: string): Promise<readonly Module[]> => {
+  // An end holds only folders, one per stack: a file, or a folder of an area, says it was meant as an area.
+  const unnamed = subdirs(stacksDir).filter((name) => {
+    if (name.startsWith('.') || name === 'node_modules' || name === LANGUAGES || existsSync(join(stacksDir, name, MODULE))) return false
+    const entries = readdirSync(join(stacksDir, name), { withFileTypes: true }).filter((entry) => !entry.name.startsWith('.'))
+    return entries.length === 0 || entries.some((entry) => !entry.isDirectory() || Object.keys(foldersOf('')).includes(entry.name))
+  })
+  if (unnamed.length > 0) throw new Error(`${unnamed.map((name) => `stacks/${name}/`).join('、')} 沒有 ${MODULE}`)
   const areas = subdirs(stacksDir).filter((name) => existsSync(join(stacksDir, name, MODULE)))
   const languages = subdirs(join(stacksDir, LANGUAGES))
   const modules = await Promise.all([

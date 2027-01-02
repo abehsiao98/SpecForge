@@ -25,7 +25,7 @@ zod: 4.6.7
   ],
   // Redocly's --generate-ignore-file writes .redocly.lint-ignore.yaml.
   protectedCommands: ['*--generate-ignore-file*'],
-  ignore: ['packages/contracts/generated', 'packages/contracts/dist'],
+  ignore: ['/generated', '/dist'],
   languages: ['typescript'],
   toolchain: [
     '| 契約 codegen（TS） | `@hey-api/openapi-ts`（`packages/contracts`） | 由 `specs/truth/contracts/openapi.yaml` 生成 TS 型別、client 與 Zod schema，供用 TS 寫的各端共用 |',

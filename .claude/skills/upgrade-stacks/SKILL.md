@@ -50,14 +50,14 @@ disable-model-invocation: true
 1. [LOAD] `rules/change.md`
 2. [READ] `docs/adding-a-stack.md`：每個檔案放什麼，和合格條件
 3. [FIND] 要改的每一項怎麼升級、怎麼用，小更新除外：用 Context7 查官方的說明
-4. [EDIT] `stacks/`、`scripts/*.test.ts`：使用者決定要改、還沒標「改好了」的每一項
+4. [EDIT] `stacks/`、`scripts/`、`skills/new-project/tests/`：使用者決定要改、還沒標「改好了」的每一項
 5. [CHECK] 改到的每一個檔案：對照每一條規定和合格條件
 6. [GOTO]「驗證」
 
 ## Phase 5 驗證
 
 1. [LOAD] `rules/verify.md`
-2. [RUN] `node --test "scripts/*.test.ts"`
+2. [RUN] `node --test "{scripts,{stacks,skills,.claude/skills}/**/tests}/*.test.ts"`
 3. [CHECK] 改到的每一個檔案：對照靜態檢查列出的每一個問題
 4. [RUN] `node "${CLAUDE_SKILL_DIR}/../../../scripts/real-run.ts"`：在背景執行，等它自己結束
 5. [CHECK] 改到的每一個檔案：對照實機列出的每一個問題

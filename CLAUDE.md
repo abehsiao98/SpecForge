@@ -46,7 +46,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `new-pro
 - 產品專案：使用者用 `new-project` 建出來的專案。
 - 端：`core`（後端）、`web`（網頁）、`mobile`（手機 App）。
 - stack：一端用的一套技術，放在 `stacks/<端>/<id>/`，例如 `stacks/core/hono/`。
-- 模板：`stacks/` 裡會複製進產品專案的東西，分成骨架（`skeleton/` 的程式和設定）和 stack 規範（`rules/` 的寫法）。
+- 模板：`stacks/` 裡會複製進產品專案的東西，分成骨架（`files/` 的程式和設定）和 stack 規範（`rules/` 的寫法）。
 - 一輪：用 `/discuss-requirements` 談一次需求，再用 `/build-product` 做完。檔案在產品專案的 `specs/plans/NNN-<slug>/`。
 - 紅和綠：測試或檢查沒通過和通過。假綠：產品做錯了，測試卻還是通過。
 - 綁定：寫明一句 Gherkin 怎麼做、檢查什麼：要先有哪些資料、契約的哪個操作、雛形上的哪個東西、存下來的資料該是什麼。寫在 `bindings.yaml`。
@@ -60,17 +60,17 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `new-pro
 - `shared-rules/`：好幾個 skill 共用的規定。
 - `agents/reader.md`：`review-bindings` 用的 AI，只能讀檔案。
 - `stacks/`：模板和寫死的版本。結構和每個欄位的說明在 `stacks/registry.ts`。
-- `scripts/`：這個 repo 的靜態檢查，和實機驗證的 `real-run.ts`。`bad-code/` 是故意寫錯的程式，用來確認模板的 lint 和架構測試真的擋得住。`acceptance/` 是通用測試的樣本和故意做錯的例子，用來確認它真的會紅。`update-acceptance.ts <產品專案>` 只把修好的通用測試碼更新到已經建好的專案。
-- `write-skill/`：建立、修改、重構 skill 一律照它做（維護者用，plugin 不載入）。`~/.claude/skills/write-skill` 是連到這裡的資料夾連結，換電腦要重建。
+- `scripts/`：這個 repo 的靜態檢查，和實機驗證的 `real-run.ts`。每個領域的測試在它自己的 `tests/`：`bad-code/` 是故意寫錯的程式，用來確認模板的 lint 和架構測試真的擋得住；`stacks/acceptance/tests/` 是通用測試的樣本和故意做錯的例子，用來確認它真的會紅。`update-acceptance.ts <產品專案>` 只把修好的通用測試碼更新到已經建好的專案。
+- `.claude/skills/write-skill/`：建立、修改、重構 skill 一律照它做（維護者用，plugin 不載入）。`~/.claude/skills/write-skill` 是連到這裡的資料夾連結，換電腦要重建。
 - `.claude/skills/upgrade-stacks/`：更新或加入技術的 skill（維護者用，不隨 plugin 出貨）。
 
 ## 驗證
 
 | 改了什麼 | 要通過什麼 |
 | --- | --- |
-| 程式、skill 或模板 | 靜態檢查：`node --test "scripts/*.test.ts"`，不用 Docker |
+| 程式、skill 或模板 | 靜態檢查：`node --test "{scripts,{stacks,skills,.claude/skills}/**/tests}/*.test.ts"`，不用 Docker |
 | `stacks/` 或 `new-project.ts` | 再加實機驗證：`node scripts/real-run.ts`，每個 core 各建一個全新的產品專案，跑完全部檢查，確認故意寫錯的程式都擋下、通用測試故意做錯的例子都會紅、測試放鬆時突變測試抓得到，再送固定的請求、攻擊的請求和照契約產生的亂數請求，最後用瀏覽器試正式建置的網頁。要網路、Docker 和 `just`；`--core <id>` 只跑一個 |
-| skill 的行為 | 再加它的 `evals/`，做法在 `write-skill/SKILL.md`「測試」。不用 Docker |
+| skill 的行為 | 再加它的 `evals/`，做法在 `.claude/skills/write-skill/SKILL.md`「測試」。不用 Docker |
 | 只有文件 | 不用跑測試，確認指到的檔案和章節都在 |
 
 ## 規則

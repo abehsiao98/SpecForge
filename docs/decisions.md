@@ -174,7 +174,7 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
 - 被叫的 8 個各在自己的新對話執行，看不到主對話，只靠檔案交接。發現沒說清楚的，標在檔案裡或寫進回報，由 `discuss-requirements`、`build-product` 去問使用者。
 - 被叫的 8 個不出現在選單，description 也寫明只給別的 skill 叫：Claude 直接叫到它們，就會跳過使用者的審查。`new-project` 只能由使用者打指令；`discuss-requirements`、`build-product` 可以由 Claude 自己啟用。
 - 寫法一律照 `write-skill/`：主檔只寫步驟，規定做到那一步才載入。
-- 憲法是每個 skill 都要守的規定，只改 `write-skill/rules/shared/constitution.md`，再原樣複製到 `shared-rules/` 和 `upgrade-stacks`。它和產品專案的 `.claude/constitution/` 是兩回事，那裡放的是專案規範。
+- 憲法是每個 skill 都要守的規定，只改 `.claude/skills/write-skill/rules/shared/constitution.md`，再原樣複製到 `shared-rules/` 和 `upgrade-stacks`。它和產品專案的 `.claude/constitution/` 是兩回事，那裡放的是專案規範。
 - `SKILL.md` 開頭的「摘要不算讀過檔案，從第一個 Phase 重新開始」不能拿掉：對話壓縮後，AI 會把摘要提到的檔案當成讀過了。
 - `tasks.md` 只由 `skills/build-product/scripts/tasks.ts` 改，AI 只判斷做好了沒、哪裡要重做：AI 自己改會漏掉要重做的測試。要做哪幾行、什麼順序，寫在 `skills/build-product/templates/tasks.md`。
 - 每一行只告訴被叫的 skill 還沒做的，和使用者決定過的：連做完的也寫，它會再做一次。
@@ -257,8 +257,9 @@ API 和資料設計平常不給使用者審，靠測試把關。但新增資料�
   | 好幾個頁面共用的畫面狀態 | Zustand |
   | 從別的狀態算得出來的 | 不存，用的時候算 |
 
+- 元件依職責拆，能拆就拆：一個元件只負責一塊畫面或一種操作。清單和它的一列、篩選、表單、對話框各自一個；只有一小塊會變的狀態，和那一塊一起拆出去，旁邊的不用跟著重畫。同一塊畫面用到兩次就共用一個。不看行數，硬拆會讓一件事散在好幾個地方。
 - 頁面和功能元件不直接用 `useEffect`：抓資料、算數值和回應操作都有更好的做法，由 lint 擋。
-- 每個系統都一樣的設計慣例（PostgreSQL、UUID v7、ProblemDetails、分頁、時間等），寫在 `stacks/shared/project/techstack.template.md`。
+- 每個系統都一樣的設計慣例（PostgreSQL、UUID v7、ProblemDetails、分頁、時間等），寫在 `stacks/project/techstack.template.md`。
 - 測試打真的環境：core 用真的 PostgreSQL，web 打真的 core，不假造回應。只有試「連不上 core」時，才擋掉瀏覽器和網頁的伺服器送給 core 的請求。網頁的伺服器也用例子的時間，所以畫面可以印今天。
 - .NET 的 API 不開 `InvariantGlobalization`：測試讀 zh-TW 的 feature 要文化資料，正式程式和測試的設定不同的話，測試是綠的、上線才壞。
 - 登入：

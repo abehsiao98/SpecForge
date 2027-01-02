@@ -143,11 +143,20 @@ describe('check-registry.ts', { concurrency: 8 }, () => {
     ])
   })
 
+  test('what the checks leave in a module of this repo reaches no project', async () => {
+    const problems = await run((root) => {
+      for (const path of ['contract/files/generated', 'contract/files/dist', 'acceptance/files/shots']) write(join(root, path, 'package.json'), '{ "dependencies": { "left-pad": "1.0.0" } }')
+    })
+    assert.deepEqual(problems, [])
+  })
+
   test('a folder holds only what the layout has a place for', async () => {
     await assert.rejects(run((root) => write(join(root, 'core', 'hono', 'skeleton', 'a.ts'), '')), /stacks\/core\/hono\/ 不該有 skeleton/)
     await assert.rejects(run((root) => write(join(root, 'baseline', 'notes.md'), '')), /stacks\/baseline\/ 不該有 notes\.md/)
     await assert.rejects(run((root) => rmSync(join(root, 'languages', 'csharp', 'module.ts'))), /沒有 .*module\.ts/)
-    await assert.rejects(run((root) => rmSync(join(root, 'database', 'module.ts'))), /沒有 .*stack\.ts/)
+    await assert.rejects(run((root) => rmSync(join(root, 'database', 'module.ts'))), /stacks\/database\/ 沒有 module\.ts/)
+    await assert.rejects(run((root) => write(join(root, 'mail', 'modul.ts'), '')), /stacks\/mail\/ 沒有 module\.ts/)
+    assert.deepEqual(await run((root) => write(join(root, 'baseline', '.DS_Store'), '')), [])
     await assert.rejects(run((root) => write(join(root, 'project', 'root', 'a.txt'), '')), /stacks\/project\/ 沒有寫 slot/)
   })
 

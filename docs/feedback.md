@@ -10,13 +10,13 @@
 ### F120 新的雛形拿掉的按鈕，綁定還寫著也不會擋
 
 - 問題：執行前的檢查把每一輪雛形的文字串在一起查。舊的一輪有、最新一輪拿掉的名稱，照樣算有。讀程式確認過，沒有重現。
-- 位置：`stacks/shared/acceptance/skeleton/packages/acceptance/src/sources.ts` 的 `readPrototype`。
+- 位置：`stacks/acceptance/files/src/sources.ts` 的 `readPrototype`。
 - 修法：只讀最新的一輪，每一輪的 `ui/` 都有全部的畫面。補一個例子：舊的有、新的沒有，要擋下。
 
 ### F121 網頁的照片只拍一種寬度
 
 - 問題：`decisions.md` 和 `skills/write-product-code/rules/screens.md` 都說電腦和手機的寬度各拍一張，實際只拍一張，也沒有設過寬度。手機上版面壞了看不出來。讀程式確認過。
-- 位置：`stacks/shared/acceptance/skeleton/packages/acceptance/src/browser.ts` 的 `finish`。
+- 位置：`stacks/acceptance/files/src/browser.ts` 的 `finish`。
 - 修法：兩種寬度各拍一張，和檢查「不能左右捲動」一起做。
 
 ## 第二輪試跑前修
