@@ -61,7 +61,7 @@ Claude Code plugin 形式的 BDD 框架（Claude-only）。使用者用 `new-pro
 - `agents/reader.md`：`review-bindings` 用的 AI，只能讀檔案。
 - `stacks/`：模板和寫死的版本。結構和每個欄位的說明在 `stacks/registry.ts`。
 - `scripts/`：這個 repo 的靜態檢查，和實機驗證的 `real-run.ts`。每個領域的測試在它自己的 `tests/`：`bad-code/` 是故意寫錯的程式，用來確認模板的 lint 和架構測試真的擋得住；`stacks/acceptance/tests/` 是通用測試的樣本和故意做錯的例子，用來確認它真的會紅。`update-acceptance.ts <產品專案>` 只把修好的通用測試碼更新到已經建好的專案。
-- `.claude/skills/write-skill/`：建立、修改、重構 skill 一律照它做（維護者用，plugin 不載入）。`~/.claude/skills/write-skill` 是連到這裡的資料夾連結，換電腦要重建。
+- `.claude/skills/write-skill/`：建立、修改、重構 skill 一律照它做（維護者用，plugin 不載入）。
 - `.claude/skills/upgrade-stacks/`：更新或加入技術的 skill（維護者用，不隨 plugin 出貨）。
 
 ## 驗證
